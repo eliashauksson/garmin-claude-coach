@@ -15,7 +15,7 @@ and every summit you've ever stood on. It runs on your own machine.
 ![Languages](https://img.shields.io/badge/i18n-EN%20%C2%B7%20DE%20%C2%B7%20FR-46c37b?style=flat-square)
 [![MIT license](https://img.shields.io/badge/license-MIT-a3aab7?style=flat-square)](LICENSE)
 
-[Features](#features) · [Install](#install) · [User guide](docs/user-guide.html) · [Server setup](docs/server.md) · [Development](docs/development.md)
+[Features](#features) · [Install](#install) · [User guide](https://eliashauksson.github.io/garmin-claude-coach/user-guide.html) · [Server setup](docs/server.md) · [Development](docs/development.md)
 
 <br>
 
@@ -31,8 +31,8 @@ and every summit you've ever stood on. It runs on your own machine.
   press *Accept*.
 - 🔒 **Your data, on your disk.** Garmin data syncs into a local SQLite database. Sync only reads:
   nothing goes back to Garmin until you press *Send to device*.
-- ⚡ **One-line install.** No dev tools, no admin rights, no account to make. Windows, Linux, or a
-  €5 server you open from your phone.
+- ⚡ **One-line install.** No dev tools, no admin rights. Windows, Linux, or a
+  small rented server you open from your phone.
 
 ## Features
 
@@ -127,25 +127,29 @@ curl -fsSL https://raw.githubusercontent.com/eliashauksson/garmin-claude-coach/m
 ```
 
 Then follow the **Getting started** checklist on the dashboard:
-1. Log in to Garmin (Settings › General).
+1. Log in to Garmin (Settings › General) and let the first sync run.
 2. Paste a [Claude API key](https://platform.claude.com/), which you need for the coach.
-3. Let the first sync run, then load your full history and write your athlete document.
+3. Load your full history.
+4. Tell the coach about yourself (More › Athlete), then create the season plan (Plan › Season).
 
-New to all this? The [step-by-step user guide](docs/user-guide.html) covers installing, costs and
+New to all this? The [step-by-step user guide](https://eliashauksson.github.io/garmin-claude-coach/user-guide.html) covers installing, costs and
 backups. Day-to-day use, file locations and fixes for common problems are in
 [docs/troubleshooting.md](docs/troubleshooting.md).
 
 ### 📱 On your phone, always on
 
-Run it on a small always-on server (a ~€5/month VPS or a Raspberry Pi) and it syncs every two hours
+Run it on a small always-on server (a rented one for roughly €5–10 a month, or a Raspberry Pi) and it syncs every two hours
 whether your laptop is on or not. One script sets everything up. The app is never on the open
 internet: [Tailscale](https://tailscale.com) gives your own devices a private HTTPS address you can
 add to your home screen.
+
+**First time? Follow the [server guide](docs/server.md)** from the start: you need a server, a way to
+log in to it and a free Tailscale account. Once you are logged in **on the server** (not on your own
+computer), this is the setup command. It asks for your time zone.
 ```sh
-curl -fsSL https://raw.githubusercontent.com/eliashauksson/garmin-claude-coach/main/installer/server-setup.sh \
-  | sudo bash -s -- --timezone Europe/Zurich
+curl -fsSL https://raw.githubusercontent.com/eliashauksson/garmin-claude-coach/main/installer/server-setup.sh | sudo bash
 ```
-Full guide, including more athletes: [docs/server.md](docs/server.md).
+The guide also covers more athletes on one server.
 
 ## Privacy
 
