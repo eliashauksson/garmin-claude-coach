@@ -25,7 +25,7 @@ The Dashboard then shows a **Getting started** checklist until everything is set
 4. **Load full history**: everything before the first sync, then the per-second data of each
    activity (an hour or two, in the background; resumes after a restart). It stops where Garmin
    has nothing older. In a terminal: `clojure -M -m coach.sync history`.
-5. **Athlete information and season plan**, on the Plan page.
+5. **Athlete information** on the Athlete page (under More), then the **season plan** (Plan › Season).
 
 ## Run
 | Command | What it does |

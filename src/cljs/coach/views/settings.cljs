@@ -194,7 +194,7 @@
               [:div {:replicant/key "t"}
                (t "The app reads your Garmin data through Garmin Connect. Log in once with your Garmin account:")]
               (garmin-login login)
-              [:div.sub {:replicant/key "n"} (t "Your password is passed to Garmin and not stored. The login stays on this computer and lasts about 6 months; the app reminds you before it runs out. Nothing is ever written to Garmin.")])
+              [:div.sub {:replicant/key "n"} (t "Your password is passed to Garmin and not stored. The login stays on this computer and lasts about 6 months; the app reminds you before it runs out. Syncing only reads; something is written to Garmin only when you press Send to device on a planned workout.")])
              (list
               [:div {:replicant/key "t"}
                (case (:level auth)
@@ -234,7 +234,7 @@
                 [:div {:replicant/key "t"}
                  (t "For rides recorded on a Coros bike computer. Sign in once on the Coros page:")]
                 [:div.connect-row {:replicant/key "b"} (coros-connect-button busy (t "Connect Coros"))]
-                [:div.sub {:replicant/key "n"} (t "Every sync then fetches your new rides, with their per-second data. The login stays on this computer. Nothing is ever written to Coros.")])
+                [:div.sub {:replicant/key "n"} (t "Every sync then fetches your new rides, with their per-second data. The login stays on this computer. Syncing only reads; something is written to Coros only when you press Send to device on a planned workout.")])
                (list
                 [:div {:replicant/key "t"}
                  (if auth-failed

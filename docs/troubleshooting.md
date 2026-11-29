@@ -29,19 +29,18 @@ from the latest release. No admin rights needed.
 Before the first sync of each day, the dashboard zips the database and the athlete document into
 `backups/` in the data folder and keeps the newest 14. **Download backup** in Settings makes a
 fresh one to keep elsewhere. **Restore a backup** in Settings restores one from the list or from a
-file; the current state is backed up first, and the app restarts. In a terminal (app stopped):
-`make restore FILE=data/backups/coach-backup-….zip`.
+file; the current state is backed up first, and the app restarts.
 
 ## When something goes wrong
 A banner above every page says what failed and what to do:
-- **Garmin login expired.** Log in again in Settings › General (or run `clojure -M -m coach.auth login`
-  and press Sync now). No restart needed.
+- **Garmin login expired.** Log in again in Settings › General and press **Sync now**. No restart needed.
 - **Rate limit, network or Garmin error.** Usually temporary; the next automatic sync tries again.
   If a Garmin error keeps coming back, check `mcp-server.log` in the data folder.
 - **Claude credits ran out.** Planning pauses. Add funds on the
   [Claude Console billing page](https://platform.claude.com/settings/billing), then press
   **I've added funds, check again**.
-- **The server isn't running.** Open the app from its shortcut (or run `make run`); the page
-  reconnects by itself. If it won't start, `app.log` in the data folder says why.
+- **The server isn't running.** On your computer, open the app from its shortcut; the page
+  reconnects by itself. If it won't start, `app.log` in the data folder says why. On a server, see
+  [server.md](server.md#9-troubleshooting).
 
 A failed sync never damages stored data: a day that comes back empty never replaces a stored day.

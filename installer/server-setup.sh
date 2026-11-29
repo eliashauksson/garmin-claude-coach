@@ -255,8 +255,8 @@ Next (details in docs/server.md, step 5):
   2. Settings › General: log in to Garmin, paste your Claude key, connect Coros.
      Your data: in the laptop app, Settings › General › Backup › Download backup,
      then here: Restore a backup › Restore from a file…
-     To keep your Garmin login instead of logging in again, from the laptop:
-       scp -r ~/.garminconnect $APP_USER@<server>:   (then restart: see below)
+     To keep your Garmin login instead of logging in again, copy it from the
+     laptop as the user $APP_USER (docs/server.md, step 5, option B), then restart.
   3. In the laptop app: turn off "Start with the computer" and quit it.
   4. Phone: open the address and add it to the home screen.
 

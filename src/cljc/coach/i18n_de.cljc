@@ -969,7 +969,7 @@
    "The app reads your Garmin data through Garmin Connect. Log in once with your Garmin account:" "Die App liest deine Garmin-Daten über Garmin Connect. Melde dich einmal mit deinem Garmin-Konto an:"
    "The login was interrupted. Please start again." "Die Anmeldung wurde unterbrochen. Bitte beginne nochmals."
    "This can take a minute; the very first time a bit longer." "Das kann eine Minute dauern, beim allerersten Mal etwas länger."
-   "Your password is passed to Garmin and not stored. The login stays on this computer and lasts about 6 months; the app reminds you before it runs out. Nothing is ever written to Garmin." "Dein Passwort wird an Garmin weitergegeben und nicht gespeichert. Die Anmeldung bleibt auf diesem Computer und hält etwa 6 Monate; die App erinnert dich, bevor sie abläuft. Es wird nie etwas zu Garmin geschrieben."
+   "Your password is passed to Garmin and not stored. The login stays on this computer and lasts about 6 months; the app reminds you before it runs out. Syncing only reads; something is written to Garmin only when you press Send to device on a planned workout." "Dein Passwort wird an Garmin weitergegeben und nicht gespeichert. Die Anmeldung bleibt auf diesem Computer und hält etwa 6 Monate; die App erinnert dich, bevor sie abläuft. Beim Synchronisieren wird nur gelesen; zu Garmin wird nur geschrieben, wenn du bei einem geplanten Training auf «An Gerät senden» drückst."
 
    ;; --- installed app: updates, start with the computer, data folder, restore
    "A backup (database and athlete document) is made before the first sync of each day; the newest {0} are kept ({1} now)." "Vor der ersten Synchronisierung jedes Tages wird ein Backup (Datenbank und Athletendokument) erstellt; die neusten {0} werden behalten (jetzt {1})."
@@ -1050,7 +1050,7 @@
    "Coros: {0}" "Coros: {0}"
    "The Coros login was interrupted. Please start again." "Die Coros-Anmeldung wurde unterbrochen. Bitte beginne nochmals."
    "For rides recorded on a Coros bike computer. Sign in once on the Coros page:" "Für Fahrten, die mit einem Coros-Velocomputer aufgezeichnet wurden. Melde dich einmal auf der Coros-Seite an:"
-   "Every sync then fetches your new rides, with their per-second data. The login stays on this computer. Nothing is ever written to Coros." "Danach holt jede Synchronisierung deine neuen Fahrten, mit ihren Sekundendaten. Das Login bleibt auf diesem Computer. Nichts wird je zu Coros geschrieben."
+   "Every sync then fetches your new rides, with their per-second data. The login stays on this computer. Syncing only reads; something is written to Coros only when you press Send to device on a planned workout." "Danach holt jede Synchronisierung deine neuen Fahrten, mit ihren Sekundendaten. Das Login bleibt auf diesem Computer. Beim Synchronisieren wird nur gelesen; zu Coros wird nur geschrieben, wenn du bei einem geplanten Training auf «An Gerät senden» drückst."
    "Coros login expired" "Coros-Login abgelaufen"
    "Coros allows 50 ride files a day and today's are used up. {0} more will load after the limit resets." "Coros erlaubt 50 Fahrt-Dateien pro Tag, und die heutigen sind aufgebraucht. {0} weitere werden geladen, sobald das Limit zurückgesetzt ist."
    "Coros allows 50 ride files a day and today's are used up. The rest will load after the limit resets." "Coros erlaubt 50 Fahrt-Dateien pro Tag, und die heutigen sind aufgebraucht. Der Rest wird geladen, sobald das Limit zurückgesetzt ist."

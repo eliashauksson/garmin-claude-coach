@@ -169,7 +169,7 @@ footer { grid-column: 1 / -1; color: var(--muted); font-size: 14px; text-align: 
       <h2>What it is</h2>
       <p>Garmin Coach is a training dashboard that runs on your own laptop. It reads your activities, sleep, heart rate variability and recovery from Garmin Connect, and shows them on one page: today's readiness, your training load, your progress toward your goal race.</p>
       <p>Claude, an AI model by Anthropic, is the coach. From your goals and your recent training it drafts a season plan to race day and the next two weeks of sessions, and adjusts them when your training, feedback or recovery call for it. You accept or change every suggestion.</p>
-      <p>It only <b>reads</b> from Garmin; it never changes anything in your Garmin account. The app speaks English, German and French (<span class="ui">Settings › General › Language</span>).</p>
+      <p>Syncing only <b>reads</b> from Garmin and Coros. The one thing the app ever sends there is a planned workout, and only when you press <span class="ui">Send to device</span>. The app speaks English, German and French (<span class="ui">Settings › General › Language</span>).</p>
     </section>
 
     <section id="need">
@@ -240,10 +240,13 @@ footer { grid-column: 1 / -1; color: var(--muted); font-size: 14px; text-align: 
           </ol>
         </div></li>
         <li><div>
-          <b>Load your full history.</b> One click fetches every activity and health day Garmin has from before the first sync. It takes an hour or two in the background; you can keep using the app, and if you close it, it carries on next time.
+          <b>Load your full history.</b> On the <span class="ui">Today</span> page, click <span class="ui">Load full history</span>. It fetches every activity and health day Garmin has from before the first sync. It takes an hour or two in the background; you can keep using the app, and if you close it, it carries on next time.
         </div></li>
         <li><div>
-          <b>Tell the coach about yourself.</b> On the <span class="ui">Plan</span> page, chat with Claude about your goal race and date, your target time, how many days a week you can train, past injuries and what you've done so far. Then let it draft your season plan to race day.
+          <b>Tell the coach about yourself.</b> Open <span class="ui">More › Athlete</span> and click <span class="ui">Add with Claude</span>. In the chat, say what your goal race and its date are, your target time, how many days a week you can train, past injuries and what you've done so far. Claude proposes the text; click <span class="ui">Apply changes</span> to save it.
+        </div></li>
+        <li><div>
+          <b>Create the season plan.</b> Open <span class="ui">Plan › Season</span> and click <span class="ui">Create season plan</span>. Claude lays out every week up to race day. It then plans the next two weeks for you to review.
         </div></li>
       </ol>
     </section>
@@ -281,6 +284,8 @@ footer { grid-column: 1 / -1; color: var(--muted); font-size: 14px; text-align: 
         <li><b>Open it</b> with the <b>Garmin Coach</b> icon. If it's already running, the icon just opens it in your browser again.</li>
         <li>The app <b>keeps running in the background</b> after you close the browser tab, and syncs with Garmin every 2 hours between 6:00 and 22:00. The <span class="ui">Sync now</span> button syncs right away.</li>
         <li>Turn on <span class="ui">Settings › General › Start with the computer</span> so it starts by itself when you log in. Garmin keeps some numbers, like training status and race predictions, only for the day itself; the app can only save them on days it runs.</li>
+        <li><b>Review the plan.</b> New weeks and changes appear on the <span class="ui">Plan</span> page. Nothing changes until you accept it.</li>
+        <li><b>Put a workout on your watch.</b> Open a planned workout, click <span class="ui">Send to device</span>, then <span class="ui">Send</span> next to your Garmin watch or Coros bike computer. It reaches the device the next time it syncs with Garmin Connect or the Coros app. Only today's and future workouts can be sent.</li>
         <li>After a workout, answer <b>How did it go?</b> on the <span class="ui">Today</span> page. The coach uses your feedback when it adjusts the plan.</li>
         <li>To stop it, use <span class="ui">Settings › General › Quit the app</span>.</li>
       </ul>
@@ -299,7 +304,7 @@ footer { grid-column: 1 / -1; color: var(--muted); font-size: 14px; text-align: 
 
       <h3>What you need</h3>
       <ul>
-        <li><b>A server</b> with Debian or Ubuntu and at least 2&nbsp;GB of memory (4&nbsp;GB is comfortable). The cheapest good choice is a small rented server, for example at <b>Hetzner Cloud</b> for about €5 a month. A Raspberry Pi 4 or 5 (4&nbsp;GB) at home works too.</li>
+        <li><b>A server</b> with Debian or Ubuntu and at least 2&nbsp;GB of memory (4&nbsp;GB is comfortable). The cheapest good choice is a small rented server, for example at <b>Hetzner Cloud</b>, for roughly €5–10 a month (check the current price). A Raspberry Pi 4 or 5 (4&nbsp;GB) at home works too.</li>
         <li><b>A Tailscale account.</b> Sign up at <a href="https://login.tailscale.com">login.tailscale.com</a> with Google, Microsoft, Apple or GitHub.</li>
         <li>The <b>Tailscale app</b> on your phone and laptop (<a href="https://tailscale.com/download">tailscale.com/download</a>), signed in with that account.</li>
       </ul>
@@ -307,32 +312,36 @@ footer { grid-column: 1 / -1; color: var(--muted); font-size: 14px; text-align: 
       <h3>Set it up</h3>
       <ol class="checklist">
         <li><div>
-          <b>Make an SSH key</b>, the key that lets your laptop log in to the server. In a terminal on your laptop (on Windows: PowerShell):
+          <b>Make an SSH key</b>, the key that lets your laptop log in to the server. On your laptop, open <b>PowerShell</b> (Windows: from the Start menu) or a <b>terminal</b> (Linux). Copy the commands for your system one line at a time, and press <kbd>Enter</kbd> after each. On Windows:
           <div class="cmd">
-            <pre id="key-cmd">ssh-keygen -t ed25519 -f ~/.ssh/coach</pre>
-            <button class="copy" type="button" data-copy="key-cmd" id="copy-key">Copy</button>
+            <pre id="key-win">mkdir "$HOME\.ssh" -Force
+ssh-keygen -t ed25519 -f "$HOME\.ssh\coach"
+cat "$HOME\.ssh\coach.pub"</pre>
           </div>
-          A passphrase is optional. Giving the key its own name, here <code>coach</code>, keeps it apart from other keys you may have. Then show it, and copy the whole line:
+          On Linux:
           <div class="cmd">
-            <pre id="pub-cmd">cat ~/.ssh/coach.pub</pre>
+            <pre id="key-linux">mkdir -p ~/.ssh
+ssh-keygen -t ed25519 -f ~/.ssh/coach
+cat ~/.ssh/coach.pub</pre>
           </div>
+          When it asks for a passphrase, you can press <kbd>Enter</kbd> twice for none. The last command shows one long line starting with <code>ssh-ed25519</code>: copy all of it. Giving the key its own name, here <code>coach</code>, keeps it apart from other keys you may have.
         </div></li>
         <li><div>
-          <b>Create the server.</b> In the <a href="https://console.hetzner.cloud">Hetzner Cloud Console</a>, open a project and click <span class="ui">Add Server</span>:
+          <b>Create the server.</b> Create an account in the <a href="https://console.hetzner.cloud">Hetzner Cloud Console</a> and add a payment method (a new account may first be asked to verify your identity). Open a project, or create one, and click <span class="ui">Add Server</span>:
           <ul>
             <li><b>Location:</b> one near you, e.g. Falkenstein or Nuremberg.</li>
             <li><b>Image:</b> Ubuntu 24.04.</li>
             <li><b>Type:</b> the cheapest with <b>2&nbsp;GB of memory or more</b>. Check the memory: the very smallest types have only 1&nbsp;GB, and the app then stops during syncs. If you picked one, you can change it later under <span class="ui">Rescale</span> (switch the server off first).</li>
             <li><b>Networking:</b> leave both <b>IPv4</b> and IPv6 on. The setup downloads from GitHub, which needs IPv4.</li>
             <li><b>SSH keys:</b> <span class="ui">Add SSH key</span>, and paste the line you copied.</li>
-            <li><b>Name:</b> e.g. <code>coach</code>. It becomes your dashboard's address, <code>https://coach.…ts.net</code>; left at the default it's something like <code>ubuntu-2gb-fsn1-1</code>. Renaming later is possible, see <a href="https://github.com/eliashauksson/garmin-claude-coach/blob/main/docs/server.md#8-everyday-use-updates-backups">the server guide</a>.</li>
+            <li><b>Name:</b> e.g. <code>coach</code>. It becomes your dashboard's address, <code>https://coach.…ts.net</code>; left at the default it's something like <code>ubuntu-2gb-fsn1-1</code>. Renaming later is possible, see <a href="https://github.com/eliashauksson/garmin-claude-coach/blob/main/docs/server.md#8-everyday-use-updates-backups">the server guide</a> (its commands need the short names from “Two logins” there).</li>
           </ul>
           Click <span class="ui">Create &amp; Buy now</span>, and note the server's <b>IPv4 address</b>.
         </div></li>
         <li><div>
-          <b>Log in to it</b> from your laptop's terminal. Type <code>yes</code> when it asks whether to continue connecting.
+          <b>Log in to it</b> from the same window on your laptop, with your server's address in place of <code>&lt;server IP address&gt;</code> (without the brackets). <code>root</code> is the server's administrator. Type <code>yes</code> when it asks whether to continue connecting. From now on, what you type in this window runs on the server; <code>exit</code> brings you back to your laptop.
           <div class="cmd">
-            <pre id="ssh-cmd">ssh -i ~/.ssh/coach root@&lt;server IP address&gt;</pre>
+            <pre id="ssh-cmd">ssh -i "$HOME/.ssh/coach" root@&lt;server IP address&gt;</pre>
           </div>
         </div></li>
         <li><div>
@@ -347,7 +356,7 @@ footer { grid-column: 1 / -1; color: var(--muted); font-size: 14px; text-align: 
             <li>It shows a <b>Tailscale link</b>. Open it in your browser and sign in.</li>
             <li>If it shows a second link to <b>turn on HTTPS</b>, open that too and allow it.</li>
           </ul>
-          At the end it shows your dashboard's address. Write it down.
+          At the end it shows your dashboard's address. Write it down, then type <code>exit</code>. The setup also made a second user, <code>coach</code>, who runs the app.
         </div></li>
         <li><div>
           <b>Keep the server in Tailscale.</b> Tailscale signs devices out after 180 days, and a server can't sign itself back in. On <a href="https://login.tailscale.com/admin/machines">login.tailscale.com/admin/machines</a>, click <span class="ui">⋯</span> next to the server and choose <span class="ui">Disable key expiry</span>.
@@ -359,7 +368,7 @@ footer { grid-column: 1 / -1; color: var(--muted); font-size: 14px; text-align: 
           <b>Bring your data along.</b> In the app on your laptop, click <span class="ui">Settings › General › Backup › Download backup</span>. Then open the new address and click <span class="ui">Settings › General › Backup › Restore a backup › Restore from a file…</span>, and choose that file.
         </div></li>
         <li><div>
-          <b>Connect again on the server</b>, in <span class="ui">Settings › General</span> at the new address: log in to Garmin, paste your Claude API key, and connect Coros if you use it. Garmin may ask for its code more often than at home, because a rented server is in a data centre. To avoid that, you can copy your laptop's Garmin login to the server instead; <a href="https://github.com/eliashauksson/garmin-claude-coach/blob/main/docs/server.md#5-move-your-data-and-logins">the server guide</a> shows how.
+          <b>Connect again on the server</b>, in <span class="ui">Settings › General</span> at the new address: log in to Garmin, paste your Claude API key, and connect Coros if you use it. Garmin may ask for its code more often than at home, because a rented server is in a data centre. To avoid that, you can copy your laptop's Garmin login to the server instead; <a href="https://github.com/eliashauksson/garmin-claude-coach/blob/main/docs/server.md#5-move-your-data-and-logins">the server guide</a> shows how. The server guide uses the short names <code>coach</code> and <code>coach-admin</code> in its commands; <a href="https://github.com/eliashauksson/garmin-claude-coach/blob/main/docs/server.md#1-get-a-server">set them up first</a> (see “Two logins”).
         </div></li>
         <li><div>
           <b>Stop the laptop app.</b> Otherwise both keep syncing and your plans end up in two places. In the laptop app, turn off <span class="ui">Start with the computer</span> and click <span class="ui">Quit the app</span>. From now on, use the new address.
@@ -379,9 +388,9 @@ footer { grid-column: 1 / -1; color: var(--muted); font-size: 14px; text-align: 
         <table>
           <thead><tr><th>What</th><th>Where it goes</th></tr></thead>
           <tbody>
-            <tr><td>Training and health data</td><td>The data folder on your laptop. Read from Garmin, never sent back.</td></tr>
+            <tr><td>Training and health data</td><td>The data folder on your laptop. Syncing only reads from Garmin. A planned workout is sent to Garmin only when you press <span class="ui">Send to device</span>.</td></tr>
             <tr><td>Garmin password</td><td>Passed to Garmin once to log in, and not stored. Garmin returns a login that lasts about 6 months; it's kept in the <code>.garminconnect</code> folder in your user folder.</td></tr>
-            <tr><td>Coros login</td><td>Your Coros password goes only to Coros's own sign-in page. The app keeps the login Coros hands back in <code>.config/coach/coros.json</code> in your user folder, readable only by you. Nothing is ever written to Coros.</td></tr>
+            <tr><td>Coros login</td><td>Your Coros password goes only to Coros's own sign-in page. The app keeps the login Coros hands back in <code>.config/coach/coros.json</code> in your user folder, readable only by you. Something is written to Coros only when you press <span class="ui">Send to device</span>.</td></tr>
             <tr><td>Claude API key</td><td>In <code>.config/coach/anthropic-key</code> in your user folder, readable only by you.</td></tr>
             <tr><td>What Claude sees</td><td>To plan, Claude receives your athlete description, your recent training, recovery data such as sleep, HRV and resting heart rate, and your workout feedback. They go to Anthropic through your own API key.</td></tr>
           </tbody>
@@ -422,7 +431,15 @@ footer { grid-column: 1 / -1; color: var(--muted); font-size: 14px; text-align: 
       <h2>Updating and removing</h2>
       <p><b>Updates.</b> When a new version is out, <span class="ui">Settings › General</span> shows it with an <span class="ui">Update now</span> button. The app downloads the new version and restarts by itself in a minute or two; your data stays.</p>
       <p><b>Removing it.</b> On Windows, use <span class="ui">Start menu › Uninstall Garmin Coach</span>. On Linux, run <code>~/.local/share/garmin-coach/uninstall.sh</code> in a terminal. Either way it asks whether to delete your training data too; the answer “no” keeps it, so you can reinstall later and pick up where you left off.</p>
-      <p><b>On a server</b>, log in and run <code>~/.local/share/garmin-coach/uninstall.sh</code> as the app's user (<code>coach</code>), then <code>sudo tailscale serve reset</code>. If you rented the server, delete it at your provider so you stop paying.</p>
+      <p><b>On a server</b>, run these on your laptop, one line at a time. First log in as the app's user, <code>coach</code>, and remove the app:</p>
+      <div class="cmd"><pre>ssh -i "$HOME/.ssh/coach" coach@&lt;server IP address&gt;
+~/.local/share/garmin-coach/uninstall.sh
+exit</pre></div>
+      <p>Then log in as the administrator and stop sharing the dashboard:</p>
+      <div class="cmd"><pre>ssh -i "$HOME/.ssh/coach" root@&lt;server IP address&gt;
+sudo tailscale serve reset
+exit</pre></div>
+      <p>If you rented the server, delete it at your provider so you stop paying.</p>
     </section>
   </main>
 

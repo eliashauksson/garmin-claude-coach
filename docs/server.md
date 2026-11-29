@@ -25,8 +25,14 @@ can get their own dashboard on the same server, with the same Claude key: see
 Time needed: about half an hour with the setup script (including creating the server), 45–60 by hand.
 
 ## Quick setup: one script
-On a **fresh Debian or Ubuntu server** ([step 1](#1-get-a-server) helps you get one), logged in
-as root or as a user with sudo:
+First [get a server and set up your two logins](#1-get-a-server) (step 1). Then log in to a
+**fresh Debian or Ubuntu server** as administrator, from your laptop:
+
+```sh
+ssh coach-admin
+```
+
+and run this **on the server**:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/eliashauksson/garmin-claude-coach/main/installer/server-setup.sh | sudo bash
@@ -37,21 +43,27 @@ It does steps 2–4 below for you:
 - a firewall that lets only SSH in;
 - swap on servers under 4 GB, so running short of memory makes the app slower, never stops it;
 - your time zone (it asks);
-- a user `coach` for the app (or you, when run with sudo);
+- a user `coach` for the app (or you, when run with sudo as another user);
 - Tailscale (it prints a link to sign in);
 - the app as a service;
 - `tailscale serve`.
 
 At the end it prints the dashboard's address. While it runs, you only need to:
-1. **Answer the time zone question**, e.g. `Europe/Zurich`.
+1. **Answer the time zone question** with your own, e.g. `Europe/Zurich` or `America/New_York`
+   ([list of names](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones)).
 2. **Open the Tailscale link** it prints and sign in. Use the same account you'll use on your
-   phone and laptop.
+   phone and laptop; if you have none, you can create it right there.
 3. **If Tailscale asks to turn on HTTPS certificates,** open that link too and allow it.
 
-Afterwards, in the [Tailscale admin console](https://login.tailscale.com/admin/machines), choose
-⋯ › **Disable key expiry** for the server ([step 3](#3-tailscale), point 5). Then continue with
-[step 5](#5-move-your-data-and-logins) (data and logins), 6 and 7. Running the
-script again is safe: finished steps are skipped, and the app is updated.
+Afterwards:
+1. **Install Tailscale on your laptop and your phone** (<https://tailscale.com/download>; App Store
+   or Google Play on the phone) and sign in with **the same account**. Without it, the address
+   doesn't open.
+2. In the [Tailscale admin console](https://login.tailscale.com/admin/machines), choose
+   ⋯ › **Disable key expiry** for the server, so it doesn't drop out of the network after 180 days.
+3. Continue with [step 5](#5-move-your-data-and-logins) (data and logins), 6 and 7.
+
+Running the setup again is safe: finished steps are skipped, and the app is updated.
 
 Options, after `sudo bash -s --`:
 - `--timezone Europe/Zurich`: don't ask for the time zone.
@@ -60,10 +72,8 @@ Options, after `sudo bash -s --`:
 - `--user NAME`: run the app as another user.
 - `--no-firewall`: leave the firewall alone.
 - `--port 8080`: a different port.
-- `--jar FILE`: install your own build. To use this before a release includes server mode: on the
-  laptop run `make app`, then
-  `scp target/garmin-coach.jar installer/server-setup.sh installer/install.sh root@<server-ip>:`.
-  On the server run `sudo bash server-setup.sh --jar garmin-coach.jar`.
+- `--jar FILE`: install your own build instead of the latest release (for developers). Copy the jar
+  to the server together with `server-setup.sh` and `install.sh` from `installer/`.
 
 ---
 
@@ -84,9 +94,15 @@ Options, after `sudo bash -s --`:
 ---
 
 ## 0. What you need
+**Which computer am I typing on?** Commands run either in a terminal **on your laptop** or **on the
+server**, which is the same window after you have logged in with `ssh`. `exit` brings you back to
+the laptop. Replace text in `<angle brackets>` with your own, without the brackets. While you type a
+password, nothing appears on screen; that is normal.
+
 - An always-on Linux machine: x86_64 or arm64, **2 GB RAM or more**, about 2 GB of free disk.
   Ubuntu 24.04 or Debian 12 are the easiest; the steps below use their commands.
-- A terminal on your laptop with `ssh` (Linux and macOS have it; Windows 10/11 too).
+- A terminal on your laptop with `ssh`: on Windows 10/11 open **PowerShell** from the Start menu;
+  on Linux or macOS open **Terminal**.
 - Your phone and laptop, to install Tailscale on.
 - Your Garmin account and your Claude API key, as for the desktop app.
 
@@ -95,21 +111,32 @@ Pick one:
 
 | | Small VPS | Machine at home |
 |---|---|---|
-| Examples | Hetzner CX22 / CAX11, DigitalOcean, Infomaniak | Raspberry Pi 4/5 (4 GB+), NAS, old laptop |
-| Cost | about 4–6 € a month | power only |
+| Examples | Hetzner, DigitalOcean, Infomaniak | Raspberry Pi 4/5 (4 GB+), NAS, old laptop |
+| Cost | roughly 5–10 € a month (check the current price) | power only |
 | Always on | yes | while it's plugged in and online |
 | Garmin login | from a data-centre IP: Garmin may ask for the MFA code more often | from your home IP, like your laptop |
 
-**An SSH key** lets your laptop log in to the server. Give it its own name, so it stays apart
-from other keys you have:
+**An SSH key** lets your laptop log in to the server, instead of a password. Give it its own name,
+so it stays apart from other keys you have. **On your laptop:**
 
-```sh
-ssh-keygen -t ed25519 -f ~/.ssh/coach -C "coach-server"   # a passphrase is optional
-cat ~/.ssh/coach.pub                                     # copy this whole line
+Windows (PowerShell):
+```powershell
+mkdir "$HOME\.ssh" -Force
+ssh-keygen -t ed25519 -f "$HOME\.ssh\coach" -C "coach-server"
+cat "$HOME\.ssh\coach.pub"
 ```
+Linux or macOS:
+```sh
+mkdir -p ~/.ssh
+ssh-keygen -t ed25519 -f ~/.ssh/coach -C "coach-server"
+cat ~/.ssh/coach.pub
+```
+When it asks for a passphrase, you can press Enter twice for none. The last command shows one long
+line starting with `ssh-ed25519`: copy all of it.
 
-**VPS, e.g. Hetzner:** in the [Cloud Console](https://console.hetzner.cloud), open a project and
-click **Add Server**:
+**VPS, e.g. Hetzner:** create an account in the [Cloud Console](https://console.hetzner.cloud) and add
+a payment method (a new account may first be asked to verify your identity). Then open a project
+(or create one) and click **Add Server**:
 - **Location:** one near you (Falkenstein or Nuremberg from Switzerland).
 - **Image:** Ubuntu 24.04.
 - **Type:** the cheapest with **2 GB of memory or more**. Check the memory column: the smallest
@@ -124,28 +151,54 @@ click **Add Server**:
 
 Click **Create & Buy now** and note the server's IPv4 address. Other providers ask the same.
 
-So you don't have to name the key every time, add the server to `~/.ssh/config` on the laptop:
+**Two logins.** The server gets two users: `root`, the administrator, who sets things up, and
+`coach`, who runs the app (the setup creates it, with the same SSH key). So that you never have to
+type the address or the key, give each login a short name **on your laptop**. Open the file
+`~/.ssh/config` in a text editor:
+
+- Windows (PowerShell):
+  `if (!(Test-Path "$HOME\.ssh\config")) { New-Item "$HOME\.ssh\config" }; notepad "$HOME\.ssh\config"`
+- Linux: `nano ~/.ssh/config` (save with Ctrl+O, Enter; close with Ctrl+X)
+- macOS: `touch ~/.ssh/config && open -e ~/.ssh/config`
+
+Add this, with your server's IPv4 address in both places, and save:
 
 ```
-Host coach
+Host coach-admin
     HostName <server-ip>
     User root
     IdentityFile ~/.ssh/coach
     IdentitiesOnly yes
+
+Host coach
+    HostName <server-ip>
+    User coach
+    IdentityFile ~/.ssh/coach
+    IdentitiesOnly yes
 ```
 
-`ssh coach` then logs you in. (Without this, use `ssh -i ~/.ssh/coach root@<server-ip>`.)
-`IdentitiesOnly` keeps ssh from trying your other keys first, which a server may refuse as
-"too many authentication failures".
+| Type on the laptop | You are | Use it for |
+|---|---|---|
+| `ssh coach-admin` | `root` | the setup, adding athletes, anything with `sudo` |
+| `ssh coach` | `coach`, the app's user | everything else: status, restart, logs, uninstall |
+
+`coach` works only after the setup has created that user. The first time you connect, ssh asks
+whether to continue: type `yes`. `IdentitiesOnly` keeps ssh from trying your other keys first,
+which a server may refuse as "too many authentication failures". The short names also work with
+`scp`, which copies files.
 
 **At home:** install Ubuntu Server or Raspberry Pi OS (64-bit) and turn on SSH. You'll need the
-machine's local IP address (from your router, or `hostname -I` on the machine).
+machine's local IP address (from your router, or `hostname -I` on the machine). Such a machine
+usually has no `root` login: in `~/.ssh/config`, replace the IP address with the local one and put
+the user you created into **both** `User` lines. If you didn't give the machine your SSH key while
+installing it, ssh asks for that user's password instead. When you run the setup with `sudo` as that
+user, the app runs as that user too, so `ssh coach` and `ssh coach-admin` are the same login.
 
 ## 2. Prepare the server
-Log in from your laptop:
+*Only if you set up by hand; the script does steps 2–4.* Log in from your laptop:
 
 ```sh
-ssh coach                     # or ssh root@<server-ip>; a Raspberry Pi: ssh <your-user>@<pi-ip>
+ssh coach-admin
 ```
 
 **A normal user** (skip this if you already log in as a non-root user). The app runs as this
@@ -154,9 +207,12 @@ user, never as root:
 ```sh
 adduser coach                 # choose a password
 usermod -aG sudo coach
-rsync -a ~/.ssh /home/coach/ && chown -R coach:coach /home/coach/.ssh
+mkdir -p /home/coach/.ssh && cp /root/.ssh/authorized_keys /home/coach/.ssh/
+chown -R coach:coach /home/coach/.ssh
 exit
-ssh coach@<server-ip>
+```
+```sh
+ssh coach                     # back in, now as coach
 ```
 
 **Updates, a firewall and the time zone:**
@@ -197,24 +253,13 @@ syncs run (between 6 and 22 h). A VPS usually starts in UTC.
    survives reboots; `tailscale serve status` shows it again.
 
 ## 4. Install the app
-On the server, as your normal user (not with sudo):
+*Skip this if you used the setup script.* On the server, as your normal user (`ssh coach`; not as
+root and not with sudo):
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/eliashauksson/garmin-claude-coach/main/installer/install.sh \
   | GARMIN_COACH_SERVER=1 bash
 ```
-
-> **Before the first release with server mode** the one-liner still installs an older app. In
-> that case, build the app on your laptop and install that build:
-> ```sh
-> # on the laptop, in the project folder
-> make app
-> ssh coach@<server-ip> 'mkdir -p ~/coach/installer ~/coach/target'
-> scp installer/install.sh installer/icon.png coach@<server-ip>:coach/installer/
-> scp target/garmin-coach.jar coach@<server-ip>:coach/target/
-> # on the server
-> GARMIN_COACH_SERVER=1 bash ~/coach/installer/install.sh
-> ```
 
 The installer:
 - downloads Java and uv (the Garmin connector) into `~/.local/share/garmin-coach`, as on a
@@ -231,7 +276,7 @@ The installer:
 **Check that it runs:**
 
 ```sh
-systemctl --user status garmin-coach      # "active (running)"
+systemctl --user status garmin-coach      # "active (running)"; press q to leave
 curl -s http://127.0.0.1:8080/api/lang    # answers with {"lang":…}
 ```
 
@@ -239,7 +284,9 @@ Then open the Tailscale address **on your laptop**. You should see the dashboard
 Settings › General shows *"Runs on a server"*.
 
 ## 5. Move your data and logins
-Do all of this in the browser, on the server's address (not 127.0.0.1), unless it says otherwise.
+Do all of this in the browser, on the server's address (`https://….ts.net`), unless it says otherwise.
+The commands below use the short names `coach` and `coach-admin`. If you came from the user guide
+and haven't set them up, do that first: [Two logins](#1-get-a-server) in step 1.
 
 ### Training data and athlete document
 1. In the **app on your laptop**: Settings › General › Backup › **Download backup**. You get a
@@ -254,11 +301,19 @@ Skip this to start fresh on the server. The first sync then loads your Garmin hi
 **Option A, log in again:** Settings › General › Garmin, with your email, password and the MFA
 code. Simple, but a VPS gets more MFA requests (see step 1).
 
-**Option B, copy the login from your laptop** (no new login; it lasts about 6 months):
+**Option B, copy the login from your laptop** (no new login; it lasts about 6 months). Do this
+before logging in to Garmin on the server. **On your laptop**:
+
+Windows (PowerShell):
+```powershell
+scp -r "$HOME\.garminconnect" coach:
+```
+Linux or macOS:
 ```sh
-# on the laptop
-scp -r ~/.garminconnect coach@<server-ip>:
-# on the server
+scp -r ~/.garminconnect coach:
+```
+Then log in to the server with `ssh coach` and run **on the server**:
+```sh
 chmod -R go= ~/.garminconnect && systemctl --user restart garmin-coach
 ```
 
@@ -273,7 +328,7 @@ Settings › General › Coros › connect. Coros's sign-in page sends you back 
 If that fails (Coros refuses the address, or the page doesn't come back), connect once through
 an SSH tunnel from your laptop instead:
 1. Quit the laptop app (it also uses port 8080).
-2. On the laptop: `ssh -L 8080:127.0.0.1:8080 coach@<server-ip>`, and leave it open.
+2. On the laptop: `ssh -L 8080:127.0.0.1:8080 coach`, and leave that window open.
 3. Open <http://127.0.0.1:8080>. This is now the server's dashboard. Connect Coros there.
 4. Close the tunnel (`exit`). The login stays on the server.
 
@@ -286,7 +341,7 @@ Otherwise both copies keep syncing and planning, and your plans and feedback end
 places. In the **laptop app**: Settings › General › turn off **Start with the computer**, then
 **Quit the app**. From now on, use the server's address.
 
-You can still start the laptop app any time, e.g. offline with `make offline` or the shortcut.
+You can still start the laptop app any time with its shortcut; it then syncs again until you quit it.
 To bring its data up to date, restore a backup from the server (the reverse of step 5).
 
 ## 7. On the phone
@@ -315,7 +370,7 @@ Wi-Fi at home.
   provider's backups.
 - **Garmin login:** it lasts about 6 months. The dashboard warns before it runs out; log in
   again in Settings.
-- **Commands on the server:**
+- **Commands on the server.** Log in with `ssh coach` first; as `root` these don't find the app:
 
   | | |
   |---|---|
@@ -325,7 +380,7 @@ Wi-Fi at home.
   | Startup errors | `journalctl --user -u garmin-coach -n 50` |
   | Tailscale address | `tailscale serve status` |
 
-- **Renaming the server later**, e.g. to `coach`: on the server, as root,
+- **Renaming the server later**, e.g. to `coach`: log in with `ssh coach-admin`, then run
   ```sh
   tailscale set --hostname=coach
   sed -i 's|^Environment=COACH_ALLOWED_HOSTS=.*|Environment=COACH_ALLOWED_HOSTS=coach.<your-tailnet>.ts.net|' \
@@ -341,26 +396,32 @@ Wi-Fi at home.
   `systemctl --user daemon-reload && systemctl --user restart garmin-coach`.
 
 ## 9. Troubleshooting
+Unless a row says otherwise, run these commands logged in with `ssh coach`.
 
 | What you see | What to do |
 |---|---|
 | *Connection refused* on the phone, Tailscale connected | The browser. DuckDuckGo on Android can't open Tailscale addresses; use Chrome. Also check Tailscale's **Use Tailscale DNS** setting and Android's **Private DNS** (set it to Automatic). |
 | The page doesn't load at all | Is Tailscale connected on this device? On the server: `tailscale status`, `tailscale serve status` (should show port 8080), `systemctl --user status garmin-coach`. |
 | *"Requests from other websites are not allowed."* | The address you opened isn't allowed. Check the `COACH_ALLOWED_HOSTS` line in the service file (step 8). It must be exactly the name in your address bar, without `https://`. Each start writes the allowed names to `app.log` ("Server mode; allowed hosts: …"). |
-| The service stops when you log out | Linger is off. Run `sudo loginctl enable-linger $USER`. |
+| The service stops when you log out | Linger is off. Log in with `ssh coach-admin` and run `loginctl enable-linger coach`. |
 | *"active (running)"*, but `curl` gets no answer | It's still starting (up to a minute). Otherwise look in `app.log`. |
 | Garmin login fails or asks for MFA every time | On a VPS, copy the login from the laptop instead (step 5, option B). |
-| Days are off by one, syncs at odd hours | Set the time zone (step 2), then `systemctl --user restart garmin-coach`. |
+| Days are off by one, syncs at odd hours | Set the time zone: `ssh coach-admin`, then `timedatectl set-timezone Europe/Zurich` (with your own; add `sudo` if you aren't root). Then `ssh coach` and `systemctl --user restart garmin-coach`. |
 | The server is slow or the app gets killed | Too little memory: `free -h` shows it. Use 2 GB or more (on Hetzner: power off, **Rescale**), or add swap. |
 | *"The data folder … is in use by another Garmin Coach"* | A second copy is running, e.g. one started by hand. `pkill -f coach.api`, then `systemctl --user restart garmin-coach`. |
 
 ## 10. Removing it
+Log in with `ssh coach` and run:
 ```sh
 ~/.local/share/garmin-coach/uninstall.sh       # asks before deleting your data
-sudo tailscale serve reset                     # stops passing on port 8080
+exit
 ```
-To also remove Tailscale: `sudo apt remove tailscale`. Then delete the machine in the admin
-console.
+Then log in with `ssh coach-admin` and run:
+```sh
+sudo tailscale serve reset                     # stops passing the dashboard on
+```
+To also remove Tailscale: `sudo apt remove tailscale`, then delete the machine in the admin
+console. If you rented the server, delete it at your provider so you stop paying.
 
 ## 11. More athletes (optional)
 One install is one athlete: their data, athlete profile, plan and logins. To coach someone else
@@ -379,7 +440,8 @@ has a **By athlete** table: what each athlete's requests cost in the chosen rang
 month, and all of them together (what Anthropic bills). The rest of the page (tasks, models,
 requests) is about the dashboard's own athlete.
 
-**Add one** (on the server, after the setup above):
+**Add one** after the setup above. Log in with `ssh coach-admin` and run on the server, with the
+person's name instead of `anna`:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/eliashauksson/garmin-claude-coach/main/installer/add-athlete.sh \
@@ -388,19 +450,21 @@ curl -fsSL https://raw.githubusercontent.com/eliashauksson/garmin-claude-coach/m
 
 The name may have letters, digits and dashes; as typed (`Nadine`) it is the name the dashboards
 show, while services and folders use it in lower case (`nadine`). To show another name later, run
-it again with `--label "Nadine M."`. The script lists the athlete in `athletes.edn` (in the app
+it again with the name followed by `--label "Nadine M."` (the same command as below, ending in
+`-s -- nadine --label "Nadine M."`). The script lists the athlete in `athletes.edn` (in the app
 folder, `~/.local/share/garmin-coach/`), restarts the one installed app, which serves all athletes
 from a single process, each on their own port, passes the new port on with `tailscale serve`, and
 prints the address. The other athletes are back within seconds. Then, on that address:
-Peak data (OSM peaks, their prominence, the loaded regions) is the same for everybody and lives once in
-`shared/` in the app folder (`$COACH_SHARED_DIR` to move it): a region one athlete loads is there for all.
-Only the bagged peaks are per athlete. It isn't in the backups; it downloads again.
 
 1. Settings › General: log in to Garmin and connect Coros with **anna's** accounts. The Claude
    key is already there.
-2. The Athlete tab: write anna's profile.
+2. More › Athlete: write anna's profile.
 3. Settings › General shows *"This is the athlete profile "anna"…"*, and the browser tab says
    *Coach · anna* (the shown name), so you can tell the dashboards apart.
+
+Peak data (the summits and their names) is the same for everybody and lives once in `shared/` in the
+app folder (`$COACH_SHARED_DIR` to move it): an area one athlete downloads is there for all. Only
+the bagged peaks are per athlete. It isn't in the backups; it downloads again.
 
 **Access.** Whoever opens the address needs to be in your Tailscale network. For someone with
 their own Tailscale account, share just the server: in the
@@ -410,8 +474,14 @@ without a port. The app has no login of its own.
 
 **One app for all.** Servers set up before this change run one app per athlete
 (`garmin-coach-athlete-<name>` services). Update the app (Settings › Update now), then run
-`sudo bash add-athlete.sh --migrate`: it moves them into one app. Ports, addresses and data stay the same;
-the extra services are removed. The first run of `add-athlete.sh` with a name does this by itself.
+this as administrator (`ssh coach-admin`):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/eliashauksson/garmin-claude-coach/main/installer/add-athlete.sh \
+  | sudo bash -s -- --migrate
+```
+
+It moves them into one app. Ports, addresses and data stay the same; the extra services are removed. The first run of `add-athlete.sh` with a name does this by itself.
 An app that is older than that refuses and says to update first.
 
 **Log.** All athletes write to one log, `~/.local/share/garmin-coach/data/app.log` (the first
@@ -443,21 +513,27 @@ app folder (`~/.local/share/garmin-coach/label`), like `athletes/<name>/label` f
 `printf 'Elías\n' > ~/.local/share/garmin-coach/label`. Without it they say "the main athlete".
 
 **Coros** sends you back to the address you connected from, with its port. If that fails, use
-the SSH tunnel from [step 5](#coros-if-you-use-it) with this athlete's local port (8081 for the
-first extra athlete; `systemctl --user cat garmin-coach-athlete-anna` shows it):
-`ssh -L 8081:127.0.0.1:8081 coach@<server-ip>`, then open <http://127.0.0.1:8081>.
+the SSH tunnel from [step 5](#coros-if-you-use-it) with this athlete's local port. It is 8081 for
+the first extra athlete; `cat ~/.local/share/garmin-coach/athletes.edn` (after `ssh coach`) lists
+them all. For port 8081, run `ssh -L 8081:127.0.0.1:8081 coach` on the laptop, then open
+<http://127.0.0.1:8081>.
 
 **Updates** update all athletes at once: **Update now** in any dashboard, or the install command.
 
-| | |
+| For `anna` | |
 |---|---|
-| Status | `systemctl --user status garmin-coach-athlete-anna` |
-| Restart | `systemctl --user restart garmin-coach-athlete-anna` |
-| Log | `~/.local/share/garmin-coach/athletes/anna/data/app.log` |
+| Status, restart (all athletes together) | `systemctl --user status garmin-coach`, `systemctl --user restart garmin-coach` (as `coach`) |
+| Log (shared; anna's lines start with `[anna]`) | `~/.local/share/garmin-coach/data/app.log` |
 | Data and backups | `~/.local/share/garmin-coach/athletes/anna/data/` |
-| Garmin login | `~/.garminconnect-anna` (copy a laptop login there, like step 5, option B) |
+| Garmin login | `~/.garminconnect-anna` (to copy a laptop login, as in step 5, option B: `scp -r ~/.garminconnect coach:.garminconnect-anna`, before anna logs in on the server) |
 | Coros login | `~/.config/coach/coros-anna.json` |
-| Remove (keeps the data) | `sudo bash add-athlete.sh anna --remove` |
+
+**Remove an athlete** (keeps the data), as administrator (`ssh coach-admin`):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/eliashauksson/garmin-claude-coach/main/installer/add-athlete.sh \
+  | sudo bash -s -- anna --remove
+```
 
 Options, after the name: `--port 8085` (the app's local port), `--https-port 8450` (the port in
 the address), `--user NAME` (when the app runs as another user than `coach`).

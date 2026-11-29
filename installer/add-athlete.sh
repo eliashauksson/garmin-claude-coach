@@ -294,9 +294,11 @@ cat <<EOF
 Next, on that address (details in docs/server.md, "More athletes"):
   1. Settings > General: log in to Garmin and connect Coros with this athlete's accounts.
      The Claude key is already there (shared with the other athletes).
-  2. Write this athlete's profile in the Athlete tab.
+  2. Write this athlete's profile under More > Athlete.
   3. Whoever uses it needs access to your Tailscale network (invite them, or share the machine).
 
 Restart:  sudo -u $APP_USER XDG_RUNTIME_DIR=/run/user/$APP_UID systemctl --user restart garmin-coach
-Remove:   sudo bash add-athlete.sh $NAME --remove   (keeps the data)
+Remove:   (keeps the data)
+  curl -fsSL https://raw.githubusercontent.com/eliashauksson/garmin-claude-coach/main/installer/add-athlete.sh \\
+    | sudo bash -s -- $NAME --remove
 EOF
