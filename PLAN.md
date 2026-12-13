@@ -25,6 +25,10 @@ Newest last. A decision that is replaced stays, with a note.
 | 2026-11-25 | Summit positions are moved to the top of Mapterhorn's terrain, at most 150 m | The dataset is often tens of metres off, so climbed peaks were missed |
 | 2026-11-26 | Metrics the device never measures are hidden | Empty cards say nothing |
 | 2026-12-13 | Development follows `development-workflow.md`: planned and built in separate sessions, its records public without personal data | Small, reviewed steps |
+| 2026-12-13 | M1 is the year in review: a story of full-screen cards for any calendar year, the current one as "so far" | The form athletes know from other apps; one headline number per card reads well on a phone |
+| 2026-12-13 | The app computes the year's numbers; Claude writes only a short review from them, on the athlete's request | Numbers must be testable and free; the story works without Claude |
+| 2026-12-13 | Only the summary card can be saved as a picture, drawn in the browser, without map tiles | Sharing stays the athlete's own act; nothing is uploaded |
+| 2026-12-13 | The server leaves out what a year has no data for; the story shows a card per section present | The rule can be tested, and no card is empty |
 
 ## Reasoning
 
@@ -38,7 +42,10 @@ A milestone is something usable when done, with a "done when" that can be checke
 tag (`m1`, `m2`, …). Releases to athletes keep their own `v*` tags.
 
 - **Baseline:** v1.23.1 and the documentation after it, built before this workflow.
-- **M1:** not decided. A plan session drafts it.
+- **M1: Year in review.** The athlete's year as a story of cards: totals and sports, map and peaks, fitness and
+  records, recovery, plan and coach, a review by Claude, and a summary card saved as a picture. Done when both
+  athletes of the server have gone through their own year on the phone. Steps S1 to S8 in
+  [IMPLEMENTATION.md](IMPLEMENTATION.md).
 
 ## Risks
 
