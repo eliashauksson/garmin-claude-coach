@@ -4,15 +4,18 @@ Read this first after a break. Claude updates it at the end of every step. Step 
 
 ## Current step
 
-None. M1 (year in review) is drafted in `IMPLEMENTATION.md`, steps S1 to S8; no step is planned yet.
+None. M1 (year in review) is in progress: `IMPLEMENTATION.md`, steps S1 to S8. S1 is done, S2 is not planned yet.
 
 ## Done
 
 Everything up to v1.23.1 was built before the workflow: see `git log` and the `v*` releases.
 
 - M1 drafted: the year in review as a story of cards, eight steps. Approved 2026-12-13.
+- S1: the year's numbers, `/api/year/:year` (`coach.year`, `coach.year-data`), no interface yet. 311 tests. Approved 2026-12-13.
 
 ## Not yet checked
+
+- S1: the year's numbers and the speed of `/api/year/:year` on a real database; only made-up activities were used.
 
 Carried over from before the workflow:
 
@@ -29,10 +32,13 @@ Carried over from before the workflow:
 
 ## Next action
 
-A plan session (`claude --model fable`, plan mode): "plan S1", the year's numbers.
+A plan session (`claude --model fable`, plan mode): "plan S2", the story and its first cards.
 
 ## Open questions
 
+- S2, at its start: a comparison with a year in which the athlete's history only begins is misleading. Leave `:previous`
+  out then, or say so on the card?
+- S2: hours per family are rounded one by one, so a month's stacked bar can differ from its `:hours` by 0.1 or so.
 - May the prominence dataset be redistributed? Its licence is not stated; ask the author.
 - Buffer step: `coach.peak-density` is pure but not in the `pure` ns-group of `.clj-kondo/config.edn`.
 - Buffer step: source files over 600 lines are `heat.cljs`, `peaks.clj`, `api.clj`, `app.cljs`, `planner.clj`, `db.clj`, `garmin_mcp.clj` and `analysis.clj`. Functions over 60 lines that are more than a table of data or routes: `heat/map-2d`, `load/section`, `costs/settings-card`, `metrics/activity-metrics`, `planner/context`.

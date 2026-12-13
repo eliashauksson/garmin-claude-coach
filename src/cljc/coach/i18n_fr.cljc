@@ -670,6 +670,7 @@
 
    ;; --- server errors -------------------------------------------------------------
    "Not a date: {0}" "Pas une date : {0}"
+   "Not a year: {0}" "Pas une année : {0}"
    "No athlete information yet. Add it on the Plan page first." "Pas encore d'informations sur l'athlète. Ajoute-les d'abord sur la page Plan."
    "The model stopped early: {0}" "Le modèle s'est arrêté trop tôt : {0}"
    "Claude couldn't process it: {0}" "Claude n'a pas pu la traiter : {0}"

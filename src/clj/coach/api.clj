@@ -6,7 +6,7 @@
             [coach.ai-settings :as ai]
             [coach.analysis :as analysis]
             [coach.api.http :as http :refer [athlete-tr body guarded iso-date! json-response ok ok-tr wrap-errors
-                                                     wrap-gzip]]
+                                                     wrap-gzip year!]]
             [coach.api.jobs :as jobs]
             [coach.api.security :as security
              :refer [admin-only coros-callback-url same-origin-fetch? token-guard wrap-local-only]]
@@ -37,6 +37,7 @@
             [coach.sync :as sync]
             [coach.token :as token]
             [coach.translate :as translate]
+            [coach.year-data :as year-data]
             [reitit.ring :as ring]
             [ring.adapter.jetty :as jetty]
             [ring.middleware.not-modified :refer [wrap-not-modified]]
@@ -314,6 +315,10 @@
                                (ok (cond-> (overview/overview ds date)
                                      (:summarising job) (assoc :summarising true)
                                      (cycle-data/tracking? ds) (assoc :cycle (cycle-data/overview ds date)))))))}]
+    ;; the year in review
+    ["/year/:year"  {:get (guarded
+                           (fn [{:keys [path-params]}]
+                             (ok (year-data/summary ds (year! (:year path-params)) (season/today)))))}]
     (plan-routes ds)
     (athlete-routes ds)
     (app-routes)

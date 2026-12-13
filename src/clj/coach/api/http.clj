@@ -35,6 +35,13 @@
     s
     (throw (ex-info (i18n/t "Not a date: {0}" s) {}))))
 
+(defn year!
+  "`s` as a year, when it is one, else an error for the athlete."
+  [s]
+  (if (re-matches #"[12]\d{3}" (str s))
+    (parse-long s)
+    (throw (ex-info (i18n/t "Not a year: {0}" s) {}))))
+
 (defn body [req]
   (some-> (:body req) slurp not-empty (json/read-str :key-fn keyword)))
 

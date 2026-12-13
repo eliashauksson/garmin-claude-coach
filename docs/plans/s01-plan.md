@@ -147,3 +147,8 @@ user guide and pictures: not affected, nothing is visible yet.
   questions, to be decided at the start of S2.
 
 ## Execute notes
+
+- Built 2026-12-13 as planned, in the same session as the plan (the user's choice), Opus 5.5.
+- The expected numbers of "Done when" all came out as in the table.
+- Not measured: the speed on a real database (Risks).
+- Hours per family are rounded one by one, so a month's `:families` can differ from its `:hours` by 0.1 or so.
