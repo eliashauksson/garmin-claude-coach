@@ -4,7 +4,9 @@ Read this first after a break. Claude updates it at the end of every step. Step 
 
 ## Current step
 
-None. M1 (year in review) is in progress: `IMPLEMENTATION.md`, steps S1 to S8. S1 is done, S2 is not planned yet.
+S2, the story and its first cards: planned and approved 2026-12-13, not built yet. The plan is
+`docs/plans/s02-plan.md` on the branch `step/s02-year-story`. M1 (year in review) is in progress: `IMPLEMENTATION.md`,
+steps S1 to S8. S1 is done.
 
 ## Done
 
@@ -32,7 +34,7 @@ Carried over from before the workflow:
 
 ## Next action
 
-A plan session (`claude --model fable`, plan mode): "plan S2", the story and its first cards.
+An execute session (`claude --model opus`): "do S2".
 
 ## Open questions
 
