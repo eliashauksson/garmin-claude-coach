@@ -52,6 +52,16 @@
       (is (= 400 (first (get-json app "/api/day/yesterday")))))
     (is (= 404 (first (get-json app "/api/nope"))))))
 
+(deftest year-test
+  (let [ds  (temp-ds)
+        app (api/app ds)]
+    (db/upsert-activities! ds [{:id 1 :date "2026-10-13" :start_time_local "2026-10-13T05:01:57"
+                                :sport "running" :name "Run" :duration_s 1800 :raw {}}])
+    (testing "a year without data answers, with no sections"
+      (is (= [200 {:year 2020 :from "2020-01-01" :to "2020-12-31" :in_progress false :years [2026]}]
+             (get-json app "/api/year/2020"))))
+    (is (= [400 {:error "Not a year: soon"}] (get-json app "/api/year/soon")))))
+
 (defn- send-json [app method uri body]
   (let [r (app {:request-method method :uri uri
                 :body (java.io.ByteArrayInputStream. (.getBytes (json/write-str body) "UTF-8"))})]

@@ -38,7 +38,8 @@ namespace works is in [architecture.md](architecture.md).
 ## Interface
 - Data the device never measured is hidden: no card, chart or tile for a metric not in `:has`
   (`analysis/available` → `ui/has?`, `ui/measured?`). One missed day stays visible as a gap ("—"). New UI for optional
-  data follows the same rule.
+  data follows the same rule. The year in review doesn't use `:has`: `/api/year/:year` leaves out every section and
+  number the year has no data for (`coach.year`), and the page shows what is there.
 - English is the dictionary key; German is Swiss ("ss", never "ß", "du"), French is Swiss ("tu"). Wrap text in `t`
   (`tk` in data) and add both translations (`i18n_test`).
 - Every shown metric has an entry in `views/metrics.cljs`, linked with `:info "<id>"` or `ui/info`.

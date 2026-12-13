@@ -28,6 +28,9 @@ later step could break are in [conventions.md](conventions.md); the decisions an
 - db: SQLite schema/queries; raw source JSON kept on every row
 - metrics: pure TSS/NP/IF/CTL/ATL/TSB, power curve/eFTP/cycling VO2 max etc. · analysis: glue between db and metrics, API queries, eFTP stored as bike FTP (source "estimate")
 - overview: everything behind the dashboard start page (/api/overview)
+- year: pure, the year in review's numbers (totals against the same dates of the year before, sports, months, weekdays,
+  streaks, biggest activities; hours are elapsed time, as on Today) · year-data: its DB glue, rows through
+  `overview/activity`, answers `/api/year/:year`
 - readiness: pure morning readiness check · adapt: signals that the plan should adapt. Sleep breathing rate and SpO2 are judged
   against the athlete's own 60 days (`analysis/wellness-with-limits`, limits in metrics.clj)
 - **Data the device never measured is hidden**: `analysis/available` (any value in the last 180 days) is sent as `:has` with
