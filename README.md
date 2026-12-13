@@ -99,6 +99,13 @@ and every summit you've ever stood on. It runs on your own machine.
   shown in crimson on the map. In downloaded areas the summits are moved to the top of the 3D terrain.
 - Names from swisstopo and OpenStreetMap. Choose how prominent a summit has to be to count.
 
+### 🎉 Your year in review
+
+- Your calendar year as a **full-screen story** to tap through: hours, distance and climb, your sports, biggest
+  month and weekday, biggest days and longest streaks, for any year with activities.
+- Each total with its change from the same dates of the year before. It's on the More tab, and on Today in
+  December and January.
+
 ### And also
 
 - 🚴 **COROS rides** merged in next to your Garmin activities, deduplicated.

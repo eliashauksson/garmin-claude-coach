@@ -30,8 +30,6 @@
 
 (def fam-order ["run" "bike" "swim" "hike" "ski" "strength" "other"])
 
-(defn- fam [id] (some #(when (= (name (:id %)) id) %) ui/families))
-
 (defn- mondays
   "The 26 Mondays ending with this week's."
   [today]
@@ -65,7 +63,7 @@
                         :width cell :height cell :rx (/ cell 4)
                         :class (str "hm-cell" (when first? " anim") (when (= date today) " today"))
                         :style (str (if active
-                                      (str "fill: var(" (:color (fam family)) "); fill-opacity: "
+                                      (str "fill: var(" (:color (ui/family-by-id family)) "); fill-opacity: "
                                            (+ 0.3 (* 0.7 (js/Math.sqrt (/ load maxl)))))
                                       "fill: var(--line)")
                                     (when first? (str "; animation-delay: " (* col 18) "ms")))
@@ -105,7 +103,8 @@
     (chart-card {:key "heat" :info "garmin-load" :wide? true :title (t "Every day of the last 26 weeks")
                  :text (t "One square a day, Monday at the top. Colour is the sport with the most load that day, and the stronger the colour, the bigger the load.")
                  :body (list
-                        (ui/legend (for [f fams :let [x (fam f)]] {:label (t (:label x)) :color (:color x)}))
+                        (ui/legend (for [f fams :let [x (ui/family-by-id f)]]
+                                     {:label (t (:label x)) :color (:color x)}))
                         (c/dom-chart {:key "heatmap" :class "heatmap"
                                       :draw! (fn [node w first?] (draw-heatmap! heatmap date node w first?))}))})))
 
@@ -119,7 +118,7 @@
       :body (if (empty? weekly)
               (empty-line)
               (list
-               (ui/legend (for [f fams :let [x (fam f)]] {:label (t (:label x)) :color (:color x)}))
+               (ui/legend (for [f fams :let [x (ui/family-by-id f)]] {:label (t (:label x)) :color (:color x)}))
                (c/echart
                 {:key "weekly-load" :class "h230"
                  :option-fn
@@ -135,13 +134,13 @@
                                                      [{:label (t "total load") :value (reduce + 0 (keep :load rows))}]
                                                      (for [f fams :let [r (some #(when (= f (:family %)) %) rows)]
                                                            :when r]
-                                                       {:label (t (:label (fam f)))
+                                                       {:label (t (:label (ui/family-by-id f)))
                                                         :value (str (:load r) " · " (:hours r) " h")
-                                                        :color (c/css-var (:color (fam f)))})))))})
+                                                        :color (c/css-var (:color (ui/family-by-id f)))})))))})
                        (assoc-in [:tooltip :axisPointer]
                                  {:type "shadow" :shadowStyle {:color (c/alpha "--text-3" 0.12)}})
                        (merge {:series (c/stacked 5
-                                                  (for [f fams :let [x (fam f)]]
+                                                  (for [f fams :let [x (ui/family-by-id f)]]
                                                     (c/bars (t (:label x)) (:color x)
                                                             (vec (for [wk weeks]
                                                                    (:load (some #(when (= f (:family %)) %)

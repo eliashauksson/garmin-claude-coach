@@ -15,7 +15,8 @@
             [coach.views.debrief :as debrief]
             [coach.views.feedback :as feedback]
             [coach.views.load :as load]
-            [coach.views.status :as status]))
+            [coach.views.status :as status]
+            [coach.views.year :as year]))
 
 (def url "/api/overview")
 
@@ -150,6 +151,7 @@
        (list
         (when (or (:score (:readiness d)) (ui/has? d :readiness)) (takeaway d))
         (week/today-card (get data check-url) plan today)
+        (year/today-card today)
         (when-let [c (:cycle d)] (cycle/card c today))
         [:div.morning {:replicant/key "morning"}
          (when (or (:score (:readiness d)) (ui/has? d :readiness))

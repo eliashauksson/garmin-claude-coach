@@ -20,8 +20,14 @@
 
 (defn summary
   "Everything `/api/year/:year` answers: the year's numbers as of `today`, and
-  the years there are."
+  the years there are.
+
+  The year before is compared only when the athlete's records begin before it:
+  a year they begin in is not whole, and any change from it would mislead."
   [ds year today]
-  (let [span (year/span year today)]
-    (assoc (year/summary span (activities ds span) (activities ds (year/span-before span)))
-           :years (years ds))))
+  (let [span   (year/span year today)
+        before (year/span-before span)
+        all    (years ds)]
+    (assoc (year/summary span (activities ds span)
+                         (if (some #(< % (dec year)) all) (activities ds before) []))
+           :years all)))

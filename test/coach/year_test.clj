@@ -89,15 +89,17 @@
      ds (map-indexed (fn [i [date load]]
                        {:id (inc i) :date date :start_time_local (str date "T07:00:00") :sport "cycling" :name "Ride"
                         :duration_s 3600 :distance_m 20000 :elev_gain_m 300 :training_load load :raw {}})
-                     [["2025-12-13" 40] ["2025-12-14" 40] ["2025-12-31" 40] ["2026-01-01" 50] ["2026-01-02" nil]]))
+                     [["2025-12-13" 40] ["2025-12-14" 40] ["2025-12-31" 40] ["2026-01-01" 50] ["2026-01-02" nil]
+                      ["2024-06-01" 30]]))
     (db/upsert-metrics! ds [{:activity_id 5 :load_est 70}])
     (let [s (year-data/summary ds 2026 today)]
-      (is (= [2026 2025] (:years s)))
+      (is (= [2026 2025 2024] (:years s)))
       (is (= {:sessions 2 :active_days 2 :hours 2.0 :km 40 :climb_m 600 :load 120} (dissoc (:totals s) :previous))
           "our load where Garmin has none")
       (is (= 1 (get-in s [:totals :previous :sessions])) "nothing after the same date of the year before")
       (is (= {:length 2 :from "2026-01-01" :to "2026-01-02"} (get-in s [:streaks :days])) "not across the year's end"))
-    (is (not (contains? (:totals (year-data/summary ds 2025 today)) :previous)) "no activities the year before")
-    (is (= {:year 2024 :from "2024-01-01" :to "2024-12-31" :in_progress false :years [2026 2025]}
-           (year-data/summary ds 2024 today))
+    (is (not (contains? (:totals (year-data/summary ds 2025 today)) :previous))
+        "2024 has an activity, but the records begin in it")
+    (is (= {:year 2023 :from "2023-01-01" :to "2023-12-31" :in_progress false :years [2026 2025 2024]}
+           (year-data/summary ds 2023 today))
         "a year without activities has no sections")))

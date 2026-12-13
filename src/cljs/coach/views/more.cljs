@@ -5,7 +5,9 @@
             [coach.ui :as ui]
             [coach.views.settings :as settings]))
 
-(defn- row [{:keys [href icon accent tint title sub]}]
+(defn row
+  "A large link: an icon, a title and a line saying what is behind it."
+  [{:keys [href icon accent tint title sub]}]
   [:a.more-row {:replicant/key href :href href}
    (ui/icon-chip icon accent tint {:soft? true})
    [:span.more-text [:b title] [:span.sub sub]]
@@ -21,6 +23,8 @@
           :sub (t "Your goal race, availability and history for the coach")})
     (row {:href "#/peaks" :icon :mountain :accent "--green" :tint "--tint-green" :title (t "Peaks")
           :sub (t "The summits you have reached")})
+    (row {:href "#/year" :icon :nav-calendar :accent "--pink" :tint "--chip-ski-bg" :title (t "Year in review")
+          :sub (t "Your hours, sports, biggest days and streaks, card by card")})
     (row {:href "#/metrics" :icon :nav-metrics :accent "--purple" :tint "--tint-purple"
           :title (t "Metrics explained") :sub (t "What each number means and where it comes from")})
     (row {:href "#/settings" :icon :nav-settings :accent "--text-2" :tint "--surface-2" :title (t "Settings")
