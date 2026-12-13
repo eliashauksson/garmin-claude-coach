@@ -173,6 +173,11 @@
 (defn family [sport]
   (some #(when (re-find (:re %) (str sport)) %) families))
 
+(defn family-by-id
+  "The family the server calls `id` (\"run\" or :run)."
+  [id]
+  (some #(when (= (:id %) (keyword id)) %) families))
+
 ;; Session library names (training-principles.md: Running › Sessions; athlete.md: Overrides & specifics)
 ;; (same IDs as coach.plan-rules/sessions)
 (def session-names-en

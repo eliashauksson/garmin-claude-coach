@@ -198,3 +198,23 @@ picker); the Today row in January (last year) and its end on 1 February; anythin
 - A release, and putting the build on the server.
 
 ## Execute notes
+
+Built to the plan's design. Where it differs, or the plan left it open:
+- Text headlines (sport, month, weekday, "Biggest days", streaks) have a smaller size than number headlines
+  (`.story-head.word`): at the planned size "Donnerstag" or "Randonnée/marche" does not fit a phone.
+- Their first letter is a capital by CSS, as French months are lower case in the dictionary.
+- The legend of the families is also under the weekdays headline, as its bars use the same colours.
+- The weekday's line reads "63 h · 32 sessions", so one session needs no third text.
+- Arrow keys with Alt, Ctrl, Shift or Meta are left to the browser (Alt and left is its "back").
+- A card higher than the screen (a phone held sideways) scrolls inside the story.
+- Checked in Chromium with Playwright on the made-up database, before the user looked: taps, swipes by touch events
+  (one card each, no extra click), keys, reload, back, the picker, 2024 and 2019, chart colours in the light theme,
+  the three languages at 390, 360 and 740 px wide, reduced motion.
+- `recorded-before?` is not a function of its own: `summary` already loads the years, and "a year older than the year
+  before" is the same rule without another query (`/simplify`).
+- The tokens made with `var()` moved into one `:root, .story` rule instead of a second copy on `.story` (`/simplify`).
+- From `/code-review`: a new card starts scrolled to its top, the picker gives up the focus after a choice, and it stays
+  when another year loads or fails.
+- `/code-review` also found a case the rule for `:previous` does not cover: the first COROS sync reaches back to 2015, the
+  first Garmin sync only four weeks. With old COROS rides and the Garmin history not loaded, the year before looks
+  recorded but is mostly missing. Not changed, as the rule was the user's decision.

@@ -19,6 +19,7 @@
             [coach.views.today :as today]
             [coach.views.trends :as trends]
             [coach.views.workout :as workout]
+            [coach.views.year :as year]
             [replicant.dom :as r]))
 
 (defonce state (atom {:route {:page :today} :data {} :loading #{} :errors {} :ui {}}))
@@ -43,6 +44,7 @@
       "calendar"   {:page :plan :params (assoc params :view "calendar")}
       "map"        {:page :map :params params}
       "peaks"      {:page :peaks :params params}
+      "year"       {:page :year :params params}
       ;; one planned session's card
       "workouts"   (if-let [id (second segs)] {:page :workout :id id} {:page :plan :params {}})
       "plan"       {:page :plan :params params}
@@ -71,6 +73,7 @@
     :workout    [(workout/url id)]
     :map        [heatmap/url heatmap/peaks-url heatmap/map-keys-url]
     :peaks      [peaks/url peaks/squares-url]
+    :year       [(year/url route)]
     :plan       (plan/urls route (:ui @state))
     :today      (today/urls route)
     :trends     (trends/urls route)
@@ -579,6 +582,7 @@
   "Action keyword -> function of the action's arguments. Replicant's event
   handlers dispatch these as data (see `dispatch`)."
   {:navigate          (fn [[h]] (set-hash! h))
+   :replace-hash      (fn [[h]] (.replace js/location h)) ; no history entry of its own
    :set-param         set-param!
    :set-ui            (fn [[k v]] (swap! state assoc-in [:ui k] v))
    :set-in-ui         (fn [args] (swap! state assoc-in (into [:ui] (butlast args)) (last args)))
@@ -691,7 +695,7 @@
         active (case page
                  (:activity :day :workout) :plan
                  :coach :today
-                 (:metrics :settings :athlete :peaks) :more
+                 (:metrics :settings :athlete :peaks :year) :more
                  page)]
     [:div.shell
      [:nav.side {:aria-label (t "Main")}
@@ -721,7 +725,8 @@
         :more       (more/view s)
         :settings   (settings/view s (theme-choice))
         :metrics    (metrics/view s)
-        :peaks      (peaks/view s))]]))
+        :peaks      (peaks/view s)
+        :year       (year/view s))]]))
 
 (defn render! []
   (r/render (js/document.getElementById "app") (view @state)))

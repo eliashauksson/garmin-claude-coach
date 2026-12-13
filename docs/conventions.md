@@ -43,6 +43,9 @@ namespace works is in [architecture.md](architecture.md).
 - English is the dictionary key; German is Swiss ("ss", never "ß", "du"), French is Swiss ("tu"). Wrap text in `t`
   (`tk` in data) and add both translations (`i18n_test`).
 - Every shown metric has an entry in `views/metrics.cljs`, linked with `:info "<id>"` or `ui/info`.
+- Inside the year story (`.story`) the colours are the dark tokens in both themes; a chart reads them from its own node
+  (`charts/*tokens*`). A new token made from another with `var()` goes into app.css's `:root, .story` rule.
+- The year in review compares with the year before only when the athlete's records begin before it (`year-data/summary`).
 - Segments of stacked bars touch, without gaps: use `charts/stacked`. No table toggle per chart.
 
 ## Cycle tracking

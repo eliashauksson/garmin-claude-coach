@@ -41,26 +41,32 @@
   --radius: 6px; --radius-sm: 4px; --bar-w: 4px;
   --shadow-card: 0 1px 3px rgba(22,24,29,.14);
   --yellow: #f5c542;
-  --st-done: var(--green); --st-off: var(--yellow); --st-missed: var(--red); --st-planned: var(--blue);
   --track: rgba(255,255,255,.8);
   --tooltip-shadow: 0 6px 24px rgba(22,24,29,.12);
   /* route map: the OSM tiles as they are (no filter) in light mode */
   --map-filter: none;
   --map-casing: #ffffff;
   /* sport families: chip background / text, and chart series */
-  --chip-run-bg: #e3f0fc;   --chip-run-fg: #1b5fae;   --fam-run: var(--blue);
-  --chip-bike-bg: #fff2dc;  --chip-bike-fg: #9a5a00;  --fam-bike: var(--amber);
+  --chip-run-bg: #e3f0fc;   --chip-run-fg: #1b5fae;
+  --chip-bike-bg: #fff2dc;  --chip-bike-fg: #9a5a00;
   --chip-swim-bg: #e0f4f6;  --chip-swim-fg: #0e6a75;  --fam-swim: #0e9aa7;
-  --chip-hike-bg: #dff5e8;  --chip-hike-fg: #1a7a43;  --fam-hike: var(--green);
-  --chip-ski-bg: #fbe7f2;   --chip-ski-fg: #a3346f;   --fam-ski: var(--pink);
+  --chip-hike-bg: #dff5e8;  --chip-hike-fg: #1a7a43;
+  --chip-ski-bg: #fbe7f2;   --chip-ski-fg: #a3346f;
   --chip-other-bg: #f2f3f6; --chip-other-fg: #4b5160; --fam-other: #8a90a0;
-  --chip-strength-bg: var(--tint-purple); --chip-strength-fg: var(--purple); --fam-strength: var(--purple);
   /* API cost tasks: categorical slots 1-5 of the dataviz reference palette,
      validated on these surfaces (light #ffffff, dark #171a21) */
   --task-1: #2a78d6; --task-2: #eb6834; --task-3: #1baf7a; --task-4: #eda100; --task-5: #e87ba4; --task-6: #008300; --task-7: #8a5cd0;
 }
-/* Dark theme: set by the theme toggle, or from the system setting until one is chosen (index.html, coach.app) */
-:root[data-theme="dark"] {
+/* Tokens made from other tokens. A var() is worked out where it is defined, so everything that sets the
+   base tokens (below) must be in this selector too, or it would inherit the light theme's colours. */
+:root, .story {
+  --st-done: var(--green); --st-off: var(--yellow); --st-missed: var(--red); --st-planned: var(--blue);
+  --fam-run: var(--blue); --fam-bike: var(--amber); --fam-hike: var(--green); --fam-ski: var(--pink); --fam-strength: var(--purple);
+  --chip-strength-bg: var(--tint-purple); --chip-strength-fg: var(--purple);
+}
+/* Dark theme: set by the theme toggle, or from the system setting until one is chosen (index.html, coach.app).
+   The year story is dark in both themes. */
+:root[data-theme="dark"], .story {
   color-scheme: dark;
   --page: #0f1115;
   --surface: #171a21;
@@ -131,6 +137,7 @@ nav.side .theme-toggle { display: flex; align-items: center; gap: 10px; margin-t
 nav.side .theme-toggle:hover { color: var(--text); background: var(--surface); }
 main { --pad-top: 24px; flex: 999 1 560px; min-width: 0; padding: var(--pad-top) 28px 48px; max-width: 1100px; margin-inline: auto; display: flex; flex-direction: column; gap: 14px; }
 main.loading { opacity: .55; transition: opacity .15s; }
+main.loading:has(.story) { opacity: 1; } /* an opacity would hold the story under the tab bar */
 main.wide { max-width: 1600px; }
 main.plan.cal { max-width: none; } /* the Plan page's calendar view uses all the width */
 @media (max-width: 760px) {
@@ -719,7 +726,7 @@ td.name-wrap { font-weight: 700; white-space: normal; min-width: 160px; }
 @keyframes skel { from { opacity: .35; } to { opacity: .7; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .ring-val, .grow-x, .fade-in, .hm-cell.anim, .skel { animation: none !important; }
+  .ring-val, .grow-x, .fade-in, .hm-cell.anim, .skel, .story-card { animation: none !important; }
 }
 
 /* "How did it go?" (coach.views.feedback) */
@@ -1108,3 +1115,51 @@ details.peak > summary .sp { flex: 1; }
 .debrief-card button.pill { align-self: flex-start; }
 .athlete-chat .pills { gap: 8px; }
 .athlete-chat .athlete-proposal .sub { white-space: pre-wrap; }
+
+/* --- Year in review: a full-screen story (views/year.cljs), dark in both themes ---------------------------- */
+.story { position: fixed; inset: 0; z-index: 1300; overflow-y: auto; touch-action: pan-y; color: var(--text);
+  background: radial-gradient(120% 55% at 50% 0, color-mix(in srgb, var(--story-accent) 30%, transparent), transparent), var(--page); }
+.story.blue { --story-accent: var(--blue); }
+.story.purple { --story-accent: var(--purple); }
+.story.amber { --story-accent: var(--amber); }
+.story-frame { position: relative; min-height: 100%; display: flex; flex-direction: column; align-items: center;
+  padding: calc(env(safe-area-inset-top) + 12px) calc(env(safe-area-inset-right) + 20px)
+    calc(env(safe-area-inset-bottom) + 20px) calc(env(safe-area-inset-left) + 20px); }
+/* previous and next lie under the card, which lets every tap through except on its links */
+.story-prev, .story-next { position: absolute; top: 0; bottom: 0; border: 0; padding: 0; background: none; cursor: pointer;
+  -webkit-tap-highlight-color: transparent; }
+.story-prev { left: 0; width: 30%; }
+.story-next { right: 0; width: 70%; }
+.story-prev:focus-visible, .story-next:focus-visible { outline: 2px solid var(--story-accent); outline-offset: -6px; }
+.story-bar-top { position: relative; width: 100%; max-width: 460px; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
+.story-progress { display: flex; gap: 4px; }
+.story-progress span { flex: 1; height: 3px; border-radius: 2px; background: var(--track); }
+.story-progress span.on { background: var(--story-accent); }
+.story-tools { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.story-tools .sp, .story-line .sp { flex: 1; }
+.story-tools select, .story-tools a, .story-tools button { pointer-events: auto; }
+.story-year { font-size: 14px; font-weight: 700; }
+.story-close { width: 44px; height: 44px; margin-right: -10px; border: 0; background: none; color: var(--text); font-size: 28px; line-height: 1; cursor: pointer; }
+.story-card { position: relative; flex: 1; width: 100%; max-width: 460px; max-height: 820px; display: flex; flex-direction: column;
+  justify-content: center; gap: 22px; padding: 16px 0; pointer-events: none; animation: fade-in .2s ease-out; }
+.story-card a { pointer-events: auto; }
+.story-over { font-size: 15px; font-weight: 700; color: var(--text-2); }
+.story-head { margin: 4px 0; font-size: clamp(56px, 18vw, 96px); font-weight: 800; line-height: 1; letter-spacing: -.03em;
+  color: var(--story-accent); font-variant-numeric: tabular-nums; }
+.story-head.word { font-size: clamp(34px, 10.5vw, 54px); line-height: 1.1; overflow-wrap: break-word; }
+.story-head.word::first-letter { text-transform: uppercase; } /* French months are lower case */
+.story-under { font-size: 18px; font-weight: 700; }
+.story-hint { margin: 0; font-size: 14px; color: var(--text-2); }
+.story-note { margin: auto; font-size: 16px; color: var(--text-2); pointer-events: none; }
+.story-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 14px; }
+.story-label { font-size: 13px; font-weight: 600; color: var(--text-2); }
+.story-value { font-size: 28px; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.story-value small { margin-left: 4px; font-size: 14px; font-weight: 600; color: var(--text-2); }
+.story-change { font-size: 13px; font-weight: 600; color: var(--story-accent); }
+.story-rows { display: flex; flex-direction: column; gap: 14px; }
+.story-row { display: flex; flex-direction: column; gap: 5px; text-decoration: none; }
+a.story-row { padding: 12px 14px; border-radius: var(--radius); background: var(--surface); }
+a.story-row:hover { background: var(--row-hover); color: var(--text); }
+.story-line { display: flex; align-items: center; gap: 8px; font-size: 16px; font-variant-numeric: tabular-nums; }
+.story-bar { height: 8px; min-width: 4px; border-radius: 4px; }
+.story-meta { font-size: 13px; color: var(--text-2); }

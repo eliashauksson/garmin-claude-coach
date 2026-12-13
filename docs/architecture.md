@@ -112,15 +112,17 @@ later step could break are in [conventions.md](conventions.md); the decisions an
 
 ## Namespaces (src/cljs, src/cljc)
 - app: state, routing, `fetch!` of /api URLs · ui: formatters + shared components · charts: ECharts/Leaflet mount
+  (`*tokens*`: the element an ECharts option reads its colour tokens from)
   Tabs: Today `#/`, Plan `#/plan?view=…`, Trends `#/trends`, Map `#/map`, More `#/more` (opens `#/athlete`, `#/metrics`,
-  `#/settings`; their active tab is More). Activity, Day and Session pages light up Plan. Old links: `#/calendar` →
+  `#/year`, `#/settings`; their active tab is More). Activity, Day and Session pages light up Plan. Old links: `#/calendar` →
   Plan calendar view, `#/costs` → Settings' Claude tab, `#/activities` and unknown routes → Today
 - heat: the Map tab's heatmap (canvas; grounds: OSM dark/light, Esri satellite, Tracestrack Topo (athlete's key in config.edn `:tracestrack-key`, Settings → Maps, `/api/map-keys`), OpenTopoMap, CyclOSM, swisstopo, Humanitarian: `extra-grounds`; their tile servers see the viewed area) and activity pins (start points merged by `track/cluster`, a click opens a popup
   linking to the activity), 2D on Leaflet, 3D terrain on MapLibre GL 6 (not bundled: resources/public/vendor/maplibre/, copied by `npm install`, loaded on first 3D use)
 - views/: today (start page; its cards in views/dashboard/), trends (long-term sections, jump bar), plan (`?view=week|calendar|season`),
   calendar (the Plan page's calendar view), heatmap (Map tab), more (the More tab's list), athlete, settings, costs,
   metrics (explains every metric), day, activity, feedback, load, season, status (error banner), workout (a planned
-  session's card), structure (block profile/list, planned vs actual bits)
+  session's card), structure (block profile/list, planned vs actual bits), year (the year in review `#/year?y=…&c=<card>`:
+  full-screen story, `cards` is its list; also its row on Today in December and January)
 - cljc i18n: `t`/`tk`, language from server · i18n-de / i18n-fr: dictionaries keyed by English text
 - cljc sky: pure, the night sky behind the 3D globe (sidereal time, precession, camera frame, galactic coords); data in resources/public/sky/ (`make sky`)
 - cljc peak-density: pure, which peaks the map draws at a zoom (prominence bands: 1500 m at the world view, 1000 m from zoom 3, 500 m at 5 … all at zoom 10); the 3D

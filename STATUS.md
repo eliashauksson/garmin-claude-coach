@@ -4,9 +4,8 @@ Read this first after a break. Claude updates it at the end of every step. Step 
 
 ## Current step
 
-S2, the story and its first cards: planned and approved 2026-12-13, not built yet. The plan is
-`docs/plans/s02-plan.md` on the branch `step/s02-year-story`. M1 (year in review) is in progress: `IMPLEMENTATION.md`,
-steps S1 to S8. S1 is done.
+None open. M1 (year in review) is in progress: `IMPLEMENTATION.md`, steps S1 to S8. S1 and S2 are done; S3 (map and
+peaks) is next and has no plan yet.
 
 ## Done
 
@@ -14,10 +13,18 @@ Everything up to v1.23.1 was built before the workflow: see `git log` and the `v
 
 - M1 drafted: the year in review as a story of cards, eight steps. Approved 2026-12-13.
 - S1: the year's numbers, `/api/year/:year` (`coach.year`, `coach.year-data`), no interface yet. 311 tests. Approved 2026-12-13.
+- S2: the year in review as a full-screen story, `#/year`, with its first seven cards (`views/year.cljs`), opened from
+  More and, in December and January, from Today. 311 tests. Approved 2026-12-13.
 
 ## Not yet checked
 
 - S1: the year's numbers and the speed of `/api/year/:year` on a real database; only made-up activities were used.
+  If it takes over a second: `analysis/activities` reads much that the year does not need.
+- S2: the story on a real phone (safe areas of the home-screen app, swipe, the picker), and in Firefox; Claude drove it
+  in Chromium only.
+- S2: the Today row in January (it opens last year) and its end on 1 February.
+- S2: the charts of Trends and Today in both themes on real data, after `charts/css-var` and the colour tokens in
+  `app.css` changed. The token values are the same as before; the made-up data drew hardly any charts there.
 
 Carried over from before the workflow:
 
@@ -34,13 +41,13 @@ Carried over from before the workflow:
 
 ## Next action
 
-An execute session (`claude --model opus`): "do S2".
+A plan session (`claude --model fable`, plan mode): "plan S3".
 
 ## Open questions
 
-- S2, at its start: a comparison with a year in which the athlete's history only begins is misleading. Leave `:previous`
-  out then, or say so on the card?
-- S2: hours per family are rounded one by one, so a month's stacked bar can differ from its `:hours` by 0.1 or so.
+- Year in review: the first COROS sync reaches back to 2015, the first Garmin sync only four weeks. With old COROS rides
+  and the Garmin history not loaded, the year before looks recorded but is mostly missing, and the changes mislead. Also
+  require a loaded Garmin history (`sync/history-complete?`)? Left as it is for now (user, 2026-12-13).
 - May the prominence dataset be redistributed? Its licence is not stated; ask the author.
 - Buffer step: `coach.peak-density` is pure but not in the `pure` ns-group of `.clj-kondo/config.edn`.
 - Buffer step: source files over 600 lines are `heat.cljs`, `peaks.clj`, `api.clj`, `app.cljs`, `planner.clj`, `db.clj`, `garmin_mcp.clj` and `analysis.clj`. Functions over 60 lines that are more than a table of data or routes: `heat/map-2d`, `load/section`, `costs/settings-card`, `metrics/activity-metrics`, `planner/context`.

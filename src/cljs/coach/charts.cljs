@@ -19,8 +19,16 @@
 ;; chart type or component (legend, dataZoom, pie…) needs its own require above.
 (echarts/use #js [(.-install svg-renderer)])
 
+(def ^:dynamic *tokens*
+  "The element `css-var` reads the colour tokens from; nil is the page's root.
+  `echart` binds it to the chart's own node while it builds the option, so a
+  chart follows a part of the page that sets its own tokens (the year story is
+  dark in both themes). A `css-var` in a formatter runs later, outside the
+  binding: read the colour before."
+  nil)
+
 (defn css-var [n]
-  (.trim (.getPropertyValue (js/getComputedStyle js/document.documentElement) n)))
+  (.trim (.getPropertyValue (js/getComputedStyle (or *tokens* js/document.documentElement)) n)))
 
 (def font "Plus Jakarta Sans, system-ui, sans-serif")
 
@@ -150,7 +158,7 @@
                       (set! (.-__chart node) c)
                       (observe-resize! node #(.resize c))
                       c))]
-          (.setOption c (clj->js (option-fn)) #js {:notMerge true})
+          (.setOption c (binding [*tokens* node] (clj->js (option-fn))) #js {:notMerge true})
           (.off c "click")
           (when on-click (.on c "click" on-click))
           (when group
