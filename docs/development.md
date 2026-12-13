@@ -80,9 +80,16 @@ and adjustments, the delivery:
   through the half-price Batches API (answers usually within an hour); your own clicks stay instant.
 - **Always batch** / **Always instant**.
 
-The namespaces and the data flow are described in [`CLAUDE.md`](../CLAUDE.md).
+The namespaces and the data flow are described in [architecture.md](architecture.md), the rules of the
+code in [conventions.md](conventions.md).
+
+## How it is developed
+In small steps with Claude Code, each planned in one session, built in another and reviewed before it is merged:
+[development-workflow.md](../development-workflow.md). Where things stand is in [STATUS.md](../STATUS.md), the
+decisions are in [PLAN.md](../PLAN.md).
 
 ## Making a release
+Releases are separate from the workflow's milestone tags (`m1`, `m2`, …), which publish nothing.
 Push a version tag (`git tag v1.0.0 && git push origin v1.0.0`): the Release workflow runs the
 tests, builds `garmin-coach.jar` and publishes it with the installers. To try an installer with a
 local build, run `make app` and then `bash installer/install.sh` (or `installer\install-windows.cmd`)

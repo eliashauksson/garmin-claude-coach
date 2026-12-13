@@ -1,0 +1,65 @@
+# Conventions
+
+Rules a later step could break without knowing, grouped by area. Read the groups your step touches. How each
+namespace works is in [architecture.md](architecture.md).
+
+## Code
+- `!` suffix for side effects (`start!`, `save!`, `incremental!`).
+- Pure namespaces say "Pure" in the ns docstring and are listed in the `pure` ns-group of `.clj-kondo/config.edn`;
+  lint then rejects database, file, network and Claude requires in them.
+- Line length, sorted requires and no local named `t`: enforced by `make lint`. A long string (a `t` text is one
+  literal, the dictionary key) may run over on its own line.
+- Errors: `(throw (ex-info (i18n/t "User-facing message {0}" …) {:data …}))`. Background jobs catch Throwable,
+  `println` it and record the result.
+- Tests: `test/coach/<ns>_test.clj` with clojure.test; some are named by feature (batch, claude_key, credits). A test
+  whose data has dates pins today, or it breaks once those dates are past.
+
+## Writing to Garmin and COROS
+- Sync never writes. The only write is a planned workout the athlete sends with "Send to device" (`coach.push`),
+  through `call-write`, limited to each connector's `write-tools`. Read calls refuse tools outside the read-only allowlist.
+
+## Claude
+- Claude never changes anything by itself: proposals and edits are stored and applied only when the athlete accepts.
+- Every Claude call goes through `claude/request` or its batches, so it is logged with its cost. A new task gets an
+  entry in `ai-settings/tasks` and `defaults`; a new model gets a price in `costs/prices`.
+- Personal values (thresholds, limits, race date, goal time) are read from the athlete document, never hard-coded.
+
+## Athletes and the API
+- One app serves several athletes. State that belongs to an athlete uses `context/per-athlete-atom`, never a plain
+  global `atom`; work on another thread keeps the athlete (`context/athlete-fn` for executors, futures carry it).
+- Data shared by all athletes lives in shared/peaks.db, the rest in the athlete's own database. No SQL joins across the two.
+- The server listens on 127.0.0.1 only. Which requests may call a route is decided in `api.security`; routes only the
+  main athlete may use are wrapped in its `admin-only` in `api.clj`.
+
+## Sync and data
+- An empty fetched day never replaces a stored day that has data (`sync_test`, `empty-days-never-overwrite-test`).
+- Raw source JSON is kept on every row, so metrics can be recomputed without fetching again.
+
+## Interface
+- Data the device never measured is hidden: no card, chart or tile for a metric not in `:has`
+  (`analysis/available` → `ui/has?`, `ui/measured?`). One missed day stays visible as a gap ("—"). New UI for optional
+  data follows the same rule.
+- English is the dictionary key; German is Swiss ("ss", never "ß", "du"), French is Swiss ("tu"). Wrap text in `t`
+  (`tk` in data) and add both translations (`i18n_test`).
+- Every shown metric has an entry in `views/metrics.cljs`, linked with `:info "<id>"` or `ui/info`.
+- Segments of stacked bars touch, without gaps: use `charts/stacked`. No table toggle per chart.
+
+## Cycle tracking
+- Everything is off unless the athlete is female and has turned it on. No phase-based periodization; flags are a
+  prompt to see a doctor, never a diagnosis. Only mood and illness tags reach the planner.
+
+## Peaks and maps
+- Heights and prominences come from the dataset and are never calculated here; only positions are refined.
+- Never load the whole `peaks` table (11.9 M rows): query by view or by requested square.
+- A peak's id, its square and the name matching use the dataset's position, not the snapped one.
+- Change the Overpass query → bump `peaks/osm-query-version`. Change snapping → bump `peaks/snap-version`.
+- GPS tracks never leave the machine. A new outside service goes into the README's Privacy table.
+
+## Kept in step by hand
+Rules that exist more than once, with no test that holds all the copies together:
+- The pure namespaces: "Pure" in the docstring ↔ the `pure` ns-group in `.clj-kondo/config.edn`.
+- A shown metric ↔ its entry in `views/metrics.cljs`.
+- Optional data: the column in `analysis/available` ↔ the `ui/has?` checks of the views that show it.
+- Files the app reads from the repository root (training-principles.md, cycle-science.md) ↔ the copy list in `build.clj` ↔
+  the paths in `.claude/hooks/test-on-stop.sh`.
+- Privacy: the README's table ↔ the list at the top of docs/development.md ↔ the Peaks privacy entry in docs/architecture.md.
