@@ -105,8 +105,10 @@ and every summit you've ever stood on. It runs on your own machine.
   month and weekday, biggest days and longest streaks, for any year with activities.
 - **Your GPS tracks as a drawing**, coloured by sport, and the **summits** you reached: how many, which for the
   first time, the highest and the most visited.
-- Each total with its change from the same dates of the year before. It's on the More tab, and on Today in
-  December and January.
+- **What the training did**: your peak fitness and hardest week, your FTP and best cycling power, your VO₂ max with
+  Garmin's race predictions, and how much of your time was in the easy heart-rate zones.
+- Totals, peak fitness and best power with their change from the same dates of the year before. It's on the More tab,
+  and on Today in December and January.
 
 ### And also
 

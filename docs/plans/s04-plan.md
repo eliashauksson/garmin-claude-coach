@@ -240,3 +240,17 @@ anything of point 4 the user did not see.
 - Recovery, plan and coach cards, the picture, Claude's review (S5 to S7). A release.
 
 ## Execute notes
+
+- The branch was rebased: `main` had one newer commit, `STATUS.md` only.
+- `:since` is always sent with a `:start`. When the value was in force on the span's first day it is that day, because
+  the cards say "since 1 Jan" in that case too.
+- `year-data-test`: 2025 does have sections, because the `:previous` values of 2026 need its data. The year without any of
+  the four is 2024 (an activity without metrics).
+- Two small changes to code the plan calls unchanged, to avoid copies: `streaks` shares the cutting of a week at the
+  year's ends with the hardest week (`week-dates`), and `visits-in` became `in-span`. `load/dur-label` is now public, for
+  the labels of the five durations.
+- The label over a list is left out when the card's headline already says it (no FTP, no VO2 max).
+- "From {0} to {1}" has no full stop: French months end in one.
+- The CSS rule for the list lines went from `a.story-line` to `.story-list .story-line`, so lines without a link are
+  spaced the same.
+- Made-up data (465 activities, 2.5 years): `/api/year/2026` takes about 0.1 s and 13 KB.

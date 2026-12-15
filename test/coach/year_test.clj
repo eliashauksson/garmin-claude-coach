@@ -1,6 +1,8 @@
 (ns coach.year-test
   (:require [clojure.test :refer [deftest is testing]]
+            [coach.analysis :as analysis]
             [coach.db :as db]
+            [coach.metrics :as m]
             [coach.overview :as overview]
             [coach.peaks :as peaks]
             [coach.track :as track]
@@ -137,6 +139,101 @@
         (is (every? (fn [p] (some #(< (track/metres-between p %) 27) drawn)) (line 47.0 8.0))))))
   (is (nil? (y/drawing []))))
 
+;; ---------------------------------------------------------------------------
+;; Fitness and records
+
+(defn- pmc [& pairs] (for [[date ctl] (partition 2 pairs)] {:date date :ctl ctl}))
+(defn- values [& pairs] (for [[date value] (partition 2 pairs)] {:date date :value value}))
+
+(deftest fitness-test
+  (let [span   (y/span 2026 "2026-01-04")
+        before (y/span-before span)
+        rows   (pmc "2025-01-01" 30.0 "2025-01-04" 32.5 "2025-01-05" 70.0 "2025-12-31" 41.0
+                    "2026-01-01" 41.2 "2026-01-02" 43.0 "2026-01-03" 43.0 "2026-01-04" 42.1)
+        f      (y/fitness span before rows [])]
+    (is (= {:start 41.2 :end 42.1 :peak {:value 43.0 :date "2026-01-02"} :previous {:peak 32.5}}
+           (dissoc f :series))
+        "the earlier day on a tie; a higher CTL after the same dates of the year before is not counted")
+    (is (= [["2026-01-01" 41.2] ["2026-01-02" 43.0] ["2026-01-03" 43.0] ["2026-01-04" 42.1]] (:series f)))
+    (is (not (contains? (y/fitness span nil rows []) :previous)) "no year to compare with")
+    (testing "the records begin inside the year"
+      (is (= {:end 2.0 :peak {:value 2.0 :date "2026-01-04"}}
+             (dissoc (y/fitness span nil (pmc "2026-01-03" 1.0 "2026-01-04" 2.0) []) :series))))
+    (is (nil? (y/fitness span before (pmc "2025-01-01" 30.0 "2026-01-01" 0.0 "2026-01-02" 0.0) [])))
+    (is (nil? (y/fitness span before [] [])))))
+
+(deftest hardest-week-test
+  (let [week (fn [& acts] (:hardest_week (y/fitness this-year nil (pmc "2026-01-01" 1.0) acts)))]
+    (is (= {:from "2026-03-02" :to "2026-03-08" :tss 201 :hours 2.5 :sessions 3}
+           (week (act "2026-03-02" :tss 100.3) (act "2026-03-08" :tss 100.4 :duration_s 1800)
+                 (act "2026-03-04" :tss nil) (act "2026-03-09" :tss 150) (act "2026-03-01" :tss 150)))
+        "an activity without TSS is a session with hours")
+    (is (= {:from "2026-01-01" :to "2026-01-04"}
+           (select-keys (week (act "2026-06-10" :tss 80) (act "2026-01-01" :tss 80)) [:from :to]))
+        "the earlier on a tie, cut at the year's start")
+    (is (nil? (week (act "2026-03-02"))))))
+
+(deftest power-test
+  (let [ride (fn [date power & more] (apply act date :family "bike" :sport "cycling" :name "Ride" :power power more))
+        acts [(ride "2026-06-02" {5 700.0 60 400.0 300 300.0} :id "long")
+              (ride "2026-05-01" {5 800.0 60 400.0} :id "evening" :start "2026-05-01T18:00:00")
+              (ride "2026-05-01" {5 750.0 60 400.0} :id "morning")
+              (act "2026-05-03" :power {5 900.0 1200 350.0})
+              (ride "2026-05-04" nil)]
+        old  [(ride "2025-05-01" {5 780.0 60 390.0}) (ride "2025-06-01" {5 600.0 60 395.0})
+              (act "2025-07-01" :power {5 999.0})]
+        p    (y/power this-year acts old [])]
+    (is (= [[5 800.0 "evening" 780.0] [60 400.0 "morning" 395.0] [300 300.0 "long" nil]]
+           (map (juxt :s :watts :id :previous) (:bests p)))
+        "each duration its own ride, the earlier on a tie; a run counts nowhere; a duration no ride has is left out")
+    (is (= {:s 300 :watts 300.0 :id "long" :name "Ride" :sport "cycling" :date "2026-06-02"}
+           (peek (:bests p))))
+    (is (= (update-vals (m/best-curve (filter (comp #{"bike"} :family) acts)) :watts)
+           (into {} (map (juxt :s :watts)) (:bests p)))
+        "the power curve's numbers")
+    (is (not-any? :previous (:bests (y/power this-year acts [] []))))
+    (is (not (contains? p :ftp)))
+    (is (nil? (y/power this-year [(act "2026-05-03" :power {5 900.0}) (ride "2026-05-04" nil)] old
+                       (values "2026-05-01" 250.0)))
+        "no power from a bike ride")
+    (testing "the FTP at the year's start and end"
+      (let [ftp (fn [& pairs] (:ftp (y/power this-year acts [] (apply values pairs))))]
+        (is (= {:end 251.0 :start 230.0 :since "2026-01-01"}
+               (ftp "2025-03-01" 210.0 "2025-11-01" 230.0 "2026-04-01" 240.0 "2026-08-01" 251.0))
+            "in force on 1 January")
+        (is (= {:end 251.0 :start 240.0 :since "2026-04-01"} (ftp "2026-04-01" 240.0 "2026-08-01" 251.0))
+            "the year begins without one: its first")
+        (is (= {:end 230.0} (ftp "2025-11-01" 230.0)) "nothing changed")
+        (is (= {:end 240.0} (ftp "2026-04-01" 240.0)) "the only one")
+        (is (nil? (ftp "2026-12-14" 240.0)) "not yet in force")))))
+
+(deftest running-test
+  (testing "VO2 max"
+    (is (= {:vo2max {:end 52.0 :start 50.0 :since "2026-01-01"}}
+           (y/running this-year (values "2025-06-01" 49.0 "2025-12-20" 50.0 "2026-02-01" 51.0 "2026-11-01" 52.0) []))
+        "the start is the last measurement before the year")
+    (is (nil? (y/running this-year (values "2025-12-20" 50.0) [])) "not measured in the year"))
+  (testing "race predictions"
+    (let [row (fn [date t5k] {:date date :t5k t5k :t10k nil :thalf nil :tmar nil})]
+      (is (= {:predictions {:end {:date "2026-11-01" :t5k 1190.0} :start {:date "2026-10-02" :t5k 1230.0}}}
+             (y/running this-year [] [(row "2026-10-01" nil) (row "2026-10-02" 1230.0) (row "2026-10-20" 1200.0)
+                                      (row "2026-11-01" 1190.0) (row "2026-11-02" nil)]))
+          "the first and the last day with a time")
+      (is (= {:predictions {:end {:date "2026-10-02" :t5k 1230.0}}}
+             (y/running this-year [] [(row "2026-10-02" 1230.0)])))
+      (is (nil? (y/running this-year [] [(row "2026-10-01" nil)])))))
+  (is (nil? (y/running this-year [] []))))
+
+(deftest zones-test
+  (let [zoned (fn [date zones] (act date :zones_s zones))
+        acts  [(zoned "2026-05-01" [5000 100 200 50 40 10]) (zoned "2026-05-02" [0 300 210 50 40 0])
+               (act "2026-05-03")]]
+    (is (= {:seconds [400 410 100 80 10] :low_share 81 :activities 2} (y/zones acts []))
+        "without the time below Z1")
+    (is (= {:low_share 50} (:previous (y/zones acts [(zoned "2025-05-01" [900 10 40 50 0 0])]))))
+    (is (not (contains? (y/zones acts [(act "2025-05-01")]) :previous)))
+    (is (nil? (y/zones [(act "2026-05-03") (zoned "2026-05-04" [60 0 0 0 0 0])] acts)))))
+
 (deftest year-data-test
   (let [temp-db (fn [migrate!]
                   (doto (db/datasource (str (doto (java.io.File/createTempFile "coach-year" ".db") .deleteOnExit)))
@@ -151,8 +248,18 @@
                         :duration_s 3600 :distance_m 20000 :elev_gain_m 300 :training_load load :raw {}})
                      [["2025-12-13" 40] ["2025-12-14" 40] ["2025-12-31" 40] ["2026-01-01" 50] ["2026-01-02" nil]
                       ["2024-06-01" 30]]))
-    (db/upsert-metrics! ds [{:activity_id 5 :load_est 70 :track track} {:activity_id 4 :track track}
-                            {:activity_id 3 :track []}])
+    (db/upsert-metrics! ds [{:activity_id 5 :load_est 70 :track track :tss 60.0 :hr_zones_s [9 10 20 30 40 0]
+                             :peaks {:hr {5 170.0} :power {5 800.0 60 400.0}}}
+                            {:activity_id 4 :track track :tss 40.0 :hr_zones_s [0 50 0 0 0 0] :peaks {:power {5 700.0}}}
+                            {:activity_id 3 :track [] :tss 30.0 :peaks {:hr {5 160.0}}}
+                            {:activity_id 1 :tss 20.0 :hr_zones_s [0 0 0 10 0 0] :peaks {:power {5 750.0}}}])
+    (doseq [[date value source] [["2025-11-01" 230.0 "estimate"] ["2026-02-01" 240.0 "estimate"]
+                                 ["2026-03-01" 300.0 "garmin"]]]
+      (db/add-threshold! ds {:sport "bike" :kind "ftp" :valid_from date :value value :source source}))
+    (db/upsert-vo2max! ds [{:date "2026-02-01" :sport "running" :value 50.0 :carried_forward false}
+                           {:date "2026-02-02" :sport "running" :value 51.0 :carried_forward true}])
+    (db/upsert-race-predictions! ds [{:date "2026-10-01" :t5k 1230.0 :raw {} :fetched_at ""}
+                                     {:date "2026-11-01" :t5k 1200.0 :raw {} :fetched_at ""}])
     (doseq [[id name ele prominence] [[1 "Big" 3000.0 400.0] [2 "Small" 900.0 40.0] [3 "Bump" 950.0 20.0]]]
       (jdbc/execute! shared ["INSERT INTO peaks (id, lat, lon, name, ele, prominence) VALUES (?, 47.0, 8.0, ?, ?, ?)"
                            id name ele prominence]))
@@ -170,12 +277,33 @@
       (is (= {:visits 2 :peaks 2 :first_time 2 :previous {:visits 0 :peaks 0}}
              (select-keys (:peaks s) [:visits :peaks :first_time :most_visited :previous]))
           "by GPS and by hand; not the dismissed visit, nor the peak under the smallest prominence shown")
-      (is (= ["Big" "Small"] (map :name (get-in s [:peaks :new])))))
+      (is (= ["Big" "Small"] (map :name (get-in s [:peaks :new]))))
+      (testing "fitness and records"
+        (let [pmc  (analysis/pmc ds "2025-01-01" today)
+              peak (apply max (map :ctl (filter #(<= (compare "2026-01-01" (:date %)) 0) pmc)))]
+          (is (= {:from "2026-01-01" :to "2026-01-04" :tss 100 :hours 2.0 :sessions 2}
+                 (get-in s [:fitness :hardest_week])))
+          (is (= peak (get-in s [:fitness :peak :value])))
+          (is (= (:ctl (first (filter (comp #{"2025-12-13"} :date) pmc))) (get-in s [:fitness :previous :peak]))
+              "the first TSS is on the last day compared")
+          (is (= 347 (count (get-in s [:fitness :series]))) "a point per day of the year so far"))
+        (is (= {:bests [{:s 5 :watts 800.0 :id "5" :name "Ride" :sport "cycling" :date "2026-01-02" :previous 750.0}
+                        {:s 60 :watts 400.0 :id "5" :name "Ride" :sport "cycling" :date "2026-01-02"}]
+                :ftp   {:end 240.0 :start 230.0 :since "2026-01-01"}}
+               (:power s))
+            "Garmin's FTP is not in the estimate's history")
+        (is (= {:vo2max      {:end 50.0}
+                :predictions {:end {:date "2026-11-01" :t5k 1200.0} :start {:date "2026-10-01" :t5k 1230.0}}}
+               (:running s))
+            "a carried-forward day is no measurement")
+        (is (= {:seconds [60 20 30 40 0] :low_share 53 :activities 2 :previous {:low_share 0}} (:zones s)))))
     (is (= {:shown 2 :elsewhere 0 :lines {"bike" [(first track) (first track)]}}
            (select-keys (year-data/tracks ds 2026 today) [:shown :elsewhere :lines])))
     (is (= {} (year-data/tracks ds 2025 today)) "only an activity without GPS")
     (with-redefs [peaks/shared #(throw (ex-info "a year without visits asks for no peaks" {}))]
       (is (not-any? (year-data/summary ds 2025 today) [:tracks :peaks])))
+    (is (not-any? (year-data/summary ds 2024 today) [:fitness :power :running :zones])
+        "an activity without metrics, before any FTP or VO2 max")
     (is (not (contains? (:totals (year-data/summary ds 2025 today)) :previous))
         "2024 has an activity, but the records begin in it")
     (is (= {:year 2023 :from "2023-01-01" :to "2023-12-31" :in_progress false :years [2026 2025 2024]}

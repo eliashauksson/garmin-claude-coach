@@ -1123,6 +1123,7 @@ details.peak > summary .sp { flex: 1; }
 .story.purple { --story-accent: var(--purple); }
 .story.amber { --story-accent: var(--amber); }
 .story.green { --story-accent: var(--green); }
+.story.pink { --story-accent: var(--pink); }
 .story-frame { position: relative; min-height: 100%; display: flex; flex-direction: column; align-items: center;
   padding: calc(env(safe-area-inset-top) + 12px) calc(env(safe-area-inset-right) + 20px)
     calc(env(safe-area-inset-bottom) + 20px) calc(env(safe-area-inset-left) + 20px); }
@@ -1163,7 +1164,7 @@ a.story-row { padding: 12px 14px; border-radius: var(--radius); background: var(
 a.story-row:hover { background: var(--row-hover); color: var(--text); }
 .story-line { display: flex; align-items: center; gap: 8px; font-size: 16px; font-variant-numeric: tabular-nums; }
 .story-list { display: flex; flex-direction: column; gap: 2px; }
-a.story-line { padding: 4px 0; text-decoration: none; }
+.story-list .story-line { padding: 4px 0; text-decoration: none; }
 .story-map { flex: 1 1 0px; width: 100%; min-height: 220px; } /* 0px: a canvas would else grow with its own pixels */
 .story-bar { height: 8px; min-width: 4px; border-radius: 4px; }
 .story-meta { font-size: 13px; color: var(--text-2); }

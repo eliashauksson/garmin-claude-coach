@@ -195,7 +195,7 @@
 
 (def power-url "/api/cycling-power")
 
-(defn- dur-label
+(defn dur-label
   "Seconds -> \"5 s\", \"1 min\", \"1 h\"."
   [s]
   (cond (< s 60)       (str s " s")
