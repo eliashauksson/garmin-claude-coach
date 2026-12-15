@@ -4,8 +4,8 @@ Read this first after a break. Claude updates it at the end of every step. Step 
 
 ## Current step
 
-S3, map and peaks: planned and approved 2026-12-15, not built yet. The plan is `docs/plans/s03-plan.md` on the
-branch `step/s03-map-peaks`. M1 (year in review) is in progress: `IMPLEMENTATION.md`, steps S1 to S8. S1 and S2 are done.
+M1 (year in review) is in progress: `IMPLEMENTATION.md`, steps S1 to S8. S1 to S3 are done; S4, fitness and records, is
+not planned yet.
 
 ## Done
 
@@ -15,14 +15,23 @@ Everything up to v1.23.1 was built before the workflow: see `git log` and the `v
 - S1: the year's numbers, `/api/year/:year` (`coach.year`, `coach.year-data`), no interface yet. 311 tests. Approved 2026-12-13.
 - S2: the year in review as a full-screen story, `#/year`, with its first seven cards (`views/year.cljs`), opened from
   More and, in December and January, from Today. 311 tests. Approved 2026-12-13.
+- S3: two more cards, the year's GPS tracks as a drawing (`/api/year/:year/tracks`, `coach.year-tracks`) and the summits
+  reached. 315 tests. Approved 2026-12-15.
 
 ## Not yet checked
 
 - S1: the year's numbers on a real database; only made-up activities were used.
-- S1, **to check before S3 is built**: the speed of `/api/year/:year` on a real database, because S3 to S5 add to it.
-  With `make offline` running, a few times, for the current year and a full one:
-  `curl -s -o /dev/null -w '%{time_total}\n' 127.0.0.1:8090/api/year/<year>`. If it stays over a second, make it
-  faster before S3: `analysis/activities` reads much that the year does not need. Else it waits for the speed step.
+- S1, **to check before S4 is built** (it was due before S3 and missed): the speed of `/api/year/:year` on a real
+  database, because S4 and S5 add to it. With `make offline` running on real data, a few times, for the current year and a
+  full one: `curl -s -o /dev/null -w '%{time_total}\n' 127.0.0.1:8090/api/year/<year>`. If it stays over a second, make it
+  faster before S4: `analysis/activities` reads much that the year does not need. Else it waits for the speed step. A
+  small old test database took about 0.6 ms per activity on a laptop, without GPS tracks or summits.
+- S3: the tracks card on real tracks: is 50 km the right area, does one long tour shrink the rest; the time and size of
+  `/api/year/:year/tracks` on a real year.
+- S3: the peaks numbers against the Peaks page on real data.
+- S3: the canvas on a real phone, and both cards in Firefox.
+- S3: all pages after the change to `load-route!` (nothing under way is asked for twice; a sync and a restart load
+  everything again) and the calendar's endless scrolling; Claude tried only the story and the Peaks page.
 - S2: the story on a real phone (safe areas of the home-screen app, swipe, the picker), and in Firefox; Claude drove it
   in Chromium only.
 - S2: the Today row in January (it opens last year) and its end on 1 February.
@@ -44,7 +53,7 @@ Carried over from before the workflow:
 
 ## Next action
 
-An execute session (`claude --model opus`): "do S3".
+The speed check above on real data, then a plan session (`claude --model fable`, `/advisor off`, plan mode): "plan S4".
 
 ## Open questions
 
@@ -56,4 +65,13 @@ An execute session (`claude --model opus`): "do S3".
 - Buffer step: source files over 600 lines are `heat.cljs`, `peaks.clj`, `api.clj`, `app.cljs`, `planner.clj`, `db.clj`, `garmin_mcp.clj` and `analysis.clj`. Functions over 60 lines that are more than a table of data or routes: `heat/map-2d`, `load/section`, `costs/settings-card`, `metrics/activity-metrics`, `planner/context`.
 - Buffer step: the sport families exist three times (`overview/family`, `metrics/sport-family`, `ui/families`) and are
   not in Conventions' "Kept in step by hand". Can two go, or a test hold them together?
+- Year in review, tracks card: one very long tour, or a stray GPS fix far away that became a segment of its own, makes the
+  frame huge and the home tracks tiny. Clip the frame around the area, or leave far segments out of it? Look at real tracks first.
+- After a change the app reloads only the open page; other pages loaded before keep their old answers until the next
+  sync (found in S3, fixed there for the year in review only). Drop them all in `app/api!`?
+- Speed step: `/api/year/:year/tracks` with 1000 made-up tracks was estimated at 0.35 s, 1.3 s right after a start, on a
+  laptop. `busiest-area` (count starts once per 0.01°) and `year/bbox` (four passes) are the places to look.
+- Buffer step: the distance between two positions is calculated the same way in `track/metres-between`,
+  `terrain/distance-m` and `summits/dist-m`. Can one serve all?
+- `views/year.cljs` passes 600 lines around S5: S4's plan splits the cards from the story.
 - `reports/` and `research_notes/` (the sources of cycle-science.md) are not in git: commit or ignore them?

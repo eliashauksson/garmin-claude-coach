@@ -319,6 +319,9 @@
     ["/year/:year"  {:get (guarded
                            (fn [{:keys [path-params]}]
                              (ok (year-data/summary ds (year! (:year path-params)) (season/today)))))}]
+    ["/year/:year/tracks" {:get (guarded
+                                 (fn [{:keys [path-params]}]
+                                   (ok (year-data/tracks ds (year! (:year path-params)) (season/today)))))}]
     (plan-routes ds)
     (athlete-routes ds)
     (app-routes)

@@ -103,6 +103,8 @@ and every summit you've ever stood on. It runs on your own machine.
 
 - Your calendar year as a **full-screen story** to tap through: hours, distance and climb, your sports, biggest
   month and weekday, biggest days and longest streaks, for any year with activities.
+- **Your GPS tracks as a drawing**, coloured by sport, and the **summits** you reached: how many, which for the
+  first time, the highest and the most visited.
 - Each total with its change from the same dates of the year before. It's on the More tab, and on Today in
   December and January.
 

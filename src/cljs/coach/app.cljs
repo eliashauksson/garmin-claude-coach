@@ -73,7 +73,7 @@
     :workout    [(workout/url id)]
     :map        [heatmap/url heatmap/peaks-url heatmap/map-keys-url]
     :peaks      [peaks/url peaks/squares-url]
-    :year       [(year/url route)]
+    :year       (year/urls route)
     :plan       (plan/urls route (:ui @state))
     :today      (today/urls route)
     :trends     (trends/urls route)
@@ -116,8 +116,12 @@
                   (swap! state #(-> % (update :loading disj url)
                                     (assoc-in [:errors url] (.-message e)))))))))
 
-(defn load-route! [& [opts]]
-  (run! #(fetch! % opts) (urls (:route @state))))
+(defn load-route!
+  "Loads what the page needs and doesn't have. What is under way isn't asked for twice (each card of the year
+  story is a new route), except with `:force`, which loads everything again."
+  [& [{:keys [force] :as opts}]]
+  (run! #(fetch! % opts) (cond->> (urls (:route @state))
+                           (not force) (remove (:loading @state)))))
 
 (defn api!
   "Sends a write request (JSON body), then reloads the current page's data."
@@ -127,7 +131,9 @@
                          :body (when body (js/JSON.stringify (clj->js body)))})
       (.then (fn [res]
                (if (.-ok res)
-                 (load-route! {:force true})
+                 (do (when (str/starts-with? url "/api/peak-bags")
+                       (swap! state update :data year/without-years))
+                     (load-route! {:force true}))
                  (-> (.json res)
                      (.then #(swap! state assoc :flash (t "Error: {0}" (.-error %))))))))
       (.catch #(swap! state assoc :flash (t "Error: {0}" (.-message %))))))
@@ -147,7 +153,7 @@
       ;; status isn't page data: keep it, and refresh it (a sync can make the
       ;; day's backup)
       (swap! state update :data select-keys [status/backup-url])
-      (load-route!)
+      (load-route! {:force true}) ; also what is under way: it may be from before the sync
       (fetch! status/backup-url {:force true}))))
 
 (defn poll-sync!
@@ -164,7 +170,7 @@
                  (when (or (:server-down @state) restarted)
                    ;; back after a restart: reload what failed while it was down
                    (swap! state assoc :server-down false :quit false :restarting nil :errors {} :data {})
-                   (load-route!)
+                   (load-route! {:force true})
                    (fetch! status/backup-url))
                  (sync-state! b))))
       (.catch (fn [_] (swap! state assoc :server-down true)))

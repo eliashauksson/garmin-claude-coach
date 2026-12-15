@@ -4,6 +4,7 @@
 
 (def gap-m "A jump longer than this between two fixes starts a new segment (lost GPS, tunnel)." 500.0)
 (def tolerance-m "Douglas–Peucker tolerance: points closer than this to the simplified line go." 8.0)
+(def area-km "Tracks that start within this distance of the busiest start are one area (`busiest-area`)." 50.0)
 
 (defn- xy
   "Metres on a local equirectangular projection around `lat0`."
@@ -14,6 +15,12 @@
 
 (defn- dist [[ax ay] [bx by]]
   (Math/sqrt (+ (* (- bx ax) (- bx ax)) (* (- by ay) (- by ay)))))
+
+(defn metres-between
+  "Metres between two [lat lon] points, on a projection around their mean latitude."
+  [[la1 :as a] [la2 :as b]]
+  (let [lat0 (/ (+ la1 la2) 2)]
+    (dist (xy lat0 a) (xy lat0 b))))
 
 (defn- seg-dist
   "Distance from p to the segment a-b."
@@ -56,6 +63,27 @@
                     :when (>= (- b a) 2)
                     :let [sub (subvec ps a b)]]
                 (mapv #(pts (+ a %)) (dp sub tol)))))))))
+
+;; ---------------------------------------------------------------------------
+;; The year in review's drawing
+
+(defn busiest-area
+  "The indices, ascending, of the `starts` ([lat lon] each) within `area-km` of the one that has the
+  most starts that near, the first such start on a tie."
+  [starts]
+  (let [starts (vec starts)
+        near   (fn [a] (filterv #(<= (metres-between a (starts %)) (* 1000 area-km)) (range (count starts))))]
+    (reduce (fn [best a]
+              (let [area (near a)]
+                (if (> (count area) (count best)) area best)))
+            [] starts)))
+
+(defn thin
+  "The first point of two or more, every point farther than `tol-m` from the last one kept, and the last."
+  [pts tol-m]
+  (conj (reduce (fn [kept p] (if (> (metres-between (peek kept) p) tol-m) (conj kept p) kept))
+                [(first pts)] (butlast (rest pts)))
+        (last pts)))
 
 ;; ---------------------------------------------------------------------------
 ;; Encoded polyline (https://developers.google.com/maps/documentation/utilities/polylinealgorithm)

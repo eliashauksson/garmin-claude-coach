@@ -60,7 +60,9 @@
     (testing "a year without data answers, with no sections"
       (is (= [200 {:year 2020 :from "2020-01-01" :to "2020-12-31" :in_progress false :years [2026]}]
              (get-json app "/api/year/2020"))))
-    (is (= [400 {:error "Not a year: soon"}] (get-json app "/api/year/soon")))))
+    (is (= [400 {:error "Not a year: soon"}] (get-json app "/api/year/soon")))
+    (is (= [200 {}] (get-json app "/api/year/2020/tracks")))
+    (is (= [400 {:error "Not a year: soon"}] (get-json app "/api/year/soon/tracks")))))
 
 (defn- send-json [app method uri body]
   (let [r (app {:request-method method :uri uri

@@ -45,3 +45,25 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - Fixes needed after merge (filled in later):
   - Not checked: real data and its speed, a real phone, Firefox, the Today row in January and on 1 February, the charts of
     Trends and Today on real data.
+- S3 (map and peaks): approved 2026-12-15. 315 tests (311 before; `year-data-test` and the API's `year-test` extended),
+  passing with `make test`. Two new sections in `/api/year/:year` and a new route; no change to config or the database.
+  - **Built:** the cards tracks and peaks in `views/year.cljs`. `year/drawing` and `year/peaks` (pure), their queries in
+    `year-data`, `track/busiest-area` and `track/thin`, `/api/year/:year/tracks`, `coach.year-tracks` (the canvas),
+    `peaks/peaks-by-ids` made public, the metrics entry extended. Plan: `docs/plans/s03-plan.md`.
+  - **Decided** (user): a drawing without a map under it; the tracks that start within 50 km of the busiest start, the
+    rest counted; a colour per sport; up to five first-time peaks; peaks compared as a count; the Map tab unchanged.
+  - **Found:** with "lighter" the routes repeated most turned white, so the lines are drawn over each other at 65 %. Each
+    card is a route of its own, so tapping on asked for the slow tracks once per card: `load-route!` now skips what is
+    under way. The same guard in `fetch!` would have broken the calendar's endless scrolling, which waits for its answer.
+  - **Measured:** the tracks answer of 98 made-up tracks: 0.03 s, 27 KB.
+  - **Reviews:** `/code-review medium`, 3 findings, 2 fixed (the repeated requests, old numbers after a visit was removed),
+    1 left to Open questions (a far GPS fix or a long tour makes the drawing tiny). `/simplify` ran: one order for the
+    peaks, one legend, no redraw on a sync poll. What changed after the review was tested but not reviewed again. The
+    advisor was asked twice.
+  - **Runs:** both cards driven in Chromium with Playwright on made-up databases, one with repeated routes: three
+    languages, a phone's and a desktop's size, resizing, taps, keys, back, a failed and a slow answer, a visit removed.
+  - Models: plan Fable/high, execute Opus/high, advisor fable
+  - Review rounds before approval: 1
+  - Plan changes during execute: none in design; more of `app.cljs` than the one line planned (Execute notes)
+  - Fixes needed after merge (filled in later):
+  - Not checked: real data and its speed (due before this step, missed), a real phone, Firefox.

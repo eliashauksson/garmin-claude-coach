@@ -229,10 +229,10 @@
       :how (tk "Added up from your activities.")
       :read (tk "Large jumps from one period to the next are worth a second look, in either direction.")}
      {:id "year-review" :name (tk "Year in review") :src :app
-      :what (tk "Your calendar year as a story: time, sessions, distance, elevation gain and training load in total, then by sport, month and weekday, your biggest days and your longest streaks.")
-      :how (tk "Added up from your activities. Hours run from start to stop, pauses included, as on the Today page. A day is active when it has an activity, and a week counts for a streak when it has one between Monday and Sunday. Training load is Garmin's, or the app's estimate where Garmin has none.")
-      :read (tk "The change in percent compares with the same dates of the year before, so a year still running is not measured against a whole one. It is left out when your records only begin in that year.")
-      :see ["period" "load-estimate"]}
+      :what (tk "Your calendar year as a story: time, sessions, distance, elevation gain and training load in total, then by sport, month and weekday, your biggest days, your longest streaks, a drawing of your GPS tracks and the summits you reached.")
+      :how (tk "Added up from your activities. Hours run from start to stop, pauses included, as on the Today page. A day is active when it has an activity, and a week counts for a streak when it has one between Monday and Sunday. Training load is Garmin's, or the app's estimate where Garmin has none. The drawing shows the tracks that start within 50 km of where most of them start. A peak is reached for the first time when no earlier visit is recorded in any year.")
+      :read (tk "The change in percent compares with the same dates of the year before, so a year still running is not measured against a whole one. It is left out when your records only begin in that year. Peaks are compared as a count, not in percent.")
+      :see ["period" "load-estimate" "peaks-bagged"]}
      {:id "training-status" :name (tk "Training status") :src :garmin
       :what (tk "Garmin's one-word summary of how your training is going.")
       :how (tk "From your VO₂ max trend and your training load. It depends on activities recorded with Garmin, so rides recorded only on another device are missing from it.")

@@ -46,3 +46,22 @@
       (is (= 60 (count (mapcat :vs out))))
       (is (every? (fn [[a b]] (>= (Math/hypot (- (first a) (first b)) (- (second a) (second b))) 50))
                   (for [a cs b cs :when (not (identical? a b))] [a b]))))))
+
+(deftest busiest-area
+  (let [around (fn [n lat lon] (for [i (range n)] [(+ lat (* i 0.002)) (+ lon (* i 0.003))]))]
+    (is (= (range 12) (track/busiest-area (around 12 47.0 8.0))) "all near each other")
+    (testing "the region with more starts; 150 km lie between them"
+      (is (= (range 5 35) (track/busiest-area (concat (around 5 48.35 8.0) (around 30 47.0 8.0))))))
+    (is (= [0 1 2] (track/busiest-area (concat (around 3 47.0 8.0) (around 3 48.35 8.0)))) "a tie goes to the first")
+    (testing "measured to the centre, not between each other: 40 km west and east of it"
+      (let [west [47.0 (- 8.0 0.527)] east [47.0 (+ 8.0 0.527)]]
+        (is (< 79000 (track/metres-between west east) 81000))
+        (is (= [0 1 2] (track/busiest-area [west [47.0 8.0] east])))))
+    (is (= [] (track/busiest-area [])))))
+
+(deftest thin
+  (let [line (vec (for [i (range 11)] [(+ 47.0 (* i 1e-4)) 8.0]))] ; a point every 11 m
+    (is (= line (track/thin line 8)) "points farther apart than the tolerance all stay")
+    (is (= (mapv line [0 3 6 9 10]) (track/thin line 30)) "closer ones go, the first and last stay")
+    (is (= [(first line) (peek line)] (track/thin line 5000)))
+    (is (= (subvec line 0 2) (track/thin (subvec line 0 2) 5000)))))

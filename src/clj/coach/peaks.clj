@@ -1071,7 +1071,7 @@
        "coalesce(lat_snap, lat) AS lat, coalesce(lon_snap, lon) AS lon, prominence"))
 (def ^:private max-view-peaks "The most unbagged peaks one view gets (there are about a million in the dataset)." 5000)
 
-(defn- peaks-by-ids
+(defn peaks-by-ids
   "The visible rows (a list's, or at least the athlete's minimum prominence) of these peak ids."
   [ids m]
   (into [] (mapcat (fn [part]

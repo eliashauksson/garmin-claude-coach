@@ -29,8 +29,9 @@ later step could break are in [conventions.md](conventions.md); the decisions an
 - metrics: pure TSS/NP/IF/CTL/ATL/TSB, power curve/eFTP/cycling VO2 max etc. · analysis: glue between db and metrics, API queries, eFTP stored as bike FTP (source "estimate")
 - overview: everything behind the dashboard start page (/api/overview)
 - year: pure, the year in review's numbers (totals against the same dates of the year before, sports, months, weekdays,
-  streaks, biggest activities; hours are elapsed time, as on Today) · year-data: its DB glue, rows through
-  `overview/activity`, answers `/api/year/:year`
+  streaks, biggest activities; hours are elapsed time, as on Today; `peaks`: the summits reached; `drawing`: the tracks of
+  the busiest area as thinned lines) · year-data: its DB glue, rows through `overview/activity`, peaks through
+  `peaks/peaks-by-ids`; answers `/api/year/:year` and, fetched apart because it is large, `/api/year/:year/tracks`
 - readiness: pure morning readiness check · adapt: signals that the plan should adapt. Sleep breathing rate and SpO2 are judged
   against the athlete's own 60 days (`analysis/wellness-with-limits`, limits in metrics.clj)
 - **Data the device never measured is hidden**: `analysis/available` (any value in the last 180 days) is sent as `:has` with
@@ -122,14 +123,17 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   calendar (the Plan page's calendar view), heatmap (Map tab), more (the More tab's list), athlete, settings, costs,
   metrics (explains every metric), day, activity, feedback, load, season, status (error banner), workout (a planned
   session's card), structure (block profile/list, planned vs actual bits), year (the year in review `#/year?y=…&c=<card>`:
-  full-screen story, `cards` is its list; also its row on Today in December and January)
+  full-screen story, `cards` is its list, a card that needs more than the year's answer has its own URL in `urls`; also
+  its row on Today in December and January)
+- year-tracks: draws the year's GPS tracks on a canvas, without a map (`draw!` takes any 2D context and rectangle)
 - cljc i18n: `t`/`tk`, language from server · i18n-de / i18n-fr: dictionaries keyed by English text
 - cljc sky: pure, the night sky behind the 3D globe (sidereal time, precession, camera frame, galactic coords); data in resources/public/sky/ (`make sky`)
 - cljc peak-density: pure, which peaks the map draws at a zoom (prominence bands: 1500 m at the world view, 1000 m from zoom 3, 500 m at 5 … all at zoom 10); the 3D
   map's layers are made from its `tiers`
 - views/peaks: the Peaks page (`#/peaks`, under More): stats, the download map (`square_map.cljs`: 1° squares, search), bagged peaks; the Map tab
   draws peaks like komoot: rounded triangles with a white outline (grey, bagged crimson), under the activity pins
-- cljc track: pure, GPS tracks for the heatmap (split, simplify, encoded polyline); stored in `activity_metrics.track`
+- cljc track: pure, GPS tracks for the heatmap (split, simplify, encoded polyline); stored in `activity_metrics.track`;
+  for the year in review the area most tracks start in (`busiest-area`) and coarser lines (`thin`)
 - cljc workout: pure, a planned session's blocks (steps with hr/pace/power targets): expand, total time, compare with an activity stream
 
 ## Data flow
