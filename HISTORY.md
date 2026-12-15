@@ -67,3 +67,25 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - Plan changes during execute: none in design; more of `app.cljs` than the one line planned (Execute notes)
   - Fixes needed after merge (filled in later):
   - Not checked: real data and its speed (due before this step, missed), a real phone, Firefox.
+- S4 (fitness and records): approved 2026-12-15. 320 tests (315 before; `year-data-test` extended), passing with `make
+  test`. Four new sections in `/api/year/:year`; no new route, no change to config or the database.
+  - **Built:** the cards fitness, power, running and zones in `views/year/fitness.cljs`; the nine older cards moved to
+    `views/year/activities.cljs`, what they share to `views/year/common.cljs`. `year/fitness`, `year/power`, `year/running`
+    and `year/zones` (pure), their queries in `year-data`, the metrics entry "year-fitness", `ui/zone-split` (the zone bar,
+    shared with Trends). Plan: `docs/plans/s04-plan.md`.
+  - **Decided** (user): four cards, one headline number each; only what is stored, no Garmin records; the app's FTP
+    estimate only; five durations; the hardest week by TSS; peak fitness, best power and the Z1-Z2 share against the same
+    dates of the year before, the rest against the year's own start.
+  - **Found:** the two sport-family rules disagree on e-bikes, so the year's best power could have been an e-bike ride the
+    power curve leaves out. It now uses the power curve's rule; the totals still count e-bikes as bike (Open questions).
+  - **Measured:** the answer for a year of 465 made-up activities over 2.5 years: about 0.1 s, 13 KB.
+  - **Reviews:** `/code-review medium`, 1 finding, fixed (the e-bikes). `/simplify` ran on all but the move: one zone bar
+    instead of two, `dur-label` moved to `ui`, `headline` takes a change. What changed after the review was tested but not
+    reviewed again. The advisor was asked twice.
+  - **Runs:** the cards driven in Chromium with Playwright on a made-up database: three languages, three sizes, keys, a
+    swipe, taps, links and back, parts of the data missing.
+  - Models: plan Fable/high, execute Opus/high, advisor fable
+  - Review rounds before approval: 1
+  - Plan changes during execute: best power takes its rides by `metrics/sport-family`, not `overview/family`
+  - Fixes needed after merge (filled in later):
+  - Not checked: real data, a real phone, Firefox.
