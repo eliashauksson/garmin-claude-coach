@@ -256,8 +256,8 @@
 (defn power
   "The best power of the year's bike rides for each of `metrics/peak-durations`, with the ride that holds it (the
   earlier on a tie) and the best of the rides in `acts-before`; and the estimated FTP's `start-end` from `eftp`
-  ({:date :value}, oldest first). Nil without power from a bike ride. The
-  watts are `metrics/best-curve`'s, and a bike ride is what the power curve and the eFTP take for one: no e-bike."
+  ({:date :value}, oldest first). Nil without power from a bike ride. The watts are `metrics/best-curve`'s,
+  and a bike ride is what the power curve and the eFTP take for one (`metrics/sport-family`, not :family): no e-bike."
   [span acts acts-before eftp]
   (let [rides    (fn [acts] (->> acts
                                  (filter #(and (:power %) (= :bike (m/sport-family (:sport %)))))
