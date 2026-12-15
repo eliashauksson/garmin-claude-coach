@@ -5,7 +5,8 @@
 
   Missing is not zero: distance, climb and load are left out where no activity
   has any, and a year without activities has no sections at all."
-  (:require [coach.season :as season])
+  (:require [coach.season :as season]
+            [coach.track :as track])
   (:import (java.time LocalDate)))
 
 (defn span
@@ -127,3 +128,76 @@
            :weekdays (weekdays acts)
            :streaks  (streaks acts span)
            :biggest  (biggest acts))))
+
+;; ---------------------------------------------------------------------------
+;; Tracks
+
+(defn- bbox
+  "[south west north east] around [lat lon] points."
+  [pts]
+  (let [lats (map first pts) lons (map second pts)]
+    [(apply min lats) (apply min lons) (apply max lats) (apply max lons)]))
+
+(defn- longer-side-m [[s w n e]]
+  (let [mid (/ (+ s n) 2)]
+    (max (track/metres-between [s w] [n w]) (track/metres-between [mid w] [mid e]))))
+
+(defn drawing
+  "The tracks of the busiest area (`track/busiest-area`) to draw, whole: encoded lines per sport family,
+  thinned to a thousandth of the frame's longer side, and how many tracks start elsewhere. `tracks` are
+  {:family :segments} in start order; nil for none."
+  [tracks]
+  (when (seq tracks)
+    (let [tracks (vec tracks)
+          shown  (mapv tracks (track/busiest-area (map (comp ffirst :segments) tracks)))
+          frame  (bbox (mapcat (comp #(apply concat %) :segments) shown))
+          tol    (max track/tolerance-m (/ (longer-side-m frame) 1000))]
+      {:shown     (count shown)
+       :elsewhere (- (count tracks) (count shown))
+       :area_km   (round track/area-km)
+       :bbox      frame
+       :lines     (update-vals (group-by :family shown)
+                               (fn [xs] (vec (for [x xs segment (:segments x)]
+                                               (track/encode (track/thin segment tol))))))})))
+
+;; ---------------------------------------------------------------------------
+;; Peaks
+
+(defn- visits-in [{:keys [from to]} visits]
+  (filter (fn [{:keys [date]}] (<= (compare from date) 0 (compare to date))) visits))
+
+(defn- first-dates
+  "The earliest date per peak id."
+  [visits]
+  (update-vals (group-by :peak_id visits) #(first (sort (map :date %)))))
+
+(def ^:private max-new "The most first-time peaks the story lists." 5)
+
+(defn peaks
+  "The summits reached in the span; nil when there are none. `visits` ({:peak_id :date}) are those of all
+  years, so that a first time is one; `shown` ({id peak}) are the visible peaks, and a visit of any other
+  counts nowhere. `before` is the span to compare with, or nil: its zeros are kept, as a year before
+  without peaks says something."
+  [span before visits shown]
+  (let [visits  (filter (comp shown :peak_id) visits)
+        now     (visits-in span visits)
+        ever    (first-dates visits)
+        reached (first-dates now)
+        counts  (frequencies (map :peak_id now))
+        lowness #(- (or (:ele (shown %)) ##-Inf)) ; a peak without a height comes last
+        ranked  (sort-by (juxt lowness reached identity) (keys reached)) ; the highest, then the first reached
+        top     (first ranked)
+        most    (first (sort-by (comp - counts) ranked))
+        new     (filter #(= (ever %) (reached %)) ranked)
+        peak    #(select-keys (shown %) [:id :name :near_name :ele])]
+    (when (seq now)
+      (without-nils
+       {:visits       (count now)
+        :peaks        (count reached)
+        :first_time   (count new)
+        :highest      (when (:ele (shown top)) (peak top))
+        :most_visited (when (> (counts most) 1) (assoc (peak most) :visits (counts most)))
+        :new          (mapv #(assoc (peak %) :date (reached %)) (take max-new new))
+        :previous     (when before
+                        (let [earlier (visits-in before visits)]
+                          {:visits (count earlier) :peaks (count (first-dates earlier))}))}))))

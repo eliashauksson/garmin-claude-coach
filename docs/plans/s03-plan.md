@@ -211,3 +211,16 @@ Peaks page on real data; the canvas on a real phone; anything of point 4 the use
 - Fitness, recovery and plan cards, the picture, Claude's review (S4 to S7). A release.
 
 ## Execute notes
+
+- The drawing uses "source-over" at alpha 0.65, not "lighter" at 0.7: with routes repeated many times (a second made-up
+  database) "lighter" turned exactly the favourite routes white. Now they grow to the full colour of their sport. One of
+  the two ways out the plan names under Risks.
+- "Done when" 3 asks for a summit visit in 2024 and 4 says 2024 has neither card. A visit by hand in a year with an
+  activity gives that year the peaks card, as the Approach says; the made-up 2024 shows it.
+- `totals-card`'s tile and its "Compared with …" line became functions (`tile`, `compared-hint`), as both cards use them.
+- `main` had moved (the speed step's plan): rebased before the first change; no file the plan names had changed.
+- `app.cljs` changed in more than the one line planned, after `/code-review`: `load-route!` doesn't ask again for what is
+  under way (each card is a route of its own, so tapping on sent the slow tracks request once per card), a finished sync
+  and a restart load with `:force`, and adding or removing a summit visit drops the loaded years (`year/without-years`),
+  or the peaks card showed the old count on "back".
+- The canvas draws only for a new drawing or a new size, not on every render: the app renders on each sync poll.
