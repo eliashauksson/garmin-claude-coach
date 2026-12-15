@@ -195,13 +195,6 @@
 
 (def power-url "/api/cycling-power")
 
-(defn dur-label
-  "Seconds -> \"5 s\", \"1 min\", \"1 h\"."
-  [s]
-  (cond (< s 60)       (str s " s")
-        (< s 3600)     (str (js/Math.round (/ s 60)) " min")
-        :else          (str (js/Math.round (/ s 3600)) " h")))
-
 (def ^:private curves
   [[:curve_90d      (tk "Last 90 days")   "--amber"]
    [:curve_prev_90d (tk "90 days before") "--purple-2"]
@@ -210,7 +203,7 @@
 (defn- power-tooltip [p]
   (fn [params]
     (let [s (js/parseInt (.-name (first params)))]
-      (c/tooltip-rows (dur-label s)
+      (c/tooltip-rows (ui/dur-label s)
                       (for [[k label color] curves
                             :let [pt (some #(when (= s (:s %)) %) (get p k))]
                             :when pt]
@@ -255,7 +248,7 @@
                      ;; the durations are about evenly spaced on a log scale: one category each
                      (let [ds (sort (distinct (mapcat #(map :s (get p %)) (map first curves))))]
                        (-> (c/base {:x-type "category" :y-min 0 :tooltip-fmt (power-tooltip p)
-                                    :x-fmt #(dur-label (js/parseInt %))})
+                                    :x-fmt #(ui/dur-label (js/parseInt %))})
                            (assoc-in [:xAxis :data] (mapv str ds))
                            (assoc-in [:xAxis :boundaryGap] false)
                            (assoc-in [:grid :right] 24) ; room for the last label

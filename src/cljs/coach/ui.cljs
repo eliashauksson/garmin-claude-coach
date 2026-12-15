@@ -46,6 +46,13 @@
     (let [m (js/Math.round (/ s 60))]
       (str (quot m 60) ":" (pad2 (mod m 60))))))
 
+(defn dur-label
+  "Seconds -> \"5 s\", \"1 min\", \"1 h\"."
+  [s]
+  (cond (< s 60)       (str s " s")
+        (< s 3600)     (str (js/Math.round (/ s 60)) " min")
+        :else          (str (js/Math.round (/ s 3600)) " h")))
+
 (defn has?
   "Whether a page shows `k` (coach.analysis/available, sent as :has in `data`): the athlete's devices have
   measured it lately, or there is no health data yet at all."
@@ -340,6 +347,26 @@
   "Legend as pills with a colour dot. items: [{:label :color css-var}]"
   [items]
   (into [:div.pills] (for [{:keys [label color]} items] (pill color label))))
+
+;; heart-rate zone -> colour
+(def ^:private zone-colors {"Z1" "--fam-other" "Z2" "--blue" "Z3" "--green" "Z4" "--amber" "Z5" "--red"})
+
+(defn zone-split
+  "The time in Z1 to Z5 (`seconds`, not all zero) as one bar, with each zone's hours and percent under it."
+  [seconds]
+  (let [total (reduce + seconds)
+        zones (for [[i s] (map-indexed vector seconds) :let [zone (str "Z" (inc i))]]
+                {:zone zone :s s :style {:background (str "var(" (zone-colors zone) ")")}})]
+    (list
+     [:div.zone-bar {:replicant/key "bar" :role "img" :aria-label (t "Time in heart-rate zones")}
+      (for [{:keys [zone s style]} zones :when (pos? s)]
+        [:div {:replicant/key zone :style (assoc style :flex s)}])]
+     [:div.zone-legend {:replicant/key "legend"}
+      (for [{:keys [zone s style]} zones]
+        [:div {:replicant/key zone}
+         [:div.zl [:span.dot {:style style}] zone]
+         [:div.zv (h-mm s)]
+         [:div.sub (str (js/Math.round (* 100 (/ s total))) "%")]])])))
 
 (defn table
   "columns: [{:label :value fn :align :r :class str :title fn}]"

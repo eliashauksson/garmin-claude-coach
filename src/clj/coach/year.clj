@@ -232,7 +232,7 @@
         [monday week] (->> (group-by (comp season/monday :date) acts)
                            (sort-by (fn [[monday xs]] [(- (tss xs)) monday]))
                            first)]
-    (when (and week (pos? (tss week)))
+    (when (pos? (tss week))
       (assoc (week-dates monday monday span) :tss (round (tss week)) :hours (hours week) :sessions (count week)))))
 
 (defn fitness
@@ -291,13 +291,12 @@
   "The heart-rate time in Z1 to Z5 in seconds and the share of Z1 and Z2 in whole percent, also that of
   `acts-before`. The time below Z1 is left out, as in `overview/zones`. Nil without any."
   [acts acts-before]
-  (let [timed   (fn [acts] (filter :zones_s acts))
-        seconds (fn [acts] (mapv (fn [z] (reduce + 0 (keep #(get (:zones_s %) z) (timed acts)))) (range 1 6)))
+  (let [seconds (fn [acts] (mapv (fn [z] (reduce + 0 (keep #(get (:zones_s %) z) acts))) (range 1 6)))
         share   (fn [[z1 z2 :as zs]]
                   (let [total (reduce + zs)]
                     (when (pos? total) (round (* 100 (/ (+ z1 z2) total))))))
         now     (seconds acts)
         earlier (share (seconds acts-before))]
     (when-let [low (share now)]
-      (cond-> {:seconds now :low_share low :activities (count (timed acts))}
+      (cond-> {:seconds now :low_share low :activities (count (filter :zones_s acts))}
         earlier (assoc :previous {:low_share earlier})))))

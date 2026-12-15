@@ -147,8 +147,7 @@
                   [:div.story-meta (ui/peak-label peak)]])]
     (list
      (headline {:text (ui/thousands n)
-                :under (list (if (= 1 n) (t "different peak reached") (t "different peaks reached"))
-                             (when change [:div.story-change change]))})
+                :under (if (= 1 n) (t "different peak reached") (t "different peaks reached")) :change change})
      [:div.story-tiles
       (tile (t "Summit visits") visits nil (count-change visits (:visits previous)))
       (tile (t "For the first time") first_time nil nil)]

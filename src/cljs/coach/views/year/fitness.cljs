@@ -6,8 +6,6 @@
             [coach.ui :as ui]
             [coach.views.dashboard.common :refer [axis-date]]
             [coach.views.dashboard.race :as race]
-            [coach.views.dashboard.training :as training]
-            [coach.views.load :refer [dur-label]]
             [coach.views.year.common :refer [compared-hint count-change dates-text headline hours-text sessions-text
                                              tile]]))
 
@@ -19,9 +17,8 @@
 (defn- since-start
   "How a `coach.year/start-end` changed, as a line under the headline (\"+21 W since 1 Jan\"); nil when it didn't."
   [{:keys [end start since]} unit]
-  (let [change (whole-change end start)]
-    (when (and change (not= "0" change))
-      (t "{0} since {1}" (str change unit) (axis-date since)))))
+  (when (and start (not= (js/Math.round end) (js/Math.round start)))
+    (t "{0} since {1}" (str (whole-change end start) unit) (axis-date since))))
 
 (defn- signed-time
   "A change in seconds as \"−0:40\" or \"+1:05\"."
@@ -45,11 +42,10 @@
                                    :borderWidth 2}}]))}))
 
 (defn fitness-card [{:keys [from to fitness] :as d}]
-  (let [{:keys [start end peak previous hardest_week]} fitness
-        change (whole-change (:value peak) (:peak previous))]
+  (let [{:keys [start end peak previous hardest_week]} fitness]
     (list
      (headline {:over (t "Peak fitness (CTL)") :text (ui/thousands (:value peak))
-                :under (list (axis-date (:date peak)) (when change [:div.story-change change]))})
+                :under (axis-date (:date peak)) :change (whole-change (:value peak) (:peak previous))})
      (ctl-chart fitness)
      [:div.story-tiles
       (when start (tile (axis-date from) start nil nil))
@@ -73,7 +69,7 @@
       (when ftp [:div.story-label (t "Best power")])
       (for [{:keys [s id date previous] w :watts} bests]
         [:a.story-line {:replicant/key s :href (str "#/activities/" id)}
-         [:b (dur-label s)] [:span.story-meta (axis-date date)] [:span.sp]
+         [:b (ui/dur-label s)] [:span.story-meta (axis-date date)] [:span.sp]
          (when previous [:span.story-change (str (whole-change w previous) " W")])
          [:b (watts w)]])]
      (when (some :previous bests) (compared-hint d)))))
@@ -97,26 +93,14 @@
      (when start [:p.story-hint (t "From {0} to {1}" (axis-date (:date start)) (axis-date (:date end)))]))))
 
 (defn zones-card [{{:keys [seconds low_share activities previous]} :zones :as d}]
-  (let [total (reduce + seconds)
-        zones (map (fn [i s] (let [zone (str "Z" (inc i))]
-                               {:zone zone :s s :color (str "var(" (training/zone-colors zone) ")")}))
-                   (range) seconds)
-        points (count-change low_share (:low_share previous))]
+  (let [points (when previous (- low_share (:low_share previous)))]
     (list
-     (headline {:text (str low_share " %")
-                :under (list (t "of your heart-rate time in zones 1 and 2")
-                             (when points [:div.story-change (if (#{"+1" "-1"} (str points))
-                                                               (t "{0} point" points)
-                                                               (t "{0} points" points))]))})
-     [:div.zone-bar {:role "img" :aria-label (t "Time in heart-rate zones")}
-      (for [{:keys [zone s color]} zones :when (pos? s)]
-        [:div {:replicant/key zone :style {:flex s :background color}}])]
-     [:div.zone-legend
-      (for [{:keys [zone s color]} zones]
-        [:div {:replicant/key zone}
-         [:div.zl [:span.dot {:style {:background color}}] zone]
-         [:div.zv (ui/h-mm s)]
-         [:div.sub (str (js/Math.round (* 100 (/ s total))) " %")]])]
+     (headline {:text (str low_share " %") :under (t "of your heart-rate time in zones 1 and 2")
+                :change (when points
+                          (if (= 1 (abs points))
+                            (t "{0} point" (ui/signed points))
+                            (t "{0} points" (ui/signed points))))})
+     (ui/zone-split seconds)
      [:p.story-hint (if (= 1 activities)
                       (t "From 1 activity with heart rate.")
                       (t "From {0} activities with heart rate." (ui/thousands activities)))]

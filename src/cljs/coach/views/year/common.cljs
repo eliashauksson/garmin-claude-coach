@@ -24,13 +24,15 @@
   (if (= from to) (axis-date from) (str (axis-date from) " – " (axis-date to))))
 
 (defn headline
-  "A card's one big thing, with a line over and one under it. `word?` is for
-  text, which needs a smaller size than a number to fit a phone."
-  [{:keys [over text under word?]}]
+  "A card's one big thing, with a line over and one under it, and under that
+  its `change`. `word?` is for text, which needs a smaller size than a number
+  to fit a phone."
+  [{:keys [over text under change word?]}]
   [:div.story-top
    (when over [:div.story-over over])
    [:h1.story-head {:class (when word? "word")} text]
-   (when under [:div.story-under under])])
+   (when under [:div.story-under under])
+   (when change [:div.story-change change])])
 
 (defn tile [label value unit change]
   [:div.story-tile {:replicant/key label}
