@@ -18,8 +18,11 @@ Everything up to v1.23.1 was built before the workflow: see `git log` and the `v
 
 ## Not yet checked
 
-- S1: the year's numbers and the speed of `/api/year/:year` on a real database; only made-up activities were used.
-  If it takes over a second: `analysis/activities` reads much that the year does not need.
+- S1: the year's numbers on a real database; only made-up activities were used.
+- S1, **to check before S3 is built**: the speed of `/api/year/:year` on a real database, because S3 to S5 add to it.
+  With `make offline` running, a few times, for the current year and a full one:
+  `curl -s -o /dev/null -w '%{time_total}\n' 127.0.0.1:8090/api/year/<year>`. If it stays over a second, make it
+  faster before S3: `analysis/activities` reads much that the year does not need. Else it waits for the speed step.
 - S2: the story on a real phone (safe areas of the home-screen app, swipe, the picker), and in Firefox; Claude drove it
   in Chromium only.
 - S2: the Today row in January (it opens last year) and its end on 1 February.

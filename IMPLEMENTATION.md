@@ -129,11 +129,33 @@ Two rules hold for every step:
 - **Done when:** the tests pass, the user has had a review written for two years, read it in two languages and
   found the request on the costs page.
 
+### Speed step (between S7 and S8)
+- **Tasks:** measure first, then make faster only what is measurably slow. The plan session (Fable) times, on a real
+  database and without changing code: every page's API requests, the first load on a phone, and a sync with peak
+  matching, with its memory, on the server. The plan file lists the timings and the fixes worth their code; the
+  execute session (Opus) makes them and times again. No new features; refactors that don't make anything faster
+  belong to S8.
+- **Look at first** (from reading, not measured): `analysis/activities` runs eight `json_extract` over the raw JSON and
+  parses zones, peaks and the route for every row, also for callers that use none of them; `analysis/pmc` starts at
+  the first activity on every call; the frontend is one `main.js` (2.1 MB, about 650 KB gzipped), so Today loads the
+  map's code too.
+- **Decide at the start:** the limits that count as slow (recommended: an API answer over 300 ms on the server, a page
+  over 2 s until its content shows on the phone; anything faster stays as it is); which fixes are worth their code.
+- **Watch out for:** results must not change: compare the API answers before and after. If `load-model` or the
+  readiness code changes, check 2 applies. A cache needs a rule for when it is stale (sync, feedback, new thresholds)
+  and is per athlete: prefer a query that reads less. Memory of the small server counts as much as time. Splitting
+  `main.js` changes what the home-screen app loads: try it there. Committed files hold timings only, no athlete data
+  or server address.
+- **Tests:** for each changed query or function, that it answers as before; for a cache, that it is renewed after a
+  sync. No tests of time: they depend on the machine.
+- **Done when:** the tests pass, a table of timings before and after is shown for everything changed, and what stays
+  over the limits is in Known limits with its reason.
+
 ### S8: Buffer step
-- **Tasks:** as `CLAUDE.md` says: every Not-yet-checked entry (those of S2 to S7 and the five carried over from
-  before the workflow), the largest files and functions, the rules that exist twice (the three sport families among
-  them), Conventions, the plan against `PLAN.md`. README and `docs/user-guide.html` describe the feature; its
-  pictures are made without real athlete data.
+- **Tasks:** as `CLAUDE.md` says: every Not-yet-checked entry (those of S2 to the speed step and the five
+  carried over from before the workflow), the largest files and functions, the rules that exist twice (the three sport
+  families among them), Conventions, the plan against `PLAN.md`. README and `docs/user-guide.html` describe the
+  feature; its pictures are made without real athlete data.
 - **Done when:** checks 1 to 8 are reported, Not yet checked holds nothing unexamined, and `m1` is tagged.
 
 ## How each milestone is confirmed
