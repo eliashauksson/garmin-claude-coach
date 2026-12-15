@@ -179,16 +179,17 @@
               (ride "2026-05-01" {5 800.0 60 400.0} :id "evening" :start "2026-05-01T18:00:00")
               (ride "2026-05-01" {5 750.0 60 400.0} :id "morning")
               (act "2026-05-03" :power {5 900.0 1200 350.0})
+              (ride "2026-05-05" {5 950.0 1200 320.0} :sport "e_bike_mountain")
               (ride "2026-05-04" nil)]
         old  [(ride "2025-05-01" {5 780.0 60 390.0}) (ride "2025-06-01" {5 600.0 60 395.0})
               (act "2025-07-01" :power {5 999.0})]
         p    (y/power this-year acts old [])]
     (is (= [[5 800.0 "evening" 780.0] [60 400.0 "morning" 395.0] [300 300.0 "long" nil]]
            (map (juxt :s :watts :id :previous) (:bests p)))
-        "each duration its own ride, the earlier on a tie; a run counts nowhere; a duration no ride has is left out")
+        "each duration its own ride, the earlier on a tie; a run or an e-bike counts nowhere; a duration no ride has is left out")
     (is (= {:s 300 :watts 300.0 :id "long" :name "Ride" :sport "cycling" :date "2026-06-02"}
            (peek (:bests p))))
-    (is (= (update-vals (m/best-curve (filter (comp #{"bike"} :family) acts)) :watts)
+    (is (= (update-vals (m/best-curve (filter (comp #{"cycling"} :sport) acts)) :watts)
            (into {} (map (juxt :s :watts)) (:bests p)))
         "the power curve's numbers")
     (is (not-any? :previous (:bests (y/power this-year acts [] []))))

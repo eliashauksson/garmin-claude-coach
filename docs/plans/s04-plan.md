@@ -253,4 +253,8 @@ anything of point 4 the user did not see.
 - "From {0} to {1}" has no full stop: French months end in one.
 - The CSS rule for the list lines went from `a.story-line` to `.story-list .story-line`, so lines without a link are
   spaced the same.
+- The risk about the sport families was real (found by the review): Garmin's e-bike keys are "bike" for `overview/family` but
+  not for `metrics/sport-family`, so an e-bike ride could hold the year's best power while the power curve and the FTP on
+  the same card leave it out. `power` now takes its rides by `metrics/sport-family`, against the plan's "the row's
+  `:family`". The other cards still count an e-bike ride as bike. Making the rules one stays with S8.
 - Made-up data (465 activities, 2.5 years): `/api/year/2026` takes about 0.1 s and 13 KB.
