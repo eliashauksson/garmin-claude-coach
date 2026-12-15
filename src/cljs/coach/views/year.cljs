@@ -14,7 +14,8 @@
             [coach.i18n :refer [t]]
             [coach.ui :as ui]
             [coach.views.more :as more]
-            [coach.views.year.activities :as activities]))
+            [coach.views.year.activities :as activities]
+            [coach.views.year.fitness :as fitness]))
 
 ;; ---------------------------------------------------------------------------
 ;; Which year, which card
@@ -49,7 +50,8 @@
 (def cards
   "The story, in order. A card is shown when `:shown?` holds for the year's
   answer, and gets it with the tracks' `:drawing` (or `:drawing-error`);
-  `:accent` is its chapter's colour (a class of .story)."
+  `:accent` is its chapter's colour (a class of .story), `:info` the metrics
+  entry its \"?\" opens, \"year-review\" without one."
   [{:id :opening :accent "blue" :shown? :totals :view activities/opening-card}
    {:id :totals :accent "blue" :shown? :totals :view activities/totals-card}
    {:id :sports :accent "blue" :shown? :sports :view activities/sports-card}
@@ -58,7 +60,11 @@
    {:id :biggest :accent "amber" :shown? (comp seq :biggest) :view activities/biggest-card}
    {:id :streaks :accent "amber" :shown? :streaks :view activities/streaks-card}
    {:id :tracks :accent "green" :shown? :tracks :view activities/tracks-card}
-   {:id :peaks :accent "green" :shown? :peaks :view activities/peaks-card}])
+   {:id :peaks :accent "green" :shown? :peaks :view activities/peaks-card}
+   {:id :fitness :accent "pink" :shown? :fitness :view fitness/fitness-card :info "ctl"}
+   {:id :power :accent "pink" :shown? :power :view fitness/power-card :info "ftp"}
+   {:id :running :accent "pink" :shown? :running :view fitness/running-card :info "vo2max"}
+   {:id :zones :accent "pink" :shown? :zones :view fitness/zones-card :info "zones-28d"}])
 
 ;; ---------------------------------------------------------------------------
 ;; The story
@@ -145,7 +151,7 @@
           [:span {:replicant/key j :class (when (<= j i) "on")}])]
        [:div.story-tools
         (year-picker year (known-years data))
-        (ui/info "year-review")
+        (ui/info (:info card "year-review"))
         [:span.sp]
         [:button.story-close {:aria-label (t "Close") :on {:click [[:back]]}} "×"]]]
       (if card

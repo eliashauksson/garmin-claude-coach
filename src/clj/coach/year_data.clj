@@ -16,9 +16,13 @@
                        WHERE date IS NOT NULL ORDER BY year DESC"])))
 
 (defn- activities
-  "The activities of a span as the overview uses them, with their climb."
+  "The activities of a span as the overview uses them, with their climb, TSS and best power
+  ({seconds watts}, nil without)."
   [ds {:keys [from to]}]
-  (mapv #(assoc (overview/activity %) :climb_m (:elev_gain_m %))
+  (mapv #(assoc (overview/activity %)
+                :climb_m (:elev_gain_m %)
+                :tss     (:tss %)
+                :power   (some-> (get-in % [:peaks :power]) not-empty (update-keys (comp parse-long name))))
         (analysis/activities ds {:from from :to to})))
 
 (def ^:private gps-sql
@@ -52,20 +56,45 @@
     (year/peaks span before visits
                 (into {} (map (juxt :id identity)) (peaks/peaks-by-ids ids peaks/min-prominence)))))
 
+(defn- eftp
+  "The app's FTP estimates up to the span's end. An FTP from Garmin isn't one."
+  [ds {:keys [to]}]
+  (db/query ds ["SELECT valid_from AS date, value FROM thresholds
+                 WHERE sport = 'bike' AND kind = 'ftp' AND source = 'estimate' AND valid_from <= ?
+                 ORDER BY valid_from" to]))
+
+(defn- vo2
+  "The running VO2 max of the days it was measured, up to the span's end: a carried-forward row only repeats one."
+  [ds {:keys [to]}]
+  (db/query ds ["SELECT date, value FROM vo2max
+                 WHERE sport = 'running' AND carried_forward = 0 AND date <= ? ORDER BY date" to]))
+
+(defn- predictions [ds {:keys [from to]}]
+  (db/query ds ["SELECT date, t5k, t10k, thalf, tmar FROM race_predictions
+                 WHERE date BETWEEN ? AND ? ORDER BY date" from to]))
+
 (defn summary
   "Everything `/api/year/:year` answers: the year's numbers as of `today`, and
-  the years there are. A year with activities also gets the number of its GPS
-  tracks (the lines are in `tracks`) and its peaks, where it has any.
+  the years there are. A year with activities also gets, where it has any, the
+  number of its GPS tracks (the lines are in `tracks`), its peaks, and its
+  fitness, cycling power, running and heart-rate zones (`year/fitness`,
+  `year/power`, `year/running`, `year/zones`).
 
   The year before is compared only when the athlete's records begin before it:
   a year they begin in is not whole, and any change from it would mislead."
   [ds year today]
-  (let [span    (year/span year today)
-        all     (years ds)
-        before  (when (some #(< % (dec year)) all) (year/span-before span))
-        answer  (year/summary span (activities ds span) (if before (activities ds before) []))
-        gps     (when (:totals answer) (track-count ds span))
-        reached (when (:totals answer) (summits ds span before))]
-    (cond-> (assoc answer :years all)
-      gps     (assoc :tracks gps)
-      reached (assoc :peaks reached))))
+  (let [span        (year/span year today)
+        all         (years ds)
+        before      (when (some #(< % (dec year)) all) (year/span-before span))
+        acts        (activities ds span)
+        acts-before (if before (activities ds before) [])
+        answer      (year/summary span acts acts-before)]
+    (into (assoc answer :years all)
+          (when (:totals answer)
+            (remove (comp nil? val)
+                    {:tracks  (track-count ds span)
+                     :peaks   (summits ds span before)
+                     :fitness (year/fitness span before (analysis/pmc ds (:from (or before span)) (:to span)) acts)
+                     :power   (year/power span acts acts-before (eftp ds span))
+                     :running (year/running span (vo2 ds span) (predictions ds span))
+                     :zones   (year/zones acts acts-before)})))))

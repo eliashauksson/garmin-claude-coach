@@ -128,7 +128,7 @@
       :how (tk "A weighted average where recent days count more than old ones (time constant of 42 days), calculated from your first activity on.")
       :read (tk "Higher means more training absorbed. It rises slowly with steady training, and falls slowly in a break. It is yours alone: compare it with your own past, not with other people.")
       :example (tk "A CTL of 50 means you have been training about as much as 50 TSS every day, which is roughly an easy hour a day on average.")
-      :see ["basics-load"]}
+      :see ["basics-load" "year-fitness"]}
      {:id "atl" :name (tk "Fatigue (ATL)") :src :app
       :what (tk "How tired recent training has made you: your average daily TSS over about the last week (ATL stands for acute training load).")
       :how (tk "The same calculation as fitness, but with a 7-day time constant, so it reacts fast.")
@@ -223,7 +223,7 @@
       :what (tk "How many minutes you spent in each heart-rate zone, over the last 28 days or in one activity.")
       :how (tk "Counted second by second from each activity's heart rate, with the zone limits from Garmin.")
       :read (tk "Most endurance training should be in the low zones. Hard sessions add a little time in the high ones. If most of your time is in Z3 and Z4, you train a bit too hard for the easy days and too easy for the hard ones.")
-      :see ["basics-zones"]}
+      :see ["basics-zones" "year-fitness"]}
      {:id "period" :name (tk "28-day totals") :src :app
       :what (tk "Hours, distance, Garmin load and number of sessions over the last 28 days, with the change from the 28 days before.")
       :how (tk "Added up from your activities.")
@@ -232,7 +232,12 @@
       :what (tk "Your calendar year as a story: time, sessions, distance, elevation gain and training load in total, then by sport, month and weekday, your biggest days, your longest streaks, a drawing of your GPS tracks and the summits you reached.")
       :how (tk "Added up from your activities. Hours run from start to stop, pauses included, as on the Today page. A day is active when it has an activity, and a week counts for a streak when it has one between Monday and Sunday. Training load is Garmin's, or the app's estimate where Garmin has none. The drawing shows the tracks that start within 50 km of where most of them start. A peak is reached for the first time when no earlier visit is recorded in any year.")
       :read (tk "The change in percent compares with the same dates of the year before, so a year still running is not measured against a whole one. It is left out when your records only begin in that year. Peaks are compared as a count, not in percent.")
-      :see ["period" "load-estimate" "peaks-bagged"]}
+      :see ["period" "load-estimate" "peaks-bagged" "year-fitness"]}
+     {:id "year-fitness" :name (tk "Year in review: fitness, power and zones") :src :app
+      :what (tk "What the year's training did: your peak fitness (CTL) and your hardest week, your estimated FTP and best cycling power, your running VO₂ max with Garmin's race predictions, and how your heart-rate time was split over the zones.")
+      :how (tk "The hardest week is the week from Monday to Sunday with the most TSS. Best power is the highest average over each length of effort, from the year's bike rides. The FTP is the app's estimate, never Garmin's. VO₂ max counts only the days Garmin measured it. A change since the start of the year is measured from the value in force on 1 January or, without one, from the first value of the year. The zone share is the time in Z1 and Z2 out of all time in Z1 to Z5.")
+      :read (tk "Peak fitness, best power and the zone share are compared with the same dates of the year before. FTP, VO₂ max and the race predictions are compared with your own start of the year. A large share in Z1 and Z2 is normal for endurance training.")
+      :see ["ctl" "tss" "ftp" "power-curve" "vo2max" "race-predictions" "zones-28d" "year-review"]}
      {:id "training-status" :name (tk "Training status") :src :garmin
       :what (tk "Garmin's one-word summary of how your training is going.")
       :how (tk "From your VO₂ max trend and your training load. It depends on activities recorded with Garmin, so rides recorded only on another device are missing from it.")
@@ -253,7 +258,7 @@
       :what (tk "Functional threshold power: the most power you could hold for about an hour, in watts. It is the cycling version of your threshold.")
       :how (tk "Estimated as the higher of 95 % of your best 20 minutes and your best hour in the last 90 days. If Garmin has an FTP too, the newer of the two is used.")
       :read (tk "It only goes up when you ride hard for 20 minutes or more, so it can lag behind your real fitness. Training zones and TSS are based on it.")
-      :see ["basics-zones"]}
+      :see ["basics-zones" "power-curve" "year-fitness"]}
      {:id "wkg" :name (tk "Watts per kg") :src :app
       :what (tk "Your FTP divided by your body weight: how much power you have for each kilogram you carry.")
       :how (tk "Your weight comes from your Garmin profile.")
@@ -281,7 +286,8 @@
       :what (tk "The most oxygen your body can use while exercising, in millilitres per kilogram of body weight per minute. The best single measure of aerobic fitness.")
       :how (tk "Garmin estimates it from your pace and heart rate on outdoor runs. The chart shows each day it changed.")
       :read (tk "A higher value means a fitter body, but it changes slowly: look at weeks, not a single step. Heat, trails and hills can lower it for a while. It falls with age.")
-      :example (tk "A healthy untrained adult is typically in the 30s or low 40s. A well-trained recreational athlete is around 50–60, and elite endurance athletes reach 70 or more.")}
+      :example (tk "A healthy untrained adult is typically in the 30s or low 40s. A well-trained recreational athlete is around 50–60, and elite endurance athletes reach 70 or more.")
+      :see ["race-predictions" "year-fitness"]}
      {:id "endurance-score" :name (tk "Endurance score") :src :garmin
       :what (tk "How well you can keep up long efforts, as a single number placed on a scale from Recreational to Elite.")
       :how (tk "Garmin combines your VO₂ max with the load of all your activities over recent weeks and months. The limits between the levels are Garmin's, for your age and sex.")

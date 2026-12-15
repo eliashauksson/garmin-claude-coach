@@ -5,7 +5,8 @@
 
   Missing is not zero: distance, climb and load are left out where no activity
   has any, and a year without activities has no sections at all."
-  (:require [coach.season :as season]
+  (:require [coach.metrics :as m]
+            [coach.season :as season]
             [coach.track :as track])
   (:import (java.time LocalDate)))
 
@@ -38,6 +39,8 @@
     (round (/ (reduce + 0.0 xs) per))))
 
 (defn- without-nils [m] (into {} (remove (comp nil? val)) m))
+(defn- in-span [{:keys [from to]} rows]
+  (filter (fn [{:keys [date]}] (<= (compare from date) 0 (compare to date))) rows))
 
 (defn totals
   "Sessions, active days, hours, and km, climb and load where there are any."
@@ -92,18 +95,22 @@
                [])
        (reduce (fn [best run] (if (> (peek run) (peek best)) run best)))))
 
+(defn- week-dates
+  "{:from :to} of the weeks from `monday` to `last-monday`, cut at the span's ends."
+  [monday last-monday {:keys [from to]}]
+  (let [sunday (season/add-days last-monday 6)]
+    {:from (if (neg? (compare monday from)) from monday)
+     :to   (if (pos? (compare sunday to)) to sunday)}))
+
 (defn streaks
   "The longest run of active days and of Monday weeks with an activity. A
   week's dates are clipped to the span."
-  [acts {:keys [from to]}]
+  [acts span]
   (let [dates                      (map :date acts)
         [day-from day-to days]     (longest-run dates 1)
-        [monday last-monday weeks] (longest-run (map season/monday dates) 7)
-        sunday                     (season/add-days last-monday 6)]
+        [monday last-monday weeks] (longest-run (map season/monday dates) 7)]
     {:days  {:length days :from day-from :to day-to}
-     :weeks {:length weeks
-             :from   (if (neg? (compare monday from)) from monday)
-             :to     (if (pos? (compare sunday to)) to sunday)}}))
+     :weeks (assoc (week-dates monday last-monday span) :length weeks)}))
 
 (defn biggest
   "The activity with the highest duration, distance, climb and load, the
@@ -163,9 +170,6 @@
 ;; ---------------------------------------------------------------------------
 ;; Peaks
 
-(defn- visits-in [{:keys [from to]} visits]
-  (filter (fn [{:keys [date]}] (<= (compare from date) 0 (compare to date))) visits))
-
 (defn- first-dates
   "The earliest date per peak id."
   [visits]
@@ -180,7 +184,7 @@
   without peaks says something."
   [span before visits shown]
   (let [visits  (filter (comp shown :peak_id) visits)
-        now     (visits-in span visits)
+        now     (in-span span visits)
         ever    (first-dates visits)
         reached (first-dates now)
         counts  (frequencies (map :peak_id now))
@@ -199,5 +203,98 @@
         :most_visited (when (> (counts most) 1) (assoc (peak most) :visits (counts most)))
         :new          (mapv #(assoc (peak %) :date (reached %)) (take max-new new))
         :previous     (when before
-                        (let [earlier (visits-in before visits)]
+                        (let [earlier (in-span before visits)]
                           {:visits (count earlier) :peaks (count (first-dates earlier))}))}))))
+
+;; ---------------------------------------------------------------------------
+;; Fitness and records
+
+(defn- start-end
+  "How a value that holds until the next one changed over the span, from `rows` ({:date :value}, oldest first):
+  {:end :start :since}. The end is the value in force on the span's last day, the last row up to it; nil
+  without one. The start is the value in force on the first day (`:since` is that day); with none, the first
+  row inside the span (`:since` is its date). No start when it is the same row as the end: nothing changed.
+  Unlike `analysis/thresholds-at`, a value never counts before its date."
+  [{:keys [from to]} rows]
+  (let [in-force (fn [day] (last (take-while #(<= (compare (:date %) day) 0) rows)))
+        end      (in-force to)
+        before   (in-force from)
+        start    (or before (first rows))]
+    (when end
+      (cond-> {:end (:value end)}
+        (not= start end) (assoc :start (:value start) :since (if before from (:date start)))))))
+
+(defn- hardest-week
+  "The Monday week with the most TSS, the earlier on a tie, cut at the span's ends; nil when no activity has
+  TSS. Hours and sessions count all its activities."
+  [span acts]
+  (let [tss           #(reduce + 0.0 (keep :tss %))
+        [monday week] (->> (group-by (comp season/monday :date) acts)
+                           (sort-by (fn [[monday xs]] [(- (tss xs)) monday]))
+                           first)]
+    (when (and week (pos? (tss week)))
+      (assoc (week-dates monday monday span) :tss (round (tss week)) :hours (hours week) :sessions (count week)))))
+
+(defn fitness
+  "The year's CTL from `pmc` rows ({:date :ctl}, oldest first, over the span and `before` as far as they exist):
+  its peak (the earlier day on a tie), the last day's, the first day's (left out when the rows begin later), the
+  line, the hardest week, and the peak of `before`, the span to compare with or nil. Nil without a CTL above 0."
+  [span before pmc acts]
+  (let [rows    (in-span span pmc)
+        highest (fn [rows] (first (sort-by (juxt (comp - :ctl) :date) rows)))
+        peak    (highest rows)
+        earlier (when before (highest (in-span before pmc)))]
+    (when (and peak (pos? (:ctl peak)))
+      (without-nils
+       {:end          (:ctl (last rows))
+        :start        (when (= (:from span) (:date (first rows))) (:ctl (first rows)))
+        :peak         {:value (:ctl peak) :date (:date peak)}
+        :series       (mapv (juxt :date :ctl) rows)
+        :hardest_week (hardest-week span acts)
+        :previous     (when earlier {:peak (:ctl earlier)})}))))
+
+(defn power
+  "The best power of the year's bike rides for each of `metrics/peak-durations`, with the ride that holds it (the
+  earlier on a tie) and the best of the rides in `acts-before`; and the estimated FTP's `start-end` from `eftp`
+  ({:date :value}, oldest first). Nil without power from a bike ride. The watts are `metrics/best-curve`'s."
+  [span acts acts-before eftp]
+  (let [rides    (fn [acts] (sort-by (juxt :date :start) (filter #(and (= "bike" (:family %)) (:power %)) acts)))
+        now      (rides acts)
+        best     (m/best-curve now)
+        previous (m/best-curve (rides acts-before))
+        bests    (vec (for [s     m/peak-durations
+                            :let  [watts (:watts (best s))
+                                   ride  (first (filter #(= watts (get-in % [:power s])) now))]
+                            :when watts]
+                        (without-nils (assoc (select-keys ride [:id :name :sport :date])
+                                             :s s :watts watts :previous (:watts (previous s))))))]
+    (when (seq bests)
+      (without-nils {:bests bests :ftp (start-end span eftp)}))))
+
+(defn running
+  "The VO2 max's `start-end` from `vo2`, the days Garmin measured it ({:date :value}, oldest first), only when one
+  lies in the span; and Garmin's last and first race predictions of the span ({:date :t5k :t10k :thalf :tmar},
+  oldest first), without the times they lack. Nil without both."
+  [span vo2 predictions]
+  (let [rows  (filter next (map without-nils predictions)) ; more than the date
+        end   (last rows)
+        start (first rows)]
+    (not-empty
+     (without-nils
+      {:vo2max      (when (seq (in-span span vo2)) (start-end span vo2))
+       :predictions (when end (cond-> {:end end} (not= start end) (assoc :start start)))}))))
+
+(defn zones
+  "The heart-rate time in Z1 to Z5 in seconds and the share of Z1 and Z2 in whole percent, also that of
+  `acts-before`. The time below Z1 is left out, as in `overview/zones`. Nil without any."
+  [acts acts-before]
+  (let [timed   (fn [acts] (filter :zones_s acts))
+        seconds (fn [acts] (mapv (fn [z] (reduce + 0 (keep #(get (:zones_s %) z) (timed acts)))) (range 1 6)))
+        share   (fn [[z1 z2 :as zs]]
+                  (let [total (reduce + zs)]
+                    (when (pos? total) (round (* 100 (/ (+ z1 z2) total))))))
+        now     (seconds acts)
+        earlier (share (seconds acts-before))]
+    (when-let [low (share now)]
+      (cond-> {:seconds now :low_share low :activities (count (timed acts))}
+        earlier (assoc :previous {:low_share earlier})))))

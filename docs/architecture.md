@@ -30,8 +30,9 @@ later step could break are in [conventions.md](conventions.md); the decisions an
 - overview: everything behind the dashboard start page (/api/overview)
 - year: pure, the year in review's numbers (totals against the same dates of the year before, sports, months, weekdays,
   streaks, biggest activities; hours are elapsed time, as on Today; `peaks`: the summits reached; `drawing`: the tracks of
-  the busiest area as thinned lines) · year-data: its DB glue, rows through `overview/activity`, peaks through
-  `peaks/peaks-by-ids`; answers `/api/year/:year` and, fetched apart because it is large, `/api/year/:year/tracks`
+  the busiest area as thinned lines; `fitness`, `power`, `running`, `zones`: what the training did, start and end of the year
+  by `start-end`) · year-data: its DB glue, rows through `overview/activity`, peaks through `peaks/peaks-by-ids`, CTL through
+  `analysis/pmc`, the FTP estimates, measured VO2 max and race predictions from their tables; answers `/api/year/:year` and, fetched apart because it is large, `/api/year/:year/tracks`
 - readiness: pure morning readiness check · adapt: signals that the plan should adapt. Sleep breathing rate and SpO2 are judged
   against the athlete's own 60 days (`analysis/wellness-with-limits`, limits in metrics.clj)
 - **Data the device never measured is hidden**: `analysis/available` (any value in the last 180 days) is sent as `:has` with
@@ -123,8 +124,9 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   calendar (the Plan page's calendar view), heatmap (Map tab), more (the More tab's list), athlete, settings, costs,
   metrics (explains every metric), day, activity, feedback, load, season, status (error banner), workout (a planned
   session's card), structure (block profile/list, planned vs actual bits), year (the year in review `#/year?y=…&c=<card>`:
-  full-screen story, `cards` is its list, a card that needs more than the year's answer has its own URL in `urls`; also
-  its row on Today in December and January)
+  full-screen story, `cards` is its list, a card that needs more than the year's answer has its own URL in `urls`, `:info`
+  is the metrics entry its "?" opens; also its row on Today in December and January; the cards are in views/year/: activities,
+  fitness, and common for what they share)
 - year-tracks: draws the year's GPS tracks on a canvas, without a map (`draw!` takes any 2D context and rectangle)
 - cljc i18n: `t`/`tk`, language from server · i18n-de / i18n-fr: dictionaries keyed by English text
 - cljc sky: pure, the night sky behind the 3D globe (sidereal time, precession, camera frame, galactic coords); data in resources/public/sky/ (`make sky`)
