@@ -208,3 +208,16 @@ Firefox; anything of point 4 the user did not see.
 - The three copies of the sport families (S8); the picture and Claude's review (S6, S7). A release.
 
 ## Execute notes
+The design held. Differences from the plan:
+- `year/coach` takes no `span`: `plan/workouts` is already asked for the span's dates only, so it would be unused.
+- `year/hours` now uses the new `round1`, the same calculation, instead of a second copy of the rounding.
+- The coach card's three tiles stand in one row (`.story-tiles.three`): in two columns "Missed" stood alone below.
+- The hint "Planned sessions from {0} on" has no full stop: French months end in one ("7 sept.").
+- Singular texts added for 1 night, 1 day and 1 session.
+- From the review: no lowest and highest month when all months have the same average; and `app/api!` drops the year's
+  loaded answer after every write, not only after a peak visit (one line of `app.cljs`, not in the plan), as the coach
+  card else kept its old counts after a session was skipped or an adjustment accepted.
+
+Measured on the made-up database (689 activities, 517 health days, 59 planned sessions): `/api/year/2026` took 0.07 to
+0.11 s, 13 KB, so `plan/workouts` over a whole year is no concern. The heart card fits 390 × 844 and 360 × 640 without
+scrolling in the three languages.

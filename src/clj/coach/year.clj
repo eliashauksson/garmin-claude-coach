@@ -29,7 +29,8 @@
 ;; Totals
 
 (defn- round [x] (Math/round (double x)))
-(defn- hours [acts] (/ (round (* 10 (/ (reduce + 0.0 (keep :duration_s acts)) 3600))) 10.0))
+(defn- round1 [x] (/ (round (* 10 x)) 10.0))
+(defn- hours [acts] (round1 (/ (reduce + 0.0 (keep :duration_s acts)) 3600)))
 (defn- measured? [x] (and (number? x) (pos? x)))
 
 (defn- sum
@@ -300,3 +301,71 @@
     (when-let [low (share now)]
       (cond-> {:seconds now :low_share low :activities (count (filter :zones_s acts))}
         earlier (assoc :previous {:low_share earlier})))))
+
+;; ---------------------------------------------------------------------------
+;; Recovery, plan and coach
+
+(def ^:private min-month-days
+  "The measured days a month needs to be the lowest or the highest: the average of a few nights says little about it."
+  10)
+
+(defn- mean [k rows] (round1 (/ (reduce + 0.0 (map k rows)) (count rows))))
+
+(defn- extreme-months
+  "The months with the lowest and the highest average of `k`, the earlier on a tie, as {:lowest :highest}, each
+  {:month :avg}. Only months with `min-month-days` rows count; nil when their averages don't differ."
+  [k rows]
+  (let [months (->> (group-by #(.getMonthValue (LocalDate/parse (:date %))) rows)
+                    (filter #(>= (count (val %)) min-month-days))
+                    (map (fn [[month xs]] {:month month :avg (mean k xs)})))]
+    (when (next (distinct (map :avg months)))
+      {:lowest  (first (sort-by (juxt :avg :month) months))
+       :highest (first (sort-by (juxt (comp - :avg) :month) months))})))
+
+(defn recovery
+  "The year's averages of sleep, sleep score, steps, resting heart rate and overnight HRV, from the `days` of the
+  span ({:date :sleep_s :sleep_score :steps :rhr :hrv_avg}): per metric :avg over the days it was measured and how
+  many (:days), for the heart also its lowest and highest month. A day without a value, or with 0, is a gap.
+  Today's steps are left out, as the day isn't over. Only the metrics measured; nil without any.
+
+  :previous is the average of `days-before`, the same dates of the year before (empty when not compared), and only
+  there when they have at least half as many measured days: a watch worn for a few weeks is no year to compare with."
+  [span days days-before]
+  (let [whole-days (if (:in_progress span) (remove #(= (:to span) (:date %)) days) days)
+        with       (fn [k rows] (filter (comp measured? k) rows))
+        average    (fn [k rows]
+                     (let [now     (with k rows)
+                           earlier (with k days-before)]
+                       (when (seq now)
+                         (cond-> {:avg (mean k now) :days (count now)}
+                           (<= (count now) (* 2 (count earlier))) (assoc :previous (mean k earlier))))))
+        heart      (fn [k] (some-> (average k days) (merge (extreme-months k (with k days)))))]
+    (not-empty
+     (without-nils
+      {:sleep_s     (average :sleep_s days)
+       :sleep_score (average :sleep_score days)
+       :steps       (average :steps whole-days)
+       :rhr         (heart :rhr)
+       :hrv         (heart :hrv_avg)}))))
+
+(defn coach
+  "How the plan and the coach were used: the planned sessions done, skipped and missed, with the share done in
+  whole percent and the first one's date; the average RPE; and from `counts` ({:adjustments :notes}) the accepted
+  adjustments and the coach's notes. `workouts` are `plan/workouts`' of the span: one still open isn't counted.
+  Only what there is; nil without anything."
+  [workouts acts {:keys [adjustments notes]}]
+  (let [counted (filter (comp #{"done" "skipped" "missed"} :status) workouts)
+        by      (frequencies (map :status counted))
+        done    (by "done" 0)
+        rated   (filter (comp measured? :rpe) acts)]
+    (not-empty
+     (without-nils
+      {:sessions    (when (seq counted)
+                      {:done    done
+                       :skipped (by "skipped" 0)
+                       :missed  (by "missed" 0)
+                       :share   (round (* 100 (/ done (count counted))))
+                       :since   (first (sort (map :date counted)))})
+       :rpe         (when (seq rated) {:avg (mean :rpe rated) :sessions (count rated)})
+       :adjustments (when (pos? adjustments) adjustments)
+       :notes       (when (pos? notes) notes)}))))

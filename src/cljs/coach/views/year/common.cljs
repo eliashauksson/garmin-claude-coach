@@ -15,6 +15,11 @@
   [now before]
   (when before (ui/signed (- now before))))
 
+(defn whole-change
+  "The change between two numbers as they are shown, rounded (\"+5\"); nil without `before`."
+  [now before]
+  (count-change (js/Math.round now) (some-> before js/Math.round)))
+
 (defn hours-text [h] (str (if (< h 10) h (ui/thousands h)) " h"))
 
 (defn sessions-text [n]

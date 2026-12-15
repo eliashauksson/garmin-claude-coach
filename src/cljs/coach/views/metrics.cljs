@@ -73,18 +73,18 @@
                ["60–79" (tk "Fair: you could do with a bit more or better sleep.")]
                ["0–59" (tk "Poor")]]
       :example (tk "Adults need about 7 to 9 hours. Deep sleep is when the body repairs itself; REM sleep helps memory and mood.")
-      :see ["sleep-need"]}
+      :see ["sleep-need" "year-recovery"]}
      {:id "hrv" :name (tk "Overnight HRV") :src :garmin
       :what (tk "Heart rate variability: how much the time between two heartbeats varies, in milliseconds (ms). A healthy, rested heart does not tick like a metronome; it varies a little.")
       :how (tk "Measured while you sleep and averaged over the night. The 7-day average is compared with your own balanced range, which Garmin learns from about three weeks of your nights.")
       :read (tk "Higher usually means better recovered, lower means stressed or tired. Only compare it with your own range, never with other people: a normal value for one person is low for another. A 7-day average below your range points to fatigue, illness or stress.")
-      :see ["vital-history"]}
+      :see ["vital-history" "year-recovery"]}
      {:id "rhr" :name (tk "Resting heart rate") :src :garmin
       :what (tk "Your lowest heart rate of the day while at rest, in beats per minute (bpm).")
       :how (tk "Measured by your watch. The tile compares today with your average of the 7 days before.")
       :read (tk "A fitter heart beats more slowly at rest, so over months of training it slowly falls. A few beats above your usual for several days in a row can mean fatigue, illness, heat, alcohol or stress.")
       :example (tk "Most adults are between 60 and 100 bpm, people who train a lot often between 40 and 60. What matters is your own usual value.")
-      :see ["vital-history"]}
+      :see ["vital-history" "year-recovery"]}
      {:id "cycle" :name (tk "Cycle and phase") :src :app
       :what (tk "Where you are in your menstrual cycle: the cycle day and the phase. Shown only when you turned on cycle tracking in Settings.")
       :how (tk "Counted from your period starts, which you log or Garmin's cycle tracking provides. Menstruation is as logged; ovulation (about 14 days before the next period) and the luteal phase are estimates from your usual cycle length, so they can be off by days. With hormonal contraception there is no natural cycle: only bleeding days are shown. The bar on the Today card shows the phases of this cycle, today and the window in which the next period is expected: half the usual swing in your cycle length either side, at least 1 and at most 5 days, 3 days until you have three cycles recorded.")
@@ -232,12 +232,17 @@
       :what (tk "Your calendar year as a story: time, sessions, distance, elevation gain and training load in total, then by sport, month and weekday, your biggest days, your longest streaks, a drawing of your GPS tracks and the summits you reached.")
       :how (tk "Added up from your activities. Hours run from start to stop, pauses included, as on the Today page. A day is active when it has an activity, and a week counts for a streak when it has one between Monday and Sunday. Training load is Garmin's, or the app's estimate where Garmin has none. The drawing shows the tracks that start within 50 km of where most of them start. A peak is reached for the first time when no earlier visit is recorded in any year.")
       :read (tk "The change in percent compares with the same dates of the year before, so a year still running is not measured against a whole one. It is left out when your records only begin in that year. Peaks are compared as a count, not in percent.")
-      :see ["period" "load-estimate" "peaks-bagged" "year-fitness"]}
+      :see ["period" "load-estimate" "peaks-bagged" "year-fitness" "year-recovery"]}
      {:id "year-fitness" :name (tk "Year in review: fitness, power and zones") :src :app
       :what (tk "What the year's training did: your peak fitness (CTL) and your hardest week, your estimated FTP and best cycling power, your running VO₂ max with Garmin's race predictions, and how your heart-rate time was split over the zones.")
       :how (tk "The hardest week is the week from Monday to Sunday with the most TSS. Best power is the highest average over each length of effort, from the year's bike rides. The FTP is the app's estimate, never Garmin's. VO₂ max counts only the days Garmin measured it. A change since the start of the year is measured from the value in force on 1 January or, without one, from the first value of the year. The zone share is the time in Z1 and Z2 out of all time in Z1 to Z5.")
       :read (tk "Peak fitness, best power and the zone share are compared with the same dates of the year before. FTP, VO₂ max and the race predictions are compared with your own start of the year. A large share in Z1 and Z2 is normal for endurance training.")
-      :see ["ctl" "tss" "ftp" "power-curve" "vo2max" "race-predictions" "zones-28d" "year-review"]}
+      :see ["ctl" "tss" "ftp" "power-curve" "vo2max" "race-predictions" "zones-28d" "year-review" "year-recovery"]}
+     {:id "year-recovery" :name (tk "Year in review: recovery, plan and coach") :src :app
+      :what (tk "How you recovered and how you used the plan: your average sleep with your sleep score and daily steps, your resting heart rate and overnight HRV with their lowest and highest months, and your planned sessions, your RPE, the plan adjustments you accepted and the coach's notes.")
+      :how (tk "Averages are over the days that were measured; a night without data is left out, and so are today's steps. A month needs 10 measured days to be named lowest or highest. A planned session is done when an activity of its kind was recorded that day or you marked it done, skipped when you marked it so, and missed when its day passed without it. Cancelled sessions and today's open ones aren't counted. RPE is the one you gave in the app, else the one from the watch. A plan adjustment counts when you accepted at least one of its changes.")
+      :read (tk "Sleep, steps, resting heart rate and HRV are compared with the same dates of the year before only when that year has at least half as many measured days. Compare your resting heart rate and HRV only with your own. The plan and the coach aren't compared with the year before.")
+      :see ["sleep" "rhr" "hrv" "year-review" "year-fitness"]}
      {:id "training-status" :name (tk "Training status") :src :garmin
       :what (tk "Garmin's one-word summary of how your training is going.")
       :how (tk "From your VO₂ max trend and your training load. It depends on activities recorded with Garmin, so rides recorded only on another device are missing from it.")

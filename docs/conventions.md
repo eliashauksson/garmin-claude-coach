@@ -45,7 +45,8 @@ namespace works is in [architecture.md](architecture.md).
 - Every shown metric has an entry in `views/metrics.cljs`, linked with `:info "<id>"` or `ui/info`.
 - Inside the year story (`.story`) the colours are the dark tokens in both themes; a chart reads them from its own node
   (`charts/*tokens*`). A new token made from another with `var()` goes into app.css's `:root, .story` rule.
-- The year in review compares with the year before only when the athlete's records begin before it (`year-data/summary`).
+- The year in review compares with the year before only when the athlete's records begin before it (`year-data/summary`),
+  and a health number only when that year is at least half as well measured (`year/recovery`).
 - Segments of stacked bars touch, without gaps: use `charts/stacked`. No table toggle per chart.
 
 ## Cycle tracking

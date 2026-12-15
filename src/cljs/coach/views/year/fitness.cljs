@@ -6,13 +6,8 @@
             [coach.ui :as ui]
             [coach.views.dashboard.common :refer [axis-date]]
             [coach.views.dashboard.race :as race]
-            [coach.views.year.common :refer [compared-hint count-change dates-text headline hours-text sessions-text
-                                             tile]]))
-
-(defn- whole-change
-  "The change between two numbers as they are shown, rounded (\"+5\"); nil without `before`."
-  [now before]
-  (count-change (js/Math.round now) (some-> before js/Math.round)))
+            [coach.views.year.common :refer [compared-hint dates-text headline hours-text sessions-text tile
+                                             whole-change]]))
 
 (defn- since-start
   "How a `coach.year/start-end` changed, as a line under the headline (\"+21 W since 1 Jan\"); nil when it didn't."

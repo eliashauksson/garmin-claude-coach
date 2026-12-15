@@ -107,8 +107,10 @@ and every summit you've ever stood on. It runs on your own machine.
   first time, the highest and the most visited.
 - **What the training did**: your peak fitness and hardest week, your FTP and best cycling power, your VO₂ max with
   Garmin's race predictions, and how much of your time was in the easy heart-rate zones.
-- Totals, peak fitness and best power with their change from the same dates of the year before. It's on the More tab,
-  and on Today in December and January.
+- **How you recovered**: your average sleep and steps, your resting heart rate and HRV with their lowest and highest
+  months. And **how the plan went**: sessions done, skipped and missed, your average RPE and the coach's adjustments.
+- Totals, peak fitness, best power, sleep and resting heart rate with their change from the same dates of the year
+  before. It's on the More tab, and on Today in December and January.
 
 ### And also
 

@@ -124,15 +124,15 @@
                            (not force) (remove (:loading @state)))))
 
 (defn api!
-  "Sends a write request (JSON body), then reloads the current page's data."
+  "Sends a write request (JSON body), then reloads the current page's data. The year in review counts peaks,
+  planned sessions, RPE and adjustments, so any write may change it."
   [method url body]
   (-> (js/fetch url #js {:method method
                          :headers #js {"Content-Type" "application/json"}
                          :body (when body (js/JSON.stringify (clj->js body)))})
       (.then (fn [res]
                (if (.-ok res)
-                 (do (when (str/starts-with? url "/api/peak-bags")
-                       (swap! state update :data year/without-years))
+                 (do (swap! state update :data year/without-years)
                      (load-route! {:force true}))
                  (-> (.json res)
                      (.then #(swap! state assoc :flash (t "Error: {0}" (.-error %))))))))
