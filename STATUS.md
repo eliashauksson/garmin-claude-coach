@@ -4,8 +4,8 @@ Read this first after a break. Claude updates it at the end of every step. Step 
 
 ## Current step
 
-None open. M1 (year in review) is in progress: `IMPLEMENTATION.md`, steps S1 to S8. S1 and S2 are done; S3 (map and
-peaks) is next and has no plan yet.
+S3, map and peaks: planned and approved 2026-12-15, not built yet. The plan is `docs/plans/s03-plan.md` on the
+branch `step/s03-map-peaks`. M1 (year in review) is in progress: `IMPLEMENTATION.md`, steps S1 to S8. S1 and S2 are done.
 
 ## Done
 
@@ -44,7 +44,7 @@ Carried over from before the workflow:
 
 ## Next action
 
-A plan session (`claude --model fable`, plan mode): "plan S3".
+An execute session (`claude --model opus`): "do S3".
 
 ## Open questions
 
