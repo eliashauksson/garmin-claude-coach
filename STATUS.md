@@ -4,9 +4,8 @@ Read this first after a break. Claude updates it at the end of every step. Step 
 
 ## Current step
 
-S4, fitness and records: planned and approved 2026-12-15, not built yet. The plan is `docs/plans/s04-plan.md` on the
-branch `step/s04-fitness-records`. M1 (year in review) is in progress: `IMPLEMENTATION.md`, steps S1 to S8. S1 to S3 are
-done.
+S5, recovery, plan and coach: not planned yet. M1 (year in review) is in progress: `IMPLEMENTATION.md`, steps S1 to S8.
+S1 to S4 are done.
 
 ## Done
 
@@ -18,9 +17,14 @@ Everything up to v1.23.1 was built before the workflow: see `git log` and the `v
   More and, in December and January, from Today. 311 tests. Approved 2026-12-13.
 - S3: two more cards, the year's GPS tracks as a drawing (`/api/year/:year/tracks`, `coach.year-tracks`) and the summits
   reached. 315 tests. Approved 2026-12-15.
+- S4: four more cards, what the training did: fitness (CTL), cycling power, running and heart-rate zones. The cards moved
+  into `views/year/`. 320 tests. Approved 2026-12-15.
 
 ## Not yet checked
 
+- S4: the four cards on real data: CTL against Trends, best power against the power curve, the dates of the FTP and VO2
+  max changes, the first date of the race predictions.
+- S4: the four cards on a real phone and in Firefox.
 - S1: the year's numbers on a real database; only made-up activities were used.
 - S3: the tracks card on real tracks: is 50 km the right area? A good part of the tracks starts outside it.
 - S3: the peaks numbers against the Peaks page on real data.
@@ -48,7 +52,7 @@ Carried over from before the workflow:
 
 ## Next action
 
-An execute session (`claude --model opus`): "do S4".
+A plan session (`claude --model fable`, `/advisor off`, plan mode): "plan S5".
 
 ## Open questions
 
@@ -59,7 +63,10 @@ An execute session (`claude --model opus`): "do S4".
 - Buffer step: `coach.peak-density` is pure but not in the `pure` ns-group of `.clj-kondo/config.edn`.
 - Buffer step: source files over 600 lines are `heat.cljs`, `peaks.clj`, `api.clj`, `app.cljs`, `planner.clj`, `db.clj`, `garmin_mcp.clj` and `analysis.clj`. Functions over 60 lines that are more than a table of data or routes: `heat/map-2d`, `load/section`, `costs/settings-card`, `metrics/activity-metrics`, `planner/context`.
 - Buffer step: the sport families exist three times (`overview/family`, `metrics/sport-family`, `ui/families`) and are
-  not in Conventions' "Kept in step by hand". Can two go, or a test hold them together?
+  not in Conventions' "Kept in step by hand". Can two go, or a test hold them together? They disagree: e-bike keys
+  (`e_bike_mountain`) and `cyclocross` are "bike" for `overview/family` but not for `metrics/sport-family`, so the power
+  curve, the FTP and the year's best power leave such rides out while the totals count them as bike (found in S4).
+- Buffer step: `activity/peak-labels` is an older copy of `ui/dur-label` for the same five durations ("60 min" against "1 h").
 - Year in review, tracks card: one very long tour, or a stray GPS fix far away that became a segment of its own, makes the
   frame huge and the home tracks tiny. It doesn't show in four real years (2026-12-15). Clip the frame around the area, or
   leave far segments out of it, once it does?
@@ -71,5 +78,4 @@ An execute session (`claude --model opus`): "do S4".
   after a start: `busiest-area` and `year/bbox` are the places to look.
 - Buffer step: the distance between two positions is calculated the same way in `track/metres-between`,
   `terrain/distance-m` and `summits/dist-m`. Can one serve all?
-- `views/year.cljs` passes 600 lines around S5: S4's plan splits the cards from the story.
 - `reports/` and `research_notes/` (the sources of cycle-science.md) are not in git: commit or ignore them?
