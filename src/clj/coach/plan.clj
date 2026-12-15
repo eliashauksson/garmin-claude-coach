@@ -102,15 +102,16 @@
   (cond-> w (coll? (:blocks w)) (update :blocks json/write-str)))
 
 (defn workouts
-  "Planned workouts in [from, to] with done/missed resolved. Cancelled ones
-  (removed by an accepted adjustment) are left out."
-  [ds from to]
-  (mapv parse-blocks
-        (with-done (db/query ds ["SELECT * FROM planned_workouts WHERE date BETWEEN ? AND ? AND status <> 'cancelled'
-                                  ORDER BY date, slot" from to])
-          (db/query ds ["SELECT a.id, a.date, a.sport, a.duration_s, a.moving_s, m.intensity FROM activities a
-                        LEFT JOIN activity_metrics m ON m.activity_id = a.id WHERE a.date BETWEEN ? AND ?" from to])
-          (today))))
+  "Planned workouts in [from, to] with done/missed resolved as of `today`.
+  Cancelled ones (removed by an accepted adjustment) are left out."
+  ([ds from to] (workouts ds from to (today)))
+  ([ds from to today]
+   (mapv parse-blocks
+         (with-done (db/query ds ["SELECT * FROM planned_workouts WHERE date BETWEEN ? AND ? AND status <> 'cancelled'
+                                   ORDER BY date, slot" from to])
+           (db/query ds ["SELECT a.id, a.date, a.sport, a.duration_s, a.moving_s, m.intensity FROM activities a
+                         LEFT JOIN activity_metrics m ON m.activity_id = a.id WHERE a.date BETWEEN ? AND ?" from to])
+           today))))
 
 (defn workout
   "One planned workout with done/missed resolved (and the matched

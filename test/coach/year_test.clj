@@ -5,6 +5,8 @@
             [coach.metrics :as m]
             [coach.overview :as overview]
             [coach.peaks :as peaks]
+            [coach.plan :as plan]
+            [coach.season :as season]
             [coach.track :as track]
             [coach.year :as y]
             [coach.year-data :as year-data]
@@ -235,6 +237,102 @@
     (is (not (contains? (y/zones acts [(act "2025-05-01")]) :previous)))
     (is (nil? (y/zones [(act "2026-05-03") (zoned "2026-05-04" [60 0 0 0 0 0])] acts)))))
 
+;; ---------------------------------------------------------------------------
+;; Recovery, plan and coach
+
+(defn- days
+  "`n` days from `from` with the values `kv`."
+  [from n & {:as kv}]
+  (for [i (range n)] (assoc kv :date (season/add-days from i))))
+
+(deftest recovery-test
+  (testing "a day without a value, or with 0, is a gap"
+    (let [measured (concat (days "2026-03-01" 2 :sleep_s 27000 :rhr 50) (days "2026-03-03" 1 :sleep_s 25000 :rhr 47))
+          r        (y/recovery this-year measured [])]
+      (is (= {:sleep_s {:avg 26333.3 :days 3} :rhr {:avg 49.0 :days 3}} r) "a metric never measured is absent")
+      (is (= r (y/recovery this-year (concat measured (days "2026-04-01" 30 :sleep_s nil :rhr 0 :hrv_avg nil)) [])))))
+  (is (nil? (y/recovery this-year [] (days "2025-03-01" 5 :rhr 50))))
+  (is (nil? (y/recovery this-year (days "2026-03-01" 5 :rhr nil :steps 0) [])))
+  (testing "today's steps are still being counted"
+    (let [rows (fn [year] [{:date (str year "-12-12") :steps 10000} {:date (str year "-12-13") :steps 500}])]
+      (is (= {:steps {:avg 10000.0 :days 1}} (y/recovery this-year (rows 2026) [])))
+      (is (= {:steps {:avg 5250.0 :days 2}} (y/recovery (y/span 2025 today) (rows 2025) [])) "a past year is over")))
+  (testing "the lowest and the highest month"
+    (let [heart #(select-keys (:rhr (y/recovery this-year % [])) [:lowest :highest])
+          jan   (days "2026-01-01" 10 :rhr 50)
+          feb   (days "2026-02-01" 12 :rhr 48)
+          mar   (days "2026-03-01" 2 :rhr 40)
+          apr   (days "2026-04-01" 9 :rhr 70)]
+      (is (= {:lowest {:month 2 :avg 48.0} :highest {:month 1 :avg 50.0}} (heart (concat jan feb mar apr)))
+          "a month of two nights, or of nine, is neither")
+      (is (= {:lowest {:month 2 :avg 48.0} :highest {:month 1 :avg 50.0}}
+             (heart (concat jan feb (days "2026-05-01" 10 :rhr 48) (days "2026-06-01" 10 :rhr 50))))
+          "the earlier on a tie")
+      (is (= {} (heart (concat jan mar))) "one month that counts has nothing to compare with")
+      (is (= {} (heart (concat jan (days "2026-02-01" 10 :rhr 50)))) "all the same: none is lowest or highest")
+      (is (= {:lowest {:month 2 :avg 61.5} :highest {:month 1 :avg 70.0}}
+             (select-keys (:hrv (y/recovery this-year (concat (days "2026-01-01" 10 :hrv_avg 70.0)
+                                                              (days "2026-02-01" 10 :hrv_avg 61.5)) []))
+                          [:lowest :highest])))))
+  (testing "the year before needs half as many measured days"
+    (let [previous (fn [n before]
+                     (get-in (y/recovery this-year (days "2026-01-01" n :rhr 50) before) [:rhr :previous]))]
+      (is (= 52.0 (previous 20 (days "2025-01-01" 10 :rhr 52))))
+      (is (nil? (previous 20 (concat (days "2025-01-01" 9 :rhr 52) (days "2025-02-01" 9 :rhr nil)))) "gaps don't count")
+      (is (nil? (previous 21 (days "2025-01-01" 10 :rhr 52))))
+      (is (nil? (previous 1 [])) "not compared"))))
+
+(deftest coach-test
+  (let [planned (fn [date session & {:as kv}]
+                  (merge {:id date :date date :slot "am" :session_id session :duration_min 60 :status "planned"} kv))
+        run     (fn [date] {:id (str "run " date) :date date :sport "running" :duration_s 3600})
+        resolve-all (fn [& workouts]
+                      (plan/with-done workouts [(run "2026-12-01") (run "2026-12-04") (run today)] today))
+        none    {:adjustments 0 :notes 0}]
+    (is (= {:sessions {:done 3 :skipped 1 :missed 2 :share 50 :since "2026-11-30"}}
+           (y/coach (resolve-all (planned "2026-12-01" "EASY") (planned "2026-11-30" "GYM_LOWER")
+                                 (planned "2026-12-02" "GYM_UPPER" :status "done")
+                                 (planned "2026-12-03" "LONG" :status "skipped")
+                                 (planned "2026-12-04" "RIDE") (planned today "EASY") (planned today "RIDE" :slot "pm"))
+                    [] none))
+        "done by an activity of its kind or by hand; a run is no ride; today's ride is still open")
+    (is (nil? (y/coach (resolve-all (planned today "RIDE")) [] none)) "none has passed yet")
+    (is (= {:done 0 :skipped 0 :missed 1 :share 0 :since "2026-12-02"}
+           (:sessions (y/coach (resolve-all (planned "2026-12-02" "RIDE")) [] none)))
+        "zeros are kept")
+    (is (= {:rpe {:avg 5.3 :sessions 3} :notes 2}
+           (y/coach [] [(act "2026-05-01" :rpe 5) (act "2026-05-02" :rpe 7) (act "2026-05-03" :rpe 4.0)
+                        (act "2026-05-04" :rpe nil) (act "2026-05-05" :rpe 0.0)]
+                    {:adjustments 0 :notes 2}))
+        "the average of those that have one; no adjustment is left out")
+    (is (= {:adjustments 1} (y/coach [] [] {:adjustments 1 :notes 0})))
+    (is (nil? (y/coach [] [(act "2026-05-01")] none)))))
+
+(defn- add-coach-data!
+  "Health days, planned sessions, an RPE, adjustments and coach's notes for `year-data-test`."
+  [ds]
+  (db/upsert-wellness! ds (for [[date sleep rhr steps] [["2025-01-02" 25200 52 8000] ["2025-12-20" 10000 80 100]
+                                                        ["2026-01-01" 27000 50 9000] ["2026-01-02" nil 48 11000]
+                                                        [today 28800 nil 300]]]
+                            {:date date :sleep_s sleep :rhr rhr :steps steps :raw {} :fetched_at ""}))
+  (doseq [[date session status] [["2026-01-02" "RIDE" nil] ["2026-01-03" "EASY" "skipped"] ["2026-01-04" "EASY" nil]
+                                 ["2026-01-05" "EASY" "cancelled"] [today "EASY" nil]]
+          :let [id (plan/add-workout! ds {:date date :slot "am" :session_id session :duration_min 60})]]
+    (when status (plan/update-workout! ds id {:status status})))
+  (analysis/save-feedback! ds 5 {:rpe 6})
+  (doseq [[id kind created decisions] [[1 "adjust" "2026-01-03T08:00:00Z" ["rejected" "accepted"]]
+                                       [2 "adjust" "2026-01-04T08:00:00Z" ["rejected"]]
+                                       [3 "adjust" "2025-12-31T08:00:00Z" ["edited"]]
+                                       [4 "week" "2026-01-04T08:00:00Z" ["accepted"]]]]
+    (jdbc/execute! ds ["INSERT INTO plan_proposals (id, monday, status, kind, created_at, updated_at)
+                        VALUES (?, '2025-12-29', 'ready', ?, ?, '')" id kind created])
+    (doseq [[idx decision] (map-indexed vector decisions)]
+      (jdbc/execute! ds ["INSERT INTO proposal_items (proposal_id, idx, date, slot, session_id, decision)
+                          VALUES (?, ?, '2026-01-04', 'am', 'EASY', ?)" id idx decision])))
+  (doseq [[activity status] [[5 "done"] [4 "failed"] [3 "done"]]]
+    (jdbc/execute! ds ["INSERT INTO activity_debriefs (activity_id, status, updated_at) VALUES (?, ?, '')"
+                     activity status])))
+
 (deftest year-data-test
   (let [temp-db (fn [migrate!]
                   (doto (db/datasource (str (doto (java.io.File/createTempFile "coach-year" ".db") .deleteOnExit)))
@@ -268,6 +366,7 @@
                                          [1 5 "2026-01-02" "dismissed"] [3 5 "2026-01-02" "gps"]]]
       (jdbc/execute! ds ["INSERT INTO summits (peak_id, activity_id, date, source, created_at) VALUES (?, ?, ?, ?, '')"
                        peak activity date source]))
+    (add-coach-data! ds)
     (let [s (year-data/summary ds 2026 today)]
       (is (= [2026 2025 2024] (:years s)))
       (is (= {:sessions 2 :active_days 2 :hours 2.0 :km 40 :climb_m 600 :load 120} (dissoc (:totals s) :previous))
@@ -297,14 +396,28 @@
                 :predictions {:end {:date "2026-11-01" :t5k 1200.0} :start {:date "2026-10-01" :t5k 1230.0}}}
                (:running s))
             "a carried-forward day is no measurement")
-        (is (= {:seconds [60 20 30 40 0] :low_share 53 :activities 2 :previous {:low_share 0}} (:zones s)))))
+        (is (= {:seconds [60 20 30 40 0] :low_share 53 :activities 2 :previous {:low_share 0}} (:zones s))))
+      (testing "recovery, plan and coach"
+        (is (= {:sleep_s {:avg 27900.0 :days 2 :previous 25200.0}
+                :steps   {:avg 10000.0 :days 2 :previous 8000.0}
+                :rhr     {:avg 49.0 :days 2 :previous 52.0}}
+               (:recovery s))
+            "nothing after the same date of the year before")
+        (is (= {:sessions {:done 1 :skipped 1 :missed 1 :share 33 :since "2026-01-02"}
+                :rpe      {:avg 6.0 :sessions 1} :adjustments 1 :notes 1}
+               (:coach s))
+            "the session on the pinned today is open, not missed; only accepted adjustments and finished notes")))
+    (testing "a past year has its own days, to its end"
+      (let [s (year-data/summary ds 2025 today)]
+        (is (= {:avg 66.0 :days 2} (get-in s [:recovery :rhr])) "not compared: the records begin the year before")
+        (is (= {:adjustments 1 :notes 1} (:coach s)))))
     (is (= {:shown 2 :elsewhere 0 :lines {"bike" [(first track) (first track)]}}
            (select-keys (year-data/tracks ds 2026 today) [:shown :elsewhere :lines])))
     (is (= {} (year-data/tracks ds 2025 today)) "only an activity without GPS")
     (with-redefs [peaks/shared #(throw (ex-info "a year without visits asks for no peaks" {}))]
       (is (not-any? (year-data/summary ds 2025 today) [:tracks :peaks])))
-    (is (not-any? (year-data/summary ds 2024 today) [:fitness :power :running :zones])
-        "an activity without metrics, before any FTP or VO2 max")
+    (is (not-any? (year-data/summary ds 2024 today) [:fitness :power :running :zones :recovery :coach])
+        "an activity without metrics, before any FTP, VO2 max, health day or plan")
     (is (not (contains? (:totals (year-data/summary ds 2025 today)) :previous))
         "2024 has an activity, but the records begin in it")
     (is (= {:year 2023 :from "2023-01-01" :to "2023-12-31" :in_progress false :years [2026 2025 2024]}

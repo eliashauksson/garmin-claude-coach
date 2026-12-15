@@ -15,7 +15,9 @@
             [coach.ui :as ui]
             [coach.views.more :as more]
             [coach.views.year.activities :as activities]
-            [coach.views.year.fitness :as fitness]))
+            [coach.views.year.coach :as coach]
+            [coach.views.year.fitness :as fitness]
+            [coach.views.year.recovery :as recovery]))
 
 ;; ---------------------------------------------------------------------------
 ;; Which year, which card
@@ -37,8 +39,8 @@
 (defn- year-answer? [url] (str/starts-with? url "/api/year/"))
 
 (defn without-years
-  "The loaded `data` without the years' numbers, which a summit visit added or removed on another page
-  changes. The tracks stay."
+  "The loaded `data` without the years' numbers, which a change on another page (a summit visit, a planned
+  session, an RPE) can make old. The tracks stay."
   [data]
   (into {} (remove (fn [[url]] (and (year-answer? url) (not (str/ends-with? url "/tracks"))))) data))
 
@@ -64,7 +66,10 @@
    {:id :fitness :accent "pink" :shown? :fitness :view fitness/fitness-card :info "ctl"}
    {:id :power :accent "pink" :shown? :power :view fitness/power-card :info "ftp"}
    {:id :running :accent "pink" :shown? :running :view fitness/running-card :info "vo2max"}
-   {:id :zones :accent "pink" :shown? :zones :view fitness/zones-card :info "zones-28d"}])
+   {:id :zones :accent "pink" :shown? :zones :view fitness/zones-card :info "zones-28d"}
+   {:id :sleep :accent "red" :shown? (comp :sleep_s :recovery) :view recovery/sleep-card :info "sleep"}
+   {:id :heart :accent "red" :shown? (comp (some-fn :rhr :hrv) :recovery) :view recovery/heart-card :info "rhr"}
+   {:id :coach :accent "yellow" :shown? :coach :view coach/coach-card :info "year-recovery"}])
 
 ;; ---------------------------------------------------------------------------
 ;; The story

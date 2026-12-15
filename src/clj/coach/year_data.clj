@@ -5,6 +5,7 @@
             [coach.db :as db]
             [coach.overview :as overview]
             [coach.peaks :as peaks]
+            [coach.plan :as plan]
             [coach.track :as track]
             [coach.year :as year]))
 
@@ -16,12 +17,13 @@
                        WHERE date IS NOT NULL ORDER BY year DESC"])))
 
 (defn- activities
-  "The activities of a span as the overview uses them, with their climb, TSS and best power
-  ({seconds watts}, nil without)."
+  "The activities of a span as the overview uses them, with their climb, TSS, RPE and best
+  power ({seconds watts}, nil without)."
   [ds {:keys [from to]}]
   (mapv #(assoc (overview/activity %)
                 :climb_m (:elev_gain_m %)
                 :tss     (:tss %)
+                :rpe     (analysis/effective-rpe %)
                 :power   (some-> (get-in % [:peaks :power]) not-empty (update-keys (comp parse-long name))))
         (analysis/activities ds {:from from :to to})))
 
@@ -73,12 +75,29 @@
   (db/query ds ["SELECT date, t5k, t10k, thalf, tmar FROM race_predictions
                  WHERE date BETWEEN ? AND ? ORDER BY date" from to]))
 
+(defn- wellness [ds {:keys [from to]}]
+  (db/query ds ["SELECT date, sleep_s, sleep_score, rhr, hrv_avg, steps FROM daily_wellness
+                 WHERE date BETWEEN ? AND ? ORDER BY date" from to]))
+
+(defn- coach-counts
+  "How many plan adjustments made in the span had a change accepted, and how many of its activities have a
+  coach's note."
+  [ds {:keys [from to]}]
+  (let [n (fn [sql] (:n (first (db/query ds [sql from to]))))]
+    {:adjustments (n "SELECT count(*) AS n FROM plan_proposals p
+                      WHERE p.kind = 'adjust' AND substr(p.created_at, 1, 10) BETWEEN ? AND ?
+                        AND EXISTS (SELECT 1 FROM proposal_items i
+                                    WHERE i.proposal_id = p.id AND i.decision IN ('accepted', 'edited'))")
+     :notes       (n "SELECT count(*) AS n FROM activity_debriefs d JOIN activities a ON a.id = d.activity_id
+                      WHERE d.status = 'done' AND a.date BETWEEN ? AND ?")}))
+
 (defn summary
   "Everything `/api/year/:year` answers: the year's numbers as of `today`, and
   the years there are. A year with activities also gets, where it has any, the
-  number of its GPS tracks (the lines are in `tracks`), its peaks, and its
+  number of its GPS tracks (the lines are in `tracks`), its peaks, its
   fitness, cycling power, running and heart-rate zones (`year/fitness`,
-  `year/power`, `year/running`, `year/zones`).
+  `year/power`, `year/running`, `year/zones`), how the body recovered
+  (`year/recovery`) and how the plan and the coach were used (`year/coach`).
 
   The year before is compared only when the athlete's records begin before it:
   a year they begin in is not whole, and any change from it would mislead."
@@ -92,9 +111,12 @@
     (into (assoc answer :years all)
           (when (:totals answer)
             (remove (comp nil? val)
-                    {:tracks  (track-count ds span)
-                     :peaks   (summits ds span before)
-                     :fitness (year/fitness span before (analysis/pmc ds (:from (or before span)) (:to span)) acts)
-                     :power   (year/power span acts acts-before (eftp ds span))
-                     :running (year/running span (vo2 ds span) (predictions ds span))
-                     :zones   (year/zones acts acts-before)})))))
+                    {:tracks   (track-count ds span)
+                     :peaks    (summits ds span before)
+                     :fitness  (year/fitness span before (analysis/pmc ds (:from (or before span)) (:to span)) acts)
+                     :power    (year/power span acts acts-before (eftp ds span))
+                     :running  (year/running span (vo2 ds span) (predictions ds span))
+                     :zones    (year/zones acts acts-before)
+                     :recovery (year/recovery span (wellness ds span) (if before (wellness ds before) []))
+                     :coach    (year/coach (plan/workouts ds (:from span) (:to span) today) acts
+                                           (coach-counts ds span))})))))
