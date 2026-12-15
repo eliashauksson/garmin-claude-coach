@@ -89,3 +89,26 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - Plan changes during execute: best power takes its rides by `metrics/sport-family`, not `overview/family`
   - Fixes needed after merge (filled in later):
   - Not checked: real data, a real phone, Firefox.
+- S5 (recovery, plan and coach): approved 2026-12-15. 322 tests (320 before; `year-data-test` extended), passing with
+  `make test`. Two new sections in `/api/year/:year`; no new route, no change to config or the database.
+  - **Built:** the cards sleep and heart at rest in `views/year/recovery.cljs`, plan and coach in `views/year/coach.cljs`.
+    `year/recovery` and `year/coach` (pure), their queries in `year-data`, `plan/workouts` with today as an argument, the
+    metrics entry "year-recovery". Plan: `docs/plans/s05-plan.md`.
+  - **Decided** (user): nothing about the cycle or pain; three cards, one headline number each; a health number is compared
+    only when the year before has at least half as many measured days. Set by the plan: a month needs 10 measured days to be
+    named lowest or highest; today's steps and today's open sessions are not counted; an adjustment counts when at least
+    one of its changes was accepted; red and yellow as colours.
+  - **Found:** the app kept the year's loaded answer after a change, so the coach card showed old counts; `app/api!` now
+    drops it after every successful change.
+  - **Measured:** the answer for a year on a made-up database (689 activities, 517 health days, 59 planned sessions): 0.07
+    to 0.11 s, 13 KB.
+  - **Reviews:** `/code-review medium`, 2 findings: 1 fixed (the old counts), 1 fixed in part (the same month as lowest and
+    highest; two months can still show the same rounded value). The fixes were tested but not reviewed again. `/simplify`
+    skipped (406 added lines without the plan). The advisor was asked three times.
+  - **Runs:** the cards driven in Chromium with Playwright on a made-up database: three languages, three sizes, taps, a
+    swipe, keys, links and back, parts of the data missing, a session skipped and an RPE saved.
+  - Models: plan Fable/high, execute Opus/high, advisor fable
+  - Review rounds before approval: 1
+  - Plan changes during execute: none in design; one line of `app.cljs` more than planned, small ones in the Execute notes
+  - Fixes needed after merge (filled in later):
+  - Not checked: real data, a real phone, Firefox, accepting an adjustment with the year loaded.

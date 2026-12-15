@@ -4,8 +4,8 @@ Read this first after a break. Claude updates it at the end of every step. Step 
 
 ## Current step
 
-S5, recovery, plan and coach: not planned yet. M1 (year in review) is in progress: `IMPLEMENTATION.md`, steps S1 to S8.
-S1 to S4 are done.
+S6, the summary card as a picture: not planned yet. M1 (year in review) is in progress: `IMPLEMENTATION.md`, steps S1 to
+S8. S1 to S5 are done.
 
 ## Done
 
@@ -19,9 +19,16 @@ Everything up to v1.23.1 was built before the workflow: see `git log` and the `v
   reached. 315 tests. Approved 2026-12-15.
 - S4: four more cards, what the training did: fitness (CTL), cycling power, running and heart-rate zones. The cards moved
   into `views/year/`. 320 tests. Approved 2026-12-15.
+- S5: three more cards: sleep, heart at rest (resting heart rate and HRV), plan and coach. 322 tests. Approved
+  2026-12-15.
 
 ## Not yet checked
 
+- S5: the three cards on real data: the averages against Trends, the sessions against the Plan page, the notes and
+  adjustments against Settings' Claude tab.
+- S5: the three cards on a real phone and in Firefox.
+- S5: that the coach card counts an adjustment right after it is accepted; Claude tried a skipped session and an RPE,
+  which take the same way (`app/api!`).
 - S4: the four cards on real data: CTL against Trends, best power against the power curve, the dates of the FTP and VO2
   max changes, the first date of the race predictions.
 - S4: the four cards on a real phone and in Firefox.
@@ -52,13 +59,18 @@ Carried over from before the workflow:
 
 ## Next action
 
-A plan session (`claude --model fable`, `/advisor off`, plan mode): "plan S5".
+A plan session (`claude --model fable`, `/advisor off`, plan mode): "plan S6".
 
 ## Open questions
 
 - Year in review: the first COROS sync reaches back to 2015, the first Garmin sync only four weeks. With old COROS rides
   and the Garmin history not loaded, the year before looks recorded but is mostly missing, and the changes mislead. Also
   require a loaded Garmin history (`sync/history-complete?`)? Left as it is for now (user, 2026-12-13).
+- Year in review: a health number is compared once the year before has half as many measured days, though they may cover
+  only a part of it. In the made-up data the records begin in May 2025, so a whole 2026 is compared with May to December.
+  Also require the same months (found in S5)?
+- Year in review: a coach's note that finishes while the year is loaded is counted only after the next change or sync
+  (found in S5).
 - May the prominence dataset be redistributed? Its licence is not stated; ask the author.
 - Buffer step: `coach.peak-density` is pure but not in the `pure` ns-group of `.clj-kondo/config.edn`.
 - Buffer step: source files over 600 lines are `heat.cljs`, `peaks.clj`, `api.clj`, `app.cljs`, `planner.clj`, `db.clj`, `garmin_mcp.clj` and `analysis.clj`. Functions over 60 lines that are more than a table of data or routes: `heat/map-2d`, `load/section`, `costs/settings-card`, `metrics/activity-metrics`, `planner/context`.
@@ -71,7 +83,7 @@ A plan session (`claude --model fable`, `/advisor off`, plan mode): "plan S5".
   frame huge and the home tracks tiny. It doesn't show in four real years (2026-12-15). Clip the frame around the area, or
   leave far segments out of it, once it does?
 - After a change the app reloads only the open page; other pages loaded before keep their old answers until the next
-  sync (found in S3, fixed there for the year in review only). Drop them all in `app/api!`?
+  sync (found in S3; `app/api!` drops only the year in review's, after every change since S5). Drop them all there?
 - Speed step: the year in review needs nothing so far. On the server, on a real database (2026-12-15, the code called
   directly, without the web server), `/api/year/:year` took 40 to 73 ms and `/tracks` 15 to 42 ms, at most 218 and 156 ms
   right after a start. With 1000 tracks in a year (made up, on a laptop) `/tracks` would take about 0.35 s, 1.3 s right
