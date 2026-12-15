@@ -21,13 +21,7 @@ Everything up to v1.23.1 was built before the workflow: see `git log` and the `v
 ## Not yet checked
 
 - S1: the year's numbers on a real database; only made-up activities were used.
-- S1, **to check before S4 is built** (it was due before S3 and missed): the speed of `/api/year/:year` on a real
-  database, because S4 and S5 add to it. With `make offline` running on real data, a few times, for the current year and a
-  full one: `curl -s -o /dev/null -w '%{time_total}\n' 127.0.0.1:8090/api/year/<year>`. If it stays over a second, make it
-  faster before S4: `analysis/activities` reads much that the year does not need. Else it waits for the speed step. A
-  small old test database took about 0.6 ms per activity on a laptop, without GPS tracks or summits.
-- S3: the tracks card on real tracks: is 50 km the right area, does one long tour shrink the rest; the time and size of
-  `/api/year/:year/tracks` on a real year.
+- S3: the tracks card on real tracks: is 50 km the right area? A good part of the tracks starts outside it.
 - S3: the peaks numbers against the Peaks page on real data.
 - S3: the canvas on a real phone, and both cards in Firefox.
 - S3: all pages after the change to `load-route!` (nothing under way is asked for twice; a sync and a restart load
@@ -53,7 +47,7 @@ Carried over from before the workflow:
 
 ## Next action
 
-The speed check above on real data, then a plan session (`claude --model fable`, `/advisor off`, plan mode): "plan S4".
+A plan session (`claude --model fable`, `/advisor off`, plan mode): "plan S4".
 
 ## Open questions
 
@@ -66,11 +60,14 @@ The speed check above on real data, then a plan session (`claude --model fable`,
 - Buffer step: the sport families exist three times (`overview/family`, `metrics/sport-family`, `ui/families`) and are
   not in Conventions' "Kept in step by hand". Can two go, or a test hold them together?
 - Year in review, tracks card: one very long tour, or a stray GPS fix far away that became a segment of its own, makes the
-  frame huge and the home tracks tiny. Clip the frame around the area, or leave far segments out of it? Look at real tracks first.
+  frame huge and the home tracks tiny. It doesn't show in four real years (2026-12-15). Clip the frame around the area, or
+  leave far segments out of it, once it does?
 - After a change the app reloads only the open page; other pages loaded before keep their old answers until the next
   sync (found in S3, fixed there for the year in review only). Drop them all in `app/api!`?
-- Speed step: `/api/year/:year/tracks` with 1000 made-up tracks was estimated at 0.35 s, 1.3 s right after a start, on a
-  laptop. `busiest-area` (count starts once per 0.01°) and `year/bbox` (four passes) are the places to look.
+- Speed step: the year in review needs nothing so far. On the server, on a real database (2026-12-15, the code called
+  directly, without the web server), `/api/year/:year` took 40 to 73 ms and `/tracks` 15 to 42 ms, at most 218 and 156 ms
+  right after a start. With 1000 tracks in a year (made up, on a laptop) `/tracks` would take about 0.35 s, 1.3 s right
+  after a start: `busiest-area` and `year/bbox` are the places to look.
 - Buffer step: the distance between two positions is calculated the same way in `track/metres-between`,
   `terrain/distance-m` and `summits/dist-m`. Can one serve all?
 - `views/year.cljs` passes 600 lines around S5: S4's plan splits the cards from the story.
