@@ -247,8 +247,9 @@ anything of point 4 the user did not see.
 - `year-data-test`: 2025 does have sections, because the `:previous` values of 2026 need its data. The year without any of
   the four is 2024 (an activity without metrics).
 - Two small changes to code the plan calls unchanged, to avoid copies: `streaks` shares the cutting of a week at the
-  year's ends with the hardest week (`week-dates`), and `visits-in` became `in-span`. `load/dur-label` is now public, for
-  the labels of the five durations.
+  year's ends with the hardest week (`week-dates`), and `visits-in` became `in-span`.
+- From `/simplify`: the zone bar and legend are one component for Today and the story (`ui/zone-split`, taken from
+  `dashboard/training`), `dur-label` moved from `load` to `ui`, and `headline` takes a `:change`.
 - The label over a list is left out when the card's headline already says it (no FTP, no VO2 max).
 - "From {0} to {1}" has no full stop: French months end in one.
 - The CSS rule for the list lines went from `a.story-line` to `.story-list .story-line`, so lines without a link are

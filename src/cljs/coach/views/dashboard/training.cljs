@@ -206,25 +206,12 @@
                 (str/join " · "
                           (remove nil? [(when acwr (t "Ratio {0}" (.toFixed acwr 1))) (ui/enum acwr_status)]))]))})))
 
-(def zone-colors {"Z1" "--fam-other" "Z2" "--blue" "Z3" "--green" "Z4" "--amber" "Z5" "--red"})
-
 (defn- zones-card [{:keys [zones]}]
-  (let [total (reduce + 0 (keep :minutes zones))]
+  (let [seconds (map #(* 60 (:minutes %)) zones)]
     (chart-card
      {:key "zones" :info "zones-28d" :title (t "Time in heart-rate zones")
       :text (t "Minutes in each zone over all activities of the last 28 days.")
-      :body (if (zero? total)
-              (empty-line)
-              (list
-               [:div.zone-bar {:replicant/key "bar" :role "img" :aria-label (t "Time in heart-rate zones")}
-                (for [{:keys [zone minutes]} zones :when (pos? minutes)]
-                  [:div {:replicant/key zone :style {:flex minutes :background (str "var(" (zone-colors zone) ")")}}])]
-               [:div.zone-legend {:replicant/key "legend"}
-                (for [{:keys [zone minutes]} zones]
-                  [:div {:replicant/key zone}
-                   [:div.zl [:span.dot {:style {:background (str "var(" (zone-colors zone) ")")}}] zone]
-                   [:div.zv (ui/h-mm (* 60 minutes))]
-                   [:div.sub (str (js/Math.round (* 100 (/ minutes total))) "%")]])]))})))
+      :body (if (every? zero? seconds) (empty-line) (ui/zone-split seconds))})))
 
 (defn- recent-card [{:keys [recent]}]
   (chart-card
