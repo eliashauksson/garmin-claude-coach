@@ -183,6 +183,17 @@
       model       TEXT,
       error       TEXT,
       updated_at  TEXT NOT NULL)"
+   ;; Claude's review of a year (coach.year-review): paragraphs a JSON list, numbers the input it was written from
+   "CREATE TABLE IF NOT EXISTS year_reviews (
+      year        INTEGER PRIMARY KEY,
+      status      TEXT NOT NULL,
+      paragraphs  TEXT,
+      next_year   TEXT,
+      numbers     TEXT,
+      model       TEXT,
+      error       TEXT,
+      written_at  TEXT,
+      updated_at  TEXT NOT NULL)"
    "CREATE TABLE IF NOT EXISTS adapt_signals (
       key         TEXT PRIMARY KEY,
       proposal_id INTEGER,

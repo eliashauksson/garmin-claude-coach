@@ -104,10 +104,11 @@
                        before (get-in @state [:data url])]
                    (swap! state #(-> % (assoc-in [:data url] data)
                                      (update :loading disj url) (update :errors dissoc url)))
-                   ;; a proposal, the athlete summary or an activity's coach's note is being generated:
-                   ;; check again shortly
+                   ;; a proposal, the athlete summary, an activity's coach's note or a year's review is
+                   ;; being generated: check again shortly
                    (if (or (= "running" (:status data)) (:summarising data)
-                           (= "pending" (get-in data [:debrief :status])))
+                           (= "pending" (get-in data [:debrief :status]))
+                           (= "pending" (get-in data [:review :status])))
                      (js/setTimeout #(fetch! url {:force true}) 4000)
                      ;; it just finished: it may have started more work (a finished season
                      ;; plan starts the week proposals), so reload the page's data

@@ -23,7 +23,8 @@
    {:id "athlete_summary" :label (tk "Athlete summary")  :color "--task-5"}
    {:id "translation"     :label (tk "Translations")     :color "--task-6"}
    {:id "structure"       :label (tk "Session structure") :color "--task-7"}
-   ;; neutral grey: not one of the five categorical slots
+   ;; neutral grey: not one of the categorical slots
+   {:id "year_review"     :label (tk "Year review")      :color "--fam-other"}
    {:id "test"            :label (tk "Test calls")       :color "--fam-other"}])
 
 (def task-by-id (into {} (map (juxt :id identity) tasks)))

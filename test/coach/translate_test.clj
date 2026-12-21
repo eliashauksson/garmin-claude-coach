@@ -120,3 +120,12 @@
           (is (= "[fr] Easy run" (tr/localize ds "fr" "Easy run")))
           (is (= "Easy run" (tr/localize ds "de" "Easy run")) "German wasn't made")
           (finally (reset! i18n/lang "en")))))))
+
+(deftest a-years-review-is-in-use
+  (let [ds (temp-ds)]
+    (next.jdbc/execute! ds ["INSERT INTO year_reviews (year, status, paragraphs, next_year, updated_at)
+                             VALUES (2025, 'failed', ?, 'Sleep a little more.', 'x'),
+                                    (2026, 'pending', NULL, NULL, 'x')"
+                            (json/write-str ["A year on the bike." "Your fitness rose."])])
+    (is (= ["A year on the bike." "Your fitness rose." "Sleep a little more."] (tr/current-texts ds))
+        "an earlier text counts, whatever became of a later request")))

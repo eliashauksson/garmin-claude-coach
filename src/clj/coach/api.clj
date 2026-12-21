@@ -38,6 +38,7 @@
             [coach.token :as token]
             [coach.translate :as translate]
             [coach.year-data :as year-data]
+            [coach.year-review :as year-review]
             [reitit.ring :as ring]
             [ring.adapter.jetty :as jetty]
             [ring.middleware.not-modified :refer [wrap-not-modified]]
@@ -318,10 +319,21 @@
     ;; the year in review
     ["/year/:year"  {:get (guarded
                            (fn [{:keys [path-params]}]
-                             (ok (year-data/summary ds (year! (:year path-params)) (season/today)))))}]
+                             (ok (year-review/with-review
+                                  ds (year-data/summary ds (year! (:year path-params)) (season/today))))))}]
     ["/year/:year/tracks" {:get (guarded
                                  (fn [{:keys [path-params]}]
                                    (ok (year-data/tracks ds (year! (:year path-params)) (season/today)))))}]
+    ;; Claude's review of the year, on request; the page polls the year
+    ["/year/:year/review" {:post (guarded
+                                  (fn [{:keys [path-params]}]
+                                    (claude/api-key)
+                                    (let [year   (year! (:year path-params))
+                                          answer (year-data/summary ds year (season/today))]
+                                      (when-not (:totals answer)
+                                        (throw (ex-info (i18n/t "No activities in {0}." year) {:year year})))
+                                      (year-review/write-soon! ds year answer)
+                                      (ok (select-keys (year-review/with-review ds answer) [:review])))))}]
     (plan-routes ds)
     (athlete-routes ds)
     (app-routes)

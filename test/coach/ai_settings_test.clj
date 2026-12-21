@@ -14,6 +14,7 @@
       (is (= {:model "claude-opus-5-5" :effort "high" :delivery "auto"} (get (ai/all ds) "season_plan")))
       (is (= {:model "claude-opus-5-5" :effort "medium" :delivery "auto"} (get (ai/all ds) "week_plan")))
       (is (= {:model "claude-sonnet-5-5" :effort "low"} (get (ai/all ds) "athlete_chat")))
+      (is (= {:model "claude-opus-5-5" :effort "medium"} (get (ai/all ds) "year_review")))
       (is (= {:model "claude-haiku-5-5" :effort "low"} (get (ai/all ds) "athlete_summary"))))
     (testing "a choice is stored per task"
       (ai/save! ds "athlete_chat" {:model "claude-haiku-5-5" :effort "medium"})
@@ -44,7 +45,8 @@
       (testing "default: batch when the app starts the request, instant when the athlete clicks"
         (is (ai/batch? :week_plan :auto))
         (is (not (ai/batch? :week_plan :manual)))
-        (is (not (ai/batch? :athlete_chat :auto)) "chat is never batched"))
+        (is (not (ai/batch? :athlete_chat :auto)) "chat is never batched")
+        (is (not (ai/batch? :year_review :auto)) "someone waits for the year's review"))
       (testing "always batch / always instant"
         (ai/save! ds "adjust" {:model "claude-opus-5-5" :effort "high" :delivery "batch"})
         (is (ai/batch? :adjust :manual))

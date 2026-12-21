@@ -59,6 +59,9 @@ later step could break are in [conventions.md](conventions.md); the decisions an
 - debrief: the coach's short note per workout (`activity_debriefs`; half-price batch after each sync via `jobs/notes-soon!`, instant on a click or
   `POST /api/activities/:id/debrief`); shown on the activity page and Today, its takeaway goes into the planner context as `:coach_note`
 - claude: every Claude call (`request`, half-price batches), API key, shared system prompt (`knowledge`/`principles`)
+- year-review: Claude's review of a year, on the athlete's click (table `year_reviews`, `POST /api/year/:year/review`):
+  `context` is all Claude sees of the year and is stored with the text, so `shown` knows when the numbers have moved;
+  `with-review` adds it to the answer of `/api/year/:year`, which the page polls while it is pending
 - ai-settings: model/effort/delivery per task (`tasks`, `defaults`) · costs: per-request Claude cost log, `prices`
 - translate: translates Claude's texts once into all languages (translations table)
 - athlete: athlete.md read/save/backup · athlete-chat: editing athlete.md as a chat with Claude
@@ -112,7 +115,7 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   - terrain: pure, Terrarium decoding, Web Mercator (512 px tiles), the search for a summit's top
   - privacy: GitHub sees which 10° blocks are loaded, Overpass the tile/square boxes, Nominatim the search text,
     Mapterhorn the elevation tiles around all summits of the requested squares (never chosen by tracks within a square);
-    tracks never leave the machine
+    Claude the names of the summits reached, when the athlete asks for a year's review; tracks never leave the machine
 
 ## Namespaces (src/cljs, src/cljc)
 - app: state, routing, `fetch!` of /api URLs · ui: formatters + shared components · charts: ECharts/Leaflet mount
@@ -128,7 +131,7 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   session's card), structure (block profile/list, planned vs actual bits), year (the year in review `#/year?y=…&c=<card>`:
   full-screen story, `cards` is its list, a card that needs more than the year's answer has its own URL in `urls`, `:info`
   is the metrics entry its "?" opens; also its row on Today in December and January; the cards are in views/year/: activities,
-  fitness, recovery, coach, summary (the year as one picture: draws coach.year-picture's layout on a canvas, keeps its PNG
+  fitness, recovery, coach, review (Claude's review), summary (the year as one picture: draws coach.year-picture's layout on a canvas, keeps its PNG
   ready, saves and shares it), and common for what they share)
 - year-tracks: draws the year's GPS tracks on a canvas, without a map (`draw!` takes any 2D context and rectangle: the
   tracks card and the summary's picture)

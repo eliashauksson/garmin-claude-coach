@@ -1,7 +1,8 @@
 (ns coach.views.year
   "The year in review (`#/year?y=2026&c=months`): the athlete's year as a
   full-screen story, one card at a time. `cards` lists them; the story shows
-  those `/api/year/:year` sent data for. The numbers are coach.year's.
+  those `/api/year/:year` sent data for. The numbers are coach.year's, the
+  review Claude's (coach.year-review).
 
   A card that needs more than that answer has its own URL in `urls`, so the
   story opens without waiting for it; the section in `/api/year/:year` still
@@ -18,6 +19,7 @@
             [coach.views.year.coach :as coach]
             [coach.views.year.fitness :as fitness]
             [coach.views.year.recovery :as recovery]
+            [coach.views.year.review :as review]
             [coach.views.year.summary :as summary]))
 
 ;; ---------------------------------------------------------------------------
@@ -52,7 +54,8 @@
 
 (def cards
   "The story, in order. A card is shown when `:shown?` holds for the year's
-  answer, and gets it with the tracks' `:drawing` (or `:drawing-error`);
+  answer, and gets it with the tracks' `:drawing` (or `:drawing-error`)
+  and `:refused`, the error of a request the server turned down;
   `:accent` is its chapter's colour (a class of .story), `:info` the metrics
   entry its \"?\" opens, \"year-review\" without one. The summary stays the last."
   [{:id :opening :accent "blue" :shown? :totals :view activities/opening-card}
@@ -71,6 +74,7 @@
    {:id :sleep :accent "red" :shown? (comp :sleep_s :recovery) :view recovery/sleep-card :info "sleep"}
    {:id :heart :accent "red" :shown? (comp (some-fn :rhr :hrv) :recovery) :view recovery/heart-card :info "rhr"}
    {:id :coach :accent "yellow" :shown? :coach :view coach/coach-card :info "year-recovery"}
+   {:id :review :accent "yellow" :shown? :review :view review/review-card}
    {:id :summary :accent "blue" :shown? :totals :view summary/summary-card}])
 
 ;; ---------------------------------------------------------------------------
@@ -138,7 +142,7 @@
   [{:replicant/keys [node]}]
   (set! (.-scrollTop (.closest ^js node ".story")) 0))
 
-(defn view [{:keys [route data errors ui]}]
+(defn view [{:keys [route data errors ui flash]}]
   (let [year  (year-of route)
         d     (get data (url route))
         error (get errors (url route))
@@ -165,7 +169,8 @@
         [:div.story-card {:replicant/key (str year "-" (name (:id card))) :replicant/on-mount to-top}
          ((:view card) (assoc d :drawing (get data (tracks-url route))
                               :drawing-error (get errors (tracks-url route))
-                              :with-tracks? (:year-picture-tracks ui)))]
+                              :with-tracks? (:year-picture-tracks ui)
+                              :refused flash))]
         [:p.story-note {:replicant/key "note"}
          (cond
            error (t "Could not load: {0}" error)

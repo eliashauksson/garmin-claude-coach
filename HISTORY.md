@@ -144,3 +144,27 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - Fixes needed after merge (filled in later):
   - Not checked: the user's phone and desktop checks (not reported), sharing at all, real data, Firefox and Safari, a
     year without tracks, the loading state, a quick double tap on the switch.
+- S7 (Claude's review of the year): approved 2026-12-21. 333 tests (324 before), passing with `make test`. A new card
+  before the summary, a new table `year_reviews`, a new route `POST /api/year/:year/review`, a new Claude task `year_review`.
+  - **Built:** `coach.year-review`: `context` (pure, all Claude sees of a year), storage, `with-review` (adds `:review` to
+    `/api/year/:year`), `write-soon!`. `views/year/review.cljs`: the card before, while and after writing, stale and failed.
+    The task in `ai-settings` (Opus 5.5, medium, never through the batch), the texts in `translate/current-texts`, a label
+    on the costs page. Plan: `docs/plans/s07-plan.md`.
+  - **Decided** (user): Opus 5.5 at medium; only on the athlete's click; three short paragraphs and one thing to build on;
+    numbers only, no takeaways of the coach's notes; summit names go to Claude. Set by the plan: rounded as the cards print,
+    no ready-made changes, a failed rewrite keeps the earlier text, a request pending over 15 minutes counts as failed.
+  - **Trial** before the plan was approved: seven reviews, no number missing from the input.
+  - **Written:** `README.md` (also its Privacy table), `docs/user-guide.html`, `docs/architecture.md`,
+    `docs/conventions.md` (Claude: the review is written from `context` only).
+  - **Checks:** lint 0 warnings, `make build` 0 warnings. Chromium with Playwright on a made-up database (`out/s07/`): three
+    real reviews (12 s for the first, about 0.05 USD each), one translated into German, the other states with stand-in
+    answers, taps and keys, every card measured at four sizes. 21 rules broken on purpose (`out/s07/mutate.clj`), each caught.
+  - **Reviews:** `/code-review high`, 4 findings, all fixed: a long review ran over the year picker, weekdays were bare
+    numbers, a late answer could replace a newer review, a refused click said nothing. The fixes were tested but not
+    reviewed again. `/simplify` skipped (389 added lines).
+  - **Size:** no function over 60 lines. `api.clj` (849) grew by 12, `app.cljs` (782) by 1.
+  - Models: plan Fable/high, execute Opus 5.6, advisor off
+  - Review rounds before approval: 1
+  - Plan changes during execute: none in design; small ones in the Execute notes
+  - Fixes needed after merge (filled in later):
+  - Not checked: a review on real data, a real phone, Firefox, the spending limit or credits running out.

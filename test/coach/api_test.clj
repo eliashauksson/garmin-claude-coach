@@ -5,12 +5,14 @@
             [coach.api.jobs :as jobs]
             [coach.auth :as auth]
             [coach.backup :as backup]
+            [coach.claude :as claude]
             [coach.coros-auth :as coros-auth]
             [coach.db :as db]
             [coach.paths :as paths]
             [coach.plan]
             [coach.sync.sources :as sources]
-            [coach.token :as token]))
+            [coach.token :as token]
+            [coach.year-review :as year-review]))
 
 (defn- temp-ds []
   (let [f (java.io.File/createTempFile "coach-api" ".db")]
@@ -68,6 +70,26 @@
   (let [r (app {:request-method method :uri uri
                 :body (java.io.ByteArrayInputStream. (.getBytes (json/write-str body) "UTF-8"))})]
     [(:status r) (json/read-str (:body r) :key-fn keyword)]))
+
+(deftest year-review-test
+  (let [ds      (temp-ds)
+        app     (api/app ds)
+        review  #(:review (second (get-json app "/api/year/2026")))
+        written (promise)]
+    (db/upsert-activities! ds [{:id 1 :date "2026-10-13" :start_time_local "2026-10-13T05:01:57"
+                                :sport "running" :name "Run" :duration_s 1800 :raw {}}])
+    (with-redefs [claude/api-key? (constantly false)]
+      (is (nil? (review)) "no card without Claude"))
+    (with-redefs [claude/api-key?    (constantly true)
+                  claude/api-key     (constantly "sk-test")
+                  year-review/write! (fn [_ year _ _] (deliver written year))]
+      (is (= {:status "none"} (review)))
+      (is (= [400 {:error "No activities in 2020."}] (send-json app :post "/api/year/2020/review" {})))
+      (is (= [200 {:review {:status "pending" :error nil}}] (send-json app :post "/api/year/2026/review" {})))
+      (is (= 2026 (deref written 5000 :never)))
+      (is (= "pending" (:status (review)))))
+    (with-redefs [claude/api-key? (constantly false)]
+      (is (some? (review)) "a stored one stays without Claude"))))
 
 (deftest plan-flow-test
   ;; the week of 2026-11-02, seen from the day before it starts: nothing missed yet

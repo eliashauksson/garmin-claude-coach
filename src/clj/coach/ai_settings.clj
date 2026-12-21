@@ -57,6 +57,9 @@
    {:id "debrief"         :label (tk "Coach's notes")    :model "claude-sonnet-5-5" :effort "low"
     :about (tk "A short note after each workout: planned vs done and what it means for the week.")
     :why   (tk "Short, frequent and read at a glance; Sonnet at low effort is enough, and after a sync it goes through the half-price batch.")}
+   {:id "year_review"     :label (tk "Year review")      :model "claude-opus-5-5" :effort "medium"
+    :about (tk "A short review of your year, written from its numbers when you ask for it.")
+    :why   (tk "Read once a year, so the wording counts; it runs only on your click and costs a few cents.")}
    {:id "athlete_chat"    :label (tk "Athlete chat")     :model "claude-sonnet-5-5" :effort "low"
     :about (tk "Editing the athlete document by chat.")
     :why   (tk "Careful text edits you review before saving; Sonnet does this well at half Opus's price.")}
