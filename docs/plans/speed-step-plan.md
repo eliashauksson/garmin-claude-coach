@@ -153,3 +153,16 @@ the trial's worktree; it can serve `main` and is removed at the end. The copy's 
 - The dropped alternatives above, the pins' clustering, `heat.cljs`'s size (S8), and any change of the map's look.
 
 ## Execute notes
+
+2026-12-21, built by `executor` as planned; the user's look at the map was fine.
+
+- **Two side effects the plan and its checks missed,** both found by the reviews and fixed. `out/speed/behaviour.mjs`
+  failed on both before the fixes and passes on `main` and after them.
+  1. The first zoom to the tracks now ends at once, before the listener was there that remembers the view. 3D and coming
+     back to the tab then lost the place. The listener is now added before that zoom.
+  2. A drawing asked for just before a zoom starts showed the heat again in the middle of the zoom. Hiding the heat now
+     cancels it.
+- `shown-per-square` lost its parameter: the remembered counts hold for one minimum prominence only.
+- "Show all activities" passes no `animate` option, unlike the trial, which would have animated where today's map jumps.
+- **Before and after** (2x, 30 Mbit/s, 60 ms, five runs in turn): the heat shows after 2.3 and 1.8 s with an empty cache,
+  2.1 to 2.4 and 1.6 s with a full one. Full drawings while opening: 4 and 2.

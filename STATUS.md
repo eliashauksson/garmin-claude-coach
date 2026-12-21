@@ -4,8 +4,8 @@ Read this first after a break. Claude updates it at the end of every step. Step 
 
 ## Current step
 
-The speed step (between S7 and S8): not planned yet. M1 (year in review) is in progress: `IMPLEMENTATION.md`, steps S1 to
-S8. S1 to S7 are done. Since S6 the newer `development-workflow.md` holds (2026-12-21): a trial before a plan is
+S8, the buffer step that ends M1 (year in review): not planned yet. `IMPLEMENTATION.md` has the steps; S1 to S7 and the
+speed step are done. Since S6 the newer `development-workflow.md` holds (2026-12-21): a trial before a plan is
 approved, every new test seen to fail once, the user's look first, `/simplify` before `/code-review`, the advisor off,
 trials and browser runs in the gitignored `out/<step>/`.
 
@@ -27,8 +27,15 @@ Everything up to v1.23.1 was built before the workflow: see `git log` and the `v
   `views/year/summary.cljs`), the GPS tracks on it only when switched on. 324 tests. Approved 2026-12-21.
 - S7: Claude's review of the year, written on the athlete's click (`coach.year-review`, `views/year/review.cljs`).
   333 tests. Approved 2026-12-21.
+- Speed step: the Map tab draws the heat once where it drew it twice, and the Peaks page's download map remembers its
+  counts; everything else was measured and left as it is. 334 tests. Approved 2026-12-21.
 
 ## Not yet checked
+
+- Speed step: the Map tab on a real phone, in Safari and in Firefox: does the heat show sooner, and does a pinch right
+  after a drag look right? The times are from Chromium on a laptop, slowed to resemble a phone.
+- Speed step: `/api/peaks/squares` on the server after the next release; and peak matching's time and memory in a sync
+  with a new activity.
 
 - S7: a review on real data, for two years and in two languages (Done when, point 4), with summit names and cycling power
   in it; Claude wrote three on made-up data.
@@ -75,6 +82,10 @@ Carried over from before the workflow:
 
 - Peaks: an elevation tile that fails to decode fails its whole square on every retry.
 - A Garmin login lasts about 180 days, an estimate: Garmin does not say when it ends.
+- Speed: the first `/api/peaks/squares` after the app starts takes about 1.2 s on the server; only the Peaks page's
+  download map waits for it. Keeping the counts in the database would need a migration.
+- Speed: a very long activity takes up to about 0.4 s to answer on the server (usual ones 20 to 30 ms): its whole
+  stream is sent, and thinning it would change the charts.
 
 ## Conventions
 
@@ -82,10 +93,13 @@ The rules later steps depend on are in `docs/conventions.md`, grouped by area.
 
 ## Next action
 
-A plan session (`claude`, Opus 5.6, effort high, plan mode): "plan the speed step". Read `IMPLEMENTATION.md`, "Speed step", first. `out/` holds
-`s07/` (`drive.mjs`, `layout.mjs`, `refused.mjs`, `mutate.clj`, the made-up database), `s06/` (the made-up database's
-seed `seed.clj`, the Playwright scripts `drive.mjs` and `check2.mjs` with Playwright 1.48 in `pw/`, the broken-on-purpose
-script `mutate.clj`, the saved pictures) and `cycle-science/` (the sources and notes of cycle-science.md).
+A plan session (`claude`, Opus 5.6, effort high, plan mode): "plan S8". Read `CLAUDE.md`, "Buffer steps", and
+`IMPLEMENTATION.md`, S8, first. `out/` holds `speed/` (`serve.sh` starts a version on a trial copy without logins, sync or
+downloads; `api_times.py`, `sync_watch.py`, `load.mjs`, `maptime.mjs` measure; `same.mjs`, `behaviour.mjs`, `three.mjs` compare
+two versions of the map), `s07/` (`drive.mjs`, `layout.mjs`, `refused.mjs`, `mutate.clj`, the made-up database), `s06/`
+(the made-up database's seed `seed.clj`, the Playwright scripts `drive.mjs` and `check2.mjs` with Playwright 1.48 in
+`pw/`, the broken-on-purpose script `mutate.clj`, the saved pictures) and `cycle-science/` (the sources and notes of
+cycle-science.md).
 
 ## Open questions
 
@@ -116,9 +130,10 @@ script `mutate.clj`, the saved pictures) and `cycle-science/` (the sources and n
   leave far segments out of it, once it does?
 - After a change the app reloads only the open page; other pages loaded before keep their old answers until the next
   sync (found in S3; `app/api!` drops only the year in review's, after every change since S5). Drop them all there?
-- Speed step: the year in review needs nothing so far. On the server, on a real database (2026-12-15, the code called
-  directly, without the web server), `/api/year/:year` took 40 to 73 ms and `/tracks` 15 to 42 ms, at most 218 and 156 ms
-  right after a start. With 1000 tracks in a year (made up, on a laptop) `/tracks` would take about 0.35 s, 1.3 s right
-  after a start: `busiest-area` and `year/bbox` are the places to look.
+- Buffer step: `analysis/activities` reads and parses each row's `route` (the old activity cards' thumbnail), and
+  nothing seems to draw it any more. Can it go, with the column (found in the speed step)?
+- Speed: `/api/volume?from=all` takes 180 ms on the server, at most 285, and grows with the years, as it loads every
+  activity with all its columns. The year in review's `/tracks` would take about 0.35 s with 1000 tracks in a year (made
+  up, on a laptop): `busiest-area` and `year/bbox` are the places to look.
 - Buffer step: the distance between two positions is calculated the same way in `track/metres-between`,
   `terrain/distance-m` and `summits/dist-m`. Can one serve all?

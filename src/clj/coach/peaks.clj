@@ -89,9 +89,14 @@
 
 (defonce ^:private shared-ds (atom nil))
 
+(defonce ^:private shown-counts
+  ;; {square n}: the summits counted so far in the loaded squares of the shared database (`shown-per-square`)
+  (atom {}))
+
 (defn use-shared!
   "Makes `ds` the shared database (for tests)."
   [ds]
+  (reset! shown-counts {})
   (reset! shared-ds ds))
 
 (defn shared
@@ -582,26 +587,34 @@
                     :else "queued")})))
 
 (defn- shown-per-square
-  "{square n}: the peaks with prominence >= `m` in each of the loaded `squares`. One query per row of
-  latitude, through the position index, so the world's millions of peaks are not read."
-  [m squares]
-  (into {}
-        (mapcat (fn [[la ks]]
-                  (let [los (map (comp second summits/parse-square) ks)]
-                    (map (juxt :sq :shown)
-                         (db/query (shared) [(str "SELECT " square-sql " AS sq,
-                                                          coalesce(sum(prominence >= ?), 0) AS shown
-                                                   FROM peaks WHERE lat >= ? AND lat < ? AND lon >= ? AND lon < ?
-                                                   GROUP BY sq")
-                                             m la (inc la) (apply min los) (inc (apply max los))])))))
-        (group-by (comp first summits/parse-square) squares)))
+  "{square n}: the peaks with prominence >= `min-prominence` in each of the loaded `squares`, each counted
+  once and remembered while the app runs. A count can't go stale: a block's summits are stored in one
+  transaction with the mark that it is loaded, and their position and prominence never change. So only pass
+  loaded squares: the 0 of one still waiting would stay. One query per row of latitude, through the position
+  index, so the world's millions of peaks are not read."
+  [squares]
+  (let [missing (remove @shown-counts squares)
+        counted (into {}
+                      (mapcat (fn [[la ks]]
+                                (let [los (map (comp second summits/parse-square) ks)]
+                                  (map (juxt :sq :shown)
+                                       (db/query (shared) [(str "SELECT " square-sql " AS sq,
+                                                                        coalesce(sum(prominence >= ?), 0) AS shown
+                                                                 FROM peaks
+                                                                 WHERE lat >= ? AND lat < ? AND lon >= ? AND lon < ?
+                                                                 GROUP BY sq")
+                                                           min-prominence la (inc la)
+                                                           (apply min los) (inc (apply max los))])))))
+                      (group-by (comp first summits/parse-square) missing))]
+    ;; the query also finds the squares between those asked for: only the ones asked for are kept
+    (swap! shown-counts into (map (fn [k] [k (get counted k 0)])) missing)))
 
 (defn squares-status
   "The Peaks page's download map: every square with something to show. `:state` is
   queued (waiting) | failed (will retry) | names (peaks loaded, names being added) | ready."
   [ds]
   (let [states (square-states)
-        shown (shown-per-square min-prominence (map :square (filter :loaded? states)))
+        shown (shown-per-square (map :square (filter :loaded? states)))
         bagged (bagged-per-square ds)
         squares (for [{:keys [square state message loaded?]} states]
                   {:square square :state state :requested true :message message

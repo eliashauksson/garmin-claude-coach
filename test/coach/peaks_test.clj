@@ -247,6 +247,41 @@
     (testing "the summary counts the squares still loading without reading peaks"
       (is (= 3 (:loading (peaks/summary ds)))))))
 
+(deftest squares-are-counted-once
+  (let [ds (temp-ds)
+        peak! (fn [id lat lon]
+                (jdbc/execute! (peaks/shared) ["INSERT INTO peaks (id, lat, lon, prominence) VALUES (?, ?, ?, 400)"
+                                               id lat lon]))
+        counts #(into {} (map (juxt :square :peaks)) (:squares %))
+        query db/query
+        counting (atom 0)
+        status (fn []
+                 (reset! counting 0)
+                 (with-redefs [db/query (fn [ds [sql :as sqlvec]]
+                                          (when (re-find #"AS shown" sql) (swap! counting inc))
+                                          (query ds sqlvec))]
+                   (peaks/squares-status ds)))]
+    (peaks/add-squares! ["46,7" "46,8" "-34,-71"])
+    (block! "46,7") ; 46,8 is in the same block and has no summits
+    (peak! 1 46.5 7.5) (peak! 2 46.9 7.1)
+    (testing "the second answer is the same, without counting again"
+      (let [answer (status)]
+        (is (= {"46,7" 2 "46,8" 0 "-34,-71" 0} (counts answer)))
+        (is (= 1 @counting) "one query for the row of latitude")
+        (is (= answer (status)))
+        (is (zero? @counting) "a square without summits is remembered too")))
+    (testing "a square whose block loads later gets its real count"
+      (peak! 3 -33.5 -70.5)
+      (block! "-34,-71")
+      (is (= {"46,7" 2 "46,8" 0 "-34,-71" 1} (counts (status))))
+      (is (= 1 @counting) "only the new square is counted"))
+    (testing "another shared database starts without counts"
+      (peaks/use-shared! (temp-db db/migrate-peaks!))
+      (peaks/add-squares! ["46,7"])
+      (block! "46,7")
+      (peak! 1 46.5 7.5)
+      (is (= {"46,7" 1} (counts (status)))))))
+
 (deftest a-failed-block-is-noted-and-the-others-go-on
   (let [ds (temp-ds) asked (atom [])]
     (peaks/add-squares! ["10,10" "46,8"])
