@@ -1,7 +1,7 @@
 # Speed step plan: the Map tab and the Peaks page's download map
 
 Planned by: Opus 5.6, effort xhigh, 2026-12-21
-Approved by user: not yet (the limits and the way of measuring: 2026-12-21)
+Approved by user: 2026-12-21 (the plan with its two fixes; the limits and the way of measuring: 2026-12-21)
 
 ## Goal
 Make faster only what is measurably slow. Two things are: the Map tab draws the heat twice and shows it after 2.3 s,
