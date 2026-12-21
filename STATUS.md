@@ -57,6 +57,10 @@ Carried over from before the workflow:
 - Peaks: an elevation tile that fails to decode fails its whole square on every retry.
 - A Garmin login lasts about 180 days, an estimate: Garmin does not say when it ends.
 
+## Conventions
+
+The rules later steps depend on are in `docs/conventions.md`, grouped by area.
+
 ## Next action
 
 A plan session (`claude --model fable`, `/advisor off`, plan mode): "plan S6".
@@ -90,4 +94,3 @@ A plan session (`claude --model fable`, `/advisor off`, plan mode): "plan S6".
   after a start: `busiest-area` and `year/bbox` are the places to look.
 - Buffer step: the distance between two positions is calculated the same way in `track/metres-between`,
   `terrain/distance-m` and `summits/dist-m`. Can one serve all?
-- `reports/` and `research_notes/` (the sources of cycle-science.md) are not in git: commit or ignore them?
