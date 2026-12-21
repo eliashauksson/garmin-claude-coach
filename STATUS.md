@@ -4,8 +4,10 @@ Read this first after a break. Claude updates it at the end of every step. Step 
 
 ## Current step
 
-S6, the summary card as a picture: not planned yet. M1 (year in review) is in progress: `IMPLEMENTATION.md`, steps S1 to
-S8. S1 to S5 are done.
+S7, Claude's review of the year: not planned yet. M1 (year in review) is in progress: `IMPLEMENTATION.md`, steps S1 to
+S8. S1 to S6 are done. Since S6 the newer `development-workflow.md` holds (2026-12-21): a trial before a plan is
+approved, every new test seen to fail once, the user's look first, `/simplify` before `/code-review`, the advisor off,
+trials and browser runs in the gitignored `out/<step>/`.
 
 ## Done
 
@@ -21,8 +23,18 @@ Everything up to v1.23.1 was built before the workflow: see `git log` and the `v
   into `views/year/`. 320 tests. Approved 2026-12-15.
 - S5: three more cards: sleep, heart at rest (resting heart rate and HRV), plan and coach. 322 tests. Approved
   2026-12-15.
+- S6: the last card, the year as one picture of 1080 × 1920 to save or share (`coach.year-picture`,
+  `views/year/summary.cljs`), the GPS tracks on it only when switched on. 324 tests. Approved 2026-12-21.
 
 ## Not yet checked
+
+- S6: what the user tries on the phone and desktop (Done when, point 4): saving from the home-screen app and from a
+  desktop in two languages, sharing from the phone, the switch, the earlier cards. Claude saw it in Chromium only.
+- S6: "Share picture" at all: Chromium on Linux can't share files, so the button never showed, and the change for a tap
+  before the file is made (Safari's NotAllowedError, then nothing) was neither run nor reviewed again.
+- S6: the picture on real data, and in Firefox and Safari.
+- S6: a year without GPS tracks (no switch), the "Loading…" state while the tracks load, the switch tapped twice
+  quickly.
 
 - S5: the three cards on real data: the averages against Trends, the sessions against the Plan page, the notes and
   adjustments against Settings' Claude tab.
@@ -63,7 +75,10 @@ The rules later steps depend on are in `docs/conventions.md`, grouped by area.
 
 ## Next action
 
-A plan session (`claude --model fable`, `/advisor off`, plan mode): "plan S6".
+A plan session (`claude --model fable`, effort high, plan mode): "plan S7". Read `IMPLEMENTATION.md` S7 first. `out/`
+holds `s06/` (the made-up database's seed `seed.clj`, the Playwright scripts `drive.mjs` and `check2.mjs` with
+Playwright 1.48 in `pw/`, the broken-on-purpose script `mutate.clj`, the saved pictures) and `cycle-science/` (the
+sources and notes of cycle-science.md).
 
 ## Open questions
 
