@@ -156,7 +156,16 @@ Two rules hold for every step:
   carried over from before the workflow), the largest files and functions, the rules that exist twice (the three sport
   families among them), Conventions, the plan against `PLAN.md`. README and `docs/user-guide.html` describe the
   feature; its pictures are made without real athlete data.
-- **Done when:** checks 1 to 8 are reported, Not yet checked holds nothing unexamined, and `m1` is tagged.
+- **Security** (whole app, not a diff; the plan session at `high`): `api.security` (the token, same-origin), every
+  route and what it accepts, `push` and `write-tools` (the only writes to Garmin and COROS), per-athlete separation
+  (`context`), the logins and tokens in the data folder and in backups, and what leaves the machine (Claude,
+  translation) against the README's Privacy table. Small fixes are made in S8, with tests; larger ones go into Open
+  questions.
+- **Missing tests:** a coverage run of the backend tests (for example cloverage, run from `out/s08/`, not added to
+  `deps.edn`) lists the namespaces and public functions no test reaches, and the frontend logic that could move into
+  `.cljc` to be tested. Tests are written for what the user picks, each seen to fail once.
+- **Done when:** checks 1 to 8 are reported, Not yet checked holds nothing unexamined, the security findings and the
+  untested code are listed with what was done about each, and `m1` is tagged.
 
 ## How each milestone is confirmed
 
