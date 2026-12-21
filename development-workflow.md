@@ -22,10 +22,10 @@ How a project is built with Claude Code in small, reviewed steps. Claude writes 
 
 **Settings outside the repository.** Setup writes only files in the repository. These live in the user's own Claude Code settings, so the user sets them, or approves Claude setting them:
 
-- the saved effort per model: `/model fable`, then `/effort high`; `/model opus`, then `/effort high` (section 6)
+- the saved effort: `/model claude-opus-5-6`, then `/effort high` (section 6)
 - in auto mode, rules that let the build and test commands run in this project without a prompt, so that checks can run in the background: in `~/.claude/settings.json`, `autoMode.allow`, for example `"Bash(ctest:*) in <project path>"` and `"Bash(cmake --build:*) in <project path>"`
 - the programs the workflow needs: `jq` for the hook, `gdbus` for `run_beside.py`, and the build tools
-- access to the models the workflow names. If the user's plan has no Fable, plan sessions run on Opus `high` and the model lines in `HISTORY.md` say so.
+- access to Opus 5.6, which every session runs on
 
 What must be adapted per project:
 
@@ -112,7 +112,7 @@ A milestone draft holds: what the user sees today and why it falls short; the mi
 A step takes two sessions, each on one model: a plan session, then an execute session.
 
 **Plan session**
-1. Start `claude --model fable`, enter plan mode and tell Claude which step to plan: "plan S12".
+1. Start a fresh `claude` (the project settings choose Opus 5.6), enter plan mode and tell Claude which step to plan: "plan S12".
 2. Claude reads `STATUS.md`, the step in `IMPLEMENTATION.md`, the groups of `docs/conventions.md` it touches and the code it changes. Its first message names the conventions it touches: frozen definitions, rules that exist twice, config keys, file format versions, second definitions.
 3. You discuss the plan until you approve it. The step's "Decide at the start" choices are made here, one question at a time, each with Claude's recommendation.
 4. Before you approve, Claude tries the claim the plan depends on most, and is least sure of, with a throwaway script or program on real data, in `out/<step>/`. It is measured on what the user will see (the real map, the real view), not on a toy. The plan gives the result under Approach, "What was tried". If the trial needs a changed program, Claude builds it in a worktree of its own (`git worktree add --detach out/<step>/wt main`) and keeps the change as a patch (`out/<step>/<name>.patch`). It removes the worktree afterwards.
@@ -157,18 +157,19 @@ Such a session first checks that `main` builds and all tests pass. It works on i
 
 | Work | Model | Effort | Session |
 |---|---|---|---|
-| Planning a step (approach, files, risks, tests, "done when") | Fable | `high` | Plan |
-| Milestone drafts, buffer-step reviews, `PLAN.md` decisions | Fable | `high`, `xhigh` if the design is open | Plan |
-| Hard open problems | Fable | `xhigh` | Plan |
-| Implementing a step, tests, the checks of `CLAUDE.md` | Opus | `high` | Execute |
-| Docs only, README, small fixes, renames | Opus | `medium` | Execute |
-| A bug that two Opus attempts did not fix | Fable | `high` | Plan (diagnosis only) |
+| Planning a step (approach, files, risks, tests, "done when") | Opus 5.6 | `high` | Plan |
+| Milestone drafts, buffer-step reviews, `PLAN.md` decisions | Opus 5.6 | `high`, `xhigh` if the design is open | Plan |
+| Hard open problems | Opus 5.6; Fable only as below | `xhigh` | Plan |
+| Implementing a step, tests, the checks of `CLAUDE.md` | Opus 5.6 | `high` | Execute |
+| Docs only, README, small fixes, renames | Opus 5.6 | `medium` | Execute |
+| A bug that two attempts did not fix | Opus 5.6, in a fresh session | `high` | Plan (diagnosis only) |
 
 - **Never `max` effort:** it overthinks and uses up the limit.
-- **Effort is saved per model,** so set it once: `/model fable`, then `/effort high`; `/model opus`, then `/effort high`. Press `s` in the `/effort` slider to change it for one session only (`medium` for a docs-only session) without changing the saved level.
-- **One model per session.** Don't switch with `/model` in the middle of a session: the next reply rereads the whole history without the cache. The plan goes from the Fable session to the Opus session through the plan file instead.
+- **Effort is saved per model,** so set it once: `/model claude-opus-5-6`, then `/effort high`. Press `s` in the `/effort` slider to change it for one session only (`medium` for a docs-only session) without changing the saved level.
+- **One model per session.** Don't switch with `/model` in the middle of a session: the next reply rereads the whole history without the cache. The plan goes from the plan session to the execute session through the plan file.
 - **Advisor off.** landmotun tried Fable as an advisor to Opus in execute sessions and turned it off; steps built without it were no worse. To try it, put `"advisorModel": "fable"` in `.claude/settings.json`.
-- **Usage limits.** Fable uses the weekly limit faster than Opus, and everything shares one pool. Let Fable take at most half of it. Check `/usage` after each session until the pattern is known. When Fable's half runs out, plan sessions wait or run on Opus `high` (say so in the model lines). Don't buy usage credits for routine planning.
+- **Fable is not used for planning** (user, 2026-12-21). Suggest it only for vague, open-ended planning or a second opinion on a major architecture decision, and let the user decide.
+- **Usage limits.** Everything shares one weekly pool. Check `/usage` after each session until the pattern is known. Don't buy usage credits for routine planning.
 - **Subagents** do broad reading and research (papers, other projects' methods) in parallel. They save their notes to `out/<topic>/notes/` and the texts they read to `out/<topic>/sources/`. The planner writes the research document from those, and the record says if the sources were not read again by the planner or a human.
 - **Checks run side by side** in execute sessions (section 8, "Order"): long builds and test runs as background commands, reading checks by subagents, while Claude goes on with the next check or the documents. `/simplify` and `/code-review` each start several reviewers of their own.
 
@@ -179,7 +180,7 @@ Path: `docs/plans/sNN-plan.md`. The plan session commits it on the step branch, 
 ```markdown
 # SNN plan: <name>
 
-Planned by: Fable, effort <level>, <date>
+Planned by: Opus 5.6, effort <level>, <date>
 Approved by user: <date>
 
 ## Goal
@@ -254,12 +255,12 @@ Never at the same time: `/simplify` and `/code-review` (the review must see the 
 
 A buffer step ends every milestone. It has both sessions:
 
-- **Plan session** (Fable): does what is done by reading, and sorts the Not-yet-checked entries into those the user must try and those Claude checks.
+- **Plan session** (Opus 5.6): does what is done by reading, and sorts the Not-yet-checked entries into those the user must try and those Claude checks.
   - **Complexity**: the largest files and functions, duplication and dead code; it proposes refactors for the user to approve.
   - **Rules that exist twice**: can a copy go, or can a test check that the copies match?
   - **Conventions**: stale entries, overlaps, and test-enforced rules that can shrink to a pointer to the test.
   - **Plan drift**: what was built, compared with `PLAN.md`'s decision log.
-- **Execute session** (Opus): checks the entries, does the approved refactors (bit for bit: behaviour must not change), runs checks 1 to 8 with `/simplify` and `/code-review high`, and:
+- **Execute session** (Opus 5.6): checks the entries, does the approved refactors (bit for bit: behaviour must not change), runs checks 1 to 8 with `/simplify` and `/code-review high`, and:
   - **Not yet checked**: every entry is checked (the user tries what must be seen, in as few sittings as possible), moved to Known limits with a reason, or deleted. None carries over unexamined. Report what closed and what remains.
   - **Later fixes**: fills in "Fixes needed after merge" in `HISTORY.md` for every step since the last buffer step, from `git log` and the later entries: none, or which step fixed what.
   - Open questions lists what was left long on purpose.
@@ -290,7 +291,7 @@ A buffer step ends every milestone. It has both sessions:
   - **Checks:** the presets that passed, the programs started (smoke, shading, timings), the rules broken on purpose and whether each was caught, outputs before and after a refactor or `/simplify`; what was run beyond the tests.
   - **Reviews:** `/code-review <level>`, <n> findings, <how many fixed and what was left>. `/simplify` <ran or skipped, and why>. <Whether the changes made after the review were reviewed again.>
   - **Size:** long functions and files, with reasons.
-  - Models: plan Fable/<effort>, execute Opus/<effort>, advisor <off|on>
+  - Models: plan Opus 5.6/<effort>, execute Opus 5.6/<effort>, advisor <off|on>
   - Review rounds before approval: <n>
   - Plan changes during execute: <none | what>
   - Fixes needed after merge (filled in later): <none | step and what>
@@ -347,8 +348,8 @@ Follow `development-workflow.md`, "How every session runs". Before starting, rea
 
 A step is planned in one session and built in another. `development-workflow.md` has the models, effort levels, plan file template and usage limits.
 
-- **Plan session** (Fable, plan mode): also read the code the step changes and agree the plan with the user. Before it is approved, try the claim it depends on most, and is least sure of, with a throwaway script on real data (in gitignored `out/`), measured on what the user will see; the plan gives the result. Then leave plan mode, write only `docs/plans/sNN-plan.md` and commit it on the step branch. No code changes. A milestone draft or `PLAN.md` decision is the exception: write those documents, on their own branch.
-- **Execute session** (Opus): also read `docs/plans/sNN-plan.md`. Follow it and don't plan again. If it proves wrong, stop, write what was found under its "Execute notes" and tell the user.
+- **Plan session** (Opus 5.6, plan mode): also read the code the step changes and agree the plan with the user. Before it is approved, try the claim it depends on most, and is least sure of, with a throwaway script on real data (in gitignored `out/`), measured on what the user will see; the plan gives the result. Then leave plan mode, write only `docs/plans/sNN-plan.md` and commit it on the step branch. No code changes. A milestone draft or `PLAN.md` decision is the exception: write those documents, on their own branch.
+- **Execute session** (Opus 5.6): also read `docs/plans/sNN-plan.md`. Follow it and don't plan again. If it proves wrong, stop, write what was found under its "Execute notes" and tell the user.
 - Asked to build a numbered step that has no plan file: say so before writing code.
 - Don't change the model in the middle of a session.
 
@@ -459,12 +460,13 @@ A step leaves out the lines it has nothing for, such as **Asked**, **Measured** 
 
 ### `.claude/settings.json`
 
-Execute sessions are the common case, so Opus is the default, and a plan session is started with `claude --model fable`. `.claude/` is gitignored in landmotun, so this file stays local; commit it if the project is shared. The settings that live outside the repository (effort, auto-mode rules) are in section 1.
+Every session runs on Opus 5.6, so it is the default. `.claude/` is gitignored in landmotun, so this file stays local; commit it if the project is shared. The settings that live outside the repository (effort, auto-mode rules) are in section 1.
 
 ```json
 {
-  "model": "opus",
+  "model": "claude-opus-5-6",
   "modelSettings": {
+    "claude-opus-5-6": { "effortLevel": "high" },
     "claude-opus-5-5": { "effortLevel": "high" },
     "claude-sonnet-5-5": { "effortLevel": "medium" },
     "claude-fable-5-2": { "effortLevel": "high" }
