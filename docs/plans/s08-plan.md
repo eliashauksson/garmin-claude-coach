@@ -63,3 +63,9 @@ diff; then the checks of `CLAUDE.md`. `out/s08/wt` is a worktree of `main` for t
   untested functions; rewriting the git history.
 
 ## Execute notes
+
+2026-12-21:
+
+- **`quit` gets no token**, against change 1: both installers and the uninstallers already installed stop the app with a
+  plain `POST /api/quit`, so a token would break updates. It is for the main athlete only, as decided. The restore routes
+  do need the token; `installer/smoke-test.ps1` calls one and has to send it.
