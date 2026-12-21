@@ -99,6 +99,8 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   One peak worker runs at a time for the whole install (`peaks-work` lock) and waits between steps while the machine's
   CPU is above `peaks/cpu-limit` (60%); detection indexes the track in a grid, so a peak is only compared with nearby fixes.
   Square states: queued (block missing) → names (peaks loaded, OSM names to come) → ready; failed keeps the error and retries.
+  How many summits a loaded square has is counted once and remembered while the app runs (`shown-per-square`): the count
+  can't change, and counting walks the whole world's band of latitude.
   `request!`/`work!` run one background worker per athlete (after each sync, at start, when squares are added). Shown: a peak
   with prominence ≥ 30 m (`peaks/min-prominence`, fixed). The map gets only what its view draws (`/api/peaks?bbox&zoom&cell`:
   `coach.peak-density` prominence floors per zoom, then the most prominent √n peaks per ~80 px cell; there are 11.9 M peaks in the

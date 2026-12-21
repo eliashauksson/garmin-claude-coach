@@ -168,3 +168,28 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - Plan changes during execute: none in design; small ones in the Execute notes
   - Fixes needed after merge (filled in later):
   - Not checked: a review on real data, a real phone, Firefox, the spending limit or credits running out.
+- Speed step (between S7 and S8): approved 2026-12-21. 334 tests (333 before), passing with `make test`. Measured first, then
+  only the two things over the limits (an API answer over 300 ms on the server, a page over 2 s on the phone) made faster.
+  - **Built:** `heat.cljs`: the tracks are decoded straight into JS arrays, the first zoom to them isn't animated, and
+    however many events ask for a drawing, there is one per frame. `peaks.clj`: `shown-per-square` counts each loaded
+    square once and remembers it (`shown-counts`). Plan: `docs/plans/speed-step-plan.md`.
+  - **Decided** (user): the two limits; only these two fixes.
+  - **Measured:** the Map tab's heat after 1.8 s instead of 2.3 s (1.6 s with a full cache; Chromium, slowed to resemble a
+    phone), 2 full drawings while opening instead of 4. `/api/peaks/squares` 14 ms instead of about 50 on a laptop, same
+    bytes; on the server it took 230 ms, 1.2 s when not asked for in a while. Everything else was under the limits, but
+    for the longest activity (355 ms). Two scheduled syncs: 38 and 34 s, at most 342 MB.
+  - **Trial** before the plan was approved: splitting the map code off `main.js` would save about 0.1 s on Today, so it was
+    dropped. The slow places expected from reading the code (`analysis/activities`, `analysis/pmc`) were not over a limit.
+  - **Written:** `docs/architecture.md`, `STATUS.md` (Known limits, Open questions). README and pictures not affected.
+  - **Checks:** lint 0 warnings, `make build` 0 warnings. Heat and pins identical to `main` in 13 views (`out/speed/same.mjs`).
+    Three rules broken on purpose, each caught by `squares-are-counted-once`.
+  - **Reviews:** `reviewer` and `/code-review medium`, 2 findings in the code, both fixed: the view wasn't remembered after
+    opening (3D opened elsewhere), and a zoom right after a drag showed the heat again. `out/speed/behaviour.mjs` failed on
+    both before the fixes. The fixes were tested but not reviewed again. `/simplify` skipped (under 500 lines).
+  - **Size:** `map-2d` 120 lines (114 before). `heat.cljs` (1395) grew by 14, `peaks.clj` (1219) by 13.
+  - Models: plan Opus 5.6/xhigh, execute Opus 5.6 with the `executor` and `reviewer` subagents, in one session, advisor off
+  - Review rounds before approval: 1
+  - Plan changes during execute: none in design; the two fixes are in the Execute notes
+  - Fixes needed after merge (filled in later):
+  - Not checked: a real phone, a real pinch, Safari and Firefox, the squares on the server (after the next release), peak
+    matching in a sync. The user's look was at the build before the two fixes.

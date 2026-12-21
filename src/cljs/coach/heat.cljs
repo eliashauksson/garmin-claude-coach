@@ -66,7 +66,9 @@
 
 (defn- decoded-track [{:keys [id track] :as item}]
   (or (when-let [^js d (@decoded id)] (set! (.-item d) item) d)
-      (let [segs (clj->js (map track/decode track))
+      (let [segs (into-array (map (fn [seg] ; not clj->js, which is slow over so many points
+                                    (into-array (map (fn [[la lo]] #js [la lo]) (track/decode seg))))
+                                  track))
             b    #js [90 180 -90 -180]]
         (.forEach segs (fn [seg]
                          (.forEach seg (fn [ll]
@@ -513,7 +515,7 @@
   [tracks palette-id heat?]; without heat? the canvas is hidden and not drawn."
   [current]
   (let [canvas (js/document.createElement "canvas")
-        state  #js {:map nil}
+        state  #js {:map nil :frame nil}
         redraw (fn []
                  (when-let [^js m (.-map state)]
                    (let [[tracks palette-id heat?] (current)
@@ -535,15 +537,21 @@
                                            (let [p (.latLngToContainerPoint m (L/latLng la lo))]
                                              #js [(+ (.-x p) (.-x off)) (+ (.-y p) (.-y off))]))}
                                tracks palette-id)))))
-        hide   (fn [] (set! (.. canvas -style -visibility) "hidden"))
+        soon   (fn [] ; one drawing in the next frame, however often asked: a resize fires moveend too
+                 (when-not (.-frame state)
+                   (set! (.-frame state) (js/requestAnimationFrame (fn [] (set! (.-frame state) nil) (redraw))))))
+        hide   (fn [] ; a drawing still to come would show the heat again in the middle of the zoom
+                 (some-> (.-frame state) js/cancelAnimationFrame)
+                 (set! (.-frame state) nil)
+                 (set! (.. canvas -style -visibility) "hidden"))
         Layer  (.extend (.-Layer L)
                         #js {:onAdd (fn [m]
                                       (set! (.-map state) m)
                                       (set! (.-className canvas) "heat-canvas")
                                       (.appendChild (.getPane m "overlayPane") canvas)
-                                      (redraw))
+                                      (soon))
                              :onRemove (fn [_] (.remove canvas) (set! (.-map state) nil))
-                             :getEvents (fn [] #js {:moveend redraw :zoomstart hide :resize redraw})})
+                             :getEvents (fn [] #js {:moveend soon :zoomstart hide :resize soon})})
         layer  (Layer.)]
     (set! (.-redraw layer) redraw)
     layer))
@@ -635,10 +643,14 @@
           (let [^js m (L/map node #js {:zoomControl false :attributionControl false :minZoom 2})
                 _ (.addEventListener node "contextmenu" #(.preventDefault %)) ; no browser menu over the map
                 sized? #(let [sz (.getSize m)] (and (> (.-x sz) 60) (> (.-y sz) 60)))
-                fit! #(when-let [[s w n e] (all-bounds (.-__tracks node))]
-                        (if (sized?)
-                          (.fitBounds m #js [#js [s w] #js [n e]] #js {:padding #js [24 24]})
-                          (set! (.-__pending-fit node) true)))
+                fit! (fn [& [at-once?]] ; at once while opening: an animation would throw the first drawing away
+                       (when-let [[s w n e] (all-bounds (.-__tracks node))]
+                         (if (sized?)
+                           (.fitBounds m #js [#js [s w] #js [n e]]
+                                       (if at-once?
+                                         #js {:padding #js [24 24] :animate false}
+                                         #js {:padding #js [24 24]}))
+                           (set! (.-__pending-fit node) true))))
                 good-camera? (fn [{:keys [lat lng zoom]}]
                                (and (js/isFinite lat) (js/isFinite lng) (js/isFinite zoom)))]
             (set! (.-__tracks node) tracks)
@@ -651,14 +663,16 @@
             (set! (.-__attribution node) (.addTo (.. L -control (attribution #js {:prefix false})) m))
             (set-ground-2d! node m ground)
             (.addTo (.. L -control (zoom #js {:position "topright"})) m)
-            (if-let [{:keys [lat lng zoom]} (let [c @camera] (when (and c (good-camera? c)) c))]
-              (.setView m #js [lat lng] (js/Math.round zoom))
-              (do (.setView m #js [46.8 8.2] 7)
-                  (when (seq tracks) (fit!))))
-            (.on m "moveend" (fn []
-                               (let [c (.getCenter m)]
-                                 (when (and (sized?) (js/isFinite (.-lat c)) (js/isFinite (.-lng c)))
-                                   (swap! camera assoc :lat (.-lat c) :lng (.-lng c) :zoom (.getZoom m))))))
+            (let [{:keys [lat lng zoom] :as kept} (let [c @camera] (when (and c (good-camera? c)) c))]
+              (if kept
+                (.setView m #js [lat lng] (js/Math.round zoom))
+                (.setView m #js [46.8 8.2] 7))
+              ;; before the first fit, which ends at once: 3D and coming back to the tab open at this view
+              (.on m "moveend" (fn []
+                                 (let [c (.getCenter m)]
+                                   (when (and (sized?) (js/isFinite (.-lat c)) (js/isFinite (.-lng c)))
+                                     (swap! camera assoc :lat (.-lat c) :lng (.-lng c) :zoom (.getZoom m))))))
+              (when (and (not kept) (seq tracks)) (fit! true)))
             (.addTo (charts/reset-control fit! (t "Show all activities")) m)
             (when js/document.fullscreenEnabled (.addTo (fullscreen-control-2d node) m))
             (let [layer (heat-layer #(vector (.-__tracks node) (.-__palette node) (.-__heat node)))]
@@ -685,7 +699,7 @@
                                            (.invalidateSize m)
                                            (when (and (.-__pending-fit node) (sized?))
                                              (set! (.-__pending-fit node) false)
-                                             (fit!)))))
+                                             (fit! true)))))
 
           :replicant.life-cycle/update
           (do (when (not= ground (.-__ground node))
