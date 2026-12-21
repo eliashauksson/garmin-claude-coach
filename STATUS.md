@@ -75,7 +75,7 @@ The rules later steps depend on are in `docs/conventions.md`, grouped by area.
 
 ## Next action
 
-A plan session (`claude --model fable`, effort high, plan mode): "plan S7". Read `IMPLEMENTATION.md` S7 first. `out/`
+A plan session (`claude`, Opus 5.6, effort high, plan mode): "plan S7". Read `IMPLEMENTATION.md` S7 first. `out/`
 holds `s06/` (the made-up database's seed `seed.clj`, the Playwright scripts `drive.mjs` and `check2.mjs` with
 Playwright 1.48 in `pw/`, the broken-on-purpose script `mutate.clj`, the saved pictures) and `cycle-science/` (the
 sources and notes of cycle-science.md).
