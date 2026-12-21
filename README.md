@@ -109,6 +109,8 @@ and every summit you've ever stood on. It runs on your own machine.
   Garmin's race predictions, and how much of your time was in the easy heart-rate zones.
 - **How you recovered**: your average sleep and steps, your resting heart rate and HRV with their lowest and highest
   months. And **how the plan went**: sessions done, skipped and missed, your average RPE and the coach's adjustments.
+- **The year as one picture** to save or share, with or without your GPS tracks. It's made in your browser and
+  uploaded nowhere.
 - Totals, peak fitness, best power, sleep and resting heart rate with their change from the same dates of the year
   before. It's on the More tab, and on Today in December and January.
 

@@ -204,3 +204,29 @@ did not see.
 - Claude's review (S7), the speed step, the buffer step's findings. A release.
 
 ## Execute notes
+
+The design held. Small differences:
+- A block's texts are part of the picture (`:texts`), so the canvas is redrawn when the picture or the drawing changed;
+  the language needs no key of its own.
+- A tap before the file is there waits for the file being made, instead of calling `toBlob` itself: that could have
+  saved the picture from before the switch, with the tracks on it.
+- The canvas stands in a box, `.story-picture-box`: the box takes the room, the canvas keeps 9:16 inside it.
+- From the review: while the tracks are switched on and still loading, the hint is "Loading…" and the buttons are off
+  (the file would lack the tracks); a second tap on "Share picture" (`InvalidStateError`) saves nothing; no file when the
+  browser can't make the PNG; the bars are thick lines, as Safari before 16 has no `roundRect`.
+- The year is 200 px instead of the first 220: it touched the line over it.
+- Second session (checks): `/simplify` gave a public `year-tracks/colours` (the map was in `fill!` and the summary),
+  `year-picture/tiles-top`, `tile-row` and `sport-row` (the drawing had the heights as numbers of its own), `fit-text!`
+  returning the width it drew (the peaks line read the context's font), `height-text` moved to `year/common`, and one
+  CSS rule for a switch's knob, `[aria-checked="true"] > .map-switch::after`. Found in the browser: a font shrunk once by
+  the measured ratio can still be a hair too wide, so a long highest peak lost its " m"; `fit-text!` now shrinks until it
+  fits or reaches 60 %.
+- `/code-review medium` (second session), 1 finding, fixed: "Share picture" tapped before the file was made shared
+  after the tap's permission had passed, and Safari's NotAllowedError made it save instead. That error now does nothing
+  when the share had to wait; the next tap shares.
+- Tests seen to fail (the newer workflow, 2026-12-21): 17 rules broken one at a time in a running JVM, nothing changed
+  on disk (`out/s06/mutate.clj`); each was caught. `blocks`: no load tile, a tile only for a total there, the date only
+  in a year in progress, nil without totals, three sports, the share against the first and 0 when it has none, no peaks
+  block without peaks, no highest without one, tracks only when asked for. `layout`: the tracks' least height, the
+  largest scale, the centred stack, the gap, the tracks ending at the bottom margin, the blocks' width. `i18n_test`: a
+  missing German "Save picture". The drawing (`summary.cljs`) has no tests: it was seen in Chromium.
