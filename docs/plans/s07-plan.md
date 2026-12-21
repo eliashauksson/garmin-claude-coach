@@ -293,3 +293,15 @@ are out, if not seen; whatever of point 4 the user did not do.
   looks like another scale (belongs to S5's check on real data).
 
 ## Execute notes
+Built 2026-12-21 (Opus 5.6). No change in design. Small ones:
+- **Longest and farthest activity** go to Claude as "5 h 03 min" and with one decimal (km), as their card prints them,
+  not as whole numbers.
+- **Weekdays by name,** not 1 to 7 (review): a number leaves open which day the week starts with.
+- **One statement marks a review as pending,** so two clicks at once start one request. `write!` takes the row's
+  `updated_at`, and `finish!` and `fail!` change only the row of their own request (review): a request given up after
+  15 minutes would else replace, or mark as failed, a newer review. A late answer is still stored when nobody asked again.
+- **A refused click shows its reason on the card** (review), from the app's `:flash`.
+- **`.story-card` has `min-height: max-content`** (review): a card taller than its 820 px ran up over the year picker, seen
+  with the German text. Measured at four sizes: the review starts 16 px under the bar, all other cards are unchanged.
+- **Not tried for real:** a spending limit of 0. The limits file belongs to the whole installation, so a stand-in answer
+  was used.

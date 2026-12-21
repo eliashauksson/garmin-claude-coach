@@ -1144,7 +1144,8 @@ details.peak > summary .sp { flex: 1; }
 .story-tools select, .story-tools a, .story-tools button { pointer-events: auto; }
 .story-year { font-size: 14px; font-weight: 700; }
 .story-close { width: 44px; height: 44px; margin-right: -10px; border: 0; background: none; color: var(--text); font-size: 28px; line-height: 1; cursor: pointer; }
-.story-card { position: relative; flex: 1; width: 100%; max-width: 460px; max-height: 820px; display: flex; flex-direction: column;
+/* min-height wins over max-height: a card taller than that grows, or it would run over the bar above it */
+.story-card { position: relative; flex: 1; width: 100%; max-width: 460px; min-height: max-content; max-height: 820px; display: flex; flex-direction: column;
   justify-content: center; gap: 22px; padding: 16px 0; pointer-events: none; animation: fade-in .2s ease-out; }
 .story-card a, .story-card button { pointer-events: auto; }
 .story-over { font-size: 15px; font-weight: 700; color: var(--text-2); }
@@ -1178,5 +1179,10 @@ a.story-row:hover { background: var(--row-hover); color: var(--text); }
 .story-switch.on .map-switch { background: var(--story-accent); }
 .story-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .story-buttons button { min-height: 44px; padding: 0 18px; font-size: 15px; font-weight: 700; }
+/* Claude's review of the year */
+.story-review { display: flex; flex-direction: column; gap: 14px; }
+.story-text { margin: 0; font-size: 16px; line-height: 1.5; }
+.story-card .typing { font-size: 15px; color: var(--text-2); }
+.story-build { padding-left: 14px; border-left: 4px solid var(--story-accent); }
 .story-bar { height: 8px; min-width: 4px; border-radius: 4px; }
 .story-meta { font-size: 13px; color: var(--text-2); }

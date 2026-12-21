@@ -109,6 +109,7 @@ and every summit you've ever stood on. It runs on your own machine.
   Garmin's race predictions, and how much of your time was in the easy heart-rate zones.
 - **How you recovered**: your average sleep and steps, your resting heart rate and HRV with their lowest and highest
   months. And **how the plan went**: sessions done, skipped and missed, your average RPE and the coach's adjustments.
+- **A short review by Claude**, when you ask for it: what stood out, what the training did and one thing to build on.
 - **The year as one picture** to save or share, with or without your GPS tracks. It's made in your browser and
   uploaded nowhere.
 - Totals, peak fitness, best power, sleep and resting heart rate with their change from the same dates of the year
@@ -171,7 +172,7 @@ The guide also covers more athletes on one server.
 | Goes out | Why |
 |---|---|
 | Garmin Connect / COROS | reading your data, and writing a workout only when you press *Send to device* |
-| Claude API | the coach: training summaries, your athlete document and plans |
+| Claude API | the coach: training summaries, your athlete document and plans; for a year's review, when you ask for one, the year's numbers and the names of the summits you reached |
 | Map tile servers | the map area you look at |
 | GitHub, Overpass, Nominatim | the peak dataset blocks, summit names and place search |
 | Mapterhorn | the elevation tiles of downloaded peak squares, to put summits on the top of the terrain |

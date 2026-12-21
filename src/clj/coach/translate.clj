@@ -1,6 +1,6 @@
 (ns coach.translate
   "Claude's own texts (season plan, proposals, planned sessions, the athlete
-  overview) in every dashboard language.
+  overview, coach's notes, reviews of a year) in every dashboard language.
 
   When a Claude result comes back, its texts are translated once into the
   other languages (task :translation, Claude Sonnet 5.5 at low effort by
@@ -54,7 +54,8 @@
 
 (defn current-texts
   "Claude-written texts in use now: the current season plan, the 20 newest
-  proposals, sessions from two weeks ago on, the athlete overview."
+  proposals, sessions from two weeks ago on, the athlete overview, the 20
+  newest coach's notes and the reviews of the years."
   [ds]
   (let [today (season/today)
         sp    (plan/latest-season-plan ds "ready")
@@ -68,7 +69,11 @@
                  ;; the coach's notes after workouts (coach.debrief)
                  (mapcat (juxt :text :takeaway)
                          (db/query ds ["SELECT text, takeaway FROM activity_debriefs WHERE status = 'done'
-                                        ORDER BY updated_at DESC LIMIT 20"])))
+                                        ORDER BY updated_at DESC LIMIT 20"]))
+                 ;; the reviews of the years (coach.year-review)
+                 (mapcat #(conj (json/read-str (:paragraphs %)) (:next_year %))
+                         (db/query ds ["SELECT paragraphs, next_year FROM year_reviews
+                                        WHERE paragraphs IS NOT NULL ORDER BY year"])))
          (filter translatable?)
          distinct
          vec)))

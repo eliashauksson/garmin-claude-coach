@@ -4,7 +4,7 @@ Read this first after a break. Claude updates it at the end of every step. Step 
 
 ## Current step
 
-S7, Claude's review of the year: not planned yet. M1 (year in review) is in progress: `IMPLEMENTATION.md`, steps S1 to
+S7, Claude's review of the year: built, waiting for the user's approval. M1 (year in review) is in progress: `IMPLEMENTATION.md`, steps S1 to
 S8. S1 to S6 are done. Since S6 the newer `development-workflow.md` holds (2026-12-21): a trial before a plan is
 approved, every new test seen to fail once, the user's look first, `/simplify` before `/code-review`, the advisor off,
 trials and browser runs in the gitignored `out/<step>/`.
@@ -27,6 +27,11 @@ Everything up to v1.23.1 was built before the workflow: see `git log` and the `v
   `views/year/summary.cljs`), the GPS tracks on it only when switched on. 324 tests. Approved 2026-12-21.
 
 ## Not yet checked
+
+- S7: a review on real data, for two years and in two languages (Done when, point 4), with summit names and cycling power
+  in it; Claude wrote three on made-up data.
+- S7: the card on a real phone and in Firefox; French read by someone who speaks it.
+- S7: a review while the spending limit is reached or the credits are out; only a stand-in answer was seen.
 
 - S6: what the user tries on the phone and desktop (Done when, point 4): saving from the home-screen app and from a
   desktop in two languages, sharing from the phone, the switch, the earlier cards. Claude saw it in Chromium only.
@@ -75,13 +80,20 @@ The rules later steps depend on are in `docs/conventions.md`, grouped by area.
 
 ## Next action
 
-A plan session (`claude`, Opus 5.6, effort high, plan mode): "plan S7". Read `IMPLEMENTATION.md` S7 first. `out/`
-holds `s06/` (the made-up database's seed `seed.clj`, the Playwright scripts `drive.mjs` and `check2.mjs` with
-Playwright 1.48 in `pw/`, the broken-on-purpose script `mutate.clj`, the saved pictures) and `cycle-science/` (the
-sources and notes of cycle-science.md).
+The user approves S7, then its `HISTORY.md` entry and the merge. After that the speed step: a plan session (`claude`,
+Opus 5.6, effort high, plan mode), "plan the speed step". Read `IMPLEMENTATION.md`, "Speed step", first. `out/` holds
+`s07/` (`drive.mjs`, `layout.mjs`, `refused.mjs`, `mutate.clj`, the made-up database), `s06/` (the made-up database's
+seed `seed.clj`, the Playwright scripts `drive.mjs` and `check2.mjs` with Playwright 1.48 in `pw/`, the broken-on-purpose
+script `mutate.clj`, the saved pictures) and `cycle-science/` (the sources and notes of cycle-science.md).
 
 ## Open questions
 
+- Translations change names, though the prompt says they stay: a race's name (S7's trial) and a summit's ("Grosser
+  Hinterer …" became "der Grosse Hintere …" in German). Tighten `translate/system-text`?
+- The costs page has no label for the tasks `debrief` and `coach_chat`: they show their ids in grey (found in S7).
+- An error of a refused request (`:flash`) stays until the next request, so one from another page can show on the review
+  card, as on the Plan page (found in S7). Clear it when the page changes?
+- The average RPE on real data is close to 1, which looks like another scale (found in S7's trial; belongs to S5's check).
 - Year in review: the first COROS sync reaches back to 2015, the first Garmin sync only four weeks. With old COROS rides
   and the Garmin history not loaded, the year before looks recorded but is mostly missing, and the changes mislead. Also
   require a loaded Garmin history (`sync/history-complete?`)? Left as it is for now (user, 2026-12-13).
