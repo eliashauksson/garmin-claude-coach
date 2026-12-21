@@ -18,8 +18,8 @@ Don't read unless needed: i18n_de.cljc, i18n_fr.cljc, resources/public/css/app.c
 
 `development-workflow.md` has the models, effort levels, plan file template and usage limits. The advisor is off.
 
-- **Plan session** (Fable, plan mode): also read the code the step changes and agree the plan with the user. Before it is approved, try the claim it depends on most, and is least sure of, with a throwaway script on real data (in gitignored `out/<step>/`), measured on what the athlete will see; the plan gives the result. Then leave plan mode, write only `docs/plans/sNN-plan.md` and commit it on the step branch. No code changes. A milestone draft or `PLAN.md` decision is the exception: write those documents, on their own branch.
-- **Execute session** (Opus): also read `docs/plans/sNN-plan.md`. Follow it and don't plan again. If it proves wrong, stop, write what was found under its "Execute notes" and tell the user.
+- **Plan session** (Opus 5.6, plan mode): also read the code the step changes and agree the plan with the user. Before it is approved, try the claim it depends on most, and is least sure of, with a throwaway script on real data (in gitignored `out/<step>/`), measured on what the athlete will see; the plan gives the result. Then leave plan mode, write only `docs/plans/sNN-plan.md` and commit it on the step branch. No code changes. A milestone draft or `PLAN.md` decision is the exception: write those documents, on their own branch.
+- **Execute session** (Opus 5.6): also read `docs/plans/sNN-plan.md`. Follow it and don't plan again. If it proves wrong, stop, write what was found under its "Execute notes" and tell the user.
 - Asked to build a numbered step that has no plan file: say so before writing code.
 - Don't change the model in the middle of a session.
 

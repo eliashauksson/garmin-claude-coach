@@ -130,7 +130,7 @@ Two rules hold for every step:
   found the request on the costs page.
 
 ### Speed step (between S7 and S8)
-- **Tasks:** measure first, then make faster only what is measurably slow. The plan session (Fable) times, on a real
+- **Tasks:** measure first, then make faster only what is measurably slow. The plan session (Opus 5.6) times, on a real
   database and without changing code: every page's API requests, the first load on a phone, and a sync with peak
   matching, with its memory, on the server. The plan file lists the timings and the fixes worth their code; the
   execute session (Opus) makes them and times again. No new features; refactors that don't make anything faster
