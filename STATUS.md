@@ -4,8 +4,8 @@ Read this first after a break. Claude updates it at the end of every step. Step 
 
 ## Current step
 
-S7, Claude's review of the year: built, waiting for the user's approval. M1 (year in review) is in progress: `IMPLEMENTATION.md`, steps S1 to
-S8. S1 to S6 are done. Since S6 the newer `development-workflow.md` holds (2026-12-21): a trial before a plan is
+The speed step (between S7 and S8): not planned yet. M1 (year in review) is in progress: `IMPLEMENTATION.md`, steps S1 to
+S8. S1 to S7 are done. Since S6 the newer `development-workflow.md` holds (2026-12-21): a trial before a plan is
 approved, every new test seen to fail once, the user's look first, `/simplify` before `/code-review`, the advisor off,
 trials and browser runs in the gitignored `out/<step>/`.
 
@@ -25,6 +25,8 @@ Everything up to v1.23.1 was built before the workflow: see `git log` and the `v
   2026-12-15.
 - S6: the last card, the year as one picture of 1080 × 1920 to save or share (`coach.year-picture`,
   `views/year/summary.cljs`), the GPS tracks on it only when switched on. 324 tests. Approved 2026-12-21.
+- S7: Claude's review of the year, written on the athlete's click (`coach.year-review`, `views/year/review.cljs`).
+  333 tests. Approved 2026-12-21.
 
 ## Not yet checked
 
@@ -80,8 +82,7 @@ The rules later steps depend on are in `docs/conventions.md`, grouped by area.
 
 ## Next action
 
-The user approves S7, then its `HISTORY.md` entry and the merge. After that the speed step: a plan session (`claude`,
-Opus 5.6, effort high, plan mode), "plan the speed step". Read `IMPLEMENTATION.md`, "Speed step", first. `out/` holds
+A plan session (`claude`, Opus 5.6, effort high, plan mode): "plan the speed step". Read `IMPLEMENTATION.md`, "Speed step", first. `out/` holds
 `s07/` (`drive.mjs`, `layout.mjs`, `refused.mjs`, `mutate.clj`, the made-up database), `s06/` (the made-up database's
 seed `seed.clj`, the Playwright scripts `drive.mjs` and `check2.mjs` with Playwright 1.48 in `pw/`, the broken-on-purpose
 script `mutate.clj`, the saved pictures) and `cycle-science/` (the sources and notes of cycle-science.md).
