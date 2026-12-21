@@ -1,5 +1,6 @@
 Evidence summary for coaching a woman who tracks her menstrual cycle (state of research 2026). Full report with
-sources: reports/Menstrual cycle sport science.md. Use it together with the "Menstrual cycle" rules above.
+sources, kept locally and not in git: out/cycle-science/sources/Menstrual cycle sport science.md. Use it together with the
+"Menstrual cycle" rules above.
 
 ## 1. Phase and performance: plan by symptoms, not by phase
 - Performance barely changes across the cycle: at most a trivial dip during menstruation (ES −0.06, −0.01 in

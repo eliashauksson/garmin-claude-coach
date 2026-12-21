@@ -1,8 +1,8 @@
 {
   "model": "opus",
-  "advisorModel": "fable",
   "modelSettings": {
     "claude-opus-5-5": { "effortLevel": "high" },
+    "claude-sonnet-5-5": { "effortLevel": "medium" },
     "claude-fable-5-2": { "effortLevel": "high" }
   },
   "hooks": {

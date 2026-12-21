@@ -1,6 +1,6 @@
 # History
 
-The full record of every step, newest at the end, never rewritten. The format is in `development-workflow.md`, section 9.
+The full record of every step, newest at the end, never rewritten. The format is in `development-workflow.md`, section 10. Only the "Fixes needed after merge" lines are filled in later, by buffer steps.
 What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` releases.
 
 - S1 (the year's numbers): approved 2026-12-13. 311 tests (302 before), passing with `make test`. A new read-only route; no
