@@ -59,6 +59,8 @@ namespace works is in [architecture.md](architecture.md).
 - A peak's id, its square and the name matching use the dataset's position, not the snapped one.
 - Change the Overpass query → bump `peaks/osm-query-version`. Change snapping → bump `peaks/snap-version`.
 - GPS tracks never leave the machine. A new outside service goes into the README's Privacy table.
+- The year in review's picture is made in the browser and uploaded nowhere. The tracks are on it only once the athlete
+  switches them on, which is page state: never a URL parameter or a stored setting.
 
 ## Kept in step by hand
 Rules that exist more than once, with no test that holds all the copies together:

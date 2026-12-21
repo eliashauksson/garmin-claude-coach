@@ -128,8 +128,10 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   session's card), structure (block profile/list, planned vs actual bits), year (the year in review `#/year?y=…&c=<card>`:
   full-screen story, `cards` is its list, a card that needs more than the year's answer has its own URL in `urls`, `:info`
   is the metrics entry its "?" opens; also its row on Today in December and January; the cards are in views/year/: activities,
-  fitness, recovery, coach, and common for what they share)
-- year-tracks: draws the year's GPS tracks on a canvas, without a map (`draw!` takes any 2D context and rectangle)
+  fitness, recovery, coach, summary (the year as one picture: draws coach.year-picture's layout on a canvas, keeps its PNG
+  ready, saves and shares it), and common for what they share)
+- year-tracks: draws the year's GPS tracks on a canvas, without a map (`draw!` takes any 2D context and rectangle: the
+  tracks card and the summary's picture)
 - cljc i18n: `t`/`tk`, language from server · i18n-de / i18n-fr: dictionaries keyed by English text
 - cljc sky: pure, the night sky behind the 3D globe (sidereal time, precession, camera frame, galactic coords); data in resources/public/sky/ (`make sky`)
 - cljc peak-density: pure, which peaks the map draws at a zoom (prominence bands: 1500 m at the world view, 1000 m from zoom 3, 500 m at 5 … all at zoom 10); the 3D
@@ -138,6 +140,7 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   draws peaks like komoot: rounded triangles with a white outline (grey, bagged crimson), under the activity pins
 - cljc track: pure, GPS tracks for the heatmap (split, simplify, encoded polyline); stored in `activity_metrics.track`;
   for the year in review the area most tracks start in (`busiest-area`) and coarser lines (`thin`)
+- cljc year-picture: pure, what is on the year in review's picture (`blocks`) and where (`layout`)
 - cljc workout: pure, a planned session's blocks (steps with hr/pace/power targets): expand, total time, compare with an activity stream
 
 ## Data flow

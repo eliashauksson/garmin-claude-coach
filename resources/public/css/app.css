@@ -234,7 +234,7 @@ main.full > .error { padding: 12px 16px; }
 .map-switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%;
   background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.35); transition: transform .15s ease; }
 .map-peaks.on .map-switch { background: #c91a59; } /* heat.cljs peak-red */
-.map-peaks.on .map-switch::after { transform: translateX(14px); }
+[aria-checked="true"] > .map-switch::after { transform: translateX(14px); }
 .map-note { padding: 8px 12px; background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow-card);
   font-size: 13px; color: var(--text-2); max-width: 320px; }
 .map-filters { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow-card); overflow: auto; }
@@ -1146,7 +1146,7 @@ details.peak > summary .sp { flex: 1; }
 .story-close { width: 44px; height: 44px; margin-right: -10px; border: 0; background: none; color: var(--text); font-size: 28px; line-height: 1; cursor: pointer; }
 .story-card { position: relative; flex: 1; width: 100%; max-width: 460px; max-height: 820px; display: flex; flex-direction: column;
   justify-content: center; gap: 22px; padding: 16px 0; pointer-events: none; animation: fade-in .2s ease-out; }
-.story-card a { pointer-events: auto; }
+.story-card a, .story-card button { pointer-events: auto; }
 .story-over { font-size: 15px; font-weight: 700; color: var(--text-2); }
 .story-head { margin: 4px 0; font-size: clamp(56px, 18vw, 96px); font-weight: 800; line-height: 1; letter-spacing: -.03em;
   color: var(--story-accent); font-variant-numeric: tabular-nums; }
@@ -1169,5 +1169,14 @@ a.story-row:hover { background: var(--row-hover); color: var(--text); }
 .story-list { display: flex; flex-direction: column; gap: 2px; }
 .story-list .story-line { padding: 4px 0; text-decoration: none; }
 .story-map { flex: 1 1 0px; width: 100%; min-height: 220px; } /* 0px: a canvas would else grow with its own pixels */
+/* the summary: the picture as large as the card leaves room, and what is done with it */
+.story-picture-box { position: relative; flex: 1 1 0px; width: 100%; min-height: 300px; }
+.story-picture { position: absolute; inset: 0; max-width: 100%; max-height: 100%; margin: auto; border-radius: 12px; box-shadow: 0 0 0 1px var(--track); }
+.story-option { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.story-switch { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border: 0; background: none;
+  font: inherit; font-size: 15px; font-weight: 700; color: var(--text); cursor: pointer; }
+.story-switch.on .map-switch { background: var(--story-accent); }
+.story-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.story-buttons button { min-height: 44px; padding: 0 18px; font-size: 15px; font-weight: 700; }
 .story-bar { height: 8px; min-width: 4px; border-radius: 4px; }
 .story-meta { font-size: 13px; color: var(--text-2); }

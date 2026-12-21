@@ -22,6 +22,8 @@
 
 (defn hours-text [h] (str (if (< h 10) h (ui/thousands h)) " h"))
 
+(defn height-text [{:keys [ele]}] (when ele (str (ui/thousands ele) " m")))
+
 (defn sessions-text [n]
   (if (= 1 n) (t "1 session") (t "{0} sessions" (ui/thousands n))))
 

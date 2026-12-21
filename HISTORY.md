@@ -112,3 +112,35 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - Plan changes during execute: none in design; one line of `app.cljs` more than planned, small ones in the Execute notes
   - Fixes needed after merge (filled in later):
   - Not checked: real data, a real phone, Firefox, accepting an adjustment with the year loaded.
+- S6 (the summary card as a picture): approved 2026-12-21. 324 tests (322 before), passing with `make test`. A new last
+  card in the story; no server code, route, config or database change.
+  - **Built:** `coach.year-picture` (pure): `blocks` (what is on the picture, raw numbers) and `layout` (where each block
+    stands on 1080 × 1920). `views/year/summary.cljs`: the texts from the story's own helpers, the drawing on a canvas,
+    which is also what the card shows, the PNG made after every drawing, "Save picture" and, where the browser can share
+    files, "Share picture". The tracks switch is page state (`[:ui :year-picture-tracks]`), off after every start.
+    `year-tracks/colours`, `year/common` `height-text`, one CSS rule for a switch's knob. Plan: `docs/plans/s06-plan.md`.
+  - **Decided** (user, 2026-12-15): 1080 × 1920; the card is the picture itself; on it the year (with "So far, to" in a year
+    in progress), hours, the four totals, three sports, peaks and the highest; tracks only when switched on; no name of the
+    athlete or of the app; two buttons. Set by the plan: no training load, each block only with its data, the tracks at
+    least 520 px high, text shrinks to 60 % before it is cut, blue.
+  - **Found:** a font shrunk once by the measured ratio can still be a hair too wide, so a long highest peak lost its
+    " m"; it now shrinks until it fits. A tap on "Share picture" before the file was made shared after Safari's
+    permission for the tap had passed, which made it save instead; that error now does nothing (the next tap shares).
+  - **Written:** `README.md`, `docs/user-guide.html`, `docs/architecture.md`, `docs/conventions.md` (Peaks and maps: the
+    tracks only once switched on), on the step branch.
+  - **Checks:** lint 0 warnings, `make build` 0 warnings. Chromium with Playwright on a made-up database (`out/s06/`):
+    three languages at 390 × 844, 360 × 640 and desktop, tracks off and on; eight saved PNGs, each 1080 × 1920 and looked
+    at; tracks on, off and saved at once without tracks; the switch off after a reload; the picture dark in the light
+    theme; taps, a swipe and keys leave the last card, the switch and buttons don't; the tracks and peaks cards and the
+    Map tab's peaks switch as before. 17 rules broken on purpose (`out/s06/mutate.clj`), each caught.
+  - **Reviews:** `/code-review medium` in the first execute session: its findings fixed (the buttons off while the tracks
+    load, a second share tap, no file when the PNG can't be made, no `roundRect`). `/simplify` ran (about 690 changed
+    lines): seven cleanups, two skipped. `/code-review medium` again after it: 1 finding (the early share tap), fixed and
+    tested, not reviewed again.
+  - **Size:** no function over 60 lines. `summary.cljs` is 260 lines (the plan said about 170). `app.cljs` (781) grew by 3.
+  - Models: plan Fable/high, execute Opus/high in two sessions (built 2026-12-15, checked 2026-12-21), advisor fable
+  - Review rounds before approval: 1
+  - Plan changes during execute: none in design; small ones in the Execute notes
+  - Fixes needed after merge (filled in later):
+  - Not checked: the user's phone and desktop checks (not reported), sharing at all, real data, Firefox and Safari, a
+    year without tracks, the loading state, a quick double tap on the switch.

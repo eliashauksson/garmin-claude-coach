@@ -33,6 +33,11 @@
       (.stroke ctx))
     (.restore ctx)))
 
+(defn colours
+  "The sport families' colours by id, as `draw!` takes them; call it inside a `c/*tokens*` binding."
+  []
+  (into {} (map (juxt :id #(c/css-var (:color %)))) ui/families))
+
 (defn- fill!
   "Sizes the canvas to its box in the screen's own pixels and draws into it."
   [^js node drawing]
@@ -40,8 +45,7 @@
         w       (.-clientWidth node)
         h       (.-clientHeight node)
         margin  12
-        colours (binding [c/*tokens* node]
-                  (into {} (map (juxt :id #(c/css-var (:color %)))) ui/families))]
+        colours (binding [c/*tokens* node] (colours))]
     (set! (.-width node) (js/Math.round (* ratio w)))
     (set! (.-height node) (js/Math.round (* ratio h)))
     (when (and (> w (* 2 margin)) (> h (* 2 margin)))

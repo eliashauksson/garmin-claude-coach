@@ -6,7 +6,7 @@
             [coach.ui :as ui]
             [coach.views.dashboard.common :refer [axis-date]]
             [coach.views.year.common :refer [change compared-hint count-change dates-text family-legend headline
-                                             hours-text sessions-text tile]]
+                                             height-text hours-text sessions-text tile]]
             [coach.year-tracks :as year-tracks]))
 
 (defn- hours-chart
@@ -135,7 +135,6 @@
        :else         [:p.story-hint (t "Loading…")]))))
 
 (defn- peak-href [{:keys [id]}] (str "#/peaks?peak=" id))
-(defn- height-text [{:keys [ele]}] (when ele (str (ui/thousands ele) " m")))
 
 (defn peaks-card [{:keys [year peaks] :as d}]
   (let [{n :peaks :keys [visits first_time highest most_visited new previous]} peaks

@@ -20,6 +20,7 @@
             [coach.views.trends :as trends]
             [coach.views.workout :as workout]
             [coach.views.year :as year]
+            [coach.views.year.summary :as summary]
             [replicant.dom :as r]))
 
 (defonce state (atom {:route {:page :today} :data {} :loading #{} :errors {} :ui {}}))
@@ -643,6 +644,8 @@
    :scroll-to         scroll-to!
    :scroll-top        (fn [_] (js/window.scrollTo 0 0))
    :back              back!
+   :year-picture-save  (fn [_] (summary/download!))
+   :year-picture-share (fn [_] (summary/share!))
    :set-lang          (fn [[lang]] (set-lang! lang))
    :athlete-chat-send (fn [_] (send-athlete-chat!))
    :athlete-chat-key  (on-enter (fn [_] (send-athlete-chat!)))

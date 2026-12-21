@@ -17,7 +17,8 @@
             [coach.views.year.activities :as activities]
             [coach.views.year.coach :as coach]
             [coach.views.year.fitness :as fitness]
-            [coach.views.year.recovery :as recovery]))
+            [coach.views.year.recovery :as recovery]
+            [coach.views.year.summary :as summary]))
 
 ;; ---------------------------------------------------------------------------
 ;; Which year, which card
@@ -53,7 +54,7 @@
   "The story, in order. A card is shown when `:shown?` holds for the year's
   answer, and gets it with the tracks' `:drawing` (or `:drawing-error`);
   `:accent` is its chapter's colour (a class of .story), `:info` the metrics
-  entry its \"?\" opens, \"year-review\" without one."
+  entry its \"?\" opens, \"year-review\" without one. The summary stays the last."
   [{:id :opening :accent "blue" :shown? :totals :view activities/opening-card}
    {:id :totals :accent "blue" :shown? :totals :view activities/totals-card}
    {:id :sports :accent "blue" :shown? :sports :view activities/sports-card}
@@ -69,7 +70,8 @@
    {:id :zones :accent "pink" :shown? :zones :view fitness/zones-card :info "zones-28d"}
    {:id :sleep :accent "red" :shown? (comp :sleep_s :recovery) :view recovery/sleep-card :info "sleep"}
    {:id :heart :accent "red" :shown? (comp (some-fn :rhr :hrv) :recovery) :view recovery/heart-card :info "rhr"}
-   {:id :coach :accent "yellow" :shown? :coach :view coach/coach-card :info "year-recovery"}])
+   {:id :coach :accent "yellow" :shown? :coach :view coach/coach-card :info "year-recovery"}
+   {:id :summary :accent "blue" :shown? :totals :view summary/summary-card}])
 
 ;; ---------------------------------------------------------------------------
 ;; The story
@@ -136,7 +138,7 @@
   [{:replicant/keys [node]}]
   (set! (.-scrollTop (.closest ^js node ".story")) 0))
 
-(defn view [{:keys [route data errors]}]
+(defn view [{:keys [route data errors ui]}]
   (let [year  (year-of route)
         d     (get data (url route))
         error (get errors (url route))
@@ -162,7 +164,8 @@
       (if card
         [:div.story-card {:replicant/key (str year "-" (name (:id card))) :replicant/on-mount to-top}
          ((:view card) (assoc d :drawing (get data (tracks-url route))
-                              :drawing-error (get errors (tracks-url route))))]
+                              :drawing-error (get errors (tracks-url route))
+                              :with-tracks? (:year-picture-tracks ui)))]
         [:p.story-note {:replicant/key "note"}
          (cond
            error (t "Could not load: {0}" error)
