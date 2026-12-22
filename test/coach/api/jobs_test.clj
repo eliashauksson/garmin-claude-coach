@@ -43,14 +43,12 @@
         (is (until #(seq @ran)))
         (is (running? "anna"))
         (storm "anna")
-        (Thread/sleep 200)
-        (is (= ["anna"] @ran) "32 requests, one job")
         (testing "another athlete's job is their own: it is taken, and waits its turn"
           (storm "ben")
           (is (running? "ben")))
         (deliver go true)
         (is (until #(not (or (running? "anna") (running? "ben")))))
-        (is (= ["anna" "ben"] @ran))
+        (is (= ["anna" "ben"] @ran) "of 32 requests at once, one job each")
         (testing "once it has finished, the next one starts"
           (context/with-athlete "anna" #(jobs/run-job! nil "sync" (fn [_] (swap! ran conj "again"))))
           (is (until #(not (running? "anna"))))

@@ -145,8 +145,8 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   map's layers are made from its `tiers`
 - views/peaks: the Peaks page (`#/peaks`, under More): stats, the download map (`square_map.cljs`: 1° squares, search), bagged peaks; the Map tab
   draws peaks like komoot: rounded triangles with a white outline (grey, bagged crimson), under the activity pins
-- cljc sport: pure, the sport family of a Garmin type key (`family`) and `unassisted-ride?`, the rides that count for power (no e-bikes);
-  used by overview, metrics, analysis, load-model, plan, year, year-data and ui
+- cljc sport: pure, the sport family of a Garmin type key (`family`), the rides that count for power (`unassisted-ride?`,
+  no e-bikes) and the kind of planned session an activity fulfils (`session-kind`); every other namespace asks here
 - cljc track: pure, GPS tracks for the heatmap (split, simplify, encoded polyline); stored in `activity_metrics.track`;
   for the year in review the area most tracks start in (`busiest-area`) and coarser lines (`thin`)
 - cljc year-picture: pure, what is on the year in review's picture (`blocks`) and where (`layout`)

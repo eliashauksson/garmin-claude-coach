@@ -421,10 +421,10 @@
   "The sport family of a planned session: GYM… strength, HIKE, RIDE, else a run."
   [session-id]
   (let [id (str session-id)]
-    (family (cond (re-find #"^GYM" id) "strength_training"
-                  (= "HIKE" id)        "hiking"
-                  (= "RIDE" id)        "cycling"
-                  :else                "running"))))
+    (family-by-id (cond (re-find #"^GYM" id) :strength
+                        (= "HIKE" id)        :hike
+                        (= "RIDE" id)        :bike
+                        :else                :run))))
 
 (def deviation-labels
   {"long"  (tk "Longer than planned")

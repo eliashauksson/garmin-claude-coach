@@ -344,19 +344,6 @@ with white text for critical.
 - `.error`: `--red`, weight 600.
 - `.muted`: `--text-3`.
 
-### Activity feed card
-
-- Feed: CSS grid, `repeat(auto-fill, minmax(min(420px, 100%), 1fr))`, 14px gap, grouped into
-  months (16px / 800 month title, 10px between cards, 10px between months).
-- `.card.activity`: pointer cursor; on hover a `0 6px 24px rgba(22,24,29,.08)` shadow (0.15s).
-  Head: sport chip + date sub line. Title: 20px / 800 link with no underline.
-- Body: a stats grid (3 columns, 12px × 14px gap, `flex: 1 1 220px`) next to a 160×110 route box
-  (radius 14, background = the family's `--chip-*-bg`).
-- Route thumbnail: an SVG polyline in `--fam-*`, stroke 2.5, round joins; projected with
-  cos(latitude) so it isn't stretched, fitted with 10px padding. A start dot in `--green` and an
-  end dot in `--red`, radius 4, with a 2px `--surface` outline.
-- ≤ 480px: the route box goes full width at 140px tall, and stats drop to 2 columns.
-
 ### Calendar
 
 - A `.card.cal` with padding 14px and a 6px gap.
@@ -541,10 +528,9 @@ only).
 ## 9. Accessibility and motion
 
 - Text on tints must reach 4.5:1 (this is why dark `--text-3` is `#90969f`).
-- Decorative icons have `aria-hidden="true"`; route thumbnails have `role="img"` and a label.
+- Decorative icons have `aria-hidden="true"`.
 - Selects keep a visually hidden label (`.visually-hidden`: 1px clipped box).
-- The only animations are the spinner, the loading fade (0.15s) and the activity card shadow
-  (0.15s). Spinners slow to 2.4s with `prefers-reduced-motion: reduce`.
+- The only animations are the spinner and the loading fade (0.15s). Spinners slow to 2.4s with `prefers-reduced-motion: reduce`.
 
 ---
 

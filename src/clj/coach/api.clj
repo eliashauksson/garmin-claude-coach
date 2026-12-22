@@ -227,7 +227,7 @@
 (defonce current-port (context/per-athlete-atom 8080))
 (defonce syncing? (context/per-athlete-atom true)) ; false with --no-sync; kept on a restart
 
-(defonce ^{:doc "The athletes this app started (nil: the first), for stop! and busy-response."} started-athletes
+(defonce ^{:doc "The athletes this app started (nil: the first), for stop! and when-idle."} started-athletes
   (atom []))
 
 (defn- syncing-now?
@@ -236,17 +236,26 @@
   (boolean (some #(context/with-athlete % (fn [] (:running @jobs/sync-state)))
                  (conj @started-athletes (context/athlete))))) ; the current one too: not started with start! (tests)
 
-(defn- busy-response
-  "Restoring or moving the data restarts the app for everyone, so it waits for every athlete's sync."
-  []
-  (when (syncing-now?)
-    (json-response 409 {:error (i18n/t "Wait until the sync has finished, then try again.")})))
+(defn- when-idle
+  "Wraps what restores or moves the data: it restarts the app for everyone, so it waits for every athlete's sync."
+  [handler]
+  (fn [req]
+    (if (syncing-now?)
+      (json-response 409 {:error (i18n/t "Wait until the sync has finished, then try again.")})
+      (handler req))))
 
 (defn- restart-soon!
   "Answers first, then restarts (the page shows \"Restarting…\" and reconnects)."
   []
   (future (Thread/sleep 500)
           (coach-app/restart! @current-port (when-not @syncing? ["--no-sync"]) stop!)))
+
+(defn- restart-with!
+  "Restarts; the next start does what `pending` says (coach.app/apply-pending!)."
+  [pending]
+  (coach-app/set-pending! pending)
+  (restart-soon!)
+  (ok {:restarting true}))
 
 (defn- quit-soon!
   "Answers first, then stops the app."
@@ -284,16 +293,14 @@
    ;; {:path "…"} moves the data there; {:path "…" :use_existing true} switches
    ;; to the coach data already in that folder. Both restart the app.
    ["/data-dir" {:post (admin-only
-                        (fn [req]
-                         (or (busy-response)
-                             (let [{:keys [path use_existing]} (body req)
-                                   {:keys [existing to error] :as r} (coach-app/check-data-dir path)]
-                               (cond
-                                 error (json-response 400 {:error error})
-                                 (and existing (not use_existing)) (ok r)
-                                 :else (do (coach-app/set-pending! (if existing {:use-data to} {:move-data to}))
-                                           (restart-soon!)
-                                           (ok {:restarting true})))))))}]])
+                        (when-idle
+                         (fn [req]
+                           (let [{:keys [path use_existing]} (body req)
+                                 {:keys [existing to error] :as r} (coach-app/check-data-dir path)]
+                             (cond
+                               error (json-response 400 {:error error})
+                               (and existing (not use_existing)) (ok r)
+                               :else (restart-with! (if existing {:use-data to} {:move-data to})))))))}]])
 
 (def activities-default-limit "How many activities /api/activities lists without a date range or limit." 200)
 (def activities-max-limit "The most /api/activities ever lists in one answer." 1000)
@@ -595,32 +602,26 @@
 (defn- restore!
   "Restores one of the backups in the backup folder."
   [req]
-  (or (busy-response)
-      (let [n (:name (body req))]
-        (if-let [{:keys [path]} (some #(when (= n (:name %)) %) (backup/backups))]
-          (do (coach-app/set-pending! {:restore (str (.getAbsoluteFile (io/file path)))})
-              (restart-soon!)
-              (ok {:restarting true}))
-          (json-response 404 {:error (i18n/t "That backup doesn't exist any more.")})))))
+  (let [n (:name (body req))]
+    (if-let [{:keys [path]} (some #(when (= n (:name %)) %) (backup/backups))]
+      (restart-with! {:restore (str (.getAbsoluteFile (io/file path)))})
+      (json-response 404 {:error (i18n/t "That backup doesn't exist any more.")}))))
 
 (defn- restore-upload!
   "Restores a backup kept elsewhere, sent as the request body."
   [req]
-  (or (busy-response)
-      (let [f (io/file (paths/data-file "restore-upload.zip"))]
-        (cond
-          (not (http/save-body! req f restore-upload-max-bytes))
-          (json-response 413 {:error (i18n/t "That file is too large for a backup (over {0} MB)."
-                                             (quot restore-upload-max-bytes 1048576))})
+  (let [f (io/file (paths/data-file "restore-upload.zip"))]
+    (cond
+      (not (http/save-body! req f restore-upload-max-bytes))
+      (json-response 413 {:error (i18n/t "That file is too large for a backup (over {0} MB)."
+                                         (quot restore-upload-max-bytes 1048576))})
 
-          (backup/backup-file? f)
-          (do (coach-app/set-pending! {:restore (str f) :delete-after true})
-              (restart-soon!)
-              (ok {:restarting true}))
+      (backup/backup-file? f)
+      (restart-with! {:restore (str f) :delete-after true})
 
-          :else
-          (do (.delete f)
-              (json-response 400 {:error (i18n/t "That file isn't a Garmin Coach backup.")}))))))
+      :else
+      (do (.delete f)
+          (json-response 400 {:error (i18n/t "That file isn't a Garmin Coach backup.")})))))
 
 (defn- backup-routes
   "Backups. Restoring one replaces the data folder's files, so it happens on a restart."
@@ -628,8 +629,8 @@
   ["/backup"
    ["" {:get  (fn [_] (ok (backup/status)))
         :post (fn [_] (backup/create! ds) (ok (backup/status)))}]
-   ["/restore" {:post (token-guard restore!)}]
-   ["/restore-upload" {:post (token-guard restore-upload!)}]
+   ["/restore" {:post (token-guard (when-idle restore!))}]
+   ["/restore-upload" {:post (token-guard (when-idle restore-upload!))}]
    ["/download" {:get (token-guard
                        (fn [_]
                          ;; a fresh backup, kept in data/backups like the others

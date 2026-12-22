@@ -19,8 +19,15 @@
       (spit (io/file data "athlete.md") "# Athlete v1")
       (io/make-parents (io/file data "athlete-backups" "x"))
       (spit (io/file data "athlete-backups" "athlete-1.md") "old")
-      (let [b (backup/create! ds)]
+      (let [snapshots (atom [])
+            snapshot! @#'backup/snapshot-db!
+            b (with-redefs-fn {#'backup/snapshot-db! (fn [ds f]
+                                                    (swap! snapshots conj (.getParent (io/file f)))
+                                                    (snapshot! ds f))}
+                #(backup/create! ds))]
         (is (.isFile (io/file (:path b))))
+        (is (= [backup/*backup-dir*] @snapshots) "the database's copy is made where only the owner can read")
+        (is (= [(:name b)] (vec (.list (io/file backup/*backup-dir*)))) "and is gone afterwards")
         (testing "a second daily backup on the same day is skipped"
           (is (nil? (backup/daily! ds))))
         (testing "restore brings back the DB and the athlete files"

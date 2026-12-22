@@ -34,13 +34,13 @@ namespace works is in [architecture.md](architecture.md).
 - The server listens on 127.0.0.1 only. Which requests may call a route is decided in `api.security`; routes only the
   main athlete may use are wrapped in its `admin-only` in `api.clj`, as is whatever stops or changes the app for
   everyone. A new route that changes something is one of these or on the list in `api_routes_test`.
-- What restarts the app for a restore or a move waits for every athlete's sync (`api/busy-response`).
+- What restarts the app for a restore or a move waits for every athlete's sync (`api/when-idle`).
 
 ## Sync and data
 - An empty fetched day never replaces a stored day that has data (`sync_test`, `empty-days-never-overwrite-test`).
 - Raw source JSON is kept on every row, so metrics can be recomputed without fetching again.
 - Which sport a type key is, is decided in `coach.sport` only: `family` for totals and colours, `unassisted-ride?`
-  (no e-bikes) for power, FTP and training load from power.
+  (no e-bikes) for power, FTP and training load from power, `session-kind` for the planned session an activity fulfils.
 
 ## Interface
 - Data the device never measured is hidden: no card, chart or tile for a metric not in `:has`

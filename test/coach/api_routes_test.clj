@@ -133,25 +133,27 @@
   (let [running! (fn [athlete on?] (context/with-athlete athlete #(swap! jobs/sync-state assoc :running on?)))
         calls    [["/api/backup/restore" "{\"name\":\"b.zip\"}"]
                   ["/api/backup/restore-upload" "zip"]
-                  ["/api/app/data-dir" "{\"path\":\"/tmp/elsewhere\"}"]]
-        check    (fn [started syncing caller]
-                   (with-harmless-app started
-                     (fn [send seen]
-                       (with-redefs [backup/backups           (constantly [{:name "b.zip" :path "/backups/b.zip"}])
-                                     backup/backup-file?      (constantly true)
-                                     coach-app/check-data-dir (constantly {:ok true :to "/tmp/elsewhere"})]
-                         (doseq [[uri body] calls
-                                 :when (or (nil? caller) (not= uri "/api/app/data-dir"))]
-                           (try
-                             (running! syncing true)
-                             (is (= 409 (first (send caller :post uri {:body body}))) uri)
-                             (is (empty? @seen))
-                             (finally (running! syncing false)))
-                           (is (= 200 (first (send caller :post uri {:body body}))) (str uri " once it has finished"))
-                           (reset! seen []))))))]
-    (testing "another athlete's" (check [nil "anna"] "anna" nil) (check [nil "anna"] nil "anna"))
-    (testing "one's own" (check [nil "anna"] "anna" "anna"))
-    (testing "one's own in an app that was started without start!" (check [] nil nil))))
+                  ["/api/app/data-dir" "{\"path\":\"/tmp/elsewhere\"}"]]]
+    (with-harmless-app [nil "anna"]
+      (fn [send seen]
+        (with-redefs [backup/backups           (constantly [{:name "b.zip" :path "/backups/b.zip"}])
+                      backup/backup-file?      (constantly true)
+                      coach-app/check-data-dir (constantly {:ok true :to "/tmp/elsewhere"})]
+          (doseq [[what started syncing caller] [["another athlete's" [nil "anna"] "anna" nil]
+                                                 ["another athlete's" [nil "anna"] nil "anna"]
+                                                 ["one's own" [nil "anna"] "anna" "anna"]
+                                                 ["one's own in an app that was started without start!" [] nil nil]]
+                  [uri body] calls
+                  :when (or (nil? caller) (not= uri "/api/app/data-dir"))]
+            (testing (str what ", " uri)
+              (reset! api/started-athletes started)
+              (try
+                (running! syncing true)
+                (is (= 409 (first (send caller :post uri {:body body}))))
+                (is (empty? @seen))
+                (finally (running! syncing false)))
+              (is (= 200 (first (send caller :post uri {:body body}))) "once it has finished")
+              (reset! seen []))))))))
 
 (defn- endless-upload
   "A body without end; `sent` counts what was read of it."

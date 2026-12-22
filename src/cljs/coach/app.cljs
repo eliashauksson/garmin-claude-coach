@@ -188,12 +188,15 @@
   (swap! state assoc :restarting {:kind kind :from (get-in @state [:sync :started_at])})
   (poll-sync!))
 
+(defn- with-token [headers]
+  (cond-> headers @ui/token (assoc "X-Coach-Token" @ui/token)))
+
 (defn- app-request!
   "A request that may restart the app. Errors land in [:ui k :error]."
   [k method url body]
   (swap! state update-in [:ui k] assoc :busy true :error nil)
   (-> (js/fetch url (clj->js (cond-> {:method method
-                                      :headers (cond-> {} @ui/token (assoc "X-Coach-Token" @ui/token))}
+                                      :headers (with-token {})}
                                (some? body) (-> (assoc-in [:headers "Content-Type"] "application/json")
                                                 (assoc :body (js/JSON.stringify (clj->js body)))))))
       (.then (fn [res] (.then (.json res) #(let [r (js->clj % :keywordize-keys true)]
@@ -523,8 +526,7 @@
                (js/confirm (t "Restore the backup {0}? The current state is backed up first, and the app restarts." (.-name file))))
       (swap! state update-in [:ui :restore] assoc :busy true :error nil)
       (-> (js/fetch (str status/backup-url "/restore-upload")
-                    #js {:method "POST" :body file :headers (clj->js (cond-> {"Content-Type" "application/zip"}
-                                                                    @ui/token (assoc "X-Coach-Token" @ui/token)))})
+                    #js {:method "POST" :body file :headers (clj->js (with-token {"Content-Type" "application/zip"}))})
           (.then (fn [res] (.then (.json res) #(if (.-ok res) % (throw (js/Error. (.-error %)))))))
           (.then (fn [_] (swap! state assoc-in [:ui :restore :busy] false) (restarting! :restore)))
           (.catch (fn [e]

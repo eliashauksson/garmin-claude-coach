@@ -722,8 +722,8 @@
                 (when peaks (load-peaks-2d! node))))
 
           :replicant.life-cycle/unmount
-          (do (some-> (.-__ro node) .disconnect)
-              (some-> (.-__map node) .remove))
+          (charts/once-gone! node #(do (some-> (.-__ro node) .disconnect)
+                                       (some-> (.-__map node) .remove)))
           nil)))}])
 
 ;; ---------------------------------------------------------------------------
@@ -1388,8 +1388,7 @@
             (when-let [redraw (.-__redraw node)] (redraw))))
 
           :replicant.life-cycle/unmount
-          (do (set! (.-__gone node) true)
-              (some-> (.-__skyTimer node) js/clearInterval)
-              (some-> (.-__ro node) .disconnect)
-              (some-> (.-__map node) .remove))
+          (charts/once-gone! node #(do (some-> (.-__skyTimer node) js/clearInterval)
+                                       (some-> (.-__ro node) .disconnect)
+                                       (some-> (.-__map node) .remove)))
           nil)))}])

@@ -64,9 +64,10 @@
   (.closeEntry zip))
 
 (defn write-zip!
-  "Writes a backup zip to `out` (a File). Returns `out`."
+  "Writes a backup zip to `out` (a File). Returns `out`. The copy of the database it needs meanwhile is made next to
+  it: in the owner-only data folder, not in the temporary folder everyone can read."
   [ds ^File out]
-  (let [tmp-db (File/createTempFile "coach-snapshot" ".db")]
+  (let [tmp-db (File/createTempFile "coach-snapshot" ".db" (.getParentFile (.getAbsoluteFile out)))]
     (.delete tmp-db) ; VACUUM INTO needs a fresh path
     (try
       (snapshot-db! ds tmp-db)

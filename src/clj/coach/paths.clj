@@ -104,18 +104,6 @@
   (let [f (config-file)]
     (or (when (.isFile f) (try (edn/read-string (slurp f)) (catch Exception _ nil))) {})))
 
-(declare private!)
-
-(defn write-config!
-  "Writes config.edn, readable by its owner only (it can hold the Tracestrack key)."
-  [m]
-  (let [f (config-file)]
-    (spit f "" :append true) ; it exists before anything is in it, so nobody reads it in between
-    (private! f false)
-    (spit f (pr-str (into (sorted-map) (remove (comp nil? val) m))))))
-
-(defn update-config! [f & args] (write-config! (apply f (read-config) args)))
-
 ;; ---------------------------------------------------------------------------
 ;; Owner-only files, for the secrets in ~/.config/coach (API key, Coros
 ;; tokens, the dashboard token). POSIX: 0600 file / 0700 dir. Non-POSIX
@@ -152,6 +140,16 @@
     (try (lock-owner-only! (.toPath f) dir?)
          (catch Exception e
            (println "Other users of this computer may be able to read" (str f) "-" (str e))))))
+
+(defn write-config!
+  "Writes config.edn, readable by its owner only (it can hold the Tracestrack key)."
+  [m]
+  (let [f (config-file)]
+    (spit f "" :append true) ; it exists before anything is in it, so nobody reads it in between
+    (private! f false)
+    (spit f (pr-str (into (sorted-map) (remove (comp nil? val) m))))))
+
+(defn update-config! [f & args] (write-config! (apply f (read-config) args)))
 
 (defn secure-spit!
   "Writes `content` to `f`, making both the file and its parent folder
