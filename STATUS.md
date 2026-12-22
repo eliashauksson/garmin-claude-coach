@@ -4,7 +4,7 @@ Read this first after a break. Claude updates it at the end of every step. Step 
 
 ## Current step
 
-S8, the buffer step that ends M1 (year in review): built and checked on `step/s08-buffer`, not approved or merged yet.
+S8, the buffer step that ends M1 (year in review): built, checked and merged 2026-12-22. M1 is approved after the checks on the phone.
 What is left is under Next action. Since S6 the newer `development-workflow.md` holds (2026-12-21): a trial before a plan
 is approved, every new test seen to fail once, the user's look first, `/simplify` before `/code-review`, the advisor off,
 trials and browser runs in the gitignored `out/<step>/`.
@@ -29,6 +29,8 @@ Everything up to v1.23.1 was built before the workflow: see `git log` and the `v
   333 tests. Approved 2026-12-21.
 - Speed step: the Map tab draws the heat once where it drew it twice, and the Peaks page's download map remembers its
   counts; everything else was measured and left as it is. 334 tests. Approved 2026-12-21.
+- S8: the buffer step of M1: the main athlete's rights and private files on a server, one sport rule (`coach.sport`), every activity
+  scored once more, `api/routes` split up. 352 tests. Merge approved 2026-12-22.
 
 ## Not yet checked
 
@@ -73,12 +75,11 @@ The rules later steps depend on are in `docs/conventions.md`, grouped by area.
 
 ## Next action
 
-1. The user looks at an activity's best values ("1 h" instead of "60 min") on the trial copy: `out/s08/serve.sh 8192 $PWD new`
-   (`make offline` opens the project's own `data/`, which is empty).
-2. With the user's OK: merge `step/s08-buffer` (`--no-ff`), then the release; Claude asks again before publishing.
-3. The checks above. Then the user approves, and `m1` is tagged.
-4. A plan session (`claude`, Opus 5.6, effort high, plan mode) drafts the next milestone.
+1. The release, with the user's OK: Claude asks before publishing. Its notes say that totals can move with the sport rule.
+2. The checks above. Then the user approves, and `m1` is tagged.
+3. A plan session (`claude`, Opus 5.6, effort high, plan mode) drafts the next milestone.
 
+`make offline` opens the project's own `data/`, which is empty; for a look at real pages use `out/s08/serve.sh 8192 $PWD new`.
 `out/` holds `s08/` (`checks.mjs` drives every page in Chromium and Firefox, `same_api.py` compares the API of two versions,
 `check_year.py` the year against the raw tables, `break.sh` breaks each rule once in copies, `pics.mjs` and `compose.mjs`
 make `docs/img/year.jpg`), `speed/` (`serve.sh` starts a version on a trial copy without logins, sync or downloads), `s07/`

@@ -193,7 +193,7 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - Fixes needed after merge (filled in later): none
   - Not checked: a real phone, a real pinch, Safari and Firefox, the squares on the server (after the next release), peak
     matching in a sync. The user's look was at the build before the two fixes.
-- S8 (the buffer step that ends M1): built 2026-12-21 and 2026-12-22, not approved yet. 352 tests (334 before), passing with
+- S8 (the buffer step that ends M1): built 2026-12-21 and 2026-12-22, merge approved 2026-12-22. 352 tests (334 before), passing with
   `make test`. No new features. Plan: `docs/plans/s08-plan.md`.
   - **Security:** quitting, updating and starting with the computer are the main athlete's; both restore routes need the token,
     take at most 1 GB and wait for every athlete's sync, also for one that starts during the upload. The data folder and
