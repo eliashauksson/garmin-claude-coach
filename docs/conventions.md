@@ -21,7 +21,8 @@ namespace works is in [architecture.md](architecture.md).
 ## Claude
 - Claude never changes anything by itself: proposals and edits are stored and applied only when the athlete accepts.
 - Every Claude call goes through `claude/request` or its batches, so it is logged with its cost. A new task gets an
-  entry in `ai-settings/tasks` and `defaults`; a new model gets a price in `costs/prices`.
+  entry in `ai-settings/tasks` and `defaults`; a new model gets a price in `costs/prices`
+  and a place in the price table of `views/costs.cljs`; the one it replaces goes into `ai-settings/replaced`.
 - The year's review is written from `year-review/context` only: rounded numbers and the names of summits, never an
   activity's name, an id or a track (`year_review_test`, `context-test`). A new section of the year's answer reaches Claude
   only once it is named there, and any change to it offers "Write again" for every stored review.

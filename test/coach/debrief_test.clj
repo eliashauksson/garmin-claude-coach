@@ -82,7 +82,7 @@
       (is (= ["failed" "expired"] ((juxt :status :error) (debrief/row ds 6)))))))
 
 (deftest settings-test
-  (is (= "claude-sonnet-5-5" (:model (ai/for-task :debrief))))
+  (is (= "claude-sonnet-5-6" (:model (ai/for-task :debrief))))
   (is (ai/batch? :debrief :auto) "after a sync it goes through the half-price batch")
   (is (not (ai/batch? :debrief :manual)) "a click is instant")
   (is (not (ai/batch? :coach_chat :auto)) "the chat is never batched"))

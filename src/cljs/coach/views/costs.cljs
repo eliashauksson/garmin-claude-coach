@@ -262,7 +262,7 @@
   (let [used (set (map :key by_model))
         rows (for [[k p] (sort-by key prices) :let [m (name k)]
                    :when (or (used m)
-                             (#{"claude-fable-5-1" "claude-opus-5-5" "claude-sonnet-5-5" "claude-haiku-5-5"} m))]
+                             (#{"claude-fable-5-2" "claude-opus-5-6" "claude-sonnet-5-6" "claude-haiku-5-5"} m))]
                (assoc p :model m))]
     (ui/card {}
              [:details.connect-replace

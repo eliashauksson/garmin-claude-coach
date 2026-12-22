@@ -35,6 +35,9 @@
                             :cache_creation {:ephemeral_5m_input_tokens 0 :ephemeral_1h_input_tokens 1000000}}
                            "claude-opus-5-5")]
       (is (close? 8.0 (:cost_usd l)))))
+  (testing "Sonnet reads its cache at a twentieth of its input price"
+    (let [[l] (costs/lines {:cache_read_input_tokens 1000000} "claude-sonnet-5-6")]
+      (is (close? 0.10 (:cost_usd l)))))
   (testing "a fallback is priced per model, from usage.iterations"
     (let [ls (costs/lines fallback "claude-opus-4-8" "claude-opus-5-5")
           by (into {} (map (juxt :model identity) ls))]

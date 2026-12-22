@@ -66,6 +66,13 @@
         (claude/handle-batch-result! ds (pending-row ds "b") {:type "succeeded" :message (message "" "refusal")})
         (is (= :fail (ffirst @calls)))
         (is (re-find #"no automatic fallback" (last (first @calls)))))
+      (testing "an answer that never matched the schema fails the job, though the batch calls it succeeded"
+        (reset! calls [])
+        (claude/handle-batch-result! ds (pending-row ds "e")
+                                     {:type "succeeded" :message (message "{\"ok\":tr" "schema_enforcement_failed")})
+        (is (= :fail (ffirst @calls)))
+        (is (re-find #"expected form" (last (first @calls))))
+        (is (empty? (claude/pending-batches ds))))
       (testing "out of credits shows the credits message and the banner"
         (reset! calls [])
         (claude/handle-batch-result! ds (pending-row ds "c")
@@ -77,6 +84,15 @@
         (claude/handle-batch-result! ds (pending-row ds "d") {:type "expired"})
         (is (re-find #"24 hours" (last (first @calls)))))
       (finally (costs/use-db! nil)))))
+
+(deftest schema-failure-test
+  (testing "an instant answer that never matched the schema is an error, not a half-read answer"
+    (with-redefs-fn {#'claude/request* (fn [{:keys [model]}]
+                                         (claude/parse-message (message "{\"ok\":tr" "schema_enforcement_failed")
+                                                               model 1.0))}
+      #(let [e (is (thrown? clojure.lang.ExceptionInfo
+                            (claude/request {:system "x" :messages [[:user "y"]] :schema {} :task :week_plan})))]
+         (is (= "schema_enforcement_failed" (:stop_reason (ex-data e))))))))
 
 (deftest weeks-chain-test
   (let [ds   (temp-ds)
