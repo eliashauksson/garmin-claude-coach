@@ -16,6 +16,7 @@
             [coach.plan :as plan]
             [coach.plan-rules :as rules]
             [coach.season :as season]
+            [coach.sport :as sport]
             [coach.translate :as translate]
             [coach.workout :as workout]
             [malli.core :as m]
@@ -27,10 +28,10 @@
 ;; Context (what the coach sees)
 
 (defn- r1 [x] (when x (/ (Math/round (* 10.0 x)) 10.0)))
-(defn- run-act? [a] (re-find #"running" (str (:sport a))))
-(defn- march? [a] (and (re-find #"hiking|walking" (str (:sport a)))
+(defn- run-act? [a] (= :run (sport/session-kind (:sport a))))
+(defn- march? [a] (and (= :hike (sport/session-kind (:sport a)))
                        (>= (or (:moving_s a) (:duration_s a) 0) 5400)))
-(defn- gym? [a] (re-find #"strength" (str (:sport a))))
+(defn- gym? [a] (= :strength (sport/session-kind (:sport a))))
 
 (defn week-summary
   "Weekly metrics from recorded activities. Easy = runs with avg HR at or

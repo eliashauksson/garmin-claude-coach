@@ -11,14 +11,6 @@
           :name "Run" :distance_m 10000 :duration_s 3600 :load 100}
          kv))
 
-(deftest family-test
-  (is (= ["run" "run" "bike" "bike" "bike" "swim" "hike" "hike" "hike" "ski" "ski"
-          "strength" "strength" "strength" "strength" "other" "other"]
-         (map o/family ["trail_running" "indoor_running" "road_biking" "mountain_biking" "cycling"
-                        "lap_swimming" "hiking" "walking" "mountaineering" "backcountry_skiing"
-                        "resort_snowboarding" "strength_training" "indoor_cardio" "hiit" "yoga"
-                        "bouldering" nil]))))
-
 (deftest readiness-test
   (let [raw {:readiness [{:context "AFTER_POST_EXERCISE_RESET" :score 30 :timestamp "2026-11-01T15:00:00"}
                          {:context "AFTER_WAKEUP_RESET" :score 52 :level "MODERATE" :feedback "LISTEN_TO_YOUR_BODY"

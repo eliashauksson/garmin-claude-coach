@@ -168,6 +168,6 @@
             (outline! node)
             (redraw! node))
           :replicant.life-cycle/unmount
-          (do (some-> (.-__ro node) .disconnect)
-              (some-> (.-__sq node) .-map .remove))
+          (charts/once-gone! node #(do (some-> (.-__ro node) .disconnect)
+                                       (some-> (.-__sq node) .-map .remove)))
           nil)))}])

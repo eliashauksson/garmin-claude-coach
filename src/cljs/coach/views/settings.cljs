@@ -278,7 +278,7 @@
     [:div {:replicant/key "notice" :class (if ok "ok-line" "error")}
      message " " [:button.pill {:on {:click [[:dismiss-notice]]}} (t "OK")]]))
 
-(defn- app-card [{:keys [version installed update autostart notice server instance instance_label]} ui-state]
+(defn- app-card [{:keys [version installed update autostart notice server admin instance instance_label]} ui-state]
   (let [{:keys [latest available url]} update
         updating (get-in ui-state [:app-update :busy])]
     (ui/card {:flex "1 1 320px"}
@@ -289,7 +289,8 @@
                available
                [:div.connect-row {:replicant/key "u"}
                 [:span (t "Version {0} is available." latest)]
-                [:button.btn-ink {:disabled updating :on {:click [[:app-update]]}} (t "Update now")]
+                (when admin ; an update restarts every athlete's app
+                  [:button.btn-ink {:disabled updating :on {:click [[:app-update]]}} (t "Update now")])
                 [:a {:href url :target "_blank" :rel "noopener noreferrer"} (t "What's new")]]
                (and installed latest)
                [:div.sub {:replicant/key "u"} (t "This is the newest version.")])

@@ -7,6 +7,7 @@
             [coach.i18n :as i18n]
             [coach.plan-rules :as rules]
             [coach.season :as season]
+            [coach.sport :as sport]
             [next.jdbc :as jdbc]
             [next.jdbc.result-set :as rs])
   (:import (java.time Instant LocalDate)))
@@ -42,12 +43,6 @@
 ;; ---------------------------------------------------------------------------
 ;; Planned workouts
 
-(defn- activity-kind [sport]
-  (cond (re-find #"running" (str sport)) :run
-        (re-find #"strength" (str sport)) :strength
-        (re-find #"hiking|walking" (str sport)) :hike
-        (re-find #"cycling|biking" (str sport)) :ride))
-
 (defn today
   "Today's date (ISO): what has passed shows as missed. A function so tests
   can pin it."
@@ -75,7 +70,7 @@
   missed when its day has passed without one. A workout marked done by hand
   stays done."
   [workouts activities today]
-  (let [pool (atom (group-by (juxt :date #(activity-kind (:sport %))) activities))]
+  (let [pool (atom (group-by (juxt :date #(sport/session-kind (:sport %))) activities))]
     (mapv (fn [w]
             (let [k [(:date w) (get-in rules/sessions [(:session_id w) :kind])]
                   a (first (@pool k))]

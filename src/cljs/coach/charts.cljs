@@ -134,6 +134,14 @@
 ;; ---------------------------------------------------------------------------
 ;; Replicant hooks
 
+(defn once-gone!
+  "Calls `f`, a map's clean-up, the first time `node` is unmounted. Replicant can call the hook twice for one node
+  (the first Map -> Peaks did), and removing a map twice throws, which breaks off the page's render."
+  [^js node f]
+  (when-not (.-__gone node)
+    (set! (.-__gone node) true)
+    (f)))
+
 (defn observe-resize! [^js node f]
   (let [ro (js/ResizeObserver. (fn [_] (f)))]
     (.observe ro node)
@@ -344,6 +352,6 @@
           (set! (.-__map node) m)
           (observe-resize! node #(.invalidateSize m)))
         :replicant.life-cycle/unmount
-        (do (some-> (.-__ro node) .disconnect)
-            (some-> (.-__map node) .remove))
+        (once-gone! node #(do (some-> (.-__ro node) .disconnect)
+                              (some-> (.-__map node) .remove)))
         nil)))}])

@@ -8,11 +8,12 @@
             [coach.i18n :refer [t]]
             [coach.metrics :as m]
             [coach.plan-rules :as rules]
-            [coach.season :as season]))
+            [coach.season :as season]
+            [coach.sport :as sport]))
 
 (def drift-max "Long-run HR drift (decoupling, %) above which the next long run shouldn't grow (Monitoring)." 8)
 
-(defn- run? [a] (re-find #"running" (str (:sport a))))
+(defn- run? [a] (= :run (sport/session-kind (:sport a))))
 
 ;; Menstrual cycle (planner/cycle-rules): symptoms soften a hard day; irregular cycles are a flag, not a diagnosis.
 (defn- cycle-signals [today monday {:keys [log flags]} workouts]

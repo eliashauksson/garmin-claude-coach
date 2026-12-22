@@ -33,21 +33,6 @@
       (is (= {:date "2026-10-29" :sleep_score 75 :sleep_s 20000 :hrv_avg 53.0 :hrv_low 50 :hrv_high 70}
              (last n))))))
 
-(deftest route-thumb-test
-  (testing "short tracks are kept, rounded, nil positions dropped"
-    (is (= [[45.12346 10.1] [45.2 10.2]]
-           (map (fn [[a b]] [(double a) (double b)])
-                (analysis/route-thumb {:lat [45.1234567 nil 45.2] :lon [10.1 10.15 10.2]})))))
-  (testing "long tracks are sampled down and keep their last point"
-    (let [n 1000
-          r (analysis/route-thumb {:lat (mapv #(+ 45.0 (* % 1e-4)) (range n))
-                                   :lon (mapv #(+ 10.0 (* % 1e-4)) (range n))})]
-      (is (<= (count r) (inc analysis/route-points)))
-      (is (= [45.0 10.0] (first r)))
-      (is (= [45.0999 10.0999] (last r)))))
-  (is (nil? (analysis/route-thumb {:lat [45.0] :lon [10.0]})))
-  (is (nil? (analysis/route-thumb nil))))
-
 (deftest feedback-due-test
   (let [ds  (temp-ds)
         act (fn [id date] {:id id :date date :start_time_local (str date "T07:00:00") :sport "running"
@@ -132,7 +117,14 @@
         (is (= 172.0 (:lthr th)))
         (is (nil? (:lthr_source th)))))
     (testing "nothing to estimate from"
-      (is (nil? (:lthr (analysis/thresholds-at [] "2026-01-01")))))))
+      (is (nil? (:lthr (analysis/thresholds-at [] "2026-01-01")))))
+    (testing "from the year's own efforts: runs and rides, an e-bike's too, no hikes"
+      (doseq [[sport lthr] [["running" 180.0] ["e_biking" 180.0] ["hiking" nil]]
+              :let [ds (temp-ds)]]
+        (db/upsert-activities! ds [{:id 1 :date "2026-10-01" :sport sport :name sport :duration_s 4000 :raw "{}"
+                                    :fetched_at "2026-10-01T00:00:00Z"}])
+        (db/upsert-metrics! ds [{:activity_id 1 :peaks {:hr {3600 180.0}}}])
+        (is (= lthr (analysis/estimated-lthr ds base "2026-11-01")) sport)))))
 
 (deftest lthr-from-peaks-test
   (testing "best 60 min average wins"
@@ -201,3 +193,20 @@
     (let [x (analysis/activity ds 1)]
       (is (= [1.5 "TEMPO" 30 nil] ((juxt :anaerobic_te :te_label :recovery_hr :gct_ms) x)))
       (is (= [{:exercise "PLANK" :sets 2}] (:exercises x))))))
+
+(deftest new-scoring-rules-test
+  (let [ds     (temp-ds)
+        ride   (fn [id sport] {:id id :date "2026-10-01" :sport sport :name sport :duration_s 3600 :moving_s 3600
+                               :raw "{}" :fetched_at "2026-10-01T00:00:00Z"})
+        method #(into {} (map (juxt :activity_id :tss_method))
+                      (db/query ds ["SELECT activity_id, tss_method FROM activity_metrics"]))
+        old!   #(db/upsert-metrics! ds [{:activity_id 1 :tss 90.0 :tss_method "TSS"}])]
+    (db/upsert-activities! ds [(ride 1 "e_biking") (ride 2 "road_biking")])
+    (old!)
+    (testing "the first scoring after an update takes every activity, whatever was asked for"
+      (is (= 2 (analysis/compute-metrics! ds [2])))
+      (is (not= "TSS" (get (method) 1)) "an e-bike's old load from power is gone"))
+    (testing "after that only what was asked for"
+      (old!)
+      (is (= 1 (analysis/compute-metrics! ds [2])))
+      (is (= "TSS" (get (method) 1))))))

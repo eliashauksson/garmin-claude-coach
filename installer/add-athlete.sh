@@ -18,7 +18,7 @@
 # Options, after the name:
 #   --port PORT        the athlete's local port (default: the next free one from 8081)
 #   --https-port PORT  the HTTPS port on the Tailscale address (default: the next free one from 8443)
-#   --label "Name"     the name the dashboard shows (default: the name as typed, e.g. Nadine)
+#   --label "Name"     the name the dashboard shows (default: the name as typed, e.g. Anna)
 #   --user NAME        the user the app runs as (default: coach, or the one you sudo from)
 #   --remove           removes this athlete; the data is kept
 #   --migrate          (no name) moves a server that still runs one app per athlete
@@ -96,7 +96,7 @@ done
 
 TYPED="$NAME"
 NAME="$(printf '%s' "$NAME" | tr '[:upper:]' '[:lower:]')"
-# shown name: --label, else the name as typed when it has capitals (Nadine)
+# shown name: --label, else the name as typed when it has capitals (Anna)
 [ -n "$LABEL" ] || [ "$TYPED" = "$NAME" ] || LABEL="$TYPED"
 if [ -z "$MIGRATE" ]; then
   [ -n "$NAME" ] || fail "give the athlete a name, e.g.: sudo bash add-athlete.sh anna"

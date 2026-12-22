@@ -17,7 +17,7 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - Models: plan Opus/high (in place of Fable), execute Opus/high, advisor off; both in one session
   - Review rounds before approval: 1
   - Plan changes during execute: none
-  - Fixes needed after merge (filled in later):
+  - Fixes needed after merge (filled in later): S2 (a year in which the records begin is no longer compared with)
   - Not checked: the numbers and the speed on a real database.
 - S2 (the story and its first cards): approved 2026-12-13. 311 tests (311 before; `year-data-test` extended), passing with
   `make test`. A new page and one changed rule in `/api/year/:year`; no change to config or the database.
@@ -42,7 +42,7 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - Review rounds before approval: 1
   - Plan changes during execute: none in design; `recorded-before?` replaced by the years already loaded, the derived
     tokens in one shared rule instead of set again on `.story`
-  - Fixes needed after merge (filled in later):
+  - Fixes needed after merge (filled in later): S3 (tapping on asked for the same answer once per card)
   - Not checked: real data and its speed, a real phone, Firefox, the Today row in January and on 1 February, the charts of
     Trends and Today on real data.
 - S3 (map and peaks): approved 2026-12-15. 315 tests (311 before; `year-data-test` and the API's `year-test` extended),
@@ -65,7 +65,7 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - Models: plan Fable/high, execute Opus/high, advisor fable
   - Review rounds before approval: 1
   - Plan changes during execute: none in design; more of `app.cljs` than the one line planned (Execute notes)
-  - Fixes needed after merge (filled in later):
+  - Fixes needed after merge (filled in later): S5 (the year's numbers stayed old after a change; S3 had fixed it for the peaks only)
   - Not checked: real data and its speed (due before this step, missed), a real phone, Firefox.
 - S4 (fitness and records): approved 2026-12-15. 320 tests (315 before; `year-data-test` extended), passing with `make
   test`. Four new sections in `/api/year/:year`; no new route, no change to config or the database.
@@ -87,7 +87,7 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - Models: plan Fable/high, execute Opus/high, advisor fable
   - Review rounds before approval: 1
   - Plan changes during execute: best power takes its rides by `metrics/sport-family`, not `overview/family`
-  - Fixes needed after merge (filled in later):
+  - Fixes needed after merge (filled in later): S8 (the sport rules that disagreed on e-bikes and cyclocross are one)
   - Not checked: real data, a real phone, Firefox.
 - S5 (recovery, plan and coach): approved 2026-12-15. 322 tests (320 before; `year-data-test` extended), passing with
   `make test`. Two new sections in `/api/year/:year`; no new route, no change to config or the database.
@@ -110,7 +110,7 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - Models: plan Fable/high, execute Opus/high, advisor fable
   - Review rounds before approval: 1
   - Plan changes during execute: none in design; one line of `app.cljs` more than planned, small ones in the Execute notes
-  - Fixes needed after merge (filled in later):
+  - Fixes needed after merge (filled in later): none
   - Not checked: real data, a real phone, Firefox, accepting an adjustment with the year loaded.
 - S6 (the summary card as a picture): approved 2026-12-21. 324 tests (322 before), passing with `make test`. A new last
   card in the story; no server code, route, config or database change.
@@ -141,7 +141,7 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - Models: plan Fable/high, execute Opus/high in two sessions (built 2026-12-15, checked 2026-12-21), advisor fable
   - Review rounds before approval: 1
   - Plan changes during execute: none in design; small ones in the Execute notes
-  - Fixes needed after merge (filled in later):
+  - Fixes needed after merge (filled in later): none
   - Not checked: the user's phone and desktop checks (not reported), sharing at all, real data, Firefox and Safari, a
     year without tracks, the loading state, a quick double tap on the switch.
 - S7 (Claude's review of the year): approved 2026-12-21. 333 tests (324 before), passing with `make test`. A new card
@@ -166,7 +166,7 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - Models: plan Fable/high, execute Opus 5.6, advisor off
   - Review rounds before approval: 1
   - Plan changes during execute: none in design; small ones in the Execute notes
-  - Fixes needed after merge (filled in later):
+  - Fixes needed after merge (filled in later): none
   - Not checked: a review on real data, a real phone, Firefox, the spending limit or credits running out.
 - Speed step (between S7 and S8): approved 2026-12-21. 334 tests (333 before), passing with `make test`. Measured first, then
   only the two things over the limits (an API answer over 300 ms on the server, a page over 2 s on the phone) made faster.
@@ -190,6 +190,35 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - Models: plan Opus 5.6/xhigh, execute Opus 5.6 with the `executor` and `reviewer` subagents, in one session, advisor off
   - Review rounds before approval: 1
   - Plan changes during execute: none in design; the two fixes are in the Execute notes
-  - Fixes needed after merge (filled in later):
+  - Fixes needed after merge (filled in later): none
   - Not checked: a real phone, a real pinch, Safari and Firefox, the squares on the server (after the next release), peak
     matching in a sync. The user's look was at the build before the two fixes.
+- S8 (the buffer step that ends M1): built 2026-12-21 and 2026-12-22, merge approved 2026-12-22. 352 tests (334 before), passing with
+  `make test`. No new features. Plan: `docs/plans/s08-plan.md`.
+  - **Security:** quitting, updating and starting with the computer are the main athlete's; both restore routes need the token,
+    take at most 1 GB and wait for every athlete's sync, also for one that starts during the upload. The data folder and
+    `config.edn` are the owner's only, from the start on and while data is moved. A backup's copy of the database, which
+    everyone on the computer could read in `/tmp`, is made in the data folder.
+  - **One sport rule:** `coach.sport` (`family`, `unassisted-ride?`, `session-kind`) replaces the copies in `overview`, `metrics`, `ui`,
+    `plan`, `planner` and `adapt`. `analysis/scoring-rules`: each database scores all its activities once after the update.
+  - **Found by the checks:** the first change from the Map tab to Peaks removed the map twice, and the error broke off the
+    render (`charts/once-gone!`). It was on `main` too.
+  - **Decided** (user, 2026-12-21): the six decisions in the plan. 2026-12-22: virtual, ultra and obstacle runs are scored by
+    pace like every run, and any run fulfils a planned run, as any ride does a planned ride (`sport/session-kind`).
+  - **Checks:** lint 0 warnings, `make build` 0 warnings. 343 API answers identical to `main` but for `route`, which nothing
+    draws. `load-model compare` and `readiness-estimate compare` identical. The year's numbers equal to the raw tables and
+    Trends for six real years. Every page, card and the calendar in Chromium and Firefox, in both themes; the 3D map draws the
+    same. 462 colour values unchanged since S2. 42 rules broken on purpose, each caught. Backend coverage
+    79.7 % of lines (77.6 % before).
+  - **Reviews:** `/simplify` (four agents), the `reviewer` subagent and `/code-review high`. Fixed: old rides kept their old scores,
+    an existing `config.edn` stayed readable, a sync during an upload was cut off, left database copies were never deleted,
+    e-bikes' heart rate no longer counted for the threshold estimate, moved data was open while it was copied. The fixes were
+    tested, not reviewed again. Left: old Safari versions can't restore (Known limits).
+  - **Written:** README and user guide with a picture of the year (`docs/img/year.jpg`), `docs/img/README.md`, `docs/server.md`,
+    Conventions, architecture. Athletes' first names replaced by made-up ones; the git history keeps the old ones.
+  - **Size:** `api/routes` (292 lines) split into a function per group, the longest 67. `api.clj` grew from 849 to 928 lines.
+  - Models: plan Opus 5.6, execute Opus 5.6 in two sessions, advisor off
+  - Review rounds before approval:
+  - Plan changes during execute: `quit` gets no token; the rest is in the Execute notes
+  - Fixes needed after merge (filled in later):
+  - Not checked: see `STATUS.md`, Not yet checked.

@@ -1,10 +1,11 @@
 (ns coach.ui
   "Formatting helpers and small shared components."
   (:require [clojure.string :as str]
-            [coach.i18n :as i18n :refer [t tk]]))
+            [coach.i18n :as i18n :refer [t tk]]
+            [coach.sport :as sport]))
 
 ;; The loopback token the server hands this page (coach.app fetches it). Sent
-;; on the download link and the self-update request; nil until it arrives.
+;; on the download link and the requests that need it; nil until it arrives.
 (defonce token (atom nil))
 
 (defn token-qs
@@ -165,25 +166,24 @@
 
 ;; Sport families: a fixed colour per family, assigned by entity, never by rank.
 (def families
-  [{:id :run :icon :sport-run :label (tk "Run") :plural (tk "runs") :color "--fam-run" :re #"running"}
-   {:id :bike :icon :sport-bike :label (tk "Bike") :plural (tk "rides") :color "--fam-bike"
-    :re #"cycling|biking|ride"}
-   {:id :swim :icon :sport-swim :label (tk "Swim") :plural (tk "swims") :color "--fam-swim" :re #"swimming"}
-   {:id :hike :icon :sport-hike :label (tk "Hike/walk") :plural (tk "hikes") :color "--fam-hike"
-    :re #"hiking|walking|mountaineering"}
-   {:id :ski :icon :sport-ski :label (tk "Ski/snow") :plural (tk "ski days") :color "--fam-ski"
-    :re #"ski|snowboard"}
+  [{:id :run :icon :sport-run :label (tk "Run") :plural (tk "runs") :color "--fam-run"}
+   {:id :bike :icon :sport-bike :label (tk "Bike") :plural (tk "rides") :color "--fam-bike"}
+   {:id :swim :icon :sport-swim :label (tk "Swim") :plural (tk "swims") :color "--fam-swim"}
+   {:id :hike :icon :sport-hike :label (tk "Hike/walk") :plural (tk "hikes") :color "--fam-hike"}
+   {:id :ski :icon :sport-ski :label (tk "Ski/snow") :plural (tk "ski days") :color "--fam-ski"}
    {:id :strength :icon :sport-strength :label (tk "Strength") :plural (tk "strength sessions")
-    :color "--fam-strength" :re #"strength|fitness|cardio|hiit|yoga"}
-   {:id :other :icon :sport-sport :label (tk "Other") :plural (tk "other") :color "--fam-other" :re #".*"}])
-
-(defn family [sport]
-  (some #(when (re-find (:re %) (str sport)) %) families))
+    :color "--fam-strength"}
+   {:id :other :icon :sport-sport :label (tk "Other") :plural (tk "other") :color "--fam-other"}])
 
 (defn family-by-id
   "The family the server calls `id` (\"run\" or :run)."
   [id]
   (some #(when (= (:id %) (keyword id)) %) families))
+
+(defn family
+  "The family of a Garmin activity type key (coach.sport/family)."
+  [sport]
+  (family-by-id (sport/family sport)))
 
 ;; Session library names (training-principles.md: Running › Sessions; athlete.md: Overrides & specifics)
 ;; (same IDs as coach.plan-rules/sessions)
@@ -421,10 +421,10 @@
   "The sport family of a planned session: GYM… strength, HIKE, RIDE, else a run."
   [session-id]
   (let [id (str session-id)]
-    (family (cond (re-find #"^GYM" id) "strength_training"
-                  (= "HIKE" id)        "hiking"
-                  (= "RIDE" id)        "cycling"
-                  :else                "running"))))
+    (family-by-id (cond (re-find #"^GYM" id) :strength
+                        (= "HIKE" id)        :hike
+                        (= "RIDE" id)        :bike
+                        :else                :run))))
 
 (def deviation-labels
   {"long"  (tk "Longer than planned")

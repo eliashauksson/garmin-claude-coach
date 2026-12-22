@@ -26,6 +26,7 @@
 (def keep-count "Automatic and manual backups kept; older ones are deleted." 14)
 
 (def prefix "coach-backup-")
+(def ^:private snapshot-prefix "coach-snapshot")
 (def ^:private stamp-fmt (DateTimeFormatter/ofPattern "yyyy-MM-dd-HHmmss"))
 
 (defn- extra-files
@@ -64,9 +65,10 @@
   (.closeEntry zip))
 
 (defn write-zip!
-  "Writes a backup zip to `out` (a File). Returns `out`."
+  "Writes a backup zip to `out` (a File). Returns `out`. The copy of the database it needs meanwhile is made next to
+  it: in the owner-only data folder, not in the temporary folder everyone can read."
   [ds ^File out]
-  (let [tmp-db (File/createTempFile "coach-snapshot" ".db")]
+  (let [tmp-db (File/createTempFile snapshot-prefix ".db" (.getParentFile (.getAbsoluteFile out)))]
     (.delete tmp-db) ; VACUUM INTO needs a fresh path
     (try
       (snapshot-db! ds tmp-db)
@@ -78,8 +80,13 @@
       (finally (.delete tmp-db)))))
 
 (defn prune!
-  "Deletes all but the newest `keep-count` backups. Returns the deleted names."
+  "Deletes all but the newest `keep-count` backups, and database copies a stopped app left behind (over an hour old:
+  a younger one may be another backup's). Returns the deleted backups' names."
   []
+  (doseq [^File f (.listFiles (io/file (backup-dir)))
+          :when (and (str/starts-with? (.getName f) snapshot-prefix)
+                     (< (.lastModified f) (- (System/currentTimeMillis) 3600000)))]
+    (io/delete-file f true))
   (let [old (drop keep-count (backups))]
     (doseq [{:keys [path]} old] (io/delete-file path true))
     (mapv :name old)))

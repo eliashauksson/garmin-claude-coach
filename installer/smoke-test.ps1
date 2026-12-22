@@ -13,8 +13,8 @@ function Check($ok, $what) {
   if ($ok) { Write-Host "ok    $what" } else { Write-Host "FAIL  $what" -ForegroundColor Red; $script:failed++ }
 }
 
-function Api($method, $path, $body) {
-  $p = @{ Method = $method; Uri = "$base$path"; TimeoutSec = 400; UseBasicParsing = $true }
+function Api($method, $path, $body, $headers = @{}) {
+  $p = @{ Method = $method; Uri = "$base$path"; TimeoutSec = 400; UseBasicParsing = $true; Headers = $headers }
   if ($null -ne $body) { $p.ContentType = 'application/json'; $p.Body = ($body | ConvertTo-Json -Compress) }
   try { Invoke-RestMethod @p }
   catch {
@@ -93,7 +93,9 @@ try {
   $backups = (Api GET '/api/backup').backups
   Check ($backups.Count -ge 1) "backup made ($($backups[0].name))"
   Api PUT '/api/lang' @{ lang = 'de' } | Out-Null
-  Api POST '/api/backup/restore' @{ name = $backups[0].name } | Out-Null
+  # restoring needs the dashboard token, which only this user can read
+  $token = (Get-Content -Raw (Join-Path $HOME '.config/coach/dashboard-token')).Trim()
+  Api POST '/api/backup/restore' @{ name = $backups[0].name } @{ 'X-Coach-Token' = $token } | Out-Null
   $started = Wait-Up $started 'restarted after restore'
   $app = Api GET '/api/app'
   Check ($app.notice.kind -eq 'restore' -and $app.notice.ok) "restored: $($app.notice.message)"

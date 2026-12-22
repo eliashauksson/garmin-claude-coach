@@ -411,7 +411,8 @@
 
 (def ^:private added-columns
   "Columns added after a table was first created: [table column type]."
-  [["activity_metrics" "route" "TEXT"]
+  [;; unused: the thumbnail of a track, which nothing draws any more; older rows still hold one
+   ["activity_metrics" "route" "TEXT"]
    ["season_plans" "archived_at" "TEXT"]
    ["season_plans" "archived_reason" "TEXT"]
    ["plan_proposals" "kind" "TEXT NOT NULL DEFAULT 'week'"]
@@ -648,7 +649,7 @@
 
 (def metric-cols
   [:activity_id :tss :tss_method :intensity :tss_per_hour :np :ngp_mps :vi :ef
-   :decoupling :kj :hr_zones_s :peaks :inputs :route :track :load_est :load_method :computed_at])
+   :decoupling :kj :hr_zones_s :peaks :inputs :track :load_est :load_method :computed_at])
 
 (defn upsert-metrics! [ds rows]
   (when (seq rows)
@@ -659,7 +660,7 @@
           (jdbc/execute! tx (into [sql]
                                   (map (fn [c]
                                          (case c
-                                           (:hr_zones_s :peaks :inputs :route :track)
+                                           (:hr_zones_s :peaks :inputs :track)
                                            (some-> (get row c) json/write-str)
                                            :computed_at ts
                                            (get row c)))

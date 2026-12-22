@@ -5,11 +5,13 @@ later step could break are in [conventions.md](conventions.md); the decisions an
 [PLAN.md](../PLAN.md). Keep an entry current when its namespace changes.
 
 ## Namespaces (src/clj)
-- api: JSON API under /api + static files, 127.0.0.1 only: the route table, server start/stop, `-main` entry point
+- api: JSON API under /api + static files, 127.0.0.1 only: the route table (`routes`, a function per group: `plan-routes`, `peak-routes`, …),
+  server start/stop, `-main` entry point
   - api.jobs: the background sync/Coros/history jobs and their state (`sync-state`) · api.security: which requests may
     call the API (other websites, dashboard token, main athlete only) · api.http: JSON responses, request body, 400/500 handling
 - app: installed app: version/updates, autostart, restart, :pending actions in config.edn
-- paths: app/data folder resolution, lock file, server mode + allowed hosts (docs/server.md); `instance`: an extra
+- paths: app/data folder resolution, lock file, server mode + allowed hosts (docs/server.md);
+  data folder and config.edn readable by their owner only (POSIX); `instance`: an extra
   athlete on a server (installer/add-athlete.sh) gets its own config-<name>.edn, data (athletes/<name>/data),
   Garmin/Coros logins and dashboard token (`per-instance`); only the Claude key and sync.lock (syncs take turns) are shared.
   One app serves all athletes: athletes.edn in the app folder lists name + port, `server-athletes`, started by `api/-main --server`
@@ -143,6 +145,8 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   map's layers are made from its `tiers`
 - views/peaks: the Peaks page (`#/peaks`, under More): stats, the download map (`square_map.cljs`: 1° squares, search), bagged peaks; the Map tab
   draws peaks like komoot: rounded triangles with a white outline (grey, bagged crimson), under the activity pins
+- cljc sport: pure, the sport family of a Garmin type key (`family`), the rides that count for power (`unassisted-ride?`,
+  no e-bikes) and the kind of planned session an activity fulfils (`session-kind`); every other namespace asks here
 - cljc track: pure, GPS tracks for the heatmap (split, simplify, encoded polyline); stored in `activity_metrics.track`;
   for the year in review the area most tracks start in (`busiest-area`) and coarser lines (`thin`)
 - cljc year-picture: pure, what is on the year in review's picture (`blocks`) and where (`layout`)
