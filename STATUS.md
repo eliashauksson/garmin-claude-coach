@@ -37,10 +37,7 @@ Everything up to v1.23.1 was built before the workflow: see `git log` and the `v
 
 The user, on the phone (one sitting):
 
-- The year in review for this year and a past one, on real data: swipe, the year picker, the safe areas of the
-  home-screen app, Safari. Is the drawing of the tracks cut to the right area (50 km around the most frequent start)?
-- The peaks card against the Peaks page, and the best cycling power against Trends' power curve. The trial copy of S8
-  holds no summits and no rides with power, so both were compared on made-up data only.
+- The year in review in Safari, once someone has an iPhone at hand. On the user's phone it looks right (2026-12-22).
 - Claude's review of two years, in two languages (a few cents each).
 - Saving the picture from the home-screen app and from a desktop, and sharing it from the phone.
 - The Map tab: does the heat show sooner, and does a pinch right after a drag look right?
@@ -67,6 +64,8 @@ Claude, after the release:
 - The French texts were not read by a native speaker.
 - Restoring a backup needs a browser that sends `Sec-Fetch-Site` (Safari from 16.4, 2023): only such a page gets the token.
 - The 3D map was checked without terrain tiles and with software graphics; how the snapped summits sit on the terrain was not.
+- The year's best cycling power was compared with the activities on made-up data only: no stored ride has power, so the card
+  doesn't show. Compare it with Trends' power curve once one does.
 - Owner-only permissions need a POSIX file system. On Windows the data folder keeps what the user's profile gives it.
 
 ## Conventions
