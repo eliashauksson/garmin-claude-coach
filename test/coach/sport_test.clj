@@ -9,8 +9,9 @@
   [["running" "run" false "EASY"]
    ["trail_running" "run" false "EASY"]
    ["indoor_running" "run" false "EASY"]
-   ["virtual_run" "run" false nil]
-   ["obstacle_run" "run" false nil]
+   ["virtual_run" "run" false "EASY"]
+   ["ultra_run" "run" false "EASY"]
+   ["obstacle_run" "run" false "EASY"]
    ["cycling" "bike" true "RIDE"]
    ["road_biking" "bike" true "RIDE"]
    ["mountain_biking" "bike" true "RIDE"]
@@ -65,3 +66,12 @@
                                                  {:ftp 250 :lthr 170 :max_hr 190 :rest_hr 50}))]
     (is (= "TSS" (method "cyclocross")) "scored from power")
     (is (= "hrTSS" (method "e_bike_mountain")) "an e-bike's from heart rate")))
+
+(deftest load-from-pace-test
+  (let [n      1200
+        stream {:t (vec (range n)) :hr (vec (repeat n 140)) :speed (vec (repeat n 3.0)) :alt (vec (repeat n 500.0))}
+        method #(:tss_method (m/activity-metrics {:sport % :moving_s n} stream
+                                                 {:threshold_speed 3.5 :lthr 170 :max_hr 190 :rest_hr 50}))]
+    (doseq [sport ["running" "virtual_run" "ultra_run" "obstacle_run"]]
+      (is (= "rTSS" (method sport)) (str sport " is scored from its pace")))
+    (is (= "hrTSS" (method "hiking")) "a hike from heart rate")))

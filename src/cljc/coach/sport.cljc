@@ -24,10 +24,14 @@
        (not (str/starts-with? (str/lower-case (str sport)) "e_"))))
 
 (defn session-kind
-  "Which kind of planned session (`plan-rules/sessions`) an activity fulfils, or nil. Narrower than the sport's
-  family except for rides: yoga is no planned gym session, mountaineering no planned hike."
+  "Which kind of planned session (`plan-rules/sessions`) an activity fulfils, or nil. Any run counts as a run and
+  any ride as a ride, virtual ones too; the others are narrower than their family: yoga is no planned gym session,
+  mountaineering no planned hike."
   [sport]
-  (cond (re-find #"running" (str sport)) :run
-        (re-find #"strength" (str sport)) :strength
-        (re-find #"hiking|walking" (str sport)) :hike
-        (= "bike" (family sport)) :ride))
+  (case (family sport)
+    "run"  :run
+    "bike" :ride
+    (condp re-find (str sport)
+      #"strength"       :strength
+      #"hiking|walking" :hike
+      nil)))

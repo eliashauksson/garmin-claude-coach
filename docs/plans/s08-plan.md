@@ -77,8 +77,9 @@ diff; then the checks of `CLAUDE.md`. `out/s08/wt` is a worktree of `main` for t
   `planner` and `adapt` held the sport rule too; activities already stored kept their old score, so every database scores all of them once.
 - **`/api/app/data-dir` waits for every athlete's sync** as well: it restarts the app for everyone like a restore.
 - **The "new version" banner** on Today is hidden for the extra athletes, like the button.
-- **Runs, not decided by the user:** with one rule, virtual, ultra and obstacle runs are scored by pace and count for the estimated
-  threshold heart rate. "Done when" 2 did not list them. None is in the real copy. Asked in `STATUS.md`, Open questions.
+- **Runs:** with one rule, virtual, ultra and obstacle runs are scored by pace and count for the estimated threshold heart rate,
+  which "Done when" 2 did not list. None is in the real copy. The user kept it and decided that any run fulfils a planned run
+  (2026-12-22); it then counts in the coach's running totals and long-run checks too.
 - **The real copy holds no summits and no rides with power,** so the peaks and best-power cards were compared on made-up data
   only. Both moved to the user's sitting on the phone.
 - **WebKit** does not run on this computer (it closes at the first page); Safari is checked on the phone.

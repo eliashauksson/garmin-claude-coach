@@ -73,7 +73,7 @@ The rules later steps depend on are in `docs/conventions.md`, grouped by area.
 
 ## Next action
 
-1. The user reads the summary of S8 and answers its question (runs, under Open questions).
+1. The user looks at an activity's best values ("1 h" instead of "60 min") with `make offline`.
 2. With the user's OK: merge `step/s08-buffer` (`--no-ff`), then the release; Claude asks again before publishing.
 3. The checks above. Then the user approves, and `m1` is tagged.
 4. A plan session (`claude`, Opus 5.6, effort high, plan mode) drafts the next milestone.
@@ -108,9 +108,8 @@ and `s06/` (made-up databases, Playwright 1.48 in `s06/pw/`) and `cycle-science/
 - Speed: `/api/volume?from=all` takes 180 ms on the server, at most 285, and grows with the years, as it loads every
   activity with all its columns. The year in review's `/tracks` would take about 0.35 s with 1000 tracks in a year (made
   up, on a laptop): `busiest-area` and `year/bbox` are the places to look.
-- **For the user (S8):** virtual, ultra and obstacle runs are now scored by pace like every run, as one rule decides; they were
-  scored by heart rate. That was not among the decisions. And a planned run done as a virtual run is still not marked done,
-  though a virtual ride now is. Recommended: keep the scoring, and let any run fulfil a planned run.
+- Garmin's names for the changes in a triathlon ("bikeToRunTransition") contain "run" or "bike", so `coach.sport` counts them
+  as one, also for a planned session. None is in the trial copy (found in S8). Leave them out once one shows up?
 - Source files over 600 lines, left as they are: `heat.cljs` (1394), `peaks.clj` (1219), `api.clj` (928), `app.cljs`, `planner.clj`,
   `db.clj`, `garmin_mcp.clj`. Functions over 60 lines that are more than a table: `adapt/signals`, `heat/map-2d`, `load/section`,
   `costs/settings-card`, `activity/view`, `plan-rules/check-week`, `readiness/check`, `metrics/activity-metrics`, `planner/context`.

@@ -193,7 +193,7 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - Fixes needed after merge (filled in later): none
   - Not checked: a real phone, a real pinch, Safari and Firefox, the squares on the server (after the next release), peak
     matching in a sync. The user's look was at the build before the two fixes.
-- S8 (the buffer step that ends M1): built 2026-12-21 and 2026-12-22, not approved yet. 351 tests (334 before), passing with
+- S8 (the buffer step that ends M1): built 2026-12-21 and 2026-12-22, not approved yet. 352 tests (334 before), passing with
   `make test`. No new features. Plan: `docs/plans/s08-plan.md`.
   - **Security:** quitting, updating and starting with the computer are the main athlete's; both restore routes need the token,
     take at most 1 GB and wait for every athlete's sync, also for one that starts during the upload. The data folder and
@@ -203,11 +203,12 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
     `plan`, `planner` and `adapt`. `analysis/scoring-rules`: each database scores all its activities once after the update.
   - **Found by the checks:** the first change from the Map tab to Peaks removed the map twice, and the error broke off the
     render (`charts/once-gone!`). It was on `main` too.
-  - **Decided** (user, 2026-12-21): the six decisions in the plan.
+  - **Decided** (user, 2026-12-21): the six decisions in the plan. 2026-12-22: virtual, ultra and obstacle runs are scored by
+    pace like every run, and any run fulfils a planned run, as any ride does a planned ride (`sport/session-kind`).
   - **Checks:** lint 0 warnings, `make build` 0 warnings. 343 API answers identical to `main` but for `route`, which nothing
     draws. `load-model compare` and `readiness-estimate compare` identical. The year's numbers equal to the raw tables and
     Trends for six real years. Every page, card and the calendar in Chromium and Firefox, in both themes; the 3D map draws the
-    same. 462 colour values unchanged since S2. 40 rules broken on purpose, each caught. Backend coverage
+    same. 462 colour values unchanged since S2. 42 rules broken on purpose, each caught. Backend coverage
     79.7 % of lines (77.6 % before).
   - **Reviews:** `/simplify` (four agents), the `reviewer` subagent and `/code-review high`. Fixed: old rides kept their old scores,
     an existing `config.edn` stayed readable, a sync during an upload was cut off, left database copies were never deleted,
