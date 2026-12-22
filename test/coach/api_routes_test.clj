@@ -178,6 +178,17 @@
           (is (empty? @seen))
           (is (= 200 (first (upload (apply str (repeat (* 2 1048576) "x"))))) "exactly the limit")
           (is (= (* 2 1048576) (.length (file)))))
+        (testing "a sync that starts while the file arrives is waited for"
+          (reset! seen [])
+          (with-redefs [backup/backup-file? (constantly true)]
+            (try
+              (is (= 409 (first (upload (proxy [java.io.InputStream] []
+                                          (read ([] -1)
+                                            ([_] (swap! jobs/sync-state assoc :running true) -1)
+                                            ([_ _ _] (swap! jobs/sync-state assoc :running true) -1)))))))
+              (finally (swap! jobs/sync-state assoc :running false))))
+          (is (empty? @seen))
+          (is (not (.exists (file)))))
         (testing "a connection that breaks leaves nothing behind"
           (is (= 500 (first (upload (proxy [java.io.InputStream] []
                                       (read ([] (throw (java.io.IOException. "gone")))

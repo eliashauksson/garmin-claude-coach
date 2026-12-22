@@ -28,6 +28,13 @@
         (is (.isFile (io/file (:path b))))
         (is (= [backup/*backup-dir*] @snapshots) "the database's copy is made where only the owner can read")
         (is (= [(:name b)] (vec (.list (io/file backup/*backup-dir*)))) "and is gone afterwards")
+        (testing "a database copy left by a stopped app goes with the next backups, one being written stays"
+          (let [[old new] (map #(io/file backup/*backup-dir* %) ["coach-snapshot1.db" "coach-snapshot2.db"])]
+            (run! #(spit % "x") [old new])
+            (.setLastModified old (- (System/currentTimeMillis) 7200000))
+            (is (= [] (backup/prune!)))
+            (is (= [false true] (map #(.exists %) [old new])))
+            (.delete new)))
         (testing "a second daily backup on the same day is skipped"
           (is (nil? (backup/daily! ds))))
         (testing "restore brings back the DB and the athlete files"

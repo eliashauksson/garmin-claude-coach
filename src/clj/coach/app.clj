@@ -305,6 +305,8 @@
               to   (.getAbsoluteFile (io/file (or move-data use-data)))]
           (when move-data
             (println "Moving the data from" (str from) "to" (str to))
+            (.mkdirs to)
+            (paths/private! to true) ; before anything is in it
             (copy-tree! from to))
           (set-data-dir-config! to)
           (paths/unlock-data-dir!)

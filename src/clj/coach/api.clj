@@ -236,13 +236,14 @@
   (boolean (some #(context/with-athlete % (fn [] (:running @jobs/sync-state)))
                  (conj @started-athletes (context/athlete))))) ; the current one too: not started with start! (tests)
 
+(defn- sync-first []
+  (json-response 409 {:error (i18n/t "Wait until the sync has finished, then try again.")}))
+
 (defn- when-idle
   "Wraps what restores or moves the data: it restarts the app for everyone, so it waits for every athlete's sync."
   [handler]
   (fn [req]
-    (if (syncing-now?)
-      (json-response 409 {:error (i18n/t "Wait until the sync has finished, then try again.")})
-      (handler req))))
+    (if (syncing-now?) (sync-first) (handler req))))
 
 (defn- restart-soon!
   "Answers first, then restarts (the page shows \"Restarting…\" and reconnects)."
@@ -616,12 +617,16 @@
       (json-response 413 {:error (i18n/t "That file is too large for a backup (over {0} MB)."
                                          (quot restore-upload-max-bytes 1048576))})
 
-      (backup/backup-file? f)
-      (restart-with! {:restore (str f) :delete-after true})
+      (not (backup/backup-file? f))
+      (do (.delete f)
+          (json-response 400 {:error (i18n/t "That file isn't a Garmin Coach backup.")}))
+
+      ;; a big file takes a while to arrive: a sync may have started since
+      (syncing-now?)
+      (do (.delete f) (sync-first))
 
       :else
-      (do (.delete f)
-          (json-response 400 {:error (i18n/t "That file isn't a Garmin Coach backup.")})))))
+      (restart-with! {:restore (str f) :delete-after true}))))
 
 (defn- backup-routes
   "Backups. Restoring one replaces the data folder's files, so it happens on a restart."
@@ -857,7 +862,7 @@
                     {})))
   (coach-app/apply-pending! (fn [f] (backup/restore! (doto (db/datasource) db/migrate!) f))
                             {:after-switch (when log? log-to-file!)})
-  (paths/private-data-dir!) ; the folder a pending action may have switched to
+  (paths/private-at-start!) ; the folder a pending action may have switched to
   (start! opts))
 
 (defn- start-athletes!

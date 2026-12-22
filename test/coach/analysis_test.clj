@@ -117,7 +117,14 @@
         (is (= 172.0 (:lthr th)))
         (is (nil? (:lthr_source th)))))
     (testing "nothing to estimate from"
-      (is (nil? (:lthr (analysis/thresholds-at [] "2026-01-01")))))))
+      (is (nil? (:lthr (analysis/thresholds-at [] "2026-01-01")))))
+    (testing "from the year's own efforts: runs and rides, an e-bike's too, no hikes"
+      (doseq [[sport lthr] [["running" 180.0] ["e_biking" 180.0] ["hiking" nil]]
+              :let [ds (temp-ds)]]
+        (db/upsert-activities! ds [{:id 1 :date "2026-10-01" :sport sport :name sport :duration_s 4000 :raw "{}"
+                                    :fetched_at "2026-10-01T00:00:00Z"}])
+        (db/upsert-metrics! ds [{:activity_id 1 :peaks {:hr {3600 180.0}}}])
+        (is (= lthr (analysis/estimated-lthr ds base "2026-11-01")) sport)))))
 
 (deftest lthr-from-peaks-test
   (testing "best 60 min average wins"
@@ -186,3 +193,20 @@
     (let [x (analysis/activity ds 1)]
       (is (= [1.5 "TEMPO" 30 nil] ((juxt :anaerobic_te :te_label :recovery_hr :gct_ms) x)))
       (is (= [{:exercise "PLANK" :sets 2}] (:exercises x))))))
+
+(deftest new-scoring-rules-test
+  (let [ds     (temp-ds)
+        ride   (fn [id sport] {:id id :date "2026-10-01" :sport sport :name sport :duration_s 3600 :moving_s 3600
+                               :raw "{}" :fetched_at "2026-10-01T00:00:00Z"})
+        method #(into {} (map (juxt :activity_id :tss_method))
+                      (db/query ds ["SELECT activity_id, tss_method FROM activity_metrics"]))
+        old!   #(db/upsert-metrics! ds [{:activity_id 1 :tss 90.0 :tss_method "TSS"}])]
+    (db/upsert-activities! ds [(ride 1 "e_biking") (ride 2 "road_biking")])
+    (old!)
+    (testing "the first scoring after an update takes every activity, whatever was asked for"
+      (is (= 2 (analysis/compute-metrics! ds [2])))
+      (is (not= "TSS" (get (method) 1)) "an e-bike's old load from power is gone"))
+    (testing "after that only what was asked for"
+      (old!)
+      (is (= 1 (analysis/compute-metrics! ds [2])))
+      (is (= "TSS" (get (method) 1))))))

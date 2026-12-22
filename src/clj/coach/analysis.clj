@@ -80,8 +80,7 @@
                                                 json_extract(m.peaks, '$.hr.\"3600\"') AS p60
                                          FROM activities a JOIN activity_metrics m ON m.activity_id = a.id
                                          WHERE a.date >= ? AND m.peaks IS NOT NULL" from])
-                        :when (or (= "run" (sport/family (:sport r)))
-                                  (sport/unassisted-ride? (:sport r)))]
+                        :when (#{"run" "bike"} (sport/family (:sport r)))] ; e-bikes too: the heart is the athlete's
                     r)]
         (lthr-from-peaks peaks (:max_hr th))))))
 
@@ -147,12 +146,18 @@
                                  [(:hr (db/load-intraday ds date)) (:hr (db/load-intraday ds next-day))])]
         (if filled [filled "watch"] [stream nil])))))
 
+(def scoring-rules
+  "Raise it when a rule changes how activities are scored: each database then scores all of them once more.
+  2: coach.sport (no load from power for e-bikes; cyclocross, virtual and obstacle runs by their family)."
+  2)
+
 (defn compute-metrics!
   "Computes and stores metrics. `ids` limits it to those activities;
-  without it, every activity is (re)computed."
+  without it, every activity is (re)computed, as it is once after an update with new `scoring-rules`."
   ([ds] (compute-metrics! ds nil))
   ([ds ids]
-   (let [rows    (db/thresholds ds)
+   (let [ids     (when (= (str scoring-rules) (db/get-state ds :scoring_rules)) ids)
+         rows    (db/thresholds ds)
          lthr-est (estimated-lthr ds rows (season/today))
          sex     (db/get-state ds :sex)
          rest-hr (rest-hr-lookup ds)
@@ -176,6 +181,7 @@
                    {:activity_id (:id a)
                     :inputs (cond-> th hr-src (assoc :hr_source hr-src))
                     :track (heat-track stream)})))))
+     (when-not ids (db/set-state! ds :scoring_rules scoring-rules))
      (count acts))))
 
 ;; ---------------------------------------------------------------------------

@@ -6,7 +6,9 @@
             [coach.backup :as backup]
             [coach.context :as context]
             [coach.db :as db]
-            [coach.paths :as paths]))
+            [coach.paths :as paths])
+  (:import (java.nio.file Files LinkOption)
+           (java.nio.file.attribute PosixFilePermissions)))
 
 (deftest versions
   (is (= [1 2 3] (app/parse-version "v1.2.3")))
@@ -106,8 +108,14 @@
         (let [to (temp-dir)]
           (io/make-parents (io/file to "coach.db" "in the way")) ; a folder can't be replaced by a file
           (spit (io/file to "coach.db" "in the way") "x")
+          (when-not (paths/windows?)
+            (Files/setPosixFilePermissions (.toPath to) (PosixFilePermissions/fromString "rwxrwxr-x")))
           (app/set-pending! {:move-data (str to)})
           (app/apply-pending! no-restore)
+          (when-not (paths/windows?)
+            (is (= "rwx------" (PosixFilePermissions/toString
+                                (Files/getPosixFilePermissions (.toPath to) (make-array LinkOption 0))))
+                "what was copied so far is the owner's only"))
           (is (= all-files (content data)) "the old folder is whole")
           (is (= data (paths/data-dir)) "and still the one in use")
           (is (= {} (paths/read-config)))

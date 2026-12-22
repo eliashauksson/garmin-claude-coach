@@ -85,23 +85,25 @@
           (is (= "rw-------" (permissions f)))
           (is (= "{:tracestrack-key \"k2\"}" (slurp f))))
         (is (= "rwxrwxr-x" (permissions dir))))
-      (testing "the data folder, when the app starts"
+      (testing "the data folder and a config.edn from before, when the app starts"
         (let [data (doto (io/file dir "athletes" "perms" "data") .mkdirs)]
           (open-to-everyone! data "rwxrwxr-x")
+          (open-to-everyone! (io/file dir "config-perms.edn") "rw-rw-r--")
           (run #(with-redefs [api/start! (constantly :started)]
                   (try (is (= :started (#'api/start-app! {} false)))
                        (finally (paths/unlock-data-dir!)))))
-          (is (= "rwx------" (permissions data)))))
+          (is (= "rwx------" (permissions data)))
+          (is (= "rw-------" (permissions (io/file dir "config-perms.edn"))))))
       (testing "a file system that refuses is reported and stops nothing"
         (let [out (with-out-str
                     (run (fn []
                            (with-redefs-fn {#'paths/lock-owner-only!
                                             (fn [& _] (throw (java.nio.file.FileSystemException. "not here")))}
-                             #(do (paths/private-data-dir!)
+                             #(do (paths/private-at-start!)
                                   (paths/write-config! {:tracestrack-key "k3"}))))))]
-          (is (= 2 (count (re-seq #"Other users of this computer may be able to read" out))))
+          (is (= 3 (count (re-seq #"Other users of this computer may be able to read" out))))
           (is (str/includes? (slurp (io/file dir "config-perms.edn")) "k3"))))
       (testing "Windows keeps what the folder inherits"
         (with-redefs-fn {#'paths/posix-fs?        (constantly false)
                          #'paths/lock-owner-only! (fn [& _] (throw (ex-info "not touched" {})))}
-          (fn [] (is (= "" (with-out-str (run #(paths/private-data-dir!)))))))))))
+          (fn [] (is (= "" (with-out-str (run #(paths/private-at-start!)))))))))))

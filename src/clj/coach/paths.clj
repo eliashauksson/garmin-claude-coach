@@ -132,7 +132,7 @@
      path (java.nio.file.attribute.PosixFilePermissions/fromString (if dir? "rwx------" "rw-------")))
     (restrict-acl! path)))
 
-(defn- private!
+(defn private!
   "Makes `f` readable by its owner only, on POSIX: on Windows a new ACL would drop what the folder inherits. A file
   system that can't (a USB stick) is only reported: the app works there as before."
   [^File f dir?]
@@ -202,10 +202,11 @@
 
 (defn use-data-dir! [dir] (reset! data-dir* (.getAbsoluteFile (io/file dir))))
 
-(defn private-data-dir!
-  "At start: only the user who runs the app can open the data folder."
+(defn private-at-start!
+  "Only the user who runs the app can open the data folder and config.edn, also those from before this was so."
   []
-  (private! (data-dir) true))
+  (private! (data-dir) true)
+  (when (.isFile ^File (config-file)) (private! (config-file) false)))
 
 (defn data-file
   "Path (a string) of a file in the data folder."
