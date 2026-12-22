@@ -73,7 +73,8 @@ The rules later steps depend on are in `docs/conventions.md`, grouped by area.
 
 ## Next action
 
-1. The user looks at an activity's best values ("1 h" instead of "60 min") with `make offline`.
+1. The user looks at an activity's best values ("1 h" instead of "60 min") on the trial copy: `out/s08/serve.sh 8192 $PWD new`
+   (`make offline` opens the project's own `data/`, which is empty).
 2. With the user's OK: merge `step/s08-buffer` (`--no-ff`), then the release; Claude asks again before publishing.
 3. The checks above. Then the user approves, and `m1` is tagged.
 4. A plan session (`claude`, Opus 5.6, effort high, plan mode) drafts the next milestone.
