@@ -5,8 +5,8 @@ namespace works is in [architecture.md](architecture.md).
 
 ## Code
 - `!` suffix for side effects (`start!`, `save!`, `incremental!`).
-- Pure namespaces say "Pure" in the ns docstring and are listed in the `pure` ns-group of `.clj-kondo/config.edn`;
-  lint then rejects database, file, network and Claude requires in them.
+- Pure namespaces: no database, files, network or Claude, enforced by `make lint` for those `conventions_test` holds
+  to its list.
 - Line length, sorted requires and no local named `t`: enforced by `make lint`. A long string (a `t` text is one
   literal, the dictionary key) may run over on its own line.
 - Errors: `(throw (ex-info (i18n/t "User-facing message {0}" …) {:data …}))`. Background jobs catch Throwable,
@@ -32,11 +32,15 @@ namespace works is in [architecture.md](architecture.md).
   global `atom`; work on another thread keeps the athlete (`context/athlete-fn` for executors, futures carry it).
 - Data shared by all athletes lives in shared/peaks.db, the rest in the athlete's own database. No SQL joins across the two.
 - The server listens on 127.0.0.1 only. Which requests may call a route is decided in `api.security`; routes only the
-  main athlete may use are wrapped in its `admin-only` in `api.clj`.
+  main athlete may use are wrapped in its `admin-only` in `api.clj`, as is whatever stops or changes the app for
+  everyone. A new route that changes something is one of these or on the list in `api_routes_test`.
+- What restarts the app for a restore or a move waits for every athlete's sync (`api/busy-response`).
 
 ## Sync and data
 - An empty fetched day never replaces a stored day that has data (`sync_test`, `empty-days-never-overwrite-test`).
 - Raw source JSON is kept on every row, so metrics can be recomputed without fetching again.
+- Which sport a type key is, is decided in `coach.sport` only: `family` for totals and colours, `unassisted-ride?`
+  (no e-bikes) for power, FTP and training load from power.
 
 ## Interface
 - Data the device never measured is hidden: no card, chart or tile for a metric not in `:has`
@@ -67,9 +71,9 @@ namespace works is in [architecture.md](architecture.md).
 
 ## Kept in step by hand
 Rules that exist more than once, with no test that holds all the copies together:
-- The pure namespaces: "Pure" in the docstring ↔ the `pure` ns-group in `.clj-kondo/config.edn`.
 - A shown metric ↔ its entry in `views/metrics.cljs`.
 - Optional data: the column in `analysis/available` ↔ the `ui/has?` checks of the views that show it.
-- Files the app reads from the repository root (training-principles.md, cycle-science.md) ↔ the copy list in `build.clj` ↔
-  the paths in `.claude/hooks/test-on-stop.sh`.
 - Privacy: the README's table ↔ the list at the top of docs/development.md ↔ the Peaks privacy entry in docs/architecture.md.
+
+`conventions_test` holds the pure namespaces to the lint list, and the files the app reads from the repository root to
+`build.clj` and the stop hook.

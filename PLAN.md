@@ -29,6 +29,10 @@ Newest last. A decision that is replaced stays, with a note.
 | 2026-12-13 | The app computes the year's numbers; Claude writes only a short review from them, on the athlete's request | Numbers must be testable and free; the story works without Claude |
 | 2026-12-13 | Only the summary card can be saved as a picture, drawn in the browser, without map tiles | Sharing stays the athlete's own act; nothing is uploaded |
 | 2026-12-13 | The server leaves out what a year has no data for; the story shows a card per section present | The rule can be tested, and no card is empty |
+| 2026-12-21 | Claude's review of a year is written only when the athlete asks, from rounded numbers and summit names | No cost for a story nobody opens; tracks and activity names stay on the machine |
+| 2026-12-21 | Slow is an API answer over 300 ms on the server or a page over 2 s on the phone; only that is made faster | Speed work needs a limit, or it never ends |
+| 2026-12-21 | On a server with several athletes, quitting, updating and starting with the computer are the main athlete's; restoring one's own backup is everyone's and waits for all syncs | They restart the app for everybody. It prevents accidents and is no login: whoever is in the tailnet can open every dashboard |
+| 2026-12-21 | One rule for sport families (`coach.sport`). An e-bike is a bike in totals and in the plan, never for power, FTP or load from power | Its power is partly the motor's; there were four rules that disagreed |
 
 ## Reasoning
 

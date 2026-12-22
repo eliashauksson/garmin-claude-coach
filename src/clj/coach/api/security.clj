@@ -9,8 +9,9 @@
             [coach.paths :as paths]
             [coach.token :as token]))
 
-;; A loopback token for the two routes a mere local process must not reach:
-;; the bulk data export and the self-update. wrap-local-only already stops
+;; A loopback token for the routes a mere local process must not reach: the
+;; bulk data export, the self-update and restoring a backup. (Not /api/quit:
+;; the installers stop the app that way.) wrap-local-only already stops
 ;; other *websites*; the token additionally stops header-less local clients
 ;; (curl, a sandboxed process) that can't read this user's files. The page
 ;; gets the token from GET /api/token, which answers only a same-origin fetch.

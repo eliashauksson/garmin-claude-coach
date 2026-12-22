@@ -13,7 +13,8 @@
             [coach.db :as db]
             [coach.garmin-mcp :as gm]
             [coach.readiness-estimate :as readiness-estimate]
-            [coach.season :as season]))
+            [coach.season :as season]
+            [coach.sport :as sport]))
 
 (def window-days "Recovery charts: the last 30 days, today included." 30)
 (def period-days "Training KPIs: the last 28 days against the 28 before." 28)
@@ -34,18 +35,6 @@
   "The `n` ISO dates ending `today`, oldest first."
   [today n]
   (mapv #(season/add-days today (- %)) (range (dec n) -1 -1)))
-
-(defn family
-  "Sport family from Garmin's activity type key (spec §4)."
-  [sport]
-  (condp re-find (str/lower-case (str sport))
-    #"run"                               "run"
-    #"cycl|bik|ride"                     "bike"
-    #"swim"                              "swim"
-    #"hik|walk|mountaineer"              "hike"
-    #"ski|snowboard"                     "ski"
-    #"strength|fitness|cardio|hiit|yoga" "strength"
-    "other"))
 
 ;; ---------------------------------------------------------------------------
 ;; This morning
@@ -129,7 +118,7 @@
    :date       (:date a)
    :start      (:start_time_local a)
    :sport      (:sport a)
-   :family     (family (:sport a))
+   :family     (sport/family (:sport a))
    :name       (:name a)
    :distance_m (n? (:distance_m a))
    :duration_s (n? (:duration_s a))

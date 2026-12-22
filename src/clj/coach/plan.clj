@@ -7,6 +7,7 @@
             [coach.i18n :as i18n]
             [coach.plan-rules :as rules]
             [coach.season :as season]
+            [coach.sport :as sport]
             [next.jdbc :as jdbc]
             [next.jdbc.result-set :as rs])
   (:import (java.time Instant LocalDate)))
@@ -42,11 +43,14 @@
 ;; ---------------------------------------------------------------------------
 ;; Planned workouts
 
-(defn- activity-kind [sport]
+(defn- activity-kind
+  "Which kind of planned session (`plan-rules/sessions`) an activity fulfils, or nil. Narrower than the sport's
+  family except for rides: yoga is no planned gym session, mountaineering no planned hike."
+  [sport]
   (cond (re-find #"running" (str sport)) :run
         (re-find #"strength" (str sport)) :strength
         (re-find #"hiking|walking" (str sport)) :hike
-        (re-find #"cycling|biking" (str sport)) :ride))
+        (= "bike" (sport/family sport)) :ride))
 
 (defn today
   "Today's date (ISO): what has passed shows as missed. A function so tests

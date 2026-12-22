@@ -1,7 +1,8 @@
 (ns coach.summits
   "Pure. Peak bagging: which tiles an activity needs, which peaks a GPS stream bagged, which peaks to show,
   how the names of other sources (swisstopo, OpenStreetMap) are matched to the summits of the prominence dataset."
-  (:require [clojure.string :as str]))
+  (:require [clojure.string :as str]
+            [coach.terrain :as terrain]))
 
 (def radius-m "A track bags a peak when it passes within this distance of it." 75.0)
 (def below-m
@@ -260,11 +261,6 @@
   summits by up to 190 m (Finsteraarhorn), and hardly ever sits above the surveyed height."
   [-60.0 250.0])
 
-(defn- dist-m [lat1 lon1 lat2 lon2]
-  (let [k (/ Math/PI 180.0)]
-    (Math/hypot (* 6371000.0 k (- lon2 lon1) (Math/cos (* k (/ (+ lat1 lat2) 2.0))))
-                (* 6371000.0 k (- lat2 lat1)))))
-
 (def ^:private cell-deg 0.005)
 
 (defn- cell [lat lon] [(long (Math/floor (/ (double lat) cell-deg))) (long (Math/floor (/ (double lon) cell-deg)))])
@@ -280,14 +276,14 @@
     (for [i (range (- ci lat-cells) (+ ci lat-cells 1))
           j (range (- cj lon-cells) (+ cj lon-cells 1))
           p (get by-cell [i j])
-          :let [d (dist-m lat lon (:lat p) (:lon p))]
+          :let [d (terrain/distance-m lat lon (:lat p) (:lon p))]
           :when (<= d radius-m)]
       [d p])))
 
 (defn- fits?
   "Whether a donor can be this summit: near enough, and of about the same height."
   [{dele :ele :as d} {sele :ele :as s} limit-m]
-  (let [dist (dist-m (:lat d) (:lon d) (:lat s) (:lon s))]
+  (let [dist (terrain/distance-m (:lat d) (:lon d) (:lat s) (:lon s))]
     (if (and dele sele)
       (and (<= dist limit-m)
            (<= (first ele-window) (- dele sele) (second ele-window))

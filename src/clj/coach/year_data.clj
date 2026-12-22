@@ -6,6 +6,7 @@
             [coach.overview :as overview]
             [coach.peaks :as peaks]
             [coach.plan :as plan]
+            [coach.sport :as sport]
             [coach.track :as track]
             [coach.year :as year]))
 
@@ -39,7 +40,7 @@
     (or (year/drawing
          (for [{:keys [sport track]} (db/query ds [(str "SELECT a.sport, m.track " gps-sql
                                                         " ORDER BY a.start_time_local, a.id") from to])]
-           {:family (overview/family sport) :segments (mapv track/decode (json/read-str track))}))
+           {:family (sport/family sport) :segments (mapv track/decode (json/read-str track))}))
         {})))
 
 (defn- track-count

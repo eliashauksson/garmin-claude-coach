@@ -33,21 +33,6 @@
       (is (= {:date "2026-10-29" :sleep_score 75 :sleep_s 20000 :hrv_avg 53.0 :hrv_low 50 :hrv_high 70}
              (last n))))))
 
-(deftest route-thumb-test
-  (testing "short tracks are kept, rounded, nil positions dropped"
-    (is (= [[45.12346 10.1] [45.2 10.2]]
-           (map (fn [[a b]] [(double a) (double b)])
-                (analysis/route-thumb {:lat [45.1234567 nil 45.2] :lon [10.1 10.15 10.2]})))))
-  (testing "long tracks are sampled down and keep their last point"
-    (let [n 1000
-          r (analysis/route-thumb {:lat (mapv #(+ 45.0 (* % 1e-4)) (range n))
-                                   :lon (mapv #(+ 10.0 (* % 1e-4)) (range n))})]
-      (is (<= (count r) (inc analysis/route-points)))
-      (is (= [45.0 10.0] (first r)))
-      (is (= [45.0999 10.0999] (last r)))))
-  (is (nil? (analysis/route-thumb {:lat [45.0] :lon [10.0]})))
-  (is (nil? (analysis/route-thumb nil))))
-
 (deftest feedback-due-test
   (let [ds  (temp-ds)
         act (fn [id date] {:id id :date date :start_time_local (str date "T07:00:00") :sport "running"

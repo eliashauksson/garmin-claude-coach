@@ -258,7 +258,7 @@
 ;; ---------------------------------------------------------------------------
 ;; Spending limits: each athlete's own daily and monthly amount in USD, counted against that athlete's
 ;; requests only. One file in the app folder, so every athlete's app reads it; only the main athlete
-;; changes it. {nil {:daily_usd 2.0 :monthly_usd 20.0} "nadine" {:daily_usd 1.0}}, nil being the main athlete.
+;; changes it. {nil {:daily_usd 2.0 :monthly_usd 20.0} "anna" {:daily_usd 1.0}}, nil being the main athlete.
 
 (defn limits-file ^java.io.File [] (paths/app-file "claude-limits.edn"))
 

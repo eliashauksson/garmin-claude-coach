@@ -56,6 +56,16 @@
   (is (thrown-with-msg? clojure.lang.ExceptionInfo #"Refusing"
                         (c/call nil "createScheduledWorkout" {}))))
 
+(deftest write-allowlist
+  (let [called (atom [])]
+    (with-redefs [mcp/call-tool (fn [_ tool _] (swap! called conj tool) {})]
+      (doseq [tool (into ["deleteScheduledWorkout" "createTrainingPlan" "saveWeight" "uploadActivityFile" "" nil]
+                         c/read-tools)]
+        (is (thrown-with-msg? clojure.lang.ExceptionInfo #"Refusing" (c/call-write :client tool {})) tool))
+      (is (empty? @called) "none of them reached Coros")
+      (run! #(c/call-write :client % {}) ["createScheduledWorkout" "updateScheduledWorkout"])
+      (is (= c/write-tools (set @called)) "a workout to the schedule is all that is written"))))
+
 (deftest error-kinds
   (is (= :rate-limit (c/error-kind "Daily FIT file download limit reached")))
   (is (= :auth (c/error-kind "MCP server answered HTTP 401")))

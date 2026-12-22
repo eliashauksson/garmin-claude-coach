@@ -97,7 +97,7 @@ and every summit you've ever stood on. It runs on your own machine.
   Kirmse / de Ferranti world prominence dataset.
 - Your GPS tracks are checked automatically: pass within 75 m of a top and it's **bagged**,
   shown in crimson on the map. In downloaded areas the summits are moved to the top of the 3D terrain.
-- Names from swisstopo and OpenStreetMap. Choose how prominent a summit has to be to count.
+- Names from swisstopo and OpenStreetMap. Every summit with at least 30 m of prominence counts.
 
 ### 🎉 Your year in review
 
@@ -175,6 +175,7 @@ The guide also covers more athletes on one server.
 | Claude API | the coach: training summaries, your athlete document and plans; for a year's review, when you ask for one, the year's numbers and the names of the summits you reached |
 | Map tile servers | the map area you look at |
 | GitHub, Overpass, Nominatim | the peak dataset blocks, summit names and place search |
+| GitHub, by the installed app only | whether there is a newer version |
 | Mapterhorn | the elevation tiles of downloaded peak squares, to put summits on the top of the terrain |
 
 Your GPS tracks, health data and plans **never leave your machine** except as summaries sent to

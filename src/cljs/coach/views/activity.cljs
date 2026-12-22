@@ -175,8 +175,6 @@
                             {:label "" :render #(or (st/verdict-pill %) "")}]
                            compared))]))))
 
-(def peak-labels {:5 "5 s" :60 "1 min" :300 "5 min" :1200 "20 min" :3600 "60 min"})
-
 (def tints (cycle ["blue" "purple" "green" "amber" "red"]))
 
 (defn- tile [label value unit sub & [info]]
@@ -344,7 +342,7 @@
            (let [pk (:peaks a)]
              (ui/card {:flex "1 1 420px"}
               [:div.lab (t "Peak values") (ui/info "peaks")]
-              (ui/table [{:label (t "Duration") :value #(peak-labels %)}
+              (ui/table [{:label (t "Duration") :value #(ui/dur-label (parse-long (name %)))}
                          {:label (t "Heart rate") :value #(some-> (get-in pk [:hr %]) js/Math.round) :align :r}
                          {:label (if run? (t "Pace") (t "Speed")) :value #(when-let [v (get-in pk [:speed %])]
                                                                             (if run? (str (ui/pace v) " /km")

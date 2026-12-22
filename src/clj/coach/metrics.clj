@@ -1,5 +1,5 @@
 (ns coach.metrics
-  "Training metrics in the TrainingPeaks style, as pure functions.
+  "Pure. Training metrics in the TrainingPeaks style.
 
   Per activity (from per-second streams + thresholds):
     NP, NGP, IF, VI, TSS (power) / rTSS (run pace) / sTSS (swim) / hrTSS,
@@ -11,7 +11,8 @@
 
   Streams are columnar maps {:t [...] :hr [...] :speed [...] ...} with :t in
   seconds from the start; any channel may be missing or contain nils."
-  (:require [coach.season :as season])
+  (:require [coach.season :as season]
+            [coach.sport :as sport])
   (:import (java.time LocalDate)
            (java.time.temporal IsoFields)))
 
@@ -162,14 +163,6 @@
   "With less heart-rate data than this, use the average-HR estimate instead."
   600)
 
-(defn sport-family [sport]
-  (let [s (str sport)]
-    (cond
-      (re-find #"running" s)                 :run
-      (re-find #"cycling|biking|ride" s)     :bike
-      (re-find #"swimming" s)                :swim
-      :else                                  :other)))
-
 (defn time-in-zones
   "Seconds per HR zone. `floors` are the zone 1..5 lower bounds; time below
   zone 1 counts as zone 0."
@@ -264,9 +257,9 @@
         hr      (:hr s)
         power   (when (some some? (:power s)) (:power s))
         speed   (when (some some? (:speed s)) (:speed s))
-        family  (sport-family sport)
+        family  (sport/family sport)
         np      (when power (normalized power))
-        gap     (when (and speed (= family :run))
+        gap     (when (and speed (= family "run"))
                   (grade-adjusted-speed speed (:alt s) (:dist s)))
         ngp     (when gap (normalized gap))
         avg-p   (when power (mean (map #(or % 0.0) power)))
@@ -275,13 +268,13 @@
         {:keys [threshold_speed ftp css hr_zones]} thresholds
         [method intensity score]
         (cond
-          (and (= family :run) ngp threshold_speed)
+          (and (= family "run") ngp threshold_speed)
           (let [i (/ ngp threshold_speed)] ["rTSS" i (tss secs i)])
 
-          (and (= family :bike) np ftp)
+          (and (sport/unassisted-ride? sport) np ftp)
           (let [i (/ np ftp)] ["TSS" i (tss secs i)])
 
-          (and (= family :swim) speed css)
+          (and (= family "swim") speed css)
           (let [nss (mean (keep identity speed)) i (/ nss css)] ["sTSS" i (stss secs i)])
 
           (>= hr-secs min-hr-seconds)

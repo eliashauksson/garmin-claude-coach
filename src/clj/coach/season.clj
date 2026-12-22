@@ -1,5 +1,5 @@
 (ns coach.season
-  "Dates and the season position of a week. The season itself (race date,
+  "Pure. Dates and the season position of a week. The season itself (race date,
   phases, week targets) is the athlete's own and lives in the season plan
   in the database (coach.plan/week-info); nothing about it is in the code."
   (:import (java.time DayOfWeek LocalDate)

@@ -523,7 +523,8 @@
                (js/confirm (t "Restore the backup {0}? The current state is backed up first, and the app restarts." (.-name file))))
       (swap! state update-in [:ui :restore] assoc :busy true :error nil)
       (-> (js/fetch (str status/backup-url "/restore-upload")
-                    #js {:method "POST" :body file :headers #js {"Content-Type" "application/zip"}})
+                    #js {:method "POST" :body file :headers (clj->js (cond-> {"Content-Type" "application/zip"}
+                                                                    @ui/token (assoc "X-Coach-Token" @ui/token)))})
           (.then (fn [res] (.then (.json res) #(if (.-ok res) % (throw (js/Error. (.-error %)))))))
           (.then (fn [_] (swap! state assoc-in [:ui :restore :busy] false) (restarting! :restore)))
           (.catch (fn [e]

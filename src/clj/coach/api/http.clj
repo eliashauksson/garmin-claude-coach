@@ -7,7 +7,7 @@
             [clojure.string :as str]
             [coach.i18n :as i18n]
             [coach.translate :as translate])
-  (:import (java.io ByteArrayOutputStream)
+  (:import (java.io ByteArrayOutputStream InputStream)
            (java.util.zip GZIPOutputStream)))
 
 (defn json-response [status body]
@@ -44,6 +44,23 @@
 
 (defn body [req]
   (some-> (:body req) slurp not-empty (json/read-str :key-fn keyword)))
+
+(defn save-body!
+  "Writes the request's body to file `f`, but no more than `max-bytes`, whatever its Content-Length says. Returns
+  whether it fitted; when it didn't, or reading it failed, no part of it stays."
+  [req f max-bytes]
+  (let [whole? (volatile! false)
+        buf    (byte-array 65536)]
+    (try
+      (with-open [in  ^InputStream (:body req)
+                  out (io/output-stream f)]
+        (loop [size 0]
+          (let [n (.read in buf)]
+            (cond (neg? n)                  (vreset! whole? true)
+                  (> (+ size n) max-bytes) nil
+                  :else                     (do (.write out buf 0 n) (recur (+ size n)))))))
+      @whole?
+      (finally (when-not @whole? (io/delete-file f true))))))
 
 (defn guarded
   "Turns bad input (ex-info) into a 400 instead of a 500."

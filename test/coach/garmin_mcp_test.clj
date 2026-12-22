@@ -1,6 +1,16 @@
 (ns coach.garmin-mcp-test
   (:require [clojure.test :refer [deftest is testing]]
-            [coach.garmin-mcp :as gm]))
+            [coach.garmin-mcp :as gm]
+            [coach.mcp :as mcp]))
+
+(deftest write-allowlist
+  (let [called (atom [])]
+    (with-redefs [mcp/call-tool (fn [_ tool _] (swap! called conj tool) {:status "success"})]
+      (doseq [tool (into ["delete_activity" "upload_activity" "add_weigh_in" "set_activity_name" "" nil] gm/read-tools)]
+        (is (thrown-with-msg? clojure.lang.ExceptionInfo #"Refusing" (gm/call-write :client tool {})) tool))
+      (is (empty? @called) "none of them reached Garmin")
+      (run! #(gm/call-write :client % {}) ["upload_workout" "schedule_workout" "delete_workout"])
+      (is (= gm/write-tools (set @called)) "a planned workout is all that is written"))))
 
 ;; Shaped like the real responses (made-up values).
 (def summary

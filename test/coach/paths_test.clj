@@ -1,6 +1,12 @@
 (ns coach.paths-test
-  (:require [clojure.test :refer [deftest is testing]]
-            [coach.paths :as paths]))
+  (:require [clojure.java.io :as io]
+            [clojure.string :as str]
+            [clojure.test :refer [deftest is testing]]
+            [coach.api :as api]
+            [coach.context :as context]
+            [coach.paths :as paths])
+  (:import (java.nio.file Files LinkOption)
+           (java.nio.file.attribute FileAttribute PosixFilePermissions)))
 
 (deftest instance-names
   (is (nil? (paths/parse-instance nil)))
@@ -37,8 +43,8 @@
       (is (= (str dir "_base64") b64)))))
 
 (deftest display-labels
-  (is (= "Nadine" (paths/clean-label "Nadine\n")))
-  (is (= "Nadine Muster" (paths/clean-label "  Nadine \t Muster ")))
+  (is (= "Anna" (paths/clean-label "Anna\n")))
+  (is (= "Anna Muster" (paths/clean-label "  Anna \t Muster ")))
   (is (nil? (paths/clean-label " \n")))
   (is (= 40 (count (paths/clean-label (apply str (repeat 50 "x"))))))
   (is (nil? (paths/instance-label nil)) "the first athlete has no label")
@@ -51,8 +57,51 @@
       (is (nil? (paths/main-label)) "no label file: nil")
       (is (= (paths/main-label) (paths/athlete-label nil)))
       (is (= "the main athlete" (paths/main-name)))
-      (try (spit f "Elías\n")
-           (is (= "Elías" (paths/main-label)))
-           (is (= "Elías" (paths/athlete-label nil)))
-           (is (= "Elías" (paths/main-name)))
+      (try (spit f "Zoë\n")
+           (is (= "Zoë" (paths/main-label)))
+           (is (= "Zoë" (paths/athlete-label nil)))
+           (is (= "Zoë" (paths/main-name)))
            (finally (.delete f))))))
+
+(defn- permissions [f]
+  (PosixFilePermissions/toString (Files/getPosixFilePermissions (.toPath (io/file f)) (make-array LinkOption 0))))
+
+(defn- open-to-everyone!
+  "Gives `f` the permissions it had before they were the owner's only."
+  [f perms]
+  (Files/setPosixFilePermissions (.toPath (io/file f)) (PosixFilePermissions/fromString perms)))
+
+(deftest the-data-is-the-owners-only
+  (when-not (paths/windows?)
+    (let [dir (.toFile (Files/createTempDirectory "coach-perms" (make-array FileAttribute 0)))
+          run (fn [f] (context/with-athlete "perms" #(with-redefs [paths/app-dir (constantly dir)] (f))))]
+      (testing "config.edn, a new one and one from before; the folder around it stays as it is"
+        (open-to-everyone! dir "rwxrwxr-x")
+        (run #(paths/write-config! {:tracestrack-key "k1"}))
+        (let [f (io/file dir "config-perms.edn")]
+          (is (= "rw-------" (permissions f)))
+          (open-to-everyone! f "rw-rw-r--")
+          (run #(paths/update-config! assoc :tracestrack-key "k2"))
+          (is (= "rw-------" (permissions f)))
+          (is (= "{:tracestrack-key \"k2\"}" (slurp f))))
+        (is (= "rwxrwxr-x" (permissions dir))))
+      (testing "the data folder, when the app starts"
+        (let [data (doto (io/file dir "athletes" "perms" "data") .mkdirs)]
+          (open-to-everyone! data "rwxrwxr-x")
+          (run #(with-redefs [api/start! (constantly :started)]
+                  (try (is (= :started (#'api/start-app! {} false)))
+                       (finally (paths/unlock-data-dir!)))))
+          (is (= "rwx------" (permissions data)))))
+      (testing "a file system that refuses is reported and stops nothing"
+        (let [out (with-out-str
+                    (run (fn []
+                           (with-redefs-fn {#'paths/lock-owner-only!
+                                            (fn [& _] (throw (java.nio.file.FileSystemException. "not here")))}
+                             #(do (paths/private-data-dir!)
+                                  (paths/write-config! {:tracestrack-key "k3"}))))))]
+          (is (= 2 (count (re-seq #"Other users of this computer may be able to read" out))))
+          (is (str/includes? (slurp (io/file dir "config-perms.edn")) "k3"))))
+      (testing "Windows keeps what the folder inherits"
+        (with-redefs-fn {#'paths/posix-fs?        (constantly false)
+                         #'paths/lock-owner-only! (fn [& _] (throw (ex-info "not touched" {})))}
+          (fn [] (is (= "" (with-out-str (run #(paths/private-data-dir!)))))))))))

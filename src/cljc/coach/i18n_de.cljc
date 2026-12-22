@@ -1017,6 +1017,7 @@
    "Start with the computer" "Mit dem Computer starten"
    "Starts the app in the background when you log in, so it keeps syncing: Garmin keeps some data (training status, race predictions) only for the day itself." "Startet die App beim Anmelden im Hintergrund, damit sie weiter synchronisiert: Manche Daten (Trainingszustand, Wettkampfprognosen) hat Garmin nur am jeweiligen Tag."
    "That backup doesn't exist any more." "Dieses Backup gibt es nicht mehr."
+   "That file is too large for a backup (over {0} MB)." "Diese Datei ist zu gross für ein Backup (über {0} MB)."
    "That file isn't a Garmin Coach backup." "Diese Datei ist kein Garmin-Coach-Backup."
    "This action needs the dashboard token. Reload the page and try again." "Für diese Aktion braucht es das Dashboard-Token. Lade die Seite neu und versuche es nochmals."
    "That folder already has Garmin Coach data. Use it instead? The current data stays where it is." "In diesem Ordner sind schon Garmin-Coach-Daten. Diese stattdessen verwenden? Die aktuellen Daten bleiben, wo sie sind."

@@ -2,8 +2,8 @@
   "A per-install secret the dashboard page proves it holds, so other local
   processes that can reach 127.0.0.1 but can't read this user's files (and
   don't carry a browser's same-origin headers) can't export the data or
-  trigger the self-update. Stored owner-only next to the other secrets.
-  Pure except for reading/writing the token file."
+  trigger the self-update or a restore. Stored owner-only next to the other
+  secrets."
   (:require [clojure.java.io :as io]
             [clojure.string :as str]
             [coach.context :as context]

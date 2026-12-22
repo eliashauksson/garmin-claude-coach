@@ -1,0 +1,67 @@
+(ns coach.sport-test
+  (:require [clojure.test :refer [deftest is testing]]
+            [coach.metrics :as m]
+            [coach.plan :as plan]
+            [coach.sport :as sport]))
+
+(def sports
+  "[type key, family, whether its power counts, the planned session it fulfils]"
+  [["running" "run" false "EASY"]
+   ["trail_running" "run" false "EASY"]
+   ["indoor_running" "run" false "EASY"]
+   ["virtual_run" "run" false nil]
+   ["obstacle_run" "run" false nil]
+   ["cycling" "bike" true "RIDE"]
+   ["road_biking" "bike" true "RIDE"]
+   ["mountain_biking" "bike" true "RIDE"]
+   ["gravel_cycling" "bike" true "RIDE"]
+   ["indoor_cycling" "bike" true "RIDE"]
+   ["cyclocross" "bike" true "RIDE"]
+   ["virtual_ride" "bike" true "RIDE"]
+   ["e_bike_fitness" "bike" false "RIDE"]
+   ["e_bike_mountain" "bike" false "RIDE"]
+   ["e_biking" "bike" false "RIDE"]
+   ["e_mountain_biking" "bike" false "RIDE"]
+   ["lap_swimming" "swim" false nil]
+   ["open_water_swimming" "swim" false nil]
+   ["hiking" "hike" false "HIKE"]
+   ["casual_walking" "hike" false "HIKE"]
+   ["mountaineering" "hike" false nil]
+   ["backcountry_skiing" "ski" false nil]
+   ["resort_snowboarding" "ski" false nil]
+   ["strength_training" "strength" false "GYM_UPPER"]
+   ["indoor_cardio" "strength" false nil]
+   ["hiit" "strength" false nil]
+   ["yoga" "strength" false nil]
+   ["bouldering" "other" false nil]
+   ["elliptical" "other" false nil]
+   [nil "other" false nil]])
+
+(deftest family-test
+  (doseq [[sport family] sports]
+    (is (= family (sport/family sport)) sport))
+  (is (= "bike" (sport/family "Road_Biking")) "whatever the case"))
+
+(deftest unassisted-ride-test
+  (doseq [[sport _ power?] sports]
+    (is (= power? (sport/unassisted-ride? sport)) sport))
+  (is (not (sport/unassisted-ride? "E_BIKE_FITNESS"))))
+
+(deftest fulfilled-session-test
+  (testing "the planned session each sport marks done"
+    (doseq [[sport _ _ session] sports]
+      (is (= (if session [session] [])
+             (map :session_id
+                  (filter :activity_id
+                          (plan/with-done (for [s ["EASY" "RIDE" "HIKE" "GYM_UPPER"]]
+                                            {:date "2026-11-02" :slot "AM" :session_id s :status "planned"})
+                            [{:id 1 :date "2026-11-02" :sport sport}] "2026-11-02"))))
+          sport))))
+
+(deftest load-from-power-test
+  (let [n      1200
+        stream {:t (vec (range n)) :hr (vec (repeat n 140)) :power (vec (repeat n 200))}
+        method #(:tss_method (m/activity-metrics {:sport % :moving_s n} stream
+                                                 {:ftp 250 :lthr 170 :max_hr 190 :rest_hr 50}))]
+    (is (= "TSS" (method "cyclocross")) "scored from power")
+    (is (= "hrTSS" (method "e_bike_mountain")) "an e-bike's from heart rate")))

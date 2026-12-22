@@ -104,8 +104,15 @@
   (let [f (config-file)]
     (or (when (.isFile f) (try (edn/read-string (slurp f)) (catch Exception _ nil))) {})))
 
-(defn write-config! [m]
-  (spit (config-file) (pr-str (into (sorted-map) (remove (comp nil? val) m)))))
+(declare private!)
+
+(defn write-config!
+  "Writes config.edn, readable by its owner only (it can hold the Tracestrack key)."
+  [m]
+  (let [f (config-file)]
+    (spit f "" :append true) ; it exists before anything is in it, so nobody reads it in between
+    (private! f false)
+    (spit f (pr-str (into (sorted-map) (remove (comp nil? val) m))))))
 
 (defn update-config! [f & args] (write-config! (apply f (read-config) args)))
 
@@ -136,6 +143,15 @@
     (java.nio.file.Files/setPosixFilePermissions
      path (java.nio.file.attribute.PosixFilePermissions/fromString (if dir? "rwx------" "rw-------")))
     (restrict-acl! path)))
+
+(defn- private!
+  "Makes `f` readable by its owner only, on POSIX: on Windows a new ACL would drop what the folder inherits. A file
+  system that can't (a USB stick) is only reported: the app works there as before."
+  [^File f dir?]
+  (when (posix-fs?)
+    (try (lock-owner-only! (.toPath f) dir?)
+         (catch Exception e
+           (println "Other users of this computer may be able to read" (str f) "-" (str e))))))
 
 (defn secure-spit!
   "Writes `content` to `f`, making both the file and its parent folder
@@ -187,6 +203,11 @@
   (or @data-dir* (reset! data-dir* (configured-data-dir))))
 
 (defn use-data-dir! [dir] (reset! data-dir* (.getAbsoluteFile (io/file dir))))
+
+(defn private-data-dir!
+  "At start: only the user who runs the app can open the data folder."
+  []
+  (private! (data-dir) true))
 
 (defn data-file
   "Path (a string) of a file in the data folder."
@@ -254,7 +275,7 @@
   (some-> s str/trim (str/replace #"\s+" " ") not-empty (#(subs % 0 (min 40 (count %))))))
 
 (defn instance-label
-  "An extra athlete's display name (\"Nadine\"), from
+  "An extra athlete's display name (\"Anna\"), from
   <app folder>/athletes/<name>/label (add-athlete.sh writes it); else the
   name itself. nil for the first athlete."
   ([] (instance-label (instance)))
@@ -267,7 +288,7 @@
          inst))))
 
 (defn main-label
-  "The first athlete's display name (\"Elías\"), from <app folder>/label; nil
+  "The first athlete's display name (\"Zoë\"), from <app folder>/label; nil
   when none is set."
   []
   (try (let [f (app-file "label")]

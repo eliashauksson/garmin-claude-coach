@@ -227,10 +227,19 @@
 (defonce current-port (context/per-athlete-atom 8080))
 (defonce syncing? (context/per-athlete-atom true)) ; false with --no-sync; kept on a restart
 
-(defn- busy-response
-  "Restoring or moving the data waits for a running sync or history load."
+(defonce ^{:doc "The athletes this app started (nil: the first), for stop! and busy-response."} started-athletes
+  (atom []))
+
+(defn- syncing-now?
+  "Whether a sync or history load runs for any athlete of this app."
   []
-  (when (:running @jobs/sync-state)
+  (boolean (some #(context/with-athlete % (fn [] (:running @jobs/sync-state)))
+                 (conj @started-athletes (context/athlete))))) ; the current one too: not started with start! (tests)
+
+(defn- busy-response
+  "Restoring or moving the data restarts the app for everyone, so it waits for every athlete's sync."
+  []
+  (when (syncing-now?)
     (json-response 409 {:error (i18n/t "Wait until the sync has finished, then try again.")})))
 
 (defn- restart-soon!
@@ -238,6 +247,14 @@
   []
   (future (Thread/sleep 500)
           (coach-app/restart! @current-port (when-not @syncing? ["--no-sync"]) stop!)))
+
+(defn- quit-soon!
+  "Answers first, then stops the app."
+  []
+  (future (Thread/sleep 300)
+          (println "Stopped from the dashboard.")
+          (shutdown-agents)
+          (System/exit 0)))
 
 (defn- app-status []
   {:version          (coach-app/version)
@@ -259,10 +276,11 @@
   ["/app"
    ["" {:get (fn [_] (ok (app-status)))}]
    ["/notice" {:delete (fn [_] (reset! coach-app/notice nil) (ok (app-status)))}]
-   ["/autostart" {:put (guarded (fn [req]
-                                  (coach-app/set-autostart! (boolean (:on (body req))) @current-port)
-                                  (ok (app-status))))}]
-   ["/update" {:post (guarded (token-guard (fn [_] (ok (coach-app/start-update! @current-port)))))}]
+   ["/autostart" {:put (admin-only
+                        (guarded (fn [req]
+                                   (coach-app/set-autostart! (boolean (:on (body req))) @current-port)
+                                   (ok (app-status)))))}]
+   ["/update" {:post (admin-only (guarded (token-guard (fn [_] (ok (coach-app/start-update! @current-port))))))}]
    ;; {:path "…"} moves the data there; {:path "…" :use_existing true} switches
    ;; to the coach data already in that folder. Both restart the app.
    ["/data-dir" {:post (admin-only
@@ -292,298 +310,353 @@
                (or from to) activities-max-limit
                :else activities-default-limit))))
 
-(defn routes [ds]
-  [["/api"
-    ["/day/:date"   {:get (guarded
-                           (fn [{:keys [path-params]}]
-                             (let [date (iso-date! (:date path-params))]
-                               (ok-tr ds (cond-> (assoc (analysis/day-summary ds date)
-                                                  :season (plan/week-info ds date)
-                                                  :planned (plan/workouts ds date date)
-                                                  ;; the app's own score when Garmin has none
-                                                  :readiness_estimate (readiness-estimate/for-date ds date))
-                                     ;; suggestions for today's sessions, from this morning's readiness
-                                     (= date (season/today)) (assoc :readiness_check (readiness-today ds))
-                                     (cycle-data/tracking? ds)
-                                     (assoc :cycle (cycle-data/overview ds (season/today) date)))))))}]
-    ;; the dashboard's coach overview (coach-dashboard-spec.md)
-    ["/overview"    {:get (guarded
-                           (fn [{:keys [query-params]}]
-                             ;; the goal time and race legs come from the athlete summary:
-                             ;; an older summary without them is rewritten in the background
-                             (let [date (iso-date! (get query-params "date" (season/today)))
-                                   job  (when (claude/api-key?) (athlete-chat/ensure-summary!))]
-                               (ok (cond-> (overview/overview ds date)
-                                     (:summarising job) (assoc :summarising true)
-                                     (cycle-data/tracking? ds) (assoc :cycle (cycle-data/overview ds date)))))))}]
-    ;; the year in review
-    ["/year/:year"  {:get (guarded
-                           (fn [{:keys [path-params]}]
-                             (ok (year-review/with-review
-                                  ds (year-data/summary ds (year! (:year path-params)) (season/today))))))}]
-    ["/year/:year/tracks" {:get (guarded
+(defn- day-routes
+  "A day, the start page and the year in review."
+  [ds]
+  [["/day/:date"   {:get (guarded
+                          (fn [{:keys [path-params]}]
+                            (let [date (iso-date! (:date path-params))]
+                              (ok-tr ds (cond-> (assoc (analysis/day-summary ds date)
+                                                 :season (plan/week-info ds date)
+                                                 :planned (plan/workouts ds date date)
+                                                 ;; the app's own score when Garmin has none
+                                                 :readiness_estimate (readiness-estimate/for-date ds date))
+                                    ;; suggestions for today's sessions, from this morning's readiness
+                                    (= date (season/today)) (assoc :readiness_check (readiness-today ds))
+                                    (cycle-data/tracking? ds)
+                                    (assoc :cycle (cycle-data/overview ds (season/today) date)))))))}]
+   ;; the dashboard's coach overview (coach-dashboard-spec.md)
+   ["/overview"    {:get (guarded
+                          (fn [{:keys [query-params]}]
+                            ;; the goal time and race legs come from the athlete summary:
+                            ;; an older summary without them is rewritten in the background
+                            (let [date (iso-date! (get query-params "date" (season/today)))
+                                  job  (when (claude/api-key?) (athlete-chat/ensure-summary!))]
+                              (ok (cond-> (overview/overview ds date)
+                                    (:summarising job) (assoc :summarising true)
+                                    (cycle-data/tracking? ds) (assoc :cycle (cycle-data/overview ds date)))))))}]
+   ;; the year in review
+   ["/year/:year"  {:get (guarded
+                          (fn [{:keys [path-params]}]
+                            (ok (year-review/with-review
+                                 ds (year-data/summary ds (year! (:year path-params)) (season/today))))))}]
+   ["/year/:year/tracks" {:get (guarded
+                                (fn [{:keys [path-params]}]
+                                  (ok (year-data/tracks ds (year! (:year path-params)) (season/today)))))}]
+   ;; Claude's review of the year, on request; the page polls the year
+   ["/year/:year/review" {:post (guarded
                                  (fn [{:keys [path-params]}]
-                                   (ok (year-data/tracks ds (year! (:year path-params)) (season/today)))))}]
-    ;; Claude's review of the year, on request; the page polls the year
-    ["/year/:year/review" {:post (guarded
-                                  (fn [{:keys [path-params]}]
-                                    (claude/api-key)
-                                    (let [year   (year! (:year path-params))
-                                          answer (year-data/summary ds year (season/today))]
-                                      (when-not (:totals answer)
-                                        (throw (ex-info (i18n/t "No activities in {0}." year) {:year year})))
-                                      (year-review/write-soon! ds year answer)
-                                      (ok (select-keys (year-review/with-review ds answer) [:review])))))}]
+                                   (claude/api-key)
+                                   (let [year   (year! (:year path-params))
+                                         answer (year-data/summary ds year (season/today))]
+                                     (when-not (:totals answer)
+                                       (throw (ex-info (i18n/t "No activities in {0}." year) {:year year})))
+                                     (year-review/write-soon! ds year answer)
+                                     (ok (select-keys (year-review/with-review ds answer) [:review])))))}]])
+
+(defn- login-routes
+  "The logins: Garmin, Coros, and the token of the page itself."
+  [ds]
+  [["/auth"        {:get (fn [_] (ok (auth-status ds)))}]
+   ;; the loopback token, handed only to a same-origin fetch from the page
+   ["/token"       {:get (fn [req] (if (same-origin-fetch? req)
+                                     (ok {:token (token/ensure!)})
+                                     (json-response 403 {:error "forbidden"})))}]
+   ;; logging in to Garmin from the page: email and password, then the
+   ;; two-step code if Garmin sends one. A new login starts a sync.
+   ["/garmin/login" {:post   (fn [req]
+                               (let [{:keys [email password]} (body req)
+                                     r (auth/start-login! ds email password)]
+                                 (when (= "ok" (:status r)) (jobs/run-sync! ds))
+                                 (ok r)))
+                     :delete (fn [_] (auth/cancel-login!) (ok {:status "cancelled"}))}]
+   ["/garmin/code"  {:post (fn [req]
+                             (let [r (auth/submit-code! ds (:code (body req)))]
+                               (when (= "ok" (:status r)) (jobs/run-sync! ds))
+                               (ok r)))}]
+   ;; Coros: sign in on Coros's own page, which sends the browser back to
+   ;; /coros/callback; a new login starts a sync
+   ["/coros/login"    {:post   (fn [req]
+                                 (ok (coros-auth/start-login! (coros-callback-url req))))
+                       :delete (fn [_] (ok (coros-auth/disconnect!)))}]
+   ["/coros/sync"     {:post (fn [_] (json-response 202 (jobs/run-coros-sync! ds true)))}]
+   ["/coros/callback" {:get (fn [{:keys [query-params]}]
+                              (try (coros-auth/finish-login! (update-keys query-params keyword))
+                                   (when @syncing? (jobs/run-sync! ds))
+                                   (catch clojure.lang.ExceptionInfo e
+                                     (println "Coros login failed:" (ex-message e))))
+                              ;; not a redirect: the browser would still count the next page as
+                              ;; coming from Coros (wrap-local-only); a page of our own moving on is ours
+                              {:status 200 :headers {"Content-Type" "text/html; charset=utf-8"}
+                               :body (str "<!DOCTYPE html><meta charset=\"utf-8\">"
+                                          "<meta http-equiv=\"refresh\" content=\"0;url=/#/settings\">"
+                                          "<a href=\"/#/settings\">Settings</a>")})}]])
+
+(defn- activity-routes
+  "The activities, what the athlete and the coach say about them, and the coach's chat."
+  [ds]
+  [["/activities"  {:get (fn [{:keys [query-params]}]
+                           (let [{:strs [sport from to]} query-params]
+                             (ok (analysis/activities ds {:sport sport :from from :to to
+                                                          :limit (activities-limit query-params)}))))}]
+   ;; every GPS track, for the Map tab's heatmap
+   ["/heatmap"     {:get (fn [_] (ok (analysis/heatmap ds)))}]
+   ;; Ask the coach: answers from the athlete's data; a plan change is only offered (adjust_note)
+   ["/coach/chat"
+    {:post (guarded (fn [req]
+                      (claude/api-key)
+                      (try (ok (coach-chat/chat ds (:messages (body req))))
+                           (catch clojure.lang.ExceptionInfo e (throw e))
+                           (catch Exception e
+                             (json-response 502 {:error (str "Claude request failed: " (ex-message e))})))))}]
+   ;; the newest coach's note from the last two days, for Today
+   ["/debrief/latest"
+    {:get (fn [_] (ok (debrief/latest ds (season/today) 2)))}]
+   ;; recent activities waiting for "How did it go?"
+   ["/feedback/due"
+    {:get (fn [{:keys [query-params]}] (ok (analysis/feedback-due ds (get query-params "date" (season/today)))))}]
+   ["/activities/:id/feedback"
+    {:put (guarded (fn [{:keys [path-params] :as req}]
+                     (analysis/save-feedback! ds (parse-long (:id path-params)) (body req))
+                     (ok (analysis/activity ds (parse-long (:id path-params))))))}]
+   ;; the coach's note on request (also the retry of a failed one); the page polls the activity
+   ["/activities/:id/debrief"
+    {:post (guarded (fn [{:keys [path-params]}]
+                      (claude/api-key)
+                      (let [id (parse-long (:id path-params))]
+                        (if-let [a (analysis/activity ds id)]
+                          (do (debrief/write-soon! ds a)
+                              (ok {:debrief (debrief/shown ds id)}))
+                          (json-response 404 {:error "not found"})))))}]
+   ["/activities/:id"
+    {:get (fn [{:keys [path-params query-params]}]
+            (let [id (parse-long (:id path-params))]
+              (if-let [a (analysis/activity ds id)]
+                (ok (cond-> a
+                      ;; with the watch's all-day heart rate where the activity has none
+                      (= "true" (get query-params "streams")) (assoc :streams (first (analysis/stream-with-hr ds a)))
+                      ;; the peaks its track passed
+                      true (assoc :summits (peaks/activity-summits ds id))
+                      ;; the coach's note after it (coach.debrief)
+                      true (assoc :debrief (debrief/shown ds id))
+                      ;; the planned session it fulfilled, in the current language
+                      true (assoc :planned (some->> (plan/planned-for-activity ds a)
+                                                    (translate/localize ds @i18n/lang)))))
+                (json-response 404 {:error "not found"}))))}]])
+
+(defn- peak-routes
+  "Peak bagging: the peaks to draw, the Peaks page, manual bags."
+  [ds]
+  [;; the world view, or with ?bbox=south,west,north,east&zoom=z what that part of the map draws
+   ["/peaks"       {:get (fn [{:keys [query-params]}]
+                           (let [bbox (some->> (get query-params "bbox") (re-seq #"-?[\d.]+") (mapv parse-double))
+                                 zoom (some-> (get query-params "zoom") parse-long)
+                                 cell (some-> (get query-params "cell") parse-double)]
+                             (ok (peaks/map-peaks ds (if (and zoom (= 4 (count bbox)))
+                                                       {:zoom zoom :bbox bbox :cell cell}
+                                                       {:zoom 0 :cell 2.0})))))}]
+   ["/peaks/summary" {:get (fn [_] (ok (peaks/summary ds)))}]
+   ["/peaks/squares" {:get (fn [_] (ok (peaks/squares-status ds)))
+                      :post (guarded (fn [req]
+                                       (peaks/add-squares! (:squares (body req)))
+                                       (jobs/peaks-soon! ds)
+                                       (ok (peaks/squares-status ds))))}]
+   ;; the whole world's dataset (about 1.5 GB in the shared peaks database): the main athlete's choice
+   ["/peaks/world" {:post   (admin-only (guarded (fn [_]
+                                                   (peaks/request-world!)
+                                                   (jobs/peaks-soon! ds)
+                                                   (ok (peaks/squares-status ds)))))
+                    :delete (admin-only (guarded (fn [_]
+                                                   (peaks/stop-world!)
+                                                   (ok (peaks/squares-status ds)))))}]
+   ["/peaks/squares/:square" {:delete (guarded (fn [{:keys [path-params]}]
+                                                 (peaks/cancel-square! (:square path-params))
+                                                 (ok (peaks/squares-status ds))))}]
+   ["/peaks/search" {:get (fn [{:keys [query-params]}]
+                            (let [q (some-> (get query-params "q") str/trim)]
+                              (when (str/blank? q) (throw (ex-info (i18n/t "Type a place to search for.") {})))
+                              (ok (peaks/search-areas q @i18n/lang))))}]
+   ["/peak-bags" {:post (guarded (fn [req]
+                                     (let [{:keys [peak date]} (body req)]
+                                       (peaks/bag! ds peak date)
+                                       (ok (peaks/summary ds)))))}]
+   ["/peak-bags/:id" {:delete (guarded (fn [{:keys [path-params]}]
+                                          (peaks/unbag! ds (parse-long (:id path-params)))
+                                          (ok (peaks/summary ds))))}]])
+
+(defn- cycle-routes
+  "Sex and cycle tracking (Settings): the choices, the phases per day, the athlete's own log."
+  [ds]
+  [["/profile"     {:get (fn [_] (ok (cycle-data/profile ds)))
+                    :put (guarded (fn [req] (ok (cycle-data/save-profile! ds (body req)))))}]
+   ["/cycle"
+    ["" {:get    (fn [{:keys [query-params]}]
+                   (let [[from to] (date-range query-params 90)]
+                     (ok {:enabled (cycle-data/tracking? ds)
+                          :days    (cycle-data/days ds (iso-date! from) (iso-date! to))})))
+         :delete (guarded (fn [_] (ok (cycle-data/delete-data! ds))))}]
+    ["/summary" {:get (fn [_] (ok (cycle-data/summary ds (season/today))))}]
+    ["/log" {:get (fn [{:keys [query-params]}]
+                    (let [[from to] (date-range query-params 90)]
+                      (ok (if (cycle-data/tracking? ds)
+                            (cycle-data/log-rows ds (iso-date! from) (iso-date! to))
+                            []))))}]
+    ["/log/:date" {:put (guarded (fn [{:keys [path-params] :as req}]
+                                   (when-not (cycle-data/tracking? ds)
+                                     (throw (ex-info (i18n/t "Cycle tracking is off. Turn it on in Settings.") {})))
+                                   (ok {:log (cycle-data/save-log! ds (:date path-params) (body req))
+                                        :cycle (cycle-data/overview ds (season/today))})))}]]])
+
+(defn- trend-routes
+  "What Trends draws: a range of days per answer."
+  [ds]
+  [["/wellness"    {:get (fn [{:keys [query-params]}]
+                           (let [[from to] (date-range query-params 90)]
+                             (ok (analysis/wellness ds from to))))}]
+   ["/trend"       {:get (guarded
+                          (fn [{:keys [query-params]}]
+                            (let [ks   (->> (str/split (get query-params "metrics" "") #",")
+                                            (remove str/blank?) (mapv keyword))
+                                  [from to] (date-range query-params 90)]
+                              (ok (analysis/vital-trend ds ks from to)))))}]
+   ["/load"        {:get (fn [{:keys [query-params]}]
+                           (let [[from to] (date-range query-params 180)]
+                             (ok (analysis/pmc ds from to))))}]
+   ["/forecast"    {:get (fn [_]
+                           (let [today (season/today)
+                                 season (plan/current-season ds)]
+                             (ok {:race_date (:race_date season)
+                                  :state     (some-> (analysis/form-state ds today) name)
+                                  :forecast  (analysis/forecast ds today season)})))}]
+   ["/volume"      {:get (fn [{:keys [query-params]}]
+                           (let [[from to] (date-range query-params 180)]
+                             (ok (analysis/volume ds from to))))}]
+   ;; wrapped, so "no ride with power" (nil) isn't mistaken for "not loaded yet"
+   ["/cycling-power" {:get (fn [_] (ok {:power (analysis/cycling-power ds (season/today))}))}]
+   ["/thresholds"  {:get (fn [_] (ok (db/thresholds ds)))}]])
+
+(defn- claude-routes
+  "Claude: models, costs, limits and the key."
+  [ds]
+  [["/ai-settings"
+    ["" {:get    (fn [_] (ok (ai/overview ds)))
+         :delete (admin-only (fn [_] (ai/reset-all! ds) (ok (ai/overview ds))))}]
+    ["/:task" {:put (admin-only
+                     (guarded (fn [{:keys [path-params] :as req}]
+                                (ai/save! ds (:task path-params) (body req))
+                                (ok (ai/overview ds)))))}]]
+   ["/costs"       {:get (admin-only (fn [{:keys [query-params]}]
+                                       (ok (costs/overview ds (get query-params "from")))))}]
+   ["/claude/limits" {:put (admin-only
+                            (guarded
+                             (fn [req]
+                               (costs/save-limits! (:limits (body req)))
+                               (ok (costs/limits-overview ds)))))}]
+   ["/claude/check" {:post (fn [_] (ok (claude-check! ds)))}]
+   ;; the Claude API key: saved in ~/.config/coach/anthropic-key, never sent back
+   ["/claude/key"   {:get    (fn [_] (ok (claude/key-status)))
+                     :put    (admin-only (guarded (fn [req] (ok (claude-key-saved! ds (:key (body req)))))))
+                     :delete (admin-only (fn [_] (ok (claude/remove-key!))))}]
+   ["/claude/test"  {:post (fn [_] (ok (assoc (claude-check! ds) :key (claude/key-status))))}]])
+
+(defn- system-routes
+  "The Tracestrack key, the history load, the language and the sync."
+  [ds]
+  [;; the Tracestrack key of the Map tab's topo layer: in this athlete's config.edn, sent to their browser
+   ["/map-keys"     {:get (fn [_] (ok (map-keys)))
+                     :put (guarded (fn [req] (ok (save-map-keys! (body req)))))}]
+   ;; everything before the first sync, in the background
+   ["/history"      {:post (fn [_] (json-response 202 (jobs/run-history! ds)))}]
+   ;; the language of the dashboard, the server's messages and what Claude writes
+   ["/lang"        {:get (fn [_] (ok {:lang @i18n/lang :languages i18n/languages
+                                         :instance (paths/instance-label)}))
+                    :put (guarded (fn [req]
+                                    (let [lang (:lang (body req))]
+                                      (when-not (i18n/language-ids lang)
+                                        (throw (ex-info (str "Unknown language: " lang) {})))
+                                      (db/set-state! ds :lang lang)
+                                      (reset! i18n/lang lang)
+                                      ;; with "selected language only", fill in the new language
+                                      (claude/translate-soon!)
+                                      (ok {:lang lang}))))}]
+   ["/sync"        {:get  (fn [_] (ok (assoc @jobs/sync-state :auth (auth-status ds) :claude (claude-status ds)
+                                         :coros (jobs/coros-status ds)
+                                         :admin (nil? (paths/instance)) :admin_name (paths/main-name)
+                                         :started_at started-at ; the page notices a restart by this
+                                         :update (coach-app/update-status)
+                                         :translating (translate/running?)
+                                         :setup (setup ds) :history (sync/history-status ds))))
+                    :post (fn [_] (json-response 202 (assoc (jobs/run-sync! ds) :auth (auth-status ds))))}]])
+
+(def restore-upload-max-bytes
+  "The largest backup /api/backup/restore-upload takes; a backup of many years is far smaller."
+  (* 1024 1024 1024))
+
+(defn- restore!
+  "Restores one of the backups in the backup folder."
+  [req]
+  (or (busy-response)
+      (let [n (:name (body req))]
+        (if-let [{:keys [path]} (some #(when (= n (:name %)) %) (backup/backups))]
+          (do (coach-app/set-pending! {:restore (str (.getAbsoluteFile (io/file path)))})
+              (restart-soon!)
+              (ok {:restarting true}))
+          (json-response 404 {:error (i18n/t "That backup doesn't exist any more.")})))))
+
+(defn- restore-upload!
+  "Restores a backup kept elsewhere, sent as the request body."
+  [req]
+  (or (busy-response)
+      (let [f (io/file (paths/data-file "restore-upload.zip"))]
+        (cond
+          (not (http/save-body! req f restore-upload-max-bytes))
+          (json-response 413 {:error (i18n/t "That file is too large for a backup (over {0} MB)."
+                                             (quot restore-upload-max-bytes 1048576))})
+
+          (backup/backup-file? f)
+          (do (coach-app/set-pending! {:restore (str f) :delete-after true})
+              (restart-soon!)
+              (ok {:restarting true}))
+
+          :else
+          (do (.delete f)
+              (json-response 400 {:error (i18n/t "That file isn't a Garmin Coach backup.")}))))))
+
+(defn- backup-routes
+  "Backups. Restoring one replaces the data folder's files, so it happens on a restart."
+  [ds]
+  ["/backup"
+   ["" {:get  (fn [_] (ok (backup/status)))
+        :post (fn [_] (backup/create! ds) (ok (backup/status)))}]
+   ["/restore" {:post (token-guard restore!)}]
+   ["/restore-upload" {:post (token-guard restore-upload!)}]
+   ["/download" {:get (token-guard
+                       (fn [_]
+                         ;; a fresh backup, kept in data/backups like the others
+                         (let [{:keys [name path]} (backup/create! ds)]
+                           {:status  200
+                            :headers {"Content-Type" "application/zip"
+                                      "Content-Disposition" (str "attachment; filename=\"" name "\"")}
+                            :body    (io/file path)})))}]])
+
+(defn routes
+  "Every route of the API. One that changes something is `admin-only` or on the list of `coach.api-routes-test`."
+  [ds]
+  [["/api"
+    (day-routes ds)
     (plan-routes ds)
     (athlete-routes ds)
     (app-routes)
-    ["/auth"        {:get (fn [_] (ok (auth-status ds)))}]
-    ;; the loopback token, handed only to a same-origin fetch from the page
-    ["/token"       {:get (fn [req] (if (same-origin-fetch? req)
-                                      (ok {:token (token/ensure!)})
-                                      (json-response 403 {:error "forbidden"})))}]
-    ;; logging in to Garmin from the page: email and password, then the
-    ;; two-step code if Garmin sends one. A new login starts a sync.
-    ["/garmin/login" {:post   (fn [req]
-                                (let [{:keys [email password]} (body req)
-                                      r (auth/start-login! ds email password)]
-                                  (when (= "ok" (:status r)) (jobs/run-sync! ds))
-                                  (ok r)))
-                      :delete (fn [_] (auth/cancel-login!) (ok {:status "cancelled"}))}]
-    ["/garmin/code"  {:post (fn [req]
-                              (let [r (auth/submit-code! ds (:code (body req)))]
-                                (when (= "ok" (:status r)) (jobs/run-sync! ds))
-                                (ok r)))}]
-    ;; Coros: sign in on Coros's own page, which sends the browser back to
-    ;; /coros/callback; a new login starts a sync
-    ["/coros/login"    {:post   (fn [req]
-                                  (ok (coros-auth/start-login! (coros-callback-url req))))
-                        :delete (fn [_] (ok (coros-auth/disconnect!)))}]
-    ["/coros/sync"     {:post (fn [_] (json-response 202 (jobs/run-coros-sync! ds true)))}]
-    ["/coros/callback" {:get (fn [{:keys [query-params]}]
-                               (try (coros-auth/finish-login! (update-keys query-params keyword))
-                                    (when @syncing? (jobs/run-sync! ds))
-                                    (catch clojure.lang.ExceptionInfo e
-                                      (println "Coros login failed:" (ex-message e))))
-                               ;; not a redirect: the browser would still count the next page as
-                               ;; coming from Coros (wrap-local-only); a page of our own moving on is ours
-                               {:status 200 :headers {"Content-Type" "text/html; charset=utf-8"}
-                                :body (str "<!DOCTYPE html><meta charset=\"utf-8\">"
-                                           "<meta http-equiv=\"refresh\" content=\"0;url=/#/settings\">"
-                                           "<a href=\"/#/settings\">Settings</a>")})}]
-    ;; the app runs in the background; Settings can stop it
-    ["/quit"         {:post (fn [_]
-                              (future (Thread/sleep 300)
-                                      (println "Stopped from the dashboard.")
-                                      (shutdown-agents)
-                                      (System/exit 0))
-                              (ok {:ok true}))}]
-    ["/activities"  {:get (fn [{:keys [query-params]}]
-                            (let [{:strs [sport from to]} query-params]
-                              (ok (analysis/activities ds {:sport sport :from from :to to
-                                                           :limit (activities-limit query-params)}))))}]
-    ;; every GPS track, for the Map tab's heatmap
-    ["/heatmap"     {:get (fn [_] (ok (analysis/heatmap ds)))}]
-    ;; peak bagging: the peaks to draw, the Peaks page, manual bags
-    ;; the world view, or with ?bbox=south,west,north,east&zoom=z what that part of the map draws
-    ["/peaks"       {:get (fn [{:keys [query-params]}]
-                            (let [bbox (some->> (get query-params "bbox") (re-seq #"-?[\d.]+") (mapv parse-double))
-                                  zoom (some-> (get query-params "zoom") parse-long)
-                                  cell (some-> (get query-params "cell") parse-double)]
-                              (ok (peaks/map-peaks ds (if (and zoom (= 4 (count bbox)))
-                                                        {:zoom zoom :bbox bbox :cell cell}
-                                                        {:zoom 0 :cell 2.0})))))}]
-    ["/peaks/summary" {:get (fn [_] (ok (peaks/summary ds)))}]
-    ["/peaks/squares" {:get (fn [_] (ok (peaks/squares-status ds)))
-                       :post (guarded (fn [req]
-                                        (peaks/add-squares! (:squares (body req)))
-                                        (jobs/peaks-soon! ds)
-                                        (ok (peaks/squares-status ds))))}]
-    ;; the whole world's dataset (about 1.5 GB in the shared peaks database): the main athlete's choice
-    ["/peaks/world" {:post   (admin-only (guarded (fn [_]
-                                                    (peaks/request-world!)
-                                                    (jobs/peaks-soon! ds)
-                                                    (ok (peaks/squares-status ds)))))
-                     :delete (admin-only (guarded (fn [_]
-                                                    (peaks/stop-world!)
-                                                    (ok (peaks/squares-status ds)))))}]
-    ["/peaks/squares/:square" {:delete (guarded (fn [{:keys [path-params]}]
-                                                  (peaks/cancel-square! (:square path-params))
-                                                  (ok (peaks/squares-status ds))))}]
-    ["/peaks/search" {:get (fn [{:keys [query-params]}]
-                             (let [q (some-> (get query-params "q") str/trim)]
-                               (when (str/blank? q) (throw (ex-info (i18n/t "Type a place to search for.") {})))
-                               (ok (peaks/search-areas q @i18n/lang))))}]
-    ["/peak-bags" {:post (guarded (fn [req]
-                                      (let [{:keys [peak date]} (body req)]
-                                        (peaks/bag! ds peak date)
-                                        (ok (peaks/summary ds)))))}]
-    ["/peak-bags/:id" {:delete (guarded (fn [{:keys [path-params]}]
-                                           (peaks/unbag! ds (parse-long (:id path-params)))
-                                           (ok (peaks/summary ds))))}]
-    ;; Ask the coach: answers from the athlete's data; a plan change is only offered (adjust_note)
-    ["/coach/chat"
-     {:post (guarded (fn [req]
-                       (claude/api-key)
-                       (try (ok (coach-chat/chat ds (:messages (body req))))
-                            (catch clojure.lang.ExceptionInfo e (throw e))
-                            (catch Exception e
-                              (json-response 502 {:error (str "Claude request failed: " (ex-message e))})))))}]
-    ;; the newest coach's note from the last two days, for Today
-    ["/debrief/latest"
-     {:get (fn [_] (ok (debrief/latest ds (season/today) 2)))}]
-    ;; recent activities waiting for "How did it go?"
-    ["/feedback/due"
-     {:get (fn [{:keys [query-params]}] (ok (analysis/feedback-due ds (get query-params "date" (season/today)))))}]
-    ["/activities/:id/feedback"
-     {:put (guarded (fn [{:keys [path-params] :as req}]
-                      (analysis/save-feedback! ds (parse-long (:id path-params)) (body req))
-                      (ok (analysis/activity ds (parse-long (:id path-params))))))}]
-    ;; the coach's note on request (also the retry of a failed one); the page polls the activity
-    ["/activities/:id/debrief"
-     {:post (guarded (fn [{:keys [path-params]}]
-                       (claude/api-key)
-                       (let [id (parse-long (:id path-params))]
-                         (if-let [a (analysis/activity ds id)]
-                           (do (debrief/write-soon! ds a)
-                               (ok {:debrief (debrief/shown ds id)}))
-                           (json-response 404 {:error "not found"})))))}]
-    ["/activities/:id"
-     {:get (fn [{:keys [path-params query-params]}]
-             (let [id (parse-long (:id path-params))]
-               (if-let [a (analysis/activity ds id)]
-                 (ok (cond-> a
-                       ;; with the watch's all-day heart rate where the activity has none
-                       (= "true" (get query-params "streams")) (assoc :streams (first (analysis/stream-with-hr ds a)))
-                       ;; the peaks its track passed
-                       true (assoc :summits (peaks/activity-summits ds id))
-                       ;; the coach's note after it (coach.debrief)
-                       true (assoc :debrief (debrief/shown ds id))
-                       ;; the planned session it fulfilled, in the current language
-                       true (assoc :planned (some->> (plan/planned-for-activity ds a)
-                                                     (translate/localize ds @i18n/lang)))))
-                 (json-response 404 {:error "not found"}))))}]
-    ;; sex and cycle tracking (Settings): the choices, the phases per day, the athlete's own log
-    ["/profile"     {:get (fn [_] (ok (cycle-data/profile ds)))
-                     :put (guarded (fn [req] (ok (cycle-data/save-profile! ds (body req)))))}]
-    ["/cycle"
-     ["" {:get    (fn [{:keys [query-params]}]
-                    (let [[from to] (date-range query-params 90)]
-                      (ok {:enabled (cycle-data/tracking? ds)
-                           :days    (cycle-data/days ds (iso-date! from) (iso-date! to))})))
-          :delete (guarded (fn [_] (ok (cycle-data/delete-data! ds))))}]
-     ["/summary" {:get (fn [_] (ok (cycle-data/summary ds (season/today))))}]
-     ["/log" {:get (fn [{:keys [query-params]}]
-                     (let [[from to] (date-range query-params 90)]
-                       (ok (if (cycle-data/tracking? ds)
-                             (cycle-data/log-rows ds (iso-date! from) (iso-date! to))
-                             []))))}]
-     ["/log/:date" {:put (guarded (fn [{:keys [path-params] :as req}]
-                                    (when-not (cycle-data/tracking? ds)
-                                      (throw (ex-info (i18n/t "Cycle tracking is off. Turn it on in Settings.") {})))
-                                    (ok {:log (cycle-data/save-log! ds (:date path-params) (body req))
-                                         :cycle (cycle-data/overview ds (season/today))})))}]]
-    ["/wellness"    {:get (fn [{:keys [query-params]}]
-                            (let [[from to] (date-range query-params 90)]
-                              (ok (analysis/wellness ds from to))))}]
-    ["/trend"       {:get (guarded
-                           (fn [{:keys [query-params]}]
-                             (let [ks   (->> (str/split (get query-params "metrics" "") #",")
-                                             (remove str/blank?) (mapv keyword))
-                                   [from to] (date-range query-params 90)]
-                               (ok (analysis/vital-trend ds ks from to)))))}]
-    ["/load"        {:get (fn [{:keys [query-params]}]
-                            (let [[from to] (date-range query-params 180)]
-                              (ok (analysis/pmc ds from to))))}]
-    ["/forecast"    {:get (fn [_]
-                            (let [today (season/today)
-                                  season (plan/current-season ds)]
-                              (ok {:race_date (:race_date season)
-                                   :state     (some-> (analysis/form-state ds today) name)
-                                   :forecast  (analysis/forecast ds today season)})))}]
-    ["/volume"      {:get (fn [{:keys [query-params]}]
-                            (let [[from to] (date-range query-params 180)]
-                              (ok (analysis/volume ds from to))))}]
-    ;; wrapped, so "no ride with power" (nil) isn't mistaken for "not loaded yet"
-    ["/cycling-power" {:get (fn [_] (ok {:power (analysis/cycling-power ds (season/today))}))}]
-    ["/thresholds"  {:get (fn [_] (ok (db/thresholds ds)))}]
-    ["/ai-settings"
-     ["" {:get    (fn [_] (ok (ai/overview ds)))
-          :delete (admin-only (fn [_] (ai/reset-all! ds) (ok (ai/overview ds))))}]
-     ["/:task" {:put (admin-only
-                      (guarded (fn [{:keys [path-params] :as req}]
-                                 (ai/save! ds (:task path-params) (body req))
-                                 (ok (ai/overview ds)))))}]]
-    ["/costs"       {:get (admin-only (fn [{:keys [query-params]}]
-                                        (ok (costs/overview ds (get query-params "from")))))}]
-    ["/claude/limits" {:put (admin-only
-                             (guarded
-                              (fn [req]
-                                (costs/save-limits! (:limits (body req)))
-                                (ok (costs/limits-overview ds)))))}]
-    ["/claude/check" {:post (fn [_] (ok (claude-check! ds)))}]
-    ;; the Claude API key: saved in ~/.config/coach/anthropic-key, never sent back
-    ["/claude/key"   {:get    (fn [_] (ok (claude/key-status)))
-                      :put    (admin-only (guarded (fn [req] (ok (claude-key-saved! ds (:key (body req)))))))
-                      :delete (admin-only (fn [_] (ok (claude/remove-key!))))}]
-    ;; the Tracestrack key of the Map tab's topo layer: in this athlete's config.edn, sent to their browser
-    ["/map-keys"     {:get (fn [_] (ok (map-keys)))
-                      :put (guarded (fn [req] (ok (save-map-keys! (body req)))))}]
-    ["/claude/test"  {:post (fn [_] (ok (assoc (claude-check! ds) :key (claude/key-status))))}]
-    ;; everything before the first sync, in the background
-    ["/history"      {:post (fn [_] (json-response 202 (jobs/run-history! ds)))}]
-    ;; the language of the dashboard, the server's messages and what Claude writes
-    ["/lang"        {:get (fn [_] (ok {:lang @i18n/lang :languages i18n/languages
-                                          :instance (paths/instance-label)}))
-                     :put (guarded (fn [req]
-                                     (let [lang (:lang (body req))]
-                                       (when-not (i18n/language-ids lang)
-                                         (throw (ex-info (str "Unknown language: " lang) {})))
-                                       (db/set-state! ds :lang lang)
-                                       (reset! i18n/lang lang)
-                                       ;; with "selected language only", fill in the new language
-                                       (claude/translate-soon!)
-                                       (ok {:lang lang}))))}]
-    ["/sync"        {:get  (fn [_] (ok (assoc @jobs/sync-state :auth (auth-status ds) :claude (claude-status ds)
-                                          :coros (jobs/coros-status ds)
-                                          :admin (nil? (paths/instance)) :admin_name (paths/main-name)
-                                          :started_at started-at ; the page notices a restart by this
-                                          :update (coach-app/update-status)
-                                          :translating (translate/running?)
-                                          :setup (setup ds) :history (sync/history-status ds))))
-                     :post (fn [_] (json-response 202 (assoc (jobs/run-sync! ds) :auth (auth-status ds))))}]
-    ["/backup"
-     ["" {:get  (fn [_] (ok (backup/status)))
-          :post (fn [_] (backup/create! ds) (ok (backup/status)))}]
-     ;; restoring replaces the data folder's files, so it happens on a restart
-     ["/restore" {:post (fn [req]
-                          (or (busy-response)
-                              (let [n (:name (body req))]
-                                (if-let [{:keys [path]} (some #(when (= n (:name %)) %) (backup/backups))]
-                                  (do (coach-app/set-pending! {:restore (str (.getAbsoluteFile (io/file path)))})
-                                      (restart-soon!)
-                                      (ok {:restarting true}))
-                                  (json-response 404 {:error (i18n/t "That backup doesn't exist any more.")})))))}]
-     ;; a backup kept elsewhere, sent as the request body
-     ["/restore-upload" {:post (fn [req]
-                                 (or (busy-response)
-                                     (let [f (io/file (paths/data-file "restore-upload.zip"))]
-                                       (with-open [in ^java.io.InputStream (:body req)] (io/copy in f))
-                                       (if (backup/backup-file? f)
-                                         (do (coach-app/set-pending! {:restore (str f) :delete-after true})
-                                             (restart-soon!)
-                                             (ok {:restarting true}))
-                                         (let [msg (i18n/t "That file isn't a Garmin Coach backup.")]
-                                           (.delete f)
-                                           (json-response 400 {:error msg}))))))}]
-     ["/download" {:get (token-guard
-                         (fn [_]
-                          ;; a fresh backup, kept in data/backups like the others
-                          (let [{:keys [name path]} (backup/create! ds)]
-                            {:status  200
-                             :headers {"Content-Type" "application/zip"
-                                       "Content-Disposition" (str "attachment; filename=\"" name "\"")}
-                             :body    (io/file path)})))}]]]])
+    (login-routes ds)
+    ;; the app runs in the background; Settings can stop it. No token: the installers stop it this way
+    ["/quit" {:post (admin-only (fn [_] (quit-soon!) (ok {:ok true})))}]
+    (activity-routes ds)
+    (peak-routes ds)
+    (cycle-routes ds)
+    (trend-routes ds)
+    (claude-routes ds)
+    (system-routes ds)
+    (backup-routes ds)]])
 
 (defn- index
   "The page, with the app version on its script and stylesheet addresses: a
@@ -633,7 +706,6 @@
 (defonce server (context/per-athlete-atom nil))
 (defonce scheduler (context/per-athlete-atom nil))
 (defonce batch-poller (context/per-athlete-atom nil))
-(defonce ^{:doc "The athletes this app started (nil: the first), for stop!."} started-athletes (atom []))
 
 (defn- start-batch-poller!
   "Collects half-price batch results every minute (and right away, for
@@ -784,6 +856,7 @@
                     {})))
   (coach-app/apply-pending! (fn [f] (backup/restore! (doto (db/datasource) db/migrate!) f))
                             {:after-switch (when log? log-to-file!)})
+  (paths/private-data-dir!) ; the folder a pending action may have switched to
   (start! opts))
 
 (defn- start-athletes!

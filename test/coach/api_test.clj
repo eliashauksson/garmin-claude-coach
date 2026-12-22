@@ -218,7 +218,7 @@
       (is (true? (:admin (second (get-json app "/api/sync")))))
       (is (string? (:admin_name (second (get-json app "/api/sync"))))))
     (testing "an extra athlete on a server"
-      (with-redefs [paths/instance (constantly "nadine")]
+      (with-redefs [paths/instance (constantly "anna")]
         (is (false? (:admin (second (get-json app "/api/sync")))))
         (let [[s body] (get-json app "/api/costs")]
           (is (= 403 s))

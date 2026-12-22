@@ -448,10 +448,10 @@ curl -fsSL https://raw.githubusercontent.com/eliashauksson/garmin-claude-coach/m
   | sudo bash -s -- anna
 ```
 
-The name may have letters, digits and dashes; as typed (`Nadine`) it is the name the dashboards
-show, while services and folders use it in lower case (`nadine`). To show another name later, run
-it again with the name followed by `--label "Nadine M."` (the same command as below, ending in
-`-s -- nadine --label "Nadine M."`). The script lists the athlete in `athletes.edn` (in the app
+The name may have letters, digits and dashes; as typed (`Anna`) it is the name the dashboards
+show, while services and folders use it in lower case (`anna`). To show another name later, run
+it again with the name followed by `--label "Anna M."` (the same command as below, ending in
+`-s -- anna --label "Anna M."`). The script lists the athlete in `athletes.edn` (in the app
 folder, `~/.local/share/garmin-coach/`), restarts the one installed app, which serves all athletes
 from a single process, each on their own port, passes the new port on with `tailscale serve`, and
 prints the address. The other athletes are back within seconds. Then, on that address:
@@ -507,10 +507,13 @@ The other athletes don't see that tab at all.
 
 **What only the main athlete sees.** The Claude key card, the data folder card and the whole
 Settings › Claude & API costs tab (all athletes' costs, limits and the model choice per task) are
-the main athlete's. The server refuses those requests from the other athletes too (HTTP 403).
+the main athlete's, and so is everything that stops or changes the app for all: **Update now**,
+quitting it, starting it with the computer. The server refuses those requests from the other
+athletes too (HTTP 403). Restoring a backup is open to each athlete for their own data; it restarts
+the app, so it waits until nobody's sync is running.
 Messages that mention the main athlete use their display name, read from the file `label` in the
 app folder (`~/.local/share/garmin-coach/label`), like `athletes/<name>/label` for the others:
-`printf 'Elías\n' > ~/.local/share/garmin-coach/label`. Without it they say "the main athlete".
+`printf 'Zoë\n' > ~/.local/share/garmin-coach/label`. Without it they say "the main athlete".
 
 **Coros** sends you back to the address you connected from, with its port. If that fails, use
 the SSH tunnel from [step 5](#coros-if-you-use-it) with this athlete's local port. It is 8081 for
@@ -518,7 +521,7 @@ the first extra athlete; `cat ~/.local/share/garmin-coach/athletes.edn` (after `
 them all. For port 8081, run `ssh -L 8081:127.0.0.1:8081 coach` on the laptop, then open
 <http://127.0.0.1:8081>.
 
-**Updates** update all athletes at once: **Update now** in any dashboard, or the install command.
+**Updates** update all athletes at once: **Update now** in the main athlete's dashboard, or the install command.
 
 | For `anna` | |
 |---|---|

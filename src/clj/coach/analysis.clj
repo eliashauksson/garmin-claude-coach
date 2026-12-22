@@ -8,6 +8,7 @@
             [coach.i18n :as i18n]
             [coach.metrics :as m]
             [coach.season :as season]
+            [coach.sport :as sport]
             [coach.track :as track]
             [next.jdbc]))
 
@@ -79,28 +80,10 @@
                                                 json_extract(m.peaks, '$.hr.\"3600\"') AS p60
                                          FROM activities a JOIN activity_metrics m ON m.activity_id = a.id
                                          WHERE a.date >= ? AND m.peaks IS NOT NULL" from])
-                        :when (#{:run :bike} (m/sport-family (:sport r)))]
+                        :when (or (= "run" (sport/family (:sport r)))
+                                  (sport/unassisted-ride? (:sport r)))]
                     r)]
         (lthr-from-peaks peaks (:max_hr th))))))
-
-;; ---------------------------------------------------------------------------
-;; Route thumbnail
-
-(def route-points "Points kept for the list-view route thumbnail." 80)
-
-(defn route-thumb
-  "A simplified track for the activity cards: up to `route-points` [lat lon]
-  pairs (evenly sampled, always keeping the last point), rounded to ~1 m.
-  nil when the stream has fewer than two positions."
-  [{:keys [lat lon]}]
-  (let [pts (vec (keep (fn [[la lo]] (when (and la lo) [la lo])) (map vector lat lon)))
-        n   (count pts)]
-    (when (>= n 2)
-      (let [step   (long (max 1 (Math/ceil (/ n (double route-points)))))
-            picked (cond-> (vec (take-nth step pts))
-                     (not= 0 (mod (dec n) step)) (conj (peek pts)))
-            r5     #(/ (Math/round (* % 100000.0)) 100000.0)]
-        (mapv (fn [[la lo]] [(r5 la) (r5 lo)]) picked)))))
 
 ;; ---------------------------------------------------------------------------
 ;; Heatmap tracks
@@ -186,13 +169,12 @@
         (for [a batch]
           (let [th     (assoc (thresholds-at rows (:date a) lthr-est) :rest_hr (rest-hr (:date a)) :sex sex)
                 [stream hr-src] (stream-with-hr ds a)
-                load   (when stream (epoc/activity-load lp cal th (= :bike (m/sport-family (:sport a))) stream))]
+                load   (when stream (epoc/activity-load lp cal th (sport/unassisted-ride? (:sport a)) stream))]
             (merge (m/activity-metrics a stream th)
                    (cond-> load
                      (and hr-src (= "hr" (:load_method load))) (assoc :load_method "hr-watch"))
                    {:activity_id (:id a)
                     :inputs (cond-> th hr-src (assoc :hr_source hr-src))
-                    :route (route-thumb stream)
                     :track (heat-track stream)})))))
      (count acts))))
 
@@ -206,7 +188,7 @@
   (->> (db/query ds ["SELECT a.id, a.date, a.sport, json_extract(m.peaks, '$.power') AS power
                       FROM activities a JOIN activity_metrics m ON m.activity_id = a.id
                       WHERE json_extract(m.peaks, '$.power') IS NOT NULL ORDER BY a.date"])
-       (filter #(= :bike (m/sport-family (:sport %))))
+       (filter (comp sport/unassisted-ride? :sport))
        (keep (fn [r]
                (let [p (json/read-str (:power r))]
                  (when (seq p)
@@ -237,7 +219,7 @@
   "Scores the bike activities from `date` on again (after the FTP changed)."
   [ds date]
   (let [ids (->> (db/query ds ["SELECT id, sport FROM activities WHERE date >= ?" date])
-                 (filter #(= :bike (m/sport-family (:sport %))))
+                 (filter (comp sport/unassisted-ride? :sport))
                  (map :id))]
     (when (seq ids) (compute-metrics! ds ids))))
 
@@ -342,7 +324,7 @@
           a.moving_s, a.elev_gain_m, a.avg_hr, a.max_hr, a.calories,
           a.training_load AS garmin_load, a.aerobic_te, m.load_est, m.load_method,
           m.tss, m.tss_method, m.intensity, m.tss_per_hour, m.np, m.ngp_mps, m.vi, m.ef,
-          m.decoupling, m.kj, m.hr_zones_s, m.peaks, m.route,
+          m.decoupling, m.kj, m.hr_zones_s, m.peaks,
           json_extract(a.raw, '$.detail.workout_rpe') / 10.0 AS garmin_rpe,
           json_extract(a.raw, '$.detail.anaerobic_training_effect') AS anaerobic_te,
           json_extract(a.raw, '$.detail.training_effect_label') AS te_label,
@@ -372,7 +354,7 @@
                    (when (seq where) (str " WHERE " (str/join " AND " (map first where))))
                    " ORDER BY a.start_time_local DESC"
                    (when limit (str " LIMIT " (long limit))))]
-    (mapv #(parse-json-cols % [:hr_zones_s :peaks :route])
+    (mapv #(parse-json-cols % [:hr_zones_s :peaks])
           (db/query ds (into [sql] (map second where))))))
 
 (declare exercises)
@@ -381,7 +363,7 @@
   (when-let [a (first (db/query ds [(str activity-select " WHERE a.id = ?") id]))]
     (let [th (some-> (:inputs (first (db/query ds ["SELECT inputs FROM activity_metrics WHERE activity_id = ?" id])))
                      (json/read-str :key-fn keyword))]
-      (cond-> (assoc (parse-json-cols a [:hr_zones_s :peaks :route]) :thresholds th
+      (cond-> (assoc (parse-json-cols a [:hr_zones_s :peaks]) :thresholds th
                      :exercises (get (exercises ds [id]) id))
         ;; heart rate borrowed from the watch: shown like the activity's own
         (= "watch" (:hr_source th))

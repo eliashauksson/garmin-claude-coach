@@ -6,8 +6,8 @@
             [coach.analysis :as analysis]
             [coach.db :as db]
             [coach.epoc :as epoc]
-            [coach.metrics :as m]
-            [coach.readiness-score :as rs])
+            [coach.readiness-score :as rs]
+            [coach.sport :as sport])
   (:import (java.time Instant)))
 
 (def min-rows "Fit only with this many Garmin activities that have heart rate." 100)
@@ -82,7 +82,7 @@
         rides (for [a (db/query ds ["SELECT a.id, a.date, a.sport FROM activities a
                                      JOIN activity_metrics m ON m.activity_id = a.id
                                      WHERE json_extract(m.peaks, '$.power') IS NOT NULL"])
-                    :when (= :bike (m/sport-family (:sport a)))
+                    :when (sport/unassisted-ride? (:sport a))
                     :let [{:keys [max_hr ftp]} (analysis/thresholds-at th (:date a))
                           s  (db/load-stream ds (:id a))
                           hr (some-> s (epoc/hr-bins max_hr))
