@@ -101,6 +101,8 @@ and every summit you've ever stood on. It runs on your own machine.
 
 ### 🎉 Your year in review
 
+<img src="docs/img/year.jpg" alt="Four cards of the year in review: hours and distance, the GPS tracks as a drawing, peak fitness, and the year as one picture (made-up data)">
+
 - Your calendar year as a **full-screen story** to tap through: hours, distance and climb, your sports, biggest
   month and weekday, biggest days and longest streaks, for any year with activities.
 - **Your GPS tracks as a drawing**, coloured by sport, and the **summits** you reached: how many, which for the

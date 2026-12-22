@@ -510,7 +510,8 @@ Settings › Claude & API costs tab (all athletes' costs, limits and the model c
 the main athlete's, and so is everything that stops or changes the app for all: **Update now**,
 quitting it, starting it with the computer. The server refuses those requests from the other
 athletes too (HTTP 403). Restoring a backup is open to each athlete for their own data; it restarts
-the app, so it waits until nobody's sync is running.
+the app, so it waits until nobody's sync is running. It needs a browser from 2023 or later (Safari 16.4):
+an older one answers "This action needs the dashboard token".
 Messages that mention the main athlete use their display name, read from the file `label` in the
 app folder (`~/.local/share/garmin-coach/label`), like `athletes/<name>/label` for the others:
 `printf 'Zoë\n' > ~/.local/share/garmin-coach/label`. Without it they say "the main athlete".

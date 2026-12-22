@@ -4,9 +4,9 @@ Read this first after a break. Claude updates it at the end of every step. Step 
 
 ## Current step
 
-S8, the buffer step that ends M1 (year in review): not planned yet. `IMPLEMENTATION.md` has the steps; S1 to S7 and the
-speed step are done. Since S6 the newer `development-workflow.md` holds (2026-12-21): a trial before a plan is
-approved, every new test seen to fail once, the user's look first, `/simplify` before `/code-review`, the advisor off,
+S8, the buffer step that ends M1 (year in review): built and checked on `step/s08-buffer`, not approved or merged yet.
+What is left is under Next action. Since S6 the newer `development-workflow.md` holds (2026-12-21): a trial before a plan
+is approved, every new test seen to fail once, the user's look first, `/simplify` before `/code-review`, the advisor off,
 trials and browser runs in the gitignored `out/<step>/`.
 
 ## Done
@@ -32,51 +32,26 @@ Everything up to v1.23.1 was built before the workflow: see `git log` and the `v
 
 ## Not yet checked
 
-- Speed step: the Map tab on a real phone, in Safari and in Firefox: does the heat show sooner, and does a pinch right
-  after a drag look right? The times are from Chromium on a laptop, slowed to resemble a phone.
-- Speed step: `/api/peaks/squares` on the server after the next release; and peak matching's time and memory in a sync
-  with a new activity.
+The user, on the phone after the release (one sitting):
 
-- S7: a review on real data, for two years and in two languages (Done when, point 4), with summit names and cycling power
-  in it; Claude wrote three on made-up data.
-- S7: the card on a real phone and in Firefox; French read by someone who speaks it.
-- S7: a review while the spending limit is reached or the credits are out; only a stand-in answer was seen.
+- The year in review for this year and a past one, on real data: swipe, the year picker, the safe areas of the
+  home-screen app, Safari. Is the drawing of the tracks cut to the right area (50 km around the most frequent start)?
+- The peaks card against the Peaks page, and the best cycling power against Trends' power curve. The trial copy of S8
+  holds no summits and no rides with power, so both were compared on made-up data only.
+- Claude's review of two years, in two languages (a few cents each).
+- Saving the picture from the home-screen app and from a desktop, and sharing it from the phone.
+- The Map tab: does the heat show sooner, and does a pinch right after a drag look right?
+- One coach's note: is the shorter form (since v1.21.1) good?
+- "Send to device" once to Garmin and once to COROS. It was never tried against real accounts; only the user presses it.
 
-- S6: what the user tries on the phone and desktop (Done when, point 4): saving from the home-screen app and from a
-  desktop in two languages, sharing from the phone, the switch, the earlier cards. Claude saw it in Chromium only.
-- S6: "Share picture" at all: Chromium on Linux can't share files, so the button never showed, and the change for a tap
-  before the file is made (Safari's NotAllowedError, then nothing) was neither run nor reviewed again.
-- S6: the picture on real data, and in Firefox and Safari.
-- S6: a year without GPS tracks (no switch), the "Loading…" state while the tracks load, the switch tapped twice
-  quickly.
+The other athlete:
 
-- S5: the three cards on real data: the averages against Trends, the sessions against the Plan page, the notes and
-  adjustments against Settings' Claude tab.
-- S5: the three cards on a real phone and in Firefox.
-- S5: that the coach card counts an adjustment right after it is accepted; Claude tried a skipped session and an RPE,
-  which take the same way (`app/api!`).
-- S4: the four cards on real data: CTL against Trends, best power against the power curve, the dates of the FTP and VO2
-  max changes, the first date of the race predictions.
-- S4: the four cards on a real phone and in Firefox.
-- S1: the year's numbers on a real database; only made-up activities were used.
-- S3: the tracks card on real tracks: is 50 km the right area? A good part of the tracks starts outside it.
-- S3: the peaks numbers against the Peaks page on real data.
-- S3: the canvas on a real phone, and both cards in Firefox.
-- S3: all pages after the change to `load-route!` (nothing under way is asked for twice; a sync and a restart load
-  everything again) and the calendar's endless scrolling; Claude tried only the story and the Peaks page.
-- S2: the story on a real phone (safe areas of the home-screen app, swipe, the picker), and in Firefox; Claude drove it
-  in Chromium only.
-- S2: the Today row in January (it opens last year) and its end on 1 February.
-- S2: the charts of Trends and Today in both themes on real data, after `charts/css-var` and the colour tokens in
-  `app.css` changed. The token values are the same as before; the made-up data drew hardly any charts there.
+- Their own year on their phone. M1 is not done without it. Their totals may have moved with the new sport rule.
 
-Carried over from before the workflow:
+Claude, after the release:
 
-- "Send to device" has not been tried against real Garmin and COROS accounts (COROS tool access and its answer format, Garmin's walking and strength types).
-- The parser for Garmin's menstrual calendar has not seen a real response.
-- The Today card's history over long ranges was checked with made-up data only.
-- The shorter coach's note (v1.21.1) was not looked at on real output.
-- The 3D map with snapped summits and the snapping progress line were not checked in a browser.
+- `/api/peaks/squares` on the server, and the time and memory of peak matching in a sync with a new activity.
+- That the first sync scored every activity once more (`scoring_rules` in `sync_state`); it took 27 s for 745 on a laptop.
 
 ## Known limits
 
@@ -86,6 +61,11 @@ Carried over from before the workflow:
   download map waits for it. Keeping the counts in the database would need a migration.
 - Speed: a very long activity takes up to about 0.4 s to answer on the server (usual ones 20 to 30 ms): its whole
   stream is sent, and thinning it would change the charts.
+- The parser for Garmin's menstrual calendar has not seen a real response.
+- The French texts were not read by a native speaker.
+- Restoring a backup needs a browser that sends `Sec-Fetch-Site` (Safari from 16.4, 2023): only such a page gets the token.
+- The 3D map was checked without terrain tiles and with software graphics; how the snapped summits sit on the terrain was not.
+- Owner-only permissions need a POSIX file system. On Windows the data folder keeps what the user's profile gives it.
 
 ## Conventions
 
@@ -93,13 +73,15 @@ The rules later steps depend on are in `docs/conventions.md`, grouped by area.
 
 ## Next action
 
-A plan session (`claude`, Opus 5.6, effort high, plan mode): "plan S8". Read `CLAUDE.md`, "Buffer steps", and
-`IMPLEMENTATION.md`, S8, first. `out/` holds `speed/` (`serve.sh` starts a version on a trial copy without logins, sync or
-downloads; `api_times.py`, `sync_watch.py`, `load.mjs`, `maptime.mjs` measure; `same.mjs`, `behaviour.mjs`, `three.mjs` compare
-two versions of the map), `s07/` (`drive.mjs`, `layout.mjs`, `refused.mjs`, `mutate.clj`, the made-up database), `s06/`
-(the made-up database's seed `seed.clj`, the Playwright scripts `drive.mjs` and `check2.mjs` with Playwright 1.48 in
-`pw/`, the broken-on-purpose script `mutate.clj`, the saved pictures) and `cycle-science/` (the sources and notes of
-cycle-science.md).
+1. The user reads the summary of S8 and answers its question (runs, under Open questions).
+2. With the user's OK: merge `step/s08-buffer` (`--no-ff`), then the release; Claude asks again before publishing.
+3. The checks above. Then the user approves, and `m1` is tagged.
+4. A plan session (`claude`, Opus 5.6, effort high, plan mode) drafts the next milestone.
+
+`out/` holds `s08/` (`checks.mjs` drives every page in Chromium and Firefox, `same_api.py` compares the API of two versions,
+`check_year.py` the year against the raw tables, `break.sh` breaks each rule once in copies, `pics.mjs` and `compose.mjs`
+make `docs/img/year.jpg`), `speed/` (`serve.sh` starts a version on a trial copy without logins, sync or downloads), `s07/`
+and `s06/` (made-up databases, Playwright 1.48 in `s06/pw/`) and `cycle-science/` (the notes of cycle-science.md).
 
 ## Open questions
 
@@ -118,22 +100,27 @@ cycle-science.md).
 - Year in review: a coach's note that finishes while the year is loaded is counted only after the next change or sync
   (found in S5).
 - May the prominence dataset be redistributed? Its licence is not stated; ask the author.
-- Buffer step: `coach.peak-density` is pure but not in the `pure` ns-group of `.clj-kondo/config.edn`.
-- Buffer step: source files over 600 lines are `heat.cljs`, `peaks.clj`, `api.clj`, `app.cljs`, `planner.clj`, `db.clj`, `garmin_mcp.clj` and `analysis.clj`. Functions over 60 lines that are more than a table of data or routes: `heat/map-2d`, `load/section`, `costs/settings-card`, `metrics/activity-metrics`, `planner/context`.
-- Buffer step: the sport families exist three times (`overview/family`, `metrics/sport-family`, `ui/families`) and are
-  not in Conventions' "Kept in step by hand". Can two go, or a test hold them together? They disagree: e-bike keys
-  (`e_bike_mountain`) and `cyclocross` are "bike" for `overview/family` but not for `metrics/sport-family`, so the power
-  curve, the FTP and the year's best power leave such rides out while the totals count them as bike (found in S4).
-- Buffer step: `activity/peak-labels` is an older copy of `ui/dur-label` for the same five durations ("60 min" against "1 h").
 - Year in review, tracks card: one very long tour, or a stray GPS fix far away that became a segment of its own, makes the
   frame huge and the home tracks tiny. It doesn't show in four real years (2026-12-15). Clip the frame around the area, or
   leave far segments out of it, once it does?
 - After a change the app reloads only the open page; other pages loaded before keep their old answers until the next
   sync (found in S3; `app/api!` drops only the year in review's, after every change since S5). Drop them all there?
-- Buffer step: `analysis/activities` reads and parses each row's `route` (the old activity cards' thumbnail), and
-  nothing seems to draw it any more. Can it go, with the column (found in the speed step)?
 - Speed: `/api/volume?from=all` takes 180 ms on the server, at most 285, and grows with the years, as it loads every
   activity with all its columns. The year in review's `/tracks` would take about 0.35 s with 1000 tracks in a year (made
   up, on a laptop): `busiest-area` and `year/bbox` are the places to look.
-- Buffer step: the distance between two positions is calculated the same way in `track/metres-between`,
-  `terrain/distance-m` and `summits/dist-m`. Can one serve all?
+- **For the user (S8):** virtual, ultra and obstacle runs are now scored by pace like every run, as one rule decides; they were
+  scored by heart rate. That was not among the decisions. And a planned run done as a virtual run is still not marked done,
+  though a virtual ride now is. Recommended: keep the scoring, and let any run fulfil a planned run.
+- Source files over 600 lines, left as they are: `heat.cljs` (1394), `peaks.clj` (1219), `api.clj` (928), `app.cljs`, `planner.clj`,
+  `db.clj`, `garmin_mcp.clj`. Functions over 60 lines that are more than a table: `adapt/signals`, `heat/map-2d`, `load/section`,
+  `costs/settings-card`, `activity/view`, `plan-rules/check-week`, `readiness/check`, `metrics/activity-metrics`, `planner/context`.
+  Of the routes, `plan-routes` (67). The map comes first: it has no unit tests.
+- No test reaches 177 of the backend's functions (197 before S8; 79.7 % of lines run, 77.6 % before). Most are in
+  `api` 17, `load_model` 13, `planner` 12, `peaks` 12, `mcp` 12, `garmin_mcp` 12, `debrief` 9, `app` 9.
+  `python3 out/s08/untested.py out/s08/cov-after` lists them. Which of them deserve a test?
+- The user guide is wider than a phone's screen (602 px at 390): two long button names and the privacy table (found in S8).
+- Replicant called the unmount hook twice for one node, on the first change from Map to Peaks (found in S8). `charts/once-gone!`
+  guards the maps; the cause in the library was not found. Look into it when Replicant is updated?
+- Moving the data to a disk that fills up leaves a partial copy there; it is owner-only, and Settings reports the failure.
+- An upload over the limit is refused while the browser still sends: it may show a network error instead of the message.
+- No shared namespace for test helpers: `temp-dir` and `temp-ds` are written out in most test files.

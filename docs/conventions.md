@@ -41,6 +41,8 @@ namespace works is in [architecture.md](architecture.md).
 - Raw source JSON is kept on every row, so metrics can be recomputed without fetching again.
 - Which sport a type key is, is decided in `coach.sport` only: `family` for totals and colours, `unassisted-ride?`
   (no e-bikes) for power, FTP and training load from power, `session-kind` for the planned session an activity fulfils.
+- Change how activities are scored (a sport rule, a formula) → raise `analysis/scoring-rules`: every database then scores
+  all its activities once more, or old and new ones would follow different rules.
 
 ## Interface
 - Data the device never measured is hidden: no card, chart or tile for a metric not in `:has`
