@@ -165,6 +165,11 @@
   (when-let [hit (some-> @costs/log-ds costs/limit-reached)]
     (throw (ex-info (limit-message hit) {:type :cost-limit :limit hit}))))
 
+(def ^:private unusable-stops
+  "Stop reasons whose answer is cut off or missing, so it is never parsed. schema_enforcement_failed: the
+  output never matched the schema (models after 5.5; billed, and the same request can succeed when sent again)."
+  #{"refusal" "max_tokens" "schema_enforcement_failed"})
+
 (declare request*)
 
 (defn request
@@ -186,7 +191,7 @@
       (let [{:keys [usage-raw served-model stop request-id] :as r}
             (request* (assoc opts :model model :effort effort))]
         (log {:usage usage-raw :served_model served-model :stop_reason stop :request_id request-id})
-        (when (#{"refusal" "max_tokens"} stop)
+        (when (unusable-stops stop)
           (throw (ex-info (t "The model stopped early: {0}" stop) {:stop_reason stop})))
         (select-keys r [:response :usage]))
       (catch clojure.lang.ExceptionInfo e
@@ -272,7 +277,7 @@
      :stop         stop
      :request-id   (.id msg)
      ;; parsed only for a finished answer
-     :response     (when-not (#{"refusal" "max_tokens"} stop) (json/read-str text :key-fn keyword))
+     :response     (when-not (unusable-stops stop) (json/read-str text :key-fn keyword))
      :usage        {:input_tokens (:input_tokens sum) :output_tokens (:output_tokens sum)
                     :cache_read (:cache_read sum)
                     :cache_write (+ (:cache_write_5m sum) (:cache_write_1h sum))
@@ -374,10 +379,11 @@
       (let [{:keys [usage-raw served-model stop request-id response usage]}
             (parse-message message model costs/batch-factor)]
         (log {:usage usage-raw :served_model served-model :stop_reason stop :request_id request-id})
-        (if (#{"refusal" "max_tokens"} stop)
-          (failed! (if (= "refusal" stop)
-                     (t "Claude declined this request in the half-price batch, which has no automatic fallback to another model. Try again: your own click runs it instantly.")
-                     (t "The answer was cut off (max tokens). Try again.")))
+        (if (unusable-stops stop)
+          (failed! (case stop
+                     "refusal"    (t "Claude declined this request in the half-price batch, which has no automatic fallback to another model. Try again: your own click runs it instantly.")
+                     "max_tokens" (t "The answer was cut off (max tokens). Try again.")
+                     (t "Claude's answer didn't have the expected form. Try again.")))
           (try (when done (done ds data response usage))
                (finish-batch-row! ds custom_id "done" nil)
                (catch Throwable e (failed! (or (ex-message e) (str (class e))))))))

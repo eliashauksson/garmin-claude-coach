@@ -20,18 +20,21 @@
 ;; Prices
 
 (def prices
-  "USD per million tokens (Anthropic list prices, Oct 2026). Cache writes:
+  "USD per million tokens (Anthropic list prices, Dec 2026). Cache writes:
   5-minute TTL = 1.25x input, 1-hour TTL = 2x input. Haiku 5.5 is priced for
   prompts up to 100K tokens; the coach's prompts are far below that."
   (let [p (fn [in out read] {:input in :output out :cache_read read
                              :cache_write_5m (* 1.25 in) :cache_write_1h (* 2.0 in)})]
-    {"claude-fable-5-1"  (p 10.0 50.0 0.25)
+    {"claude-fable-5-2"  (p 8.0 40.0 0.20)
+     "claude-fable-5-1"  (p 10.0 50.0 0.25)
      "claude-fable-5"    (p 10.0 50.0 1.00)
+     "claude-opus-5-6"   (p 4.0 20.0 0.20)
      "claude-opus-5-5"   (p 4.0 20.0 0.20)
      "claude-opus-5"     (p 5.0 25.0 0.50)
      "claude-opus-4-8"   (p 5.0 25.0 0.50)
      "claude-opus-4-7"   (p 5.0 25.0 0.50)
-     "claude-sonnet-5-5" (p 2.0 10.0 0.20)
+     "claude-sonnet-5-6" (p 2.0 10.0 0.10)
+     "claude-sonnet-5-5" (p 2.0 10.0 0.10)
      "claude-sonnet-5"   (p 2.0 10.0 0.20)
      "claude-haiku-5-5"  (p 0.10 0.50 0.01)}))
 

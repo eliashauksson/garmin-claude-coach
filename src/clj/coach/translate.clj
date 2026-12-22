@@ -3,7 +3,7 @@
   overview, coach's notes, reviews of a year) in every dashboard language.
 
   When a Claude result comes back, its texts are translated once into the
-  other languages (task :translation, Claude Sonnet 5.5 at low effort by
+  other languages (task :translation, Claude Sonnet 5.6 at low effort by
   default) and stored in the translations table, keyed by a hash of the
   original. The original is stored too, under the language it was written in.
   Pages then show the stored version for the current language; nothing is
