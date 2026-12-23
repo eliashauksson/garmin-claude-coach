@@ -15,7 +15,7 @@
   :long?   a long session (next day easy, spacing and long-run checks)
   :key?    needs fresh legs although not hard (tests)
   :b2b?    the second day of a back-to-back; may follow a long day
-  :race-sim? exempt from the long-run growth checks
+  :race-sim? exempt from the run-length check
   :test?   a test; exempt from the ADS check
   :heavy-legs? max strength / ME for the legs: not within 48 h before a key
            session, not in the final 10 days
@@ -62,29 +62,69 @@
 
 (defn- minutes [ws] (reduce + 0 (keep :duration_min ws)))
 
+(defn run-lengths
+  "The runs among sessions `ws` that the run-length check looks at, as [{:date :min}]: with a duration, no race
+  simulations, and none already done (the recorded run counts instead)."
+  [ws]
+  (for [{:keys [date duration_min status] :as w} ws
+        :when (and (run? w) (not (flag w :race-sim?)) (not= "done" status) duration_min (pos? duration_min))]
+    {:date date :min duration_min}))
+
+(defn longest-before
+  "Minutes of the longest of `runs` [{:date :min}] on the 1 to 30 days before `date`, or nil."
+  [runs date]
+  (some->> runs
+           (filter #(<= 1 (season/days-between (:date %) date) 30))
+           (map :min) seq (apply max)))
+
+(defn- run-length-limit
+  "The longest a run may be, in minutes, after a longest of `longest`: +10%, at least +5 and at most +30 min (d)."
+  [longest]
+  (min (+ longest 30) (max (+ longest 5) (* 11/10 longest))))
+
+(defn too-long-runs
+  "The runs of `workouts` that are too long for the 30 days before them (`runs` and the week's own runs), as
+  [{:date :min :limit :longest}].
+  Easy runs count too; a run without any run before it isn't checked, nor is one on the day of the race."
+  [workouts runs race-date]
+  (let [planned (run-lengths (remove #(and race-date (= race-date (:date %))) workouts))
+        before  (concat runs planned)]
+    (for [{:keys [date] mins :min} (sort-by :date planned)
+          :let  [longest (longest-before before date)
+                 limit   (some-> longest run-length-limit)]
+          :when (and limit (> mins limit))]
+      {:date date :min mins :limit (long limit) :longest (long longest)})))
+
+(defn run-length-warning [{:keys [date limit longest] mins :min}]
+  (t "The run on {0} is {1} min, over the limit of {2} min: the longest run of the 30 days before is {3} min (Running: Progression)."
+     date mins limit longest))
+
 (defn check-week
   "Warnings for `workouts` planned in the week starting `monday`.
-  `prev` is {:run_min :longest_min :peak_min} from what was actually done:
-  last week's running time, the longest run and the highest weekly running
-  time of the recent weeks. `phase` and `race-date` come from the season
+  `prev` is {:run_min :peak_min} from what was actually done: last week's
+  running time and the highest weekly running time of the recent weeks.
+  `runs` are the runs before the week's sessions, [{:date :min}]: recorded,
+  or planned before this week. `phase` and `race-date` come from the season
   plan, `settings` from athlete.md (coach.athlete/settings). `full-week?`
   says the workouts are the whole week (not just the days from today).
-  Checks without their values are skipped."
-  [monday workouts {:keys [prev phase race-date settings full-week?]}]
-  (let [{:keys [lt_hr easy_hr_max quality_max run_increase_pct long_run_max_min]} settings
+  Checks without their values are skipped, except that an aerobic threshold
+  (AeT) not known to be tested counts as untested: then the AeT-LT gap says
+  nothing and one hard session a week is the limit, or the athlete's own if
+  lower."
+  [monday workouts {:keys [prev runs phase race-date settings full-week?]}]
+  (let [{:keys [lt_hr easy_hr_max aet_tested quality_max run_increase_pct long_run_max_min]} settings
         sunday    (season/add-days monday 6)
         run-min   (minutes (filter run? workouts))
         endurance (minutes (filter #(#{:run :hike :ride} (flag % :kind)) workouts))
         longs     (filter #(and (run? %) (long? %) (not (flag % :race-sim?))) workouts)
         longest   (apply max 0 (keep :duration_min longs))
-        race-sim? (some #(flag % :race-sim?) workouts)
         by-date   (group-by :date workouts)
         dates     (map #(season/add-days monday %) (range 7))
         ;; back up to a level already held: +20%; above it the athlete's limit, else 10% (d)
         cap       (if (<= run-min (or (:peak_min prev) 0)) 20 (or run_increase_pct 10))
         hard      (filter hard? workouts)
-        q-max     (or quality_max 2)
-        gap       (when (and lt_hr easy_hr_max) (/ (- lt_hr easy_hr_max) (double lt_hr)))
+        q-max     (if aet_tested (or quality_max 2) (min 1 (or quality_max 1)))
+        gap       (when (and aet_tested lt_hr easy_hr_max) (/ (- lt_hr easy_hr_max) (double lt_hr)))
         key-day?  (fn [d] (some key-session? (by-date d)))]
     (vec
      (remove nil?
@@ -97,15 +137,14 @@
                     run-min cap (long (:run_min prev))))
                (when (and long_run_max_min (> longest long_run_max_min))
                  (t "Long run {0} min is over the {1} min cap (Running: Progression)." longest (long long_run_max_min)))
-               (when (and (:longest_min prev) (pos? (:longest_min prev)) (pos? longest) (not race-sim?)
-                          (> longest (+ 30 (:longest_min prev))))
-                 (t "Long run {0} min is more than +30 min over the previous longest {1} min (Running: Progression)."
-                    longest (long (:longest_min prev))))
                (when (and (pos? longest) (> longest (* 0.35 endurance)))
                  (t "Long run {0} min is more than 35% of the week's {1} min endurance time (Load & recovery)."
                     longest endurance))
                (when (> (count hard) q-max)
-                 (t "{0} hard sessions; the limit is {1} a week (Intensity distribution)." (count hard) (long q-max)))
+                 (if aet_tested
+                   (t "{0} hard sessions; the limit is {1} a week (Intensity distribution)." (count hard) (long q-max))
+                   (t "{0} hard sessions; the limit is {1} a week until the aerobic threshold (AeT) is tested (ADS)."
+                      (count hard) (long q-max))))
                (when (and gap (> gap 0.10) (some #(and (flag % :z3?) (not (flag % :test?))) workouts))
                  (t "AeT-LT gap is {0}% (ADS): no Z3-Z5 sessions, only strides, hill sprints and strength (ADS)."
                     (format "%.0f" (* 100 gap))))
@@ -126,6 +165,7 @@
                                                 (<= 0 (season/days-between (:date %) race-date) 10))
                                           workouts))
                  (t "No lower-body max strength or ME in the final 10 days before the race (Strength / ME)."))]
+              (map run-length-warning (too-long-runs workouts runs race-date))
               (for [k   (filter key-session? workouts)
                     gym (filter #(flag % :heavy-legs?) workouts)
                     :let [gap-d (season/days-between (:date gym) (:date k))

@@ -35,6 +35,8 @@ Newest last. A decision that is replaced stays, with a note.
 | 2026-12-21 | One rule for sport families (`coach.sport`). An e-bike is a bike in totals and in the plan, never for power, FTP or load from power | Its power is partly the motor's; there were four rules that disagreed |
 | 2026-12-22 | The app moves to the newest Claude model of each line by itself, major versions too. It tests the model first, goes back if the API rejects it, and estimates its price from the one before. Settings chooses a line, not a version | Before, every new model needed an app update. A test shows only that the format is right; the athlete reviews every plan anyway |
 | 2026-12-23 | A step runs in one session: the user approves the plan, the `executor` subagent builds it, and the `reviewer` subagent, which sees only the plan and the diff, reviews it beside `/code-review` | The plan file already carries everything a builder needs, and a reviewer that has not seen the conversation judges the change with fresh eyes |
+| 2026-12-23 | Only a tested aerobic threshold can lead to ADS (no hard sessions), per sport. Until the test, the coach plans one soon and allows one hard session a week. `athlete.md` still overrides this | The assumed value alone made every untested athlete deficient, and the trials with recreational athletes don't support holding them back. Not chosen: keep the rule, or drop the block |
+| 2026-12-23 | No run is more than 10% longer than the longest of the last 30 days (at least 5, at most 30 minutes more), for all runners and also for easy runs; races and race simulations are exempt | The largest cohort links injuries to a single long run, not to the weekly change. Not chosen: only for 5K. Long runs build up more slowly |
 
 ## Reasoning
 

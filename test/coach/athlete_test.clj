@@ -2,7 +2,8 @@
   (:require [clojure.java.io :as io]
             [clojure.test :refer [deftest is testing]]
             [coach.athlete :as athlete]
-            [coach.athlete-chat :as chat]))
+            [coach.athlete-chat :as chat]
+            [coach.claude :as claude]))
 
 (defn- temp-dir []
   (str (java.nio.file.Files/createTempDirectory "athlete" (make-array java.nio.file.attribute.FileAttribute 0))))
@@ -51,6 +52,42 @@
     (testing "no match or several matches is an error"
       (is (thrown? clojure.lang.ExceptionInfo (chat/apply-edits doc [{:old_text "LTHR 999" :new_text "x"}])))
       (is (thrown? clojure.lang.ExceptionInfo (chat/apply-edits doc [{:old_text "## A" :new_text "x"}]))))))
+
+(deftest aet-tested-setting-test
+  (with-temp
+    (athlete/save-summary-only! {:race "x" :settings {:aet_tested 1 :lt_hr 170}})
+    (is (= {:aet_tested 1 :lt_hr 170} (athlete/settings)))
+    (testing "0 means untested, like a missing value"
+      (athlete/save-summary-only! {:race "x" :settings {:aet_tested 0 :lt_hr 170}})
+      (is (= {:lt_hr 170} (athlete/settings))))))
+
+(deftest ensure-summary-test
+  (with-temp
+    (let [requests (atom 0)
+          fresh    {:race "City Marathon" :race_legs [] :settings {:lt_hr 170 :aet_tested 0}}
+          ;; the job runs in the background: wait until it is done
+          ensure!  (fn []
+                     (chat/ensure-summary!)
+                     (loop [n 0]
+                       (when (and (:running @chat/summary-job) (< n 500)) (Thread/sleep 10) (recur (inc n))))
+                     @requests)]
+      (reset! chat/summary-job {:running false :failed nil})
+      (with-redefs [claude/knowledge       (constantly "K")
+                    claude/translate-soon! (fn [& _])
+                    claude/request         (fn [_] (swap! requests inc) {:response {:summary fresh} :usage {}})]
+        (testing "a summary that says whether the AeT is tested is kept, also when it says no"
+          (athlete/save-summary-only! fresh)
+          (is (= 0 (ensure!))))
+        (testing "one from before that is rewritten, once"
+          (athlete/save-summary-only! (update fresh :settings dissoc :aet_tested))
+          (is (= 1 (ensure!)))
+          (is (= 0 (get-in (athlete/summary) [:settings :aet_tested])))
+          (is (= 1 (ensure!))))
+        (testing "so is one without race legs or settings"
+          (athlete/save-summary-only! (dissoc fresh :race_legs))
+          (is (= 2 (ensure!)))
+          (athlete/save-summary-only! (dissoc fresh :settings))
+          (is (= 3 (ensure!))))))))
 
 (deftest upload-test
   (with-temp

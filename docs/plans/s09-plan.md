@@ -78,3 +78,21 @@ New sports, the 5K rules, and the weekly increase in adjustments, which isn't ch
 **Time:** building about 15 minutes, checks and reviews 25.
 
 ## Execute notes
+- A week with an open proposal counts with its pending sessions and those already accepted from it (step 4 named only the pending ones).
+  Otherwise an accepted long run was left out while another session was undecided, and the next week got a false warning.
+- A session already done counts with its recorded run, never with its planned time. Planned race simulations never count as the longest run.
+- `longest_run_last_30_days_min` includes planned runs before the target week; "Ask the coach" gets it too, as it uses the same `context`.
+- `athlete/settings` drops 0, so "no hard sessions at all" in `athlete.md` can't be told from "not given" (as before): the check uses 1.
+- An adjustment sees the sessions from today on, as before, so a hard session done earlier in the week isn't counted.
+- After the two reviews (user informed, 2026-12-24): an adjustment also reports a run of an unchanged week that it puts over the limit, counts
+  undecided sessions of an open proposal, and is checked against the plan as it is when the answer arrives. Runs on race day are exempt. A run
+  marked done by hand counts with its planned time, one recorded with 0 minutes doesn't. An undecided session of the past no longer hides the
+  week's planned runs, and today's counts only until a run is recorded. `aet_tested` is about a test in running. An `AET_TEST` says that
+  its result belongs in `athlete.md`.
+- After the second review: `longest_run_last_30_days_min` is what the last day of the week sees, so Claude's limit is never above the check's;
+  a run that was over the limit before an adjustment isn't reported again when its limit moves; changes for days passed since the
+  request was sent are dropped.
+- Left as approved: no check without a run in 30 days; untested until the summary is rewritten.
+- The trial repeated with the real code (`out/s09/replay.clj`) finds one planned run fewer than the throwaway script: recorded runs are rounded to
+  whole minutes, as in `week-summary`, and a run of exactly +5 minutes passes. The script compared raw seconds.
+- Haiku read five made-up documents correctly (`out/s09/tested.clj`: drift test, lab, provisional, only the lactate threshold tested, not mentioned); a sixth, tested only on the bike, was added after the reviews.

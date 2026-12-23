@@ -130,7 +130,9 @@
   "Personal thresholds for the rule checks, from the summary. Keys:
   :easy_hr_max (AeT, top of Z2), :steady_hr (avg HR above which an easy run
   is too hard), :lt_hr, :hrv_low, :rhr_high (readiness, principles: Monitoring),
-  :quality_max, :run_increase_pct, :long_run_max_min (coach.plan-rules).
+  :quality_max, :run_increase_pct, :long_run_max_min (coach.plan-rules),
+  :aet_tested (1 when :easy_hr_max comes from the athlete's own test; missing
+  means untested, which limits hard sessions).
   Unknown values are left out, and their checks skipped."
   []
   (into {} (filter #(and (number? (val %)) (pos? (val %)))) (:settings (summary))))

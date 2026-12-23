@@ -37,7 +37,7 @@
    (w "2026-11-28" "HIKE" 90)
    (w "2026-11-29" "LONG" 100)])
 
-(def opts {:phase "Base" :full-week? true :prev {:run_min 260 :longest_min 90}})
+(def opts {:phase "Base" :full-week? true :prev {:run_min 260} :runs [{:date "2026-11-15" :min 95}]})
 
 (defn- has? [ws s] (some #(str/includes? % s) ws))
 
@@ -49,26 +49,39 @@
     (is (empty? (rules/check-week "2026-11-23" ok-week (-> opts (assoc-in [:prev :run_min] 240)
                                                              (assoc :settings {:run_increase_pct 15})))))
     (is (empty? (rules/check-week "2026-11-23" ok-week
-                                  (assoc opts :prev {:run_min 230 :longest_min 90 :peak_min 280})))))
-  (testing "long run: +30 min, the cap, share of the week"
-    (let [ws (rules/check-week "2026-11-23" ok-week (assoc opts :prev {:run_min 260 :longest_min 60}
-                                                          :settings {:long_run_max_min 90}))]
-      (is (has? ws "+30 min"))
-      (is (has? ws "over the 90 min cap")))
-    (is (has? (rules/check-week "2026-11-23" (conj (pop ok-week) (w "2026-11-29" "LONG" 150))
-                                (assoc-in opts [:prev :longest_min] 150))
-              "35%"))
-    (is (not (has? (rules/check-week "2026-11-23" ok-week (assoc-in opts [:prev :longest_min] 0)) "+30 min"))))
-  (testing "hard sessions: limit, ADS, Transition, consecutive days"
-    (let [hard (conj ok-week (w "2026-11-25" "THR" 50 "PM") (w "2026-11-27" "TEMPO" 50 "PM"))]
-      (is (empty? (filter #(str/includes? % "hard sessions") (rules/check-week "2026-11-23" hard opts))))
-      (is (has? (rules/check-week "2026-11-23" hard (assoc opts :settings {:quality_max 1}))
-                "2 hard sessions; the limit is 1"))
-      (is (has? (rules/check-week "2026-11-23" hard (assoc opts :settings {:lt_hr 174 :easy_hr_max 140})) "ADS"))
-      (is (not (has? (rules/check-week "2026-11-23" hard (assoc opts :settings {:lt_hr 174 :easy_hr_max 160})) "ADS")))
-      (is (not (has? (rules/check-week "2026-11-23" (conj ok-week (w "2026-11-25" "LT_TEST" 50 "PM"))
-                                       (assoc opts :settings {:lt_hr 174 :easy_hr_max 140}))
-                     "ADS")) "tests are allowed")
+                                  (assoc opts :prev {:run_min 230 :peak_min 280})))))
+  (testing "long run: the cap, share of the week"
+    (is (has? (rules/check-week "2026-11-23" ok-week (assoc opts :settings {:long_run_max_min 90}))
+              "over the 90 min cap"))
+    (is (has? (rules/check-week "2026-11-23" (conj (pop ok-week) (w "2026-11-29" "LONG" 150)) opts) "35%")))
+  (testing "hard sessions with a tested AeT: limit, ADS"
+    (let [hard   (conj ok-week (w "2026-11-25" "THR" 50 "PM") (w "2026-11-27" "TEMPO" 50 "PM"))
+          tested (fn [ws & [settings]]
+                   (rules/check-week "2026-11-23" ws (assoc opts :settings (assoc settings :aet_tested 1))))]
+      (is (not (has? (tested hard) "hard sessions")))
+      (is (has? (tested hard {:quality_max 1}) "2 hard sessions; the limit is 1 a week (Intensity"))
+      (let [three (conj hard (w "2026-11-29" "VO2" 40 "PM"))]
+        (is (has? (tested three) "3 hard sessions; the limit is 2 a week (Intensity"))
+        (is (not (has? (tested three {:quality_max 3}) "hard sessions"))))
+      (is (has? (tested hard {:lt_hr 174 :easy_hr_max 140}) "AeT-LT gap is 20% (ADS)"))
+      (is (not (has? (tested hard {:lt_hr 174 :easy_hr_max 160}) "ADS")))
+      (is (not (has? (tested (conj ok-week (w "2026-11-25" "LT_TEST" 50 "PM")) {:lt_hr 174 :easy_hr_max 140}) "ADS"))
+          "tests are allowed")))
+  (testing "hard sessions with an untested AeT: one a week, and the gap says nothing"
+    (let [one   (conj ok-week (w "2026-11-25" "THR" 50 "PM"))
+          two   (conj one (w "2026-11-27" "TEMPO" 50 "PM"))
+          check (fn [ws settings] (rules/check-week "2026-11-23" ws (assoc opts :settings settings)))]
+      (doseq [settings [nil {} {:lt_hr 174 :easy_hr_max 140} {:lt_hr 174 :easy_hr_max 160} {:quality_max 3}]]
+        (testing (pr-str settings)
+          (is (not (has? (check one settings) "ADS")))
+          (is (has? (check two settings)
+                    "2 hard sessions; the limit is 1 a week until the aerobic threshold (AeT) is tested"))
+          (is (not (has? (check two settings) "gap")))))
+      (is (has? (check one {:quality_max 0}) "the limit is 0 a week until") "the athlete's own lower limit")
+      (is (has? (check (conj one (w "2026-11-27" "LT_TEST" 50 "PM")) nil) "2 hard sessions; the limit is 1")
+          "an LT test counts as hard")))
+  (testing "hard sessions: Transition, consecutive days"
+    (let [hard (conj ok-week (w "2026-11-25" "THR" 50 "PM"))]
       (is (has? (rules/check-week "2026-11-23" hard (assoc opts :phase "Transition")) "Transition"))
       (is (has? (rules/check-week "2026-11-23" (conj ok-week (w "2026-11-28" "THR" 50 "PM")) opts) "consecutive"))))
   (testing "a back-to-back may follow the long run"
@@ -89,6 +102,46 @@
     (is (has? (rules/check-week "2027-04-05" [(w "2027-04-06" "GYM_LOWER" 40)] {:race-date "2027-04-11"})
               "final 10 days"))
     (is (empty? (rules/check-week "2027-04-05" [(w "2027-04-06" "GYM_MAINT" 30)] {:race-date "2027-04-11"})))))
+
+(deftest run-length-test
+  (let [day   #(season/add-days "2026-11-25" %)
+        ;; whether a run of `mins` on 2026-11-25 is over the limit after `runs`; `week`: other sessions of the week
+        over? (fn [runs mins & {:keys [session week] :or {session "EASY"}}]
+                (boolean (has? (rules/check-week "2026-11-23" (conj (vec week) (w "2026-11-25" session mins))
+                                                 {:runs runs})
+                               "The run on 2026-11-25")))
+        after (fn [longest] [{:date (day -10) :min longest} {:date (day -5) :min 20}])]
+    (testing "+10%, at least +5 min, at most +30 min"
+      (doseq [[longest ok] [[60 66] [30 35] [50 55] [320 350] [300 330]]]
+        (is (not (over? (after longest) ok)) (str longest " -> " ok))
+        (is (over? (after longest) (inc ok)) (str longest " -> " (inc ok)))))
+    (testing "the warning names the run, the limit and the longest run"
+      (is (= ["The run on 2026-11-25 is 67 min, over the limit of 66 min: the longest run of the 30 days before is 60 min (Running: Progression)."]
+             (filter #(str/includes? % "The run on")
+                     (rules/check-week "2026-11-23" [(w "2026-11-25" "EASY" 67)] {:runs (after 60)})))))
+    (testing "every kind of run but race simulations; the AeT test isn't exempt"
+      (is (over? (after 60) 75 :session "AET_TEST"))
+      (is (over? (after 60) 75 :session "LONG"))
+      (is (not (over? (after 60) 75 :session "RACE_SIM")))
+      (is (not (over? (after 60) 75 :session "HIKE"))))
+    (testing "the race itself isn't checked, the day before is"
+      (is (= [false true] (for [race ["2026-11-25" "2026-11-26"]]
+                            (boolean (has? (rules/check-week "2026-11-23" [(w "2026-11-25" "LONG_RP" 240)]
+                                                             {:runs (after 150) :race-date race})
+                                           "The run on"))))))
+    (testing "the 30 days before the run"
+      (is (not (over? [{:date (day -30) :min 90} {:date (day -5) :min 60}] 90)))
+      (is (over? [{:date (day -31) :min 90} {:date (day -5) :min 60}] 90))
+      (is (over? [{:date (day 0) :min 90} {:date (day -5) :min 60}] 90) "not the same day"))
+    (testing "no run before it, or no duration: not checked"
+      (is (not (over? [] 200)))
+      (is (not (over? nil 200)))
+      (is (not (over? (after 60) nil))))
+    (testing "an earlier run of the same week counts, unless it is a race simulation"
+      (is (not (over? (after 60) 72 :week [(w "2026-11-24" "EASY" 66)])))
+      (is (over? (after 60) 72 :week [(w "2026-11-24" "RACE_SIM" 66)]))
+      (is (over? (after 60) 72 :week [(w "2026-11-24" "HIKE" 66)]))
+      (is (over? (after 60) 72 :week [(w "2026-11-26" "EASY" 66)]) "a later one doesn't"))))
 
 (deftest readiness-test
   (let [good {:hrv_avg 55 :hrv_status "BALANCED" :rhr 52 :sleep_s 27000 :sleep_score 80
