@@ -9,6 +9,9 @@ What is left is under Next action. Since S6 the newer `development-workflow.md` 
 is approved, every new test seen to fail once, the user's look first, `/simplify` before `/code-review`, the advisor off,
 trials and browser runs in the gitignored `out/<step>/`.
 
+Since 2026-12-23 a step runs in one session (`development-workflow.md`, section 5): after the plan is approved, the `executor`
+subagent builds it and the `reviewer` subagent reviews it. The plan and execute sessions named in older entries are gone.
+
 ## Done
 
 Everything up to v1.23.1 was built before the workflow: see `git log` and the `v*` releases.
