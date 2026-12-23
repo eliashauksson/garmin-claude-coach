@@ -9,11 +9,11 @@ What is left is under Next action. Since S6 the newer `development-workflow.md` 
 is approved, every new test seen to fail once, the user's look first, `/simplify` before `/code-review`, the advisor off,
 trials and browser runs in the gitignored `out/<step>/`.
 
-S9 (merged 2026-12-24, not released): two new rules for today's runners. Only a tested aerobic threshold can lead to ADS, until the test one
+S9 (released as v1.25.1 on 2026-12-24, which the server runs): two new rules for today's runners. Only a tested aerobic threshold can lead to ADS, until the test one
 hard session a week; no run more than 10% longer than the longest of the last 30 days. The rules are in `training-principles.md` (ADS;
 RUNNING, Progression), the checks in `plan-rules/check-week`, what counts as a run before in `planner/runs-before`.
 
-Newest models (released as v1.25.0 on 2026-12-23, which the server runs): once a day the app looks for a newer Claude model in each line, tests it and
+Newest models (released as v1.25.0 on 2026-12-23): once a day the app looks for a newer Claude model in each line, tests it and
 switches by itself (`coach.models`). The rules are in `docs/conventions.md` (Claude), the details in the Execute notes and fixes
 of `docs/plans/newest-models-plan.md`.
 
@@ -69,9 +69,7 @@ Claude, after the release:
   made-up data. The first daily check on the server left no error in its log.
 - Newest models: coach's notes and athlete chat at medium effort and the athlete summary at high, on real answers. They were
   chosen from the prompts and Anthropic's documentation, without a trial.
-- S9: a real weekly plan and a real adjustment under the new rules, after the next release.
-- S9: right after the next update each athlete's summary has to be rewritten (open the app once per athlete); until then a tested
-  threshold counts as untested.
+- S9: a real weekly plan and a real adjustment under the new rules.
 
 ## Known limits
 
@@ -98,8 +96,8 @@ The rules later steps depend on are in `docs/conventions.md`, grouped by area.
 
 ## Next action
 
-1. The checks above, on the server's v1.25.0. Then the user approves, and `m1` is tagged.
-2. The release of S9, with the user's OK. Then a plan for the new sports in `training-principles.md`, text only at first.
+1. The checks above, on the server's v1.25.1. Then the user approves, and `m1` is tagged.
+2. A plan for the new sports in `training-principles.md`, text only at first.
 3. A plan session (`claude`, Opus 5.6, effort high, plan mode) drafts the next milestone.
 
 `make offline` opens the project's own `data/`, which is empty; for a look at real pages use `out/s08/serve.sh 8192 $PWD new`.
