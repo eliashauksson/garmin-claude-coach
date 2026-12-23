@@ -4,7 +4,8 @@ Read this first after a break. Claude updates it at the end of every step. Step 
 
 ## Current step
 
-S8, the buffer step that ends M1 (year in review): built, checked and merged 2026-12-22. M1 is approved after the checks on the phone.
+S8, the buffer step that ends M1 (year in review): built, checked, merged and released as v1.24.0 (2026-12-22), which the server
+runs. M1 is approved after the checks on the phone.
 What is left is under Next action. Since S6 the newer `development-workflow.md` holds (2026-12-21): a trial before a plan
 is approved, every new test seen to fail once, the user's look first, `/simplify` before `/code-review`, the advisor off,
 trials and browser runs in the gitignored `out/<step>/`.
@@ -37,12 +38,9 @@ Everything up to v1.23.1 was built before the workflow: see `git log` and the `v
 
 ## Not yet checked
 
-The user, on the phone after the release (one sitting):
+The user, on the phone (one sitting):
 
-- The year in review for this year and a past one, on real data: swipe, the year picker, the safe areas of the
-  home-screen app, Safari. Is the drawing of the tracks cut to the right area (50 km around the most frequent start)?
-- The peaks card against the Peaks page, and the best cycling power against Trends' power curve. The trial copy of S8
-  holds no summits and no rides with power, so both were compared on made-up data only.
+- The year in review in Safari, once someone has an iPhone at hand. On the user's phone it looks right (2026-12-22).
 - Claude's review of two years, in two languages (a few cents each).
 - Saving the picture from the home-screen app and from a desktop, and sharing it from the phone.
 - The Map tab: does the heat show sooner, and does a pinch right after a drag look right?
@@ -55,8 +53,7 @@ The other athlete:
 
 Claude, after the release:
 
-- `/api/peaks/squares` on the server, and the time and memory of peak matching in a sync with a new activity.
-- That the first sync scored every activity once more (`scoring_rules` in `sync_state`); it took 27 s for 745 on a laptop.
+- The time and memory of peak matching in a sync with a new activity on the server: none was new in the first sync.
 
 ## Known limits
 
@@ -70,6 +67,8 @@ Claude, after the release:
 - The French texts were not read by a native speaker.
 - Restoring a backup needs a browser that sends `Sec-Fetch-Site` (Safari from 16.4, 2023): only such a page gets the token.
 - The 3D map was checked without terrain tiles and with software graphics; how the snapped summits sit on the terrain was not.
+- The year's best cycling power was compared with the activities on made-up data only: no stored ride has power, so the card
+  doesn't show. Compare it with Trends' power curve once one does.
 - Owner-only permissions need a POSIX file system. On Windows the data folder keeps what the user's profile gives it.
 
 ## Conventions
@@ -78,9 +77,8 @@ The rules later steps depend on are in `docs/conventions.md`, grouped by area.
 
 ## Next action
 
-1. The release, with the user's OK: Claude asks before publishing. Its notes say that totals can move with the sport rule.
-2. The checks above. Then the user approves, and `m1` is tagged.
-3. A plan session (`claude`, Opus 5.6, effort high, plan mode) drafts the next milestone.
+1. The checks above, on the server's v1.24.0. Then the user approves, and `m1` is tagged.
+2. A plan session (`claude`, Opus 5.6, effort high, plan mode) drafts the next milestone.
 
 `make offline` opens the project's own `data/`, which is empty; for a look at real pages use `out/s08/serve.sh 8192 $PWD new`.
 `out/` holds `s08/` (`checks.mjs` drives every page in Chromium and Firefox, `same_api.py` compares the API of two versions,
