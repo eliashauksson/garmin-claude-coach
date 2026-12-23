@@ -130,8 +130,42 @@
                                        (ch "remove" 99 "2027-01-15" "EASY")  ; unknown id: dropped
                                        (ch "add" 0 "2027-01-12" "EASY")      ; before today: dropped
                                        (ch "add" 0 "2027-01-18" "EASY")]}    ; ok
-                            in-scope (constantly {}))]
+                            in-scope (constantly {}) [])]
     (is (= [["change" 1] ["add" 0]] (map (juxt :op :workout_id) (:changes response))))))
+
+(deftest adjustment-run-length-test
+  (let [in-scope [{:id 1 :date "2027-01-14" :slot "AM" :session_id "EASY" :status "done" :duration_min 90}
+                  {:id 2 :date "2027-01-15" :slot "AM" :session_id "EASY" :status "planned" :duration_min 66}
+                  {:id 3 :date "2027-01-20" :slot "AM" :session_id "EASY" :status "planned" :duration_min 60}]
+        ch       (fn [op id date mins]
+                   (assoc base-w :op op :workout_id id :date date :session_id "EASY" :duration_min mins))
+        warnings (fn [& changes]
+                   (:warnings (planner/validate-adjustment
+                               today "2027-01-24" {:summary "s" :warnings [] :changes (vec changes)}
+                               in-scope (constantly {}) [{:date "2027-01-14" :min 60}])))]
+    (testing "against the recorded runs; what a done session had planned doesn't count"
+      (is (= [] (warnings (ch "change" 2 "2027-01-15" 66))))
+      (is (re-find #"2027-01-15 is 67 min, over the limit of 66 min" (str (warnings (ch "change" 2 "2027-01-15" 67))))))
+    (testing "next week is checked against this week's sessions as they'd be after the changes"
+      (is (= [] (warnings (ch "change" 3 "2027-01-20" 72))) "66 min stays planned: up to 72")
+      (is (re-find #"2027-01-20 is 72 min, over the limit of 66 min"
+                   (str (warnings (ch "change" 3 "2027-01-20" 72) (ch "remove" 2 "2027-01-15" 66)))))))
+  (testing "a change this week also shows when it puts next week's unchanged run over its limit"
+    (let [in-scope [{:id 1 :date "2027-01-15" :slot "AM" :session_id "EASY" :status "planned" :duration_min 66}
+                    {:id 2 :date "2027-01-20" :slot "AM" :session_id "EASY" :status "planned" :duration_min 72}
+                    {:id 3 :date "2027-01-23" :slot "AM" :session_id "EASY" :status "planned" :duration_min 100}]
+          warnings (fn [op mins]
+                     (filter #(re-find #"The run on 2027-01-2" %)
+                             (:warnings (planner/validate-adjustment
+                                         today "2027-01-24"
+                                         {:summary "s" :warnings []
+                                          :changes [(assoc base-w :op op :workout_id 1 :date "2027-01-15"
+                                                           :session_id "EASY" :duration_min mins)]}
+                                         in-scope (constantly {}) [{:date "2027-01-13" :min 60}]))))]
+      (is (= 1 (count (warnings "remove" 66))))
+      (is (re-find #"2027-01-20 is 72 min, over the limit of 66 min" (str (vec (warnings "remove" 66)))))
+      (is (= [] (warnings "change" 66)) "one that was over before isn't the change's doing")
+      (is (= [] (warnings "change" 75)) "nor when the change only moves its limit"))))
 
 (deftest breathing-signal-test
   (let [night (fn [date resp spo2] {:date date :resp_sleep resp :resp_limit 13.0 :spo2_avg spo2 :spo2_floor 93.0})

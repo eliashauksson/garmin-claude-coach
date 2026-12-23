@@ -22,13 +22,14 @@ AeT = top of Z2, near-resting lactate, nasal breathing/full sentences possible. 
 Use tested values > Garmin estimates (flag estimates). Untested AeT: assume LT_HR−15–20% (err easy). Recalc zones on every new test.
 
 ### ADS (key diagnostic)
-gap = (LT_HR − AeT_HR)/LT_HR
+gap = (LT_HR − AeT_HR)/LT_HR, per sport; only a tested AeT can lead to ADS.
+- Untested AeT (estimated, provisional, Garmin): no ADS conclusion; plan the AeT test in the next suitable week; ≤1 hard session/wk until then (d). A higher number in athlete.md doesn't lift this limit before the test, a lower one counts. If athlete.md itself says to treat an untested athlete as ADS, that holds.
 - gap >10% = ADS: ~95–100% Rec/Z1–Z2; no Z3–Z5 sessions; allowed: hill sprints, strides, general/max strength. Retest AeT every 4–6 wk (d). Correction takes months; explain to athlete why intensity is withheld.
 - gap ≤10%: add Z3→Z4→Z5 progressively; Z1–Z2 stays majority.
 
 ### Intensity distribution
 - Base (non-ADS): 80–90% Z1–Z2.
-- Specific: Z1–Z2 still majority; ≤2 hard sessions/wk (d), never consecutive days, done fresh.
+- Specific: Z1–Z2 still majority; ≤2 hard sessions/wk (d; untested AeT ≤1, see ADS), never consecutive days, done fresh.
 - Easy must stay easy; no Z3 drift on Z1–Z2 days.
 
 ### Load & recovery
@@ -80,6 +81,7 @@ Structure: RUNNING (shared) applies to every running goal. Tag goal by terrain (
 
 ### Progression
 - Running time ≤10%/wk (d); new/returning from injury ≤5–10% with 2:1 blocks.
+- Single run: none >10% longer (time) than the longest run of the last 30 d (at least +5 min, at most +30 min) (d). Easy runs too; races and race simulations exempt. The AeT drift test (~75 min) is not: build up to it first.
 - New runners: 3–4 consistent easy runs/wk before any structured intensity.
 - Long session always followed by easy/rest day. Long-session caps: see ROAD / TRAIL / ULTRA.
 
@@ -118,7 +120,7 @@ Terrain-specific sessions: see TRAIL.
 ### TRAIL / MOUNTAIN
 - Steep terrain: HR over pace; Z1–Z2 hiking is valid running-specific work.
 - Track weekly vert (D+ and D−) alongside time; progress downhill volume gradually.
-- Long sessions: no fixed time cap; time on feet (run+hike, Z1–Z2) on race-like terrain. Build long-session duration ≤~30 min/wk (d).
+- Long sessions: no fixed time cap; time on feet (run+hike, Z1–Z2) on race-like terrain. Build long-session duration ≤~30 min/wk (d); single runs: see Progression.
 - Sessions:
   - Hill repeats/uphill ME: 2–5 min steep or weighted hikes | Z3–Z4/local ME
   - Downhill conditioning: progressive | Z1–Z2
@@ -126,7 +128,7 @@ Terrain-specific sessions: see TRAIL.
 - Taper: race <~2 h → 7–10 d; longer → 2–3 wk (d).
 
 ### ULTRA (modifier: expected race time >~4–5 h (d), road or trail)
-- Long sessions 3–6 h+ (d) as time on feet, Z1–Z2. Prefer back-to-back long days over single extreme sessions. Longest single session rarely needs to exceed ~50–60% of expected race time (d). Build duration ≤~30 min/wk (d).
+- Long sessions 3–6 h+ (d) as time on feet, Z1–Z2. Prefer back-to-back long days over single extreme sessions. Longest single session rarely needs to exceed ~50–60% of expected race time (d). Build duration ≤~30 min/wk (d); single runs: see Progression.
 - Specific: back-to-backs, race fueling (practice eating on the move), race gear, night running if race includes it.
 - Taper 2–3 wk (d); allow longer post-race transition.
 
@@ -135,9 +137,9 @@ Train total demand: cumulative duration/fatigue, fueling between efforts, repeat
 
 ## PLAN PROCEDURE
 1. Assess: thresholds (tested/est.), AeT/LT gap, actual volume last 4–8 wk per sport/zone, consistency, recovery signals.
-2. Classify: ADS y/n; current period from weeks to goal; sport subsections + modifiers (e.g. ROAD + MULTI-RACE, TRAIL + ULTRA).
+2. Classify: ADS y/n/untested; current period from weeks to goal; sport subsections + modifiers (e.g. ROAD + MULTI-RACE, TRAIL + ULTRA).
 3. Weekly load: progress from actual (not planned) volume; place recovery weeks.
 4. Distribute: zones per distribution; place long session, quality (if allowed), strength/ME, rest days; hard/easy; fit availability.
 5. Each session: sport, duration, zone (HR primary, pace/power secondary), structure (WU/main/CD), 1-line purpose.
 6. Explain week purpose, link to goal, rules triggered.
-7. Validate: progression limits (incl. subsection caps), recovery rhythm, ≤2 hard/wk, no consecutive hard, strength not adjacent to key sessions, priority order.
+7. Validate: progression limits (weekly, single run, subsection caps), recovery rhythm, ≤2 hard/wk (untested AeT ≤1), no consecutive hard, strength not adjacent to key sessions, priority order.

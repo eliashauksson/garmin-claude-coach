@@ -53,7 +53,10 @@ in short fragments, never sentences:
 - `settings`: numbers the dashboard's rule checks use, taken from the file; 0 when the file
   doesn't give one. `easy_hr_max`: the aerobic threshold, top of Z2 (bpm, tested or provisional).
   `steady_hr`: average HR above which an easy run counts as too hard (bpm; the AeT if no separate
-  limit is given). `lt_hr`: lactate threshold HR (bpm). `hrv_low`: bottom of the athlete's normal
+  limit is given). `aet_tested`: 1 when the file says the aerobic threshold comes from the
+  athlete's own test (a drift test or a lab test; one that names no sport counts as
+  running); 0 when it is estimated, provisional, from Garmin, tested only in another sport or not
+  given. `lt_hr`: lactate threshold HR (bpm). `hrv_low`: bottom of the athlete's normal
   overnight HRV range (ms). `rhr_high`: baseline resting HR + 5 (bpm). `quality_max`: hard
   sessions allowed per week if the file overrides the default of 2. `run_increase_pct`: the
   largest weekly running-time increase the file allows (%; the highest value if it gives a
@@ -62,7 +65,8 @@ in short fragments, never sentences:
 ")
 
 (def setting-keys
-  ["easy_hr_max" "steady_hr" "lt_hr" "hrv_low" "rhr_high" "quality_max" "run_increase_pct" "long_run_max_min"])
+  ["easy_hr_max" "steady_hr" "aet_tested" "lt_hr" "hrv_low" "rhr_high" "quality_max" "run_increase_pct"
+   "long_run_max_min"])
 
 (def schema
   {"type" "object"
@@ -164,8 +168,9 @@ empty and `edits` must be [].")
   []
   (let [doc  (athlete/content)
         hash (athlete/sha doc)
-        ;; also an overview from before the goal time and race legs were part of it
-        need (and doc (let [s (athlete/summary)] (or (nil? (:settings s)) (not (contains? s :race_legs)))))
+        ;; also an overview from before the race legs or whether the AeT is tested were part of it
+        need (and doc (let [s (athlete/summary)]
+                        (not (and (contains? s :race_legs) (contains? (:settings s) :aet_tested)))))
         [old _] (swap-vals! summary-job
                             #(if (and need (not (:running %)) (not= hash (get-in % [:failed :hash])))
                                (assoc % :running true)

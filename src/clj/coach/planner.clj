@@ -63,6 +63,48 @@
       (not-empty (vec (for [i (:items p) :when (= "pending" (:decision i))]
                         (select-keys i [:date :slot :session_id :title :distance_km :duration_min])))))))
 
+(defn- done-runs
+  "The runs done that a week starting `monday` is checked against (coach.plan-rules/check-week), as [{:date :min}]:
+  the recorded ones, and with their planned time those marked done by hand without a recording."
+  [ds monday]
+  (let [from (season/add-days monday -30)
+        to   (plan/today)]
+    (concat (for [a     (analysis/activities ds {:from from :to to})
+                  :let  [mins (Math/round (/ (analysis/active-secs a) 60.0))]
+                  :when (and (run-act? a) (pos? mins))]
+              {:date (:date a) :min mins})
+            (->> (plan/workouts ds from to)
+                 (filter #(and (= "done" (:status %)) (nil? (:activity_id %))))
+                 (map #(assoc % :status "planned"))
+                 rules/run-lengths))))
+
+(defn- pending-sessions
+  "The undecided sessions of the open proposal for the week of `monday` that can still take place: from today on, and
+  of today only while no run is recorded in `done` (`done-runs`)."
+  [ds monday done]
+  (let [today    (plan/today)
+        ran?     (some #(= today (:date %)) done)]
+    (->> (proposed-week ds monday)
+         (remove #(neg? (compare (:date %) today)))
+         (remove #(and ran? (= today (:date %)) (rules/run? %))))))
+
+(defn runs-before
+  "`done-runs` plus the runs planned from today on in the weeks before `monday`, so weeks planned ahead can't
+  add up. A week with an open proposal counts with its pending sessions and those already accepted from it, otherwise
+  with its planned ones."
+  [ds monday]
+  (let [done (done-runs ds monday)]
+    (into (vec done)
+          (mapcat (fn [m]
+                    (let [planned (filter #(= "planned" (:status %)) (plan/workouts ds m (season/add-days m 6)))
+                          pending (seq (pending-sessions ds m done))]
+                      (rules/run-lengths
+                       (if pending
+                         (let [id (:id (plan/latest-proposal ds m))]
+                           (concat pending (filter #(= id (:proposal_id %)) planned)))
+                         planned)))))
+          (take-while #(neg? (compare % monday)) (iterate #(season/add-days % 7) (season/monday (plan/today)))))))
+
 (defn context
   "Everything the planner needs for the week starting `monday`."
   [ds monday]
@@ -77,7 +119,10 @@
         notes   (debrief/takeaways ds (season/add-days today -14))
         strength (analysis/exercises ds (map :id (filter gym? acts)))
         body    (analysis/body ds today)
-        acclim  (analysis/acclimation ds today)]
+        acclim  (analysis/acclimation ds today)
+        runs    (runs-before ds monday)
+        ;; as the last day of the week sees it, so the limit holds on every day; else what its first day sees
+        longest (some #(rules/longest-before runs %) [(season/add-days monday 6) monday])]
     (cond->
      {:today            today
      :target_week      (plan/week-info ds monday)
@@ -121,8 +166,9 @@
             (select-keys w [:date :slot :session_id :title :distance_km :duration_min :status])))}
       ;; only for a female athlete who turned cycle tracking on (coach.cycle-data)
       cycle (assoc :menstrual_cycle cycle)
-      ;; only where there is data: weigh-ins, heat or altitude acclimation
+      ;; only where there is data: weigh-ins, runs of the last 30 days, heat or altitude acclimation
       body   (assoc :body body)
+      longest (assoc :longest_run_last_30_days_min longest)
       acclim (assoc :acclimation acclim))))
 
 ;; ---------------------------------------------------------------------------
@@ -168,6 +214,9 @@ and weekly TSS. Aim the week at it; when readiness or recent training say otherw
 and readiness win - say so in `warnings`.
 `proposed_previous_week`, when present, lists sessions proposed for the week before that the
 athlete hasn't reviewed yet; treat them as planned.
+`longest_run_last_30_days_min`, when present, is the longest run, recorded or already planned, of the
+30 days before the target week's last day: the base for the limit on every single run, easy ones too
+(RUNNING: Progression). A longer run within the week raises it for the runs on later days.
 `cycling_power`, when present, is from rides with a power meter (FTP estimated or from Garmin):
 give ride intensities in watts as well.
 `lthr` is the lactate threshold HR the zones and scores use; its `source` is `garmin` or
@@ -176,6 +225,8 @@ estimate, put one `LT_TEST` into this week or the next (after an easy or rest da
 readiness is fine and the hard rules allow intensity) and say in its `reason` that the LTHR is only
 an estimate and the test replaces it. Skip it when an `LT_TEST` is already planned or proposed in
 the previous or target week.
+When you plan an `AET_TEST`, say in its `reason` that its result belongs in athlete.md: until it is there, the
+AeT counts as untested. Skip it when one is already planned, proposed or done in the previous or target week.
 
 Plan load in time per zone: give every session its duration; `targets.run_min` is the week's
 total running time in minutes. Hikes and rides count as endurance time, not running volume
@@ -340,8 +391,9 @@ Menstrual cycle (heading \"Menstrual cycle\"): the data has `menstrual_cycle` be
 
 (defn validate
   "Schema check plus the hard-rule checks. Returns the response with
-  sessions outside the week dropped, and all warnings."
-  [monday response ctx]
+  sessions outside the week dropped, and all warnings. `runs` are those
+  before the week's sessions (`runs-before`)."
+  [monday response ctx runs]
   (when-let [err (m/explain Response response)]
     (throw (ex-info (str "Invalid plan from the model: " (pr-str (me/humanize err))) {:response response})))
   (let [sunday (season/add-days monday 6)
@@ -349,18 +401,17 @@ Menstrual cycle (heading \"Menstrual cycle\"): the data has `menstrual_cycle` be
         ws     (mapv with-block-time (filter inside (:workouts response)))
         weeks  (:last_6_weeks ctx)
         prev   {:run_min (:run_min (last weeks))
-                ;; "previous longest run" = longest of the recent weeks, not just last week
-                :longest_min (apply max 0 (keep :longest_min weeks))
                 :peak_min (apply max 0 (keep :run_min weeks))}]
     {:response (assoc response :workouts ws)
-     :warnings (rules/check-week monday ws (assoc (rule-opts (:target_week ctx)) :prev prev :full-week? true))}))
+     :warnings (rules/check-week monday ws (assoc (rule-opts (:target_week ctx))
+                                                  :prev prev :runs runs :full-week? true))}))
 
 (defn- run-proposal! [ds id monday & [cache?]]
   (try
     (let [ctx (context ds monday)
           {:keys [response usage]} (call-claude (user-message ctx) response-schema
                                                     {:task :week_plan :ref (str "proposal " id) :cache? cache?})
-          {:keys [response warnings]} (validate monday response ctx)]
+          {:keys [response warnings]} (validate monday response ctx (runs-before ds monday))]
       (plan/finish-proposal! ds id {:context ctx :response response :warnings warnings :usage usage})
       (claude/translate-soon! (translate/proposal-texts ds id)))
     (catch Throwable e
@@ -390,7 +441,7 @@ Menstrual cycle (heading \"Menstrual cycle\"): the data has `menstrual_cycle` be
  :week_plan
  {:done (fn [ds {:keys [id monday ctx] :as data} response usage]
           (try
-            (let [{:keys [response warnings]} (validate monday response ctx)]
+            (let [{:keys [response warnings]} (validate monday response ctx (runs-before ds monday))]
               (plan/finish-proposal! ds id {:context ctx :response response :warnings warnings :usage usage})
               (claude/translate-soon! (translate/proposal-texts ds id)))
             (finally (next-week! ds data))))
@@ -505,9 +556,11 @@ Menstrual cycle (heading \"Menstrual cycle\"): the data has `menstrual_cycle` be
 
 (defn validate-adjustment
   "Schema check; drops changes that target unknown or finished sessions or
-  fall outside the scope; rule-checks every affected week. `info-of` gives a
-  week's season position (coach.plan/week-info) from its Monday."
-  [today scope-end response in-scope info-of]
+  fall outside the scope; rule-checks every affected week. A week without a
+  change of its own only gets the run-length warnings the changes cause.
+  `info-of` gives a week's season position (coach.plan/week-info) from its
+  Monday, `runs` are those outside the plan in scope: done or still proposed."
+  [today scope-end response in-scope info-of runs]
   (when-let [err (m/explain Adjustment response)]
     (throw (ex-info (str "Invalid adjustment from the model: " (pr-str (me/humanize err))) {:response response})))
   (let [open-ids (set (keep #(when (= "planned" (:status %)) (:id %)) in-scope))
@@ -515,23 +568,39 @@ Menstrual cycle (heading \"Menstrual cycle\"): the data has `menstrual_cycle` be
                    (and (<= (compare today date) 0 (compare scope-end date))
                         (or (= op "add") (open-ids workout_id))))
         changes  (mapv with-block-time (filter ok? (:changes response)))
-        after    (apply-changes (filter #(#{"planned" "done"} (:status %)) in-scope) changes)
-        weeks    (distinct (map #(season/monday (:date %)) changes))]
+        before   (filter #(#{"planned" "done"} (:status %)) in-scope)
+        after    (apply-changes before changes)
+        monday   #(season/monday (:date %))
+        weeks    (distinct (map monday changes))
+        week     (fn [m sessions] (filter #(= m (monday %)) sessions))
+        runs-to  (fn [m sessions] (concat runs (rules/run-lengths (filter #(neg? (compare (:date %) m)) sessions))))
+        check    (fn [m] (rules/check-week m (week m after) (assoc (rule-opts (info-of m)) :runs (runs-to m after))))
+        too-long (fn [m sessions]
+                   (rules/too-long-runs (week m sessions) (runs-to m sessions) (:race_date (info-of m))))
+        caused   (fn [m]
+                   (let [old (set (map (juxt :date :min) (too-long m before)))]
+                     (map rules/run-length-warning (remove (comp old (juxt :date :min)) (too-long m after)))))]
     {:response (assoc response :changes changes)
-     :warnings (vec (distinct (mapcat (fn [m] (rules/check-week m (filter #(= m (season/monday (:date %))) after)
-                                                                (rule-opts (info-of m))))
-                                      weeks)))}))
+     :warnings (vec (distinct (concat (mapcat check weeks)
+                                      (when (seq changes)
+                                        (mapcat caused (remove (set weeks) (distinct (map monday after))))))))}))
 
-(defn- finish-adjustment! [ds id today scope-end in-scope ctx response usage]
-  (let [{:keys [response warnings]} (validate-adjustment today scope-end response in-scope
-                                                         #(plan/week-info ds %))]
+(defn- finish-adjustment!
+  "Checks and stores the answer against the plan as it is now: a batch can come back a day after it was sent."
+  [ds id sent scope-end ctx response usage]
+  (let [today  (last (sort [sent (plan/today)]))
+        monday (season/monday sent)
+        done   (done-runs ds monday)
+        open   (rules/run-lengths (mapcat #(pending-sessions ds % done) [monday (season/add-days monday 7)]))
+        {:keys [response warnings]} (validate-adjustment today scope-end response (plan/workouts ds today scope-end)
+                                                         #(plan/week-info ds %) (concat done open))]
     (plan/finish-proposal! ds id {:context ctx :response response :warnings warnings :usage usage})
     (claude/translate-soon! (translate/proposal-texts ds id))))
 
 (claude/register-batch-handler!
  :adjust
- {:done (fn [ds {:keys [id today scope_end in_scope ctx]} response usage]
-          (finish-adjustment! ds id today scope_end in_scope ctx response usage))
+ {:done (fn [ds {:keys [id today scope_end ctx]} response usage]
+          (finish-adjustment! ds id today scope_end ctx response usage))
   :fail (fn [ds {:keys [id]} msg] (plan/fail-proposal! ds id msg))})
 
 (defn propose-adjustment!
@@ -562,9 +631,9 @@ Menstrual cycle (heading \"Menstrual cycle\"): the data has `menstrual_cycle` be
                                     {:task :adjust :ref (str "proposal " id)})]
           (if batch?
             (claude/submit-batch! ds (assoc opts :data {:id id :today today :scope_end scope-end
-                                                 :in_scope in-scope :ctx ctx}))
+                                                 :ctx ctx}))
             (let [{:keys [response usage]} (claude/request opts)]
-              (finish-adjustment! ds id today scope-end in-scope ctx response usage))))
+              (finish-adjustment! ds id today scope-end ctx response usage))))
         (catch Throwable e
           (plan/fail-proposal! ds id (or (ex-message e) (str (class e)))))))
     id))

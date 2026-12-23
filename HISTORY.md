@@ -250,3 +250,26 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - Models: Opus 5.6
   - Fixes needed after merge (filled in later):
   - Not checked: a real switch to a newer model, Firefox, a real phone, the new effort levels on real answers.
+- S9 (two new rules for today's runners): approved 2026-12-24. 391 tests (382 before), passing with the stop hook. Changes the coaching rules,
+  the plan checks and what Claude is sent; a new number in the athlete's summary (`aet_tested`); no change to config or the database.
+  - **Asked** (user): two of five decisions from the research on more sports, split off because they change plans of today's athletes.
+  - **Built:** the rules in `training-principles.md`; `plan-rules` (`too-long-runs`, one hard session until the AeT is tested);
+    `planner/runs-before`, `longest_run_last_30_days_min` for Claude, both checks in adjustments too; `aet_tested` in `athlete-chat`.
+    Plan: `docs/plans/s09-plan.md`.
+  - **Decided** (user, 2026-12-23): the two rules (`PLAN.md`) and the four choices in the plan.
+  - **Trial** before the plan was approved: both limits on a stored copy; few planned runs break the new one, all of them easy runs, which the
+    old check didn't look at. Repeated with the real code.
+  - **Written:** `training-principles.md`, `PLAN.md`, `STATUS.md`. README, user guide, pictures and `docs/` don't name the old rules.
+  - **By eye:** nothing new to see but the texts of two warnings.
+  - **Checks:** lint 0 warnings, `make build` 0 warnings. Haiku read six made-up documents correctly twice (`out/s09/tested.clj`, about 3 cents
+    in all). The rules broken on purpose, 27 while building and 14 for the fixes (`out/s09/break.py`), each caught.
+  - **Reviews:** `reviewer`, 5 findings, 4 fixed; `/code-review medium`, 11 findings, 8 fixed, the others as approved or in Open questions; a
+    second `reviewer` after the fixes, 3 findings, all fixed. The last fixes were tested, not reviewed again. The main one: an adjustment
+    didn't report a run of an unchanged week that it put over the limit. `/simplify` skipped (under 500 lines).
+  - **Size:** `check-week` 74 lines, `planner/context` about 65, both longer than before. `planner.clj` grew from 710 to 779 lines.
+  - Models: Opus 5.6; executor Opus 5.6/medium, reviewer Opus 5.6/high
+  - Time, estimated / actual: building 15 / 11 min; checks 25 min / not measured, with two review rounds instead of one
+  - Review rounds before approval: 1
+  - Plan changes while building: small ones, in the Execute notes
+  - Fixes needed after merge (filled in later):
+  - Not checked: a real plan written under the new rules.
