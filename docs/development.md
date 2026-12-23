@@ -8,7 +8,7 @@
 The page makes no outside requests except for map tiles: OpenStreetMap, the other grounds you choose on the
 Map tab (`extra-grounds` in `heat.cljs`), Esri satellite imagery and Mapterhorn terrain for the 3D map
 (`npm install` copies the font and Leaflet's CSS into `resources/public/`). The server talks to Garmin, COROS
-and Claude; for the peaks to GitHub (dataset blocks), Overpass (names), Nominatim (place search) and
+and Claude (once a day also for the list of its models); for the peaks to GitHub (dataset blocks), Overpass (names), Nominatim (place search) and
 Mapterhorn (elevation tiles); and, in the installed app only, to GitHub for the update check.
 
 ## Setup
@@ -80,6 +80,15 @@ and adjustments, the delivery:
 - **Batch when automatic** (default): requests nobody waits for, like proposals after a sync, go
   through the half-price Batches API (answers usually within an hour); your own clicks stay instant.
 - **Always batch** / **Always instant**.
+
+The model is a line (Fable, Opus, Sonnet or Haiku), and the app uses the newest model of each by itself. Once a day it looks at
+Anthropic's model list; a newer model is taken over after it has answered a small made-up test request correctly. If the API rejects a
+request on it later, the app sends that request once more on the model before and goes back if that one answers. After a rejected
+batch request it sends the new model the test request again (at most once a day) and goes back if it fails. Settings says when a
+line changed. The app only knows the prices of the models it was released with:
+until the next app update, a newer model's cost is an estimate from the price of the one before (marked "≈", as is every sum
+with one in it), also for the spending limits. Costs already logged stay as they are. An answer that was cut off is logged as
+failed, with its cost. The state is in `claude-models.edn` in the app folder.
 
 The namespaces and the data flow are described in [architecture.md](architecture.md), the rules of the
 code in [conventions.md](conventions.md).

@@ -10,17 +10,20 @@
             [coach.costs :as costs]
             [coach.db :as db]
             [coach.i18n :as i18n :refer [t]]
+            [coach.models :as models]
             [coach.paths :as paths]
             [coach.translate :as translate]
             [next.jdbc])
   (:import (com.anthropic.client.okhttp AnthropicOkHttpClient)
            (com.anthropic.core JsonValue ObjectMappers)
+           (com.anthropic.errors AnthropicServiceException)
            (com.anthropic.models.beta.messages BetaCacheControlEphemeral BetaJsonOutputFormat
                                                BetaJsonOutputFormat$Schema BetaOutputConfig
                                                BetaOutputConfig$Effort BetaTextBlockParam
                                                BetaThinkingConfigAdaptive MessageCreateParams)
            (com.anthropic.models.beta.messages.batches BatchCreateParams BatchCreateParams$Request
                                                        BatchCreateParams$Request$Params BetaMessageBatchResult)
+           (com.anthropic.models.models ModelInfo)
            (java.time Duration)))
 
 (defn model-for
@@ -139,16 +142,21 @@
   []
   (t "Your Claude API credits have run out. Add funds in the Claude Console ({0}), then try again." billing-url))
 
+(def ^:private credits-error
+  "The API's message in a 400 that is about the credit balance, not the request."
+  #"(?i)credit balance is too low")
+
+(defn- error-type-of [^AnthropicServiceException e] (some-> (.orElse (.errorType e) nil) str))
+
 (defn no-credits?
   "True for the API's out-of-credits error: the typed billing_error (HTTP 402),
   or the 400 that says the credit balance is too low."
   [^Throwable e]
   (boolean
-   (or (and (instance? com.anthropic.errors.AnthropicServiceException e)
-            (let [^com.anthropic.errors.AnthropicServiceException se e]
-              (or (= 402 (.statusCode se))
-                  (= "billing_error" (some-> (.orElse (.errorType se) nil) str)))))
-       (re-find #"(?i)credit balance is too low" (str (ex-message e))))))
+   (or (and (instance? AnthropicServiceException e)
+            (or (= 402 (.statusCode ^AnthropicServiceException e))
+                (= "billing_error" (error-type-of e))))
+       (re-find credits-error (str (ex-message e))))))
 
 (defn limit-message
   "`hit` (coach.costs/limit-hit) as a sentence for the athlete."
@@ -165,37 +173,49 @@
   (when-let [hit (some-> @costs/log-ds costs/limit-reached)]
     (throw (ex-info (limit-message hit) {:type :cost-limit :limit hit}))))
 
-(def ^:private unusable-stops
-  "Stop reasons whose answer is cut off or missing, so it is never parsed. schema_enforcement_failed: the
-  output never matched the schema (models after 5.5; billed, and the same request can succeed when sent again)."
-  #{"refusal" "max_tokens" "schema_enforcement_failed"})
+(defn- finished?
+  "Only an answer that ended normally is used. Every other stop reason, also a missing one or one a later model
+  brings, means it can be cut off or missing, so it is never parsed."
+  [stop]
+  (= "end_turn" stop))
+
+(defn- unfinished-error
+  "What the cost log calls an answer that didn't finish: failed, with the stop reason. nil for a finished one and
+  for a refusal, which has its own status."
+  [stop]
+  (when-not (or (finished? stop) (= "refusal" stop)) (or stop "no stop reason")))
+
+(defn- rejected-error?
+  "Is this one of the API's two errors for a model it won't serve or a request the model doesn't take? They have
+  other causes too, so the request is tried on the model before (request)."
+  [error-type message]
+  (boolean (and (#{"invalid_request_error" "not_found_error"} error-type)
+                (not (re-find credits-error (str message))))))
+
+(defn- model-rejected? [^Throwable e]
+  (and (instance? AnthropicServiceException e)
+       (contains? #{400 404} (.statusCode ^AnthropicServiceException e))
+       (rejected-error? (error-type-of e) (ex-message e))))
 
 (declare request*)
 
-(defn request
-  "One Claude request: `system` in a cached block, `messages` as
-  [[:user text] [:assistant text] ...], JSON out via structured outputs.
-  Returns {:response map :usage map}. The model and effort are the ones
-  chosen for `task` (coach.ai-settings) unless opts give :model / :effort.
-  Every request, failed ones too, is logged with its cost under `task`."
-  [{:keys [task ref] :as opts}]
-  (when-not (= :test task) (check-limit!)) ; testing the key stays possible, and costs next to nothing
-  (let [chosen (ai/for-task task)
-        model  (or (:model opts) (:model chosen))
-        effort (or (:effort opts) (:effort chosen))
-        t0     (System/currentTimeMillis)
+(defn- send!
+  "Sends one request on opts' :model and :effort and logs it. Throws unless the answer is finished."
+  [{:keys [task ref model effort] :as opts}]
+  (let [t0     (System/currentTimeMillis)
         log    (fn [m] (costs/log! (merge {:task (or task :other) :ref ref :model model
                                            :effort effort :duration_ms (- (System/currentTimeMillis) t0)}
                                           m)))]
     (try
       (let [{:keys [usage-raw served-model stop request-id] :as r}
-            (request* (assoc opts :model model :effort effort))]
-        (log {:usage usage-raw :served_model served-model :stop_reason stop :request_id request-id})
-        (when (unusable-stops stop)
-          (throw (ex-info (t "The model stopped early: {0}" stop) {:stop_reason stop})))
+            (request* opts)]
+        (log {:usage usage-raw :served_model served-model :stop_reason stop :request_id request-id
+              :error (unfinished-error stop)})
+        (when-not (finished? stop)
+          (throw (ex-info (t "The model stopped early: {0}" (or stop "-")) {:stop_reason stop})))
         (select-keys r [:response :usage]))
       (catch clojure.lang.ExceptionInfo e
-        (when-not (:stop_reason (ex-data e)) (log {:error (ex-message e)}))
+        (when-not (contains? (ex-data e) :stop_reason) (log {:error (ex-message e)}))
         (throw e))
       (catch Throwable e
         (if (no-credits? e)
@@ -203,6 +223,31 @@
               (throw (ex-info (no-credits-message) {:type :no-credits :billing_url billing-url} e)))
           (do (log {:error (or (ex-message e) (str (class e)))})
               (throw e)))))))
+
+(defn request
+  "One Claude request: `system` in a cached block, `messages` as
+  [[:user text] [:assistant text] ...], JSON out via structured outputs.
+  Returns {:response map :usage map}. The model and effort are the ones
+  chosen for `task` (coach.ai-settings) unless opts give :model / :effort.
+  Every request, failed ones too, is logged with its cost under `task`.
+
+  When the API rejects a request on a model the app moved to by itself, it is sent once more on the model before.
+  If that one answers, the new model was the cause and its line goes back (coach.models)."
+  [{:keys [task] :as opts}]
+  (when-not (= :test task) (check-limit!)) ; testing the key stays possible, and costs next to nothing
+  (let [chosen (ai/for-task task)
+        model  (or (:model opts) (:model chosen))
+        opts*  (assoc opts :model model :effort (or (:effort opts) (:effort chosen)))]
+    (try
+      (send! opts*)
+      (catch Exception e
+        (if-let [before (when (and (not (:model opts)) (not= :test task) (model-rejected? e))
+                          (models/retry-model model))]
+          (let [answer (try (send! (assoc opts* :model before))
+                            (catch Exception _ (throw e)))] ; not the model's fault: nothing changes
+            (models/go-back! model)
+            answer)
+          (throw e))))))
 
 (def language-instructions
   "Added to the task instructions when the dashboard isn't in English. It sits
@@ -257,8 +302,8 @@
                                         (.build)))
                            (.build)))
         ;; if the model declines, the API retries on a fallback model
-        ;; (not offered for Claude Haiku 5.5, nor in batches)
-        (cond-> (and (not batch?) (ai/fallback? model))
+        ;; (not offered for Haiku, nor in batches)
+        (cond-> (and (not batch?) (models/fallback? model))
           (-> (.addBeta "server-side-fallback-2026-07-01")
               (.putAdditionalBodyProperty "fallbacks" (JsonValue/from "default"))))
         (.build))))
@@ -277,7 +322,7 @@
      :stop         stop
      :request-id   (.id msg)
      ;; parsed only for a finished answer
-     :response     (when-not (unusable-stops stop) (json/read-str text :key-fn keyword))
+     :response     (when (finished? stop) (json/read-str text :key-fn keyword))
      :usage        {:input_tokens (:input_tokens sum) :output_tokens (:output_tokens sum)
                     :cache_read (:cache_read sum)
                     :cache_write (+ (:cache_write_5m sum) (:cache_write_1h sum))
@@ -288,6 +333,13 @@
 (defn- request*
   [{:keys [model] :as opts}]
   (parse-message (.create (.messages (.beta (client))) (message-params opts)) model 1.0))
+
+(defn list-models
+  "The models the API offers: [{:id :lifecycle}], :lifecycle being \"active\", \"deprecated\" or \"retired\". Free and
+  without tokens, so it isn't logged."
+  []
+  (vec (for [^ModelInfo m (.autoPager (.list (.models (client))))]
+         {:id (.id m) :lifecycle (.asString (.lifecycle m))})))
 
 (defn translate-soon!
   "Translates Claude's texts into the wanted dashboard languages, in the
@@ -378,17 +430,21 @@
       "succeeded"
       (let [{:keys [usage-raw served-model stop request-id response usage]}
             (parse-message message model costs/batch-factor)]
-        (log {:usage usage-raw :served_model served-model :stop_reason stop :request_id request-id})
-        (if (unusable-stops stop)
+        (log {:usage usage-raw :served_model served-model :stop_reason stop :request_id request-id
+              :error (unfinished-error stop)})
+        (if (finished? stop)
+          (try (when done (done ds data response usage))
+               (finish-batch-row! ds custom_id "done" nil)
+               (catch Throwable e (failed! (or (ex-message e) (str (class e))))))
           (failed! (case stop
                      "refusal"    (t "Claude declined this request in the half-price batch, which has no automatic fallback to another model. Try again: your own click runs it instantly.")
                      "max_tokens" (t "The answer was cut off (max tokens). Try again.")
-                     (t "Claude's answer didn't have the expected form. Try again.")))
-          (try (when done (done ds data response usage))
-               (finish-batch-row! ds custom_id "done" nil)
-               (catch Throwable e (failed! (or (ex-message e) (str (class e))))))))
+                     (t "Claude's answer didn't have the expected form. Try again.")))))
       "errored"
       (do (log {:error error :error_type (when (= "billing_error" error-type) "no_credits")})
+          ;; the model or the request can be at fault: a test request tells, before the failure is handled, so that
+          ;; whatever is sent next goes to the right model
+          (when (rejected-error? error-type error) (models/recheck! request model))
           (failed! (if (= "billing_error" error-type) (no-credits-message)
                      (t "Claude couldn't process it: {0}" error))))
       ;; expired / canceled: not billed

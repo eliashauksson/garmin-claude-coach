@@ -54,6 +54,8 @@ and every summit you've ever stood on. It runs on your own machine.
   steps and targets included.
 - **Cost you can see.** Every Claude request is logged with tokens and cost. Background work
   goes through the half-price Batches API, and you pick model and effort per task.
+- **Always the newest Claude.** You pick a line (Fable, Opus, Sonnet or Haiku), and the app moves to its newest
+  model by itself after a short test. The cost of a brand-new model is an estimate until the next app update.
 
 <img src="docs/img/plan-week.png" alt="A planned week: runs, gym sessions and a hike with heart-rate targets">
 
@@ -174,7 +176,7 @@ The guide also covers more athletes on one server.
 | Goes out | Why |
 |---|---|
 | Garmin Connect / COROS | reading your data, and writing a workout only when you press *Send to device* |
-| Claude API | the coach: training summaries, your athlete document and plans; for a year's review, when you ask for one, the year's numbers and the names of the summits you reached |
+| Claude API | the coach: training summaries, your athlete document and plans; for a year's review, when you ask for one, the year's numbers and the names of the summits you reached. Once a day also a look at the list of Claude models and, when there is a new one or the API rejects one, a made-up test request: no personal data |
 | Map tile servers | the map area you look at |
 | GitHub, Overpass, Nominatim | the peak dataset blocks, summit names and place search |
 | GitHub, by the installed app only | whether there is a newer version |

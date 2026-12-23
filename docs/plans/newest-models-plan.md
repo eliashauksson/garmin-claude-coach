@@ -138,3 +138,59 @@ Break each new rule once in a copy and see its test fail. Then `echo '{}' | .cla
   its bundled one.
 
 ## Execute notes
+- After going back (5.8 to 5.7) the sentence "Opus 5.7 since …" is gone and only the one about 5.8 shows: the state keeps one
+  previous model per line, not its history. A second rejection goes back to the bundled model.
+- The atomic write of `save-limits!` moved to `paths/replace-file!`, which both files use.
+- In the daily check an overloaded API or another server error counts as a failed test: tried again the next day.
+- With one app per athlete (`$COACH_INSTANCE`) only the main athlete's app checks; the others read the same file.
+- The made-up test asks for codes, numbers and place names, because the language instruction for German and French is added to
+  it as to every request and would translate ordinary words.
+- `≈` marks every sum that contains an estimate (fix 4); the bars of the daily chart and the box shown when you point at one
+  don't have it.
+- The sentence about `≈` stands in two places (user, 2026-12-23, in place of every card that shows one): at the top of the page, and
+  below the model table, there also when only the price table further down has an estimate. A `≈` before "Est. per request" can also mean that the tokens are
+  scaled from another effort level, as before; the line below it says so.
+- The test after a rejected batch request takes its day before the request and gives it back if the test couldn't be made, so two
+  athletes' batches that fail at the same moment test once; the second one's failure is then handled without waiting for the result.
+  A 403 counts as trouble with the key there.
+- An answer without any stop reason is logged as failed with "no stop reason". Any answer, finished or not, now clears the credits
+  banner, a refusal too. Failed answers of a model without a price are counted in the note about missing prices.
+- On a phone the model menu got a bit more of the row than the effort menu (`app.css`), or "Sonnet 5.6 (newest)" was cut off; in
+  French "(dernier)" replaces the longer "(le plus récent)".
+- The one-time import of earlier costs reads `model` of the stored plans: with fix 1 that is the model that answered, whose price
+  is the right one.
+- `claude/list-models` returns only each model's id and lifecycle: the line comes from the id, and nothing uses the rest.
+- Second review, 2026-12-23, after the fixes below and `/simplify`: an answer under a dated id had no price, so its costs and the
+  spending limits missed it (`models/undated`, now used for costs too); the tests took the lock of the project's `shared/` folder.
+
+## Fixes after the review
+Approved by user: 2026-12-22. Where they differ from the steps above, they win. The first six are the reviewer's findings.
+
+1. **The model that answered.** `plan/finish-proposal!` (weeks and adjustments) and `plan/finish-season-plan!` store the model
+   that answered (`:model` of the usage) in the row's `model`, so the Plan page doesn't name a rejected model or one chosen
+   before a switch. Without one in the usage the row keeps what it has.
+2. **The candidate answers itself.** The test passes only if the served model is the candidate (a date after its id is
+   fine), not a fallback model.
+3. **The sentence about "≈"** (in two places since 2026-12-23, see Execute notes) shows wherever a "≈" does: when a shown price or a shown cost is an estimate, also after an
+   update brought the real price. Its words must be right in both cases.
+4. **"≈" on every sum with an estimate in it:** costs per athlete, spent today and this month beside the limits, the tiles at
+   the top and the line under the daily chart. The bars stay as they are.
+5. **One lock between processes:** `paths/with-lock` in place of the lock in `coach.models`. No request is sent while it is
+   held, and `go-back!` still never throws.
+6. **An answer that didn't finish** (a stop reason other than `end_turn`; `refusal` keeps "Refused") is logged as failed, with
+   the stop reason as its error and with its cost. It counts in the costs and limits, not in the averages per setting.
+   Rows logged before stay as they are.
+7. **A rejected batch request** (400 invalid_request, 404 not_found) no longer goes back at once (step 6). The app sends the
+   test request to the current model, at most once per model and day:
+   - rejected too, or answered wrongly: go back and block, before the job's failure is handled;
+   - passed: the request was at fault, change nothing. If the model does reject the real requests, the athlete's next click
+     settles it, as an instant request compares both models;
+   - couldn't be tested (credits, key, network, 429, 5xx): change nothing, and it doesn't count as the day's test.
+   Only for a line on a model newer than its bundled one, as before.
+8. **Menu text:** "Opus 5.7 (newest)", in three languages, so the version shows on a phone.
+9. **Efforts reassessed** (asked for and approved by user: 2026-12-23; replaces "Effort levels stay as they are" under Goal). All calls
+   keep their line. Coach's notes and athlete chat go from low to medium (Sonnet 5.6 checks its work less at low; later week plans read
+   the notes' takeaways, and the chat's edits must match the document exactly), the athlete summary from low to high (it extracts the limits
+   the app's checks use). A judgement from the prompts and Anthropic's docs; the user wanted no trial. Saved choices stay as they are.
+
+Tests for each, every new rule broken once. Then the stop hook, `make build` and new screenshots.

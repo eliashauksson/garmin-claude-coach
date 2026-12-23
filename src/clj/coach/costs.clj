@@ -7,12 +7,12 @@
   doesn't rewrite history. A request served by a fallback model is priced per
   model, from the response's usage.iterations."
   (:require [clojure.data.json :as json]
-            [clojure.edn :as edn]
             [clojure.java.io :as io]
             [clojure.string :as str]
             [coach.context :as context]
             [coach.db :as db]
             [coach.i18n :as i18n]
+            [coach.models :as models]
             [coach.paths :as paths]
             [next.jdbc :as jdbc]))
 
@@ -38,6 +38,14 @@
      "claude-sonnet-5"   (p 2.0 10.0 0.20)
      "claude-haiku-5-5"  (p 0.10 0.50 0.01)}))
 
+(defn price-of
+  "Pure: a model's prices. One without its own entry gets those of the newest priced version of its line that is
+  older, marked :estimated, so its costs count before an app update brings the real price. nil without one."
+  [model]
+  (or (prices model)
+      (when-let [older (models/newest (filter #(models/newer? model %) (keys prices)))]
+        (assoc (prices older) :estimated true))))
+
 (def batch-factor "Message Batches API requests cost half." 0.5)
 
 (def usd->chf
@@ -56,7 +64,7 @@
   `factor` scales the list price (batch-factor for batch requests)."
   ([model tokens] (line-cost model tokens 1.0))
   ([model tokens factor]
-   (when-let [p (prices model)]
+   (when-let [p (price-of model)]
      (* factor (reduce + (for [k token-keys] (* (or (get tokens k) 0) (p (price-key k)) 1e-6)))))))
 
 (defn- n [x] (if (number? x) (long x) 0))
@@ -74,6 +82,14 @@
      :cache_write_5m (if (or w5 w1) (n w5) total-w)
      :cache_write_1h (n w1)}))
 
+(defn- priced
+  "One line: `tokens` with the model (without a date, or it had no price), its cost and, when the price is an
+  estimate, :estimated."
+  [model tokens factor]
+  (let [model (models/undated model)]
+    (cond-> (assoc tokens :model model :cost_usd (line-cost model tokens factor))
+      (:estimated (price-of model)) (assoc :estimated true))))
+
 (defn lines
   "Pure: the API's usage map -> one priced line per model that ran.
   With usage.iterations (a fallback), each iteration is its own line: the
@@ -86,9 +102,8 @@
     (if (seq its)
       (vec (for [[model grp] (group-by #(or (:model %) requested-model) its)
                  :let [t (apply merge-with + (map tokens-of grp))]]
-             (assoc t :model model :cost_usd (line-cost model t factor))))
-      (let [t (tokens-of usage)]
-        [(assoc t :model served-model :cost_usd (line-cost served-model t factor))])))))
+             (priced model t factor)))
+      [(priced served-model (tokens-of usage) factor)]))))
 
 (defn summarise
   "Pure: lines -> totals for one request (cost nil if any line is unpriced)."
@@ -123,7 +138,8 @@
 (defn log!
   "Records one request. `call`: {:task :ref :model :effort :duration_ms} plus,
   on success, {:usage <API usage map> :served_model :stop_reason :request_id}
-  or, on failure, {:error msg}. Never throws: logging must not break a request."
+  or, on failure, {:error msg}; both for an answer that didn't finish: it
+  failed, but is billed. Never throws: logging must not break a request."
   [{:keys [task ref model effort duration_ms usage served_model stop_reason request_id error error_type batch?]}]
   (when-let [ds @log-ds]
     (try
@@ -163,12 +179,13 @@
                   (assoc p :task "season_plan" :ref (str "season plan " (:id p)))))]
       (doseq [{:keys [model usage created_at task ref]} rows
               :let [u (json/read-str usage :key-fn keyword)
-                    t (old-usage->tokens u)]]
+                    t (old-usage->tokens u)
+                    line (priced model t 1.0)]]
         (insert! ds (merge t {:at created_at :task task :ref ref
                               :model_requested model :model_used model :effort "high"
                               :status "ok" :stop_reason (:stop_reason u)
-                              :cost_usd (line-cost model t)
-                              :lines [(assoc t :model model :cost_usd (line-cost model t))]
+                              :cost_usd (:cost_usd line)
+                              :lines [line]
                               :source "imported"})))
       (db/set-state! ds :api_calls_imported (str (java.time.Instant/now)))
       (count rows))))
@@ -176,14 +193,18 @@
 ;; ---------------------------------------------------------------------------
 ;; Overview (what the Costs page shows)
 
+(defn- cost-sum
+  "{:cost_usd :requests :estimated} of request rows. A sum with an estimated price in it is an estimate."
+  [rows]
+  {:cost_usd (reduce + 0.0 (keep :cost_usd rows)) :requests (count rows) :estimated (boolean (some :estimated rows))})
+
 (defn- group-sums
   "Request rows -> per-group totals, most expensive first."
   [rows k]
   (->> (group-by k rows)
        (map (fn [[g rs]]
-              (merge {:key g :requests (count rs)
-                      :errors (count (remove #(= "ok" (:status %)) rs))
-                      :cost_usd (reduce + 0.0 (keep :cost_usd rs))}
+              (merge (cost-sum rs)
+                     {:key g :errors (count (remove #(= "ok" (:status %)) rs))}
                      (into {} (for [t token-keys] [t (reduce + 0 (map #(or (get % t) 0) rs))])))))
        (sort-by :cost_usd >)
        vec))
@@ -193,17 +214,22 @@
   counts toward both models)."
   [rows]
   (group-sums (for [r rows
-                    l (or (some-> (:lines r) (json/read-str :key-fn keyword))
+                    l (or (:lines r)
                           [{:model (or (:model_used r) (:model_requested r))}])]
                 (assoc (merge (select-keys r [:status]) l) :model (or (:model l) "unknown")))
               :model))
 
+(defn- page-prices
+  "The price list for the page: of the models in use now and of the `used` ones, marked :estimated where they are."
+  [used]
+  (into {} (for [m (concat (map :model (models/overview)) used) :let [p (price-of m)] :when p] [m p])))
+
 (defn credits-out
   "Pure-ish: {:since at} when the latest Claude request failed for lack of
-  credits (and none has succeeded since), else nil."
+  credits (and none has been answered since, finished or not), else nil."
   [ds]
   (let [last (first (db/query ds ["SELECT at, status, error_type FROM api_calls
-                                   WHERE status = 'ok' OR error_type IS NOT NULL
+                                   WHERE status = 'ok' OR usage_raw IS NOT NULL OR error_type IS NOT NULL
                                    ORDER BY at DESC LIMIT 1"]))]
     (when (= "no_credits" (:error_type last))
       {:since (:at last)})))
@@ -213,6 +239,20 @@
   [instant]
   (str (.toLocalDate (.atZone (java.time.Instant/parse instant) (java.time.ZoneId/systemDefault)))))
 
+(def ^:private estimated-sql
+  "Of a request in api_calls: was it priced with an estimate (`priced`)? 1 or 0."
+  "coalesce(lines LIKE '%\"estimated\":true%', 0)")
+
+(defn- cost-since
+  "cost-sum of the requests from the instant or ISO date `since` on."
+  [ds since]
+  (update (first (db/query ds [(str "SELECT coalesce(sum(cost_usd), 0) AS cost_usd, count(*) AS requests,
+                                            coalesce(max(" estimated-sql "), 0) AS estimated
+                                     FROM api_calls WHERE at >= ?") since]))
+          :estimated pos?))
+
+(defn- this-month [ds] (cost-since ds (str (subs (str (java.time.LocalDate/now)) 0 7) "-01")))
+
 (def ^:private athlete-sums-sql
   "SELECT count(*) AS requests, coalesce(sum(cost_usd), 0) AS cost_usd,
           coalesce(sum(input_tokens), 0) + coalesce(sum(cache_read), 0)
@@ -221,27 +261,26 @@
    FROM api_calls")
 
 (defn daily-totals
-  "Pure: `rows` (api_calls with :at and :cost_usd) as [{:date :cost_usd :requests}] per local
-  calendar day, oldest first."
+  "Pure: `rows` (api_calls with :at, :cost_usd and :estimated) as [{:date :cost_usd :requests :estimated}] per
+  local calendar day, oldest first."
   [rows]
   (->> rows
        (group-by #(local-date (:at %)))
-       (map (fn [[d rs]] {:date d :cost_usd (reduce + 0.0 (keep :cost_usd rs)) :requests (count rs)}))
+       (map (fn [[d rs]] (assoc (cost-sum rs) :date d)))
        (sort-by :date)
        vec))
 
 (defn athlete-totals
-  "One athlete's Claude costs from `from` (ISO date; nil = all), this month, and per day."
+  "One athlete's Claude costs from `from` (ISO date; nil = all), this month (as cost-sum), and per day, each saying
+  whether an estimated price is in it."
   [ds from]
-  (let [month (str (subs (str (java.time.LocalDate/now)) 0 7) "-01")
-        sums  (fn [since]
-                (first (db/query ds (if since
-                                      [(str athlete-sums-sql " WHERE at >= ?") since]
-                                      [athlete-sums-sql]))))
-        rows  (db/query ds (if from
-                             ["SELECT at, cost_usd FROM api_calls WHERE at >= ?" from]
-                             ["SELECT at, cost_usd FROM api_calls"]))]
-    (assoc (sums from) :this_month (:cost_usd (sums month)) :daily (daily-totals rows))))
+  (let [where (fn [sql] (if from [(str sql " WHERE at >= ?") from] [sql]))
+        rows  (map #(update % :estimated pos?)
+                   (db/query ds (where (str "SELECT at, cost_usd, " estimated-sql " AS estimated FROM api_calls"))))]
+    (assoc (first (db/query ds (where athlete-sums-sql)))
+           :estimated (boolean (some :estimated rows))
+           :this_month (this-month ds)
+           :daily (daily-totals rows))))
 
 (defn by-athlete
   "Costs per athlete when several share this server (and the Claude key), else
@@ -268,11 +307,7 @@
 (defn read-limits
   "Every athlete's limits. A file that can't be read means no limits: it mustn't stop the coach."
   []
-  (let [f (limits-file)]
-    (or (when (.isFile f)
-          (try (let [m (edn/read-string (slurp f))] (when (map? m) m))
-               (catch Exception e (println "Could not read the Claude limits:" (ex-message e)))))
-        {})))
+  (paths/read-edn-map (limits-file) "the Claude limits"))
 
 (defn- amount
   "A limit as typed: a positive number of dollars, nil when empty."
@@ -296,14 +331,8 @@
                              :let [d (amount daily_usd) m (amount monthly_usd)]
                              :when (or d m)]
                          [name (cond-> {} d (assoc :daily_usd d) m (assoc :monthly_usd m))]))
-        f     (limits-file)
-        tmp   (io/file (str f ".tmp"))]
-    (spit tmp (pr-str (merge (apply dissoc (read-limits) known) new)))
-    (java.nio.file.Files/move (.toPath tmp) (.toPath f)
-                              (into-array java.nio.file.CopyOption
-                                          [java.nio.file.StandardCopyOption/REPLACE_EXISTING
-                                           java.nio.file.StandardCopyOption/ATOMIC_MOVE]))
-    nil))
+        kept  (apply dissoc (read-limits) known)]
+    (paths/replace-file! (limits-file) (pr-str (merge kept new)))))
 
 (defn- period-starts
   "The instants this local day and month began, in the form api_calls.at is stored."
@@ -314,18 +343,15 @@
     {:day (at today) :month (at (.withDayOfMonth today 1))}))
 
 (defn spent
-  "What the athlete of database `ds` has spent: {:today usd :month usd}."
+  "What the athlete of database `ds` has spent: {:today :month}, each as cost-sum."
   [ds]
-  (let [{:keys [day month]} (period-starts)
-        sum (fn [since]
-              (:cost_usd (first (db/query ds ["SELECT coalesce(sum(cost_usd), 0) AS cost_usd FROM api_calls WHERE at >= ?"
-                                              since]))))]
-    {:today (sum day) :month (sum month)}))
+  (let [{:keys [day month]} (period-starts)]
+    {:today (cost-since ds day) :month (cost-since ds month)}))
 
 (defn limit-hit
   "Pure: {:period \"day\"|\"month\" :limit_usd :spent_usd} for the limit `spending` has reached, else nil.
   The month first, since it lasts longer."
-  [{:keys [daily_usd monthly_usd]} {:keys [today month]}]
+  [{:keys [daily_usd monthly_usd]} {{today :cost_usd} :today {month :cost_usd} :month}]
   (cond
     (and monthly_usd (>= month monthly_usd)) {:period "month" :limit_usd monthly_usd :spent_usd month}
     (and daily_usd (>= today daily_usd))     {:period "day" :limit_usd daily_usd :spent_usd today}))
@@ -359,24 +385,24 @@
   "Everything the Costs page needs for requests from `from` (ISO date,
   inclusive; nil = all)."
   [ds from]
-  (let [rows (db/query ds (if from
-                            ["SELECT * FROM api_calls WHERE at >= ? ORDER BY at DESC" from]
-                            ["SELECT * FROM api_calls ORDER BY at DESC"]))
+  (let [rows (for [r (db/query ds (if from
+                                    ["SELECT * FROM api_calls WHERE at >= ? ORDER BY at DESC" from]
+                                    ["SELECT * FROM api_calls ORDER BY at DESC"]))
+                   :let [ls (some-> (:lines r) (json/read-str :key-fn keyword))]]
+               (assoc r :lines ls :estimated (boolean (some :estimated ls))))
+        models-used (by-model rows)
         all  (first (db/query ds ["SELECT coalesce(sum(cost_usd), 0) AS cost_usd, count(*) AS requests,
-                                          min(at) AS first_at FROM api_calls"]))
-        month (str (subs (str (java.time.LocalDate/now)) 0 7) "-01")]
+                                          min(at) AS first_at FROM api_calls"]))]
     {:usd_chf   usd->chf
-     :prices    prices
+     :prices    (page-prices (map :key models-used))
      :all_time  all
-     :this_month (first (db/query ds ["SELECT coalesce(sum(cost_usd), 0) AS cost_usd, count(*) AS requests
-                                       FROM api_calls WHERE at >= ?" month]))
+     :this_month (this-month ds)
      :totals    (first (group-sums rows (constantly :all)))
      :by_task   (group-sums rows :task)
-     :by_model  (by-model rows)
+     :by_model  models-used
      :daily     (->> rows
                      (group-by (juxt #(local-date (:at %)) :task))
-                     (map (fn [[[d t] rs]] {:date d :task t :cost_usd (reduce + 0.0 (keep :cost_usd rs))
-                                            :requests (count rs)}))
+                     (map (fn [[[d t] rs]] (assoc (cost-sum rs) :date d :task t)))
                      (sort-by :date)
                      vec)
      ;; what each task cost with each model and effort it has run with
@@ -385,6 +411,7 @@
                       (map (fn [[[t m e b] rs]]
                              (let [n (count rs) avg #(/ (reduce + 0.0 (keep % rs)) n)]
                                {:task t :model m :effort e :batch b :requests n
+                                :estimated (boolean (some :estimated rs))
                                 :avg_cost_usd (avg :cost_usd)
                                 :avg_output_tokens (avg :output_tokens)
                                 :avg_duration_ms (let [ds (keep :duration_ms rs)]
@@ -397,5 +424,5 @@
      :requests  (vec (for [r (take 200 rows)] (dissoc r :usage_raw :lines)))
      :pending_batches (first (db/query ds ["SELECT count(*) AS n, min(submitted_at) AS since
                                             FROM claude_batches WHERE status = 'pending'"]))
-     :unpriced  (count (filter #(and (= "ok" (:status %)) (nil? (:cost_usd %))) rows))
+     :unpriced  (count (filter #(and (or (= "ok" (:status %)) (:lines %)) (nil? (:cost_usd %))) rows))
      :imported_until (:at (first (db/query ds ["SELECT max(at) AS at FROM api_calls WHERE source = 'imported'"])))}))

@@ -147,3 +147,16 @@
         (testing "weeks whose proposals were withdrawn can be planned again"
           (is (= [m1 m2] (coach.planner/weeks-to-plan ds today)))))
       (finally (.delete f)))))
+
+(deftest the-model-that-answered-test
+  (let [f        (doto (java.io.File/createTempFile "coach-test" ".db") .deleteOnExit)
+        ds       (doto (coach.db/datasource (.getPath f)) coach.db/migrate!)
+        proposal #(let [id (coach.plan/create-proposal! ds "2026-11-16" "claude-opus-5-8")]
+                    (coach.plan/finish-proposal! ds id {:response {:workouts []} :usage %})
+                    (:model (coach.plan/proposal ds id)))
+        season   #(let [id (coach.plan/create-season-plan! ds "2027-04-11" "2026-11-16" "claude-opus-5-8")]
+                    (coach.plan/finish-season-plan! ds id {:response {:summary "s" :warnings [] :weeks []} :usage %})
+                    (:model (coach.plan/latest-season-plan ds "ready")))]
+    (doseq [finish [proposal season]]
+      (is (= "claude-opus-5-7" (finish {:model "claude-opus-5-7"})) "not the one the row was made with")
+      (is (= "claude-opus-5-8" (finish {})) "unless the usage doesn't say"))))

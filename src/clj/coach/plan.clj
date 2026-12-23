@@ -201,7 +201,8 @@
                      error (now) id]))
 
 (defn finish-proposal!
-  "Stores the model's week and its sessions as pending items."
+  "Stores the model's week and its sessions as pending items, and the model that answered: after a switch or a
+  fallback it isn't the one the row was created with."
   [ds id {:keys [context response warnings usage]}]
   (jdbc/with-transaction [tx ds]
     ;; only a running proposal: one withdrawn meanwhile (season plan deleted) stays withdrawn
@@ -209,10 +210,10 @@
                  (jdbc/execute-one! tx
                                     ["UPDATE plan_proposals
                                         SET status = 'open', context = ?, response = ?, warnings = ?, usage = ?,
-                                            updated_at = ?
+                                            model = coalesce(?, model), updated_at = ?
                                       WHERE id = ? AND status = 'running'"
                                      (json/write-str context) (json/write-str (dissoc response :workouts))
-                                     (json/write-str warnings) (json/write-str usage) (now) id])))
+                                     (json/write-str warnings) (json/write-str usage) (:model usage) (now) id])))
     (doseq [[i w] (map-indexed vector (or (:changes response) (:workouts response)))]
       (jdbc/execute! tx (into ["INSERT INTO proposal_items
                                   (proposal_id, idx, date, slot, session_id, title, duration_min, distance_km,
@@ -335,14 +336,14 @@
                          ORDER BY archived_at DESC, id DESC LIMIT ?)" keep-season-backups]))
 
 (defn finish-season-plan!
-  "Stores a finished draft as the current plan; the previous one becomes a backup."
+  "Stores a finished draft as the current plan, with the model that answered; the previous one becomes a backup."
   [ds id {:keys [context response warnings usage]}]
   (jdbc/with-transaction [tx ds]
     (archive-current! tx "redraft")
     (jdbc/execute! tx ["UPDATE season_plans SET status = 'ready', context = ?, response = ?, warnings = ?,
-                          usage = ?, updated_at = ? WHERE id = ?"
+                          usage = ?, model = coalesce(?, model), updated_at = ? WHERE id = ?"
                        (json/write-str context) (json/write-str response) (json/write-str warnings)
-                       (json/write-str usage) (now) id])))
+                       (json/write-str usage) (:model usage) (now) id])))
 
 (defn latest-season-plan
   "The newest season plan, or the newest with `status` (\"ready\" is the current plan)."

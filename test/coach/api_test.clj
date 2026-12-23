@@ -1,5 +1,6 @@
 (ns coach.api-test
   (:require [clojure.data.json :as json]
+            [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
             [coach.api :as api]
             [coach.api.jobs :as jobs]
@@ -8,6 +9,7 @@
             [coach.claude :as claude]
             [coach.coros-auth :as coros-auth]
             [coach.db :as db]
+            [coach.models :as models]
             [coach.paths :as paths]
             [coach.plan]
             [coach.sync.sources :as sources]
@@ -235,3 +237,19 @@
   (is (= api/activities-max-limit (api/activities-limit {"limit" "5000"})) "never more than the maximum")
   (is (= api/activities-default-limit (api/activities-limit {"limit" "0"})))
   (is (= api/activities-default-limit (api/activities-limit {"limit" "many"}))))
+
+(deftest check-models-test
+  (let [checks (atom 0)]
+    (with-redefs [models/check! (fn [_ _] (swap! checks inc) (throw (ex-info "no network" {})))]
+      (with-redefs [claude/api-key? (constantly false)] (#'api/check-models!))
+      (is (zero? @checks) "without a key nothing is asked")
+      (with-redefs [claude/api-key? (constantly true)]
+        (is (str/includes? (with-out-str (#'api/check-models!)) "no network") "a failed check only prints"))
+      (is (= 1 @checks)))))
+
+(deftest ai-settings-line-test
+  (let [app (api/app (temp-ds))]
+    (is (= "fable" (->> (second (send-json app :put "/api/ai-settings/week_plan" {:line "fable" :effort "high"}))
+                        :tasks (some #(when (= "week_plan" (:id %)) (:line %))))))
+    (is (= ["fable" "opus" "sonnet" "haiku"] (map :id (:lines (second (get-json app "/api/ai-settings"))))))
+    (is (<= 400 (first (send-json app :put "/api/ai-settings/week_plan" {:line "gpt" :effort "high"}))))))

@@ -24,6 +24,7 @@
             [coach.db :as db]
             [coach.debrief :as debrief]
             [coach.i18n :as i18n]
+            [coach.models :as models]
             [coach.overview :as overview]
             [coach.paths :as paths]
             [coach.peaks :as peaks]
@@ -108,7 +109,7 @@
                       :messages [[:user "Reply with the word ok."]]
                       :schema {"type" "object" "properties" {"reply" {"type" "string"}}
                                "required" ["reply"] "additionalProperties" false}
-                      :model "claude-haiku-5-5" :effort "low"
+                      :model (models/current "haiku") :effort "low"
                       :task :test :ref "credits check"})
     {:ok true :claude (claude-status ds)}
     (catch Throwable e
@@ -741,6 +742,22 @@
                           12 12 java.util.concurrent.TimeUnit/HOURS)
     (reset! update-checker ex)))
 
+(defonce model-checker (atom nil))
+
+(defn- check-models!
+  "Is there a newer Claude model in any line (models/check!)? Not asked without an API key. Never throws."
+  []
+  (try (when (claude/api-key?) (models/check! claude/list-models claude/request))
+       (catch Throwable e (println "Checking for new Claude models failed:" (ex-message e)))))
+
+(defn- start-model-checker!
+  "check-models! shortly after the start and then once a day."
+  []
+  (let [ex (java.util.concurrent.Executors/newSingleThreadScheduledExecutor)]
+    (.scheduleAtFixedRate ex (context/athlete-fn check-models!)
+                          5 (* 24 60) java.util.concurrent.TimeUnit/MINUTES)
+    (reset! model-checker ex)))
+
 (def sync-every-hours 2)
 
 (defn- due-for-sync? []
@@ -795,7 +812,9 @@
      (swap! started-athletes #(vec (distinct (conj % (context/athlete)))))
      (when sync?
        (jobs/run-sync! ds)
-       (start-background-sync! ds))
+       (start-background-sync! ds)
+       ;; the models are shared by all athletes: one check, as the main athlete
+       (when-not (or (context/athlete) @model-checker) (start-model-checker!)))
      @server)))
 
 (defn- stop-athlete! []
@@ -807,6 +826,7 @@
   "Stops the dashboard of every athlete this app started."
   []
   (when-let [ex @update-checker] (.shutdownNow ex) (reset! update-checker nil))
+  (when-let [ex @model-checker] (.shutdownNow ex) (reset! model-checker nil))
   (doseq [a @started-athletes] (context/with-athlete a stop-athlete!))
   (stop-athlete!) ; started without start! (tests)
   (reset! started-athletes []))

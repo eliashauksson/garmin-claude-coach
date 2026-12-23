@@ -37,6 +37,25 @@
   (when (ui/num? x)
     (str "$" (.toFixed x (or digits (cond (zero? x) 2 (< x 0.01) 4 (< x 1) 3 :else 2))))))
 
+(defn- approx
+  "\"≈\" before a formatted cost worked out from an estimated price (coach.costs/price-of)."
+  [estimated? s]
+  (if (and estimated? s) (str "≈ " s) s))
+
+(defn- cost
+  "The cost of `m`, a map with :cost_usd and :estimated as coach.costs sends them, formatted."
+  [m & [digits]]
+  (approx (:estimated m) (usd (:cost_usd m) digits)))
+
+(defn- sum-costs [ms] {:cost_usd (reduce + 0 (keep :cost_usd ms)) :estimated (some :estimated ms)})
+
+(defn- estimate-note
+  "What \"≈\" means. Stands twice on the page: at the top, and below the model table for the cards from there on.
+  True before and after an app update brings the real price: costs are stored when a request runs."
+  [estimated?]
+  (when estimated?
+    [:div.sub (t "≈: an estimate. The app didn't know the model's price yet and used the price of the model before it. An app update brings the real price for new requests; costs already logged stay as they are.")]))
+
 (defn chf [x usd->chf] (when (ui/num? x) (str "CHF " (.toFixed (* x usd->chf) 2))))
 
 (defn tokens
@@ -73,28 +92,31 @@
   [{:keys [totals this_month usd_chf by_task by_athlete]}]
   (let [in     (input-total totals)
         busy   (first by_task)
-        sum    (fn [k] (reduce + 0 (keep k (remove :error by_athlete))))
         several (seq by_athlete)
         own    (some #(when (:current %) %) by_athlete)
         own-by (when own (str " · " (or (:label own) (:name own) (t "Main athlete")) " "))
-        range-usd (if several (sum :cost_usd) (:cost_usd totals 0))
-        month-usd (if several (sum :this_month) (:cost_usd this_month 0))]
+        in-range (sum-costs (if several by_athlete [totals]))
+        in-month (sum-costs (if several (map :this_month by_athlete) [this_month]))]
     [:div.row {:replicant/key "kpi"}
      (ui/tile {:label (t "Spent in this range") :tint "blue" :size "md"
-               :value (usd range-usd 2)
-               :sub (str (chf range-usd usd_chf) " · " (n-requests (:requests totals 0))
+               :value (cost in-range 2)
+               :sub (str (approx (:estimated in-range) (chf (:cost_usd in-range) usd_chf)) " · "
+                         (n-requests (:requests totals 0))
                          (when (pos? (:errors totals 0)) (str " · " (t "{0} failed" (:errors totals))))
-                         (when several (str own-by (usd (:cost_usd totals 0) 2))))})
+                         (when several (str own-by (cost (sum-costs [totals]) 2))))})
      (ui/tile {:label (t "This month") :size "md"
-               :value (usd month-usd 2)
-               :sub (str (chf month-usd usd_chf) " · " (n-requests (:requests this_month 0))
-                         (when several (str own-by (usd (:cost_usd this_month 0) 2))))})
+               :value (cost in-month 2)
+               :sub (str (approx (:estimated in-month) (chf (:cost_usd in-month) usd_chf)) " · "
+                         (n-requests (:requests this_month 0))
+                         (when several (str own-by (cost this_month 2))))})
      (ui/tile {:label (t "Tokens") :size "md"
                :value (tokens (+ in (:output_tokens totals 0)))
                :sub (t "{0} in · {1} out" (tokens in) (tokens (:output_tokens totals 0)))})
      (ui/tile {:label (t "Most spent on") :size "md"
                :value (when busy (pct (:cost_usd busy) (:cost_usd totals 0)))
-               :sub (if busy (str (task-label (:key busy)) " · " (usd (:cost_usd busy))) (t "No requests yet"))})]))
+               :sub (if busy
+                      (str (task-label (:key busy)) " · " (cost busy))
+                      (t "No requests yet"))})]))
 
 (def ^:private athlete-colors ["--task-1" "--task-4" "--task-3" "--task-2" "--task-5" "--task-7"])
 
@@ -127,7 +149,9 @@
         days    (day-axis (when range-days (ui/days-ago range-days)) all-dates)
         total   (fn [day] (reduce + 0 (keep #(get (:cost %) day) groups)))
         today   (ui/iso-today)
-        week    (/ (reduce + (map #(total (ui/add-days today (- %))) (range 7))) 7)]
+        week    (mapv #(ui/add-days today (- %)) (range 7))
+        est?    (into #{} (comp (filter :estimated) (map :date))
+                      (if (= "athlete" split) (mapcat :daily by_athlete) daily))]
     (ui/chart-card
      {:title (t "Daily cost")
       :icon :bolt :accent "--blue" :tint "blue" :soft? true
@@ -155,7 +179,8 @@
                                                       (mapv #(get (:cost g) %) days)
                                                       :stack "cost" :barMaxWidth 28
                                                       :itemStyle {:color (c/css-var (:color g))})))}))})
-      :footer [:div.sub (t "Today {0} · last 7 days {1} a day" (usd (total today) 2) (usd week 2))
+      :footer [:div.sub (t "Today {0} · last 7 days {1} a day" (approx (est? today) (usd (total today) 2))
+                        (approx (some est? week) (usd (/ (reduce + (map total week)) 7) 2)))
                " · " (t "Days are in local time.")]})))
 
 (defn- token-columns []
@@ -173,8 +198,9 @@
                                                       (task-label (:key %))])}
                        {:label (t "Requests") :align :r :value :requests}]
                       (token-columns)
-                      [{:label (t "Cost") :align :r :value #(usd (:cost_usd %))}
-                       {:label (t "Per request") :align :r :value #(usd (/ (:cost_usd %) (max 1 (:requests %))))}
+                      [{:label (t "Cost") :align :r :value #(cost %)}
+                       {:label (t "Per request") :align :r
+                        :value #(approx (:estimated %) (usd (/ (:cost_usd %) (max 1 (:requests %)))))}
                        {:label (t "Share") :align :r :value #(pct (:cost_usd %) (:cost_usd totals 0))}])
                      by_task {:key-fn :key})))
 
@@ -182,7 +208,7 @@
   "Several athletes on one server share the Claude key: what each one's
   requests cost in this range (from their own databases)."
   [{:keys [by_athlete usd_chf]}]
-  (let [total (reduce + 0 (keep :cost_usd by_athlete))]
+  (let [total (sum-costs by_athlete)]
     (ui/card {:flex "1 1 420px"}
              [:div.lab (t "By athlete")]
              (ui/table [{:label (t "Athlete")
@@ -194,12 +220,13 @@
                         {:label (t "Cost") :align :r
                          :render #(if (:error %)
                                     [:span.error {:title (:error %)} (t "Couldn't be read")]
-                                    (usd (:cost_usd %)))}
-                        {:label (t "Share") :align :r :value #(when-not (:error %) (pct (:cost_usd %) total))}
-                        {:label (t "This month") :align :r :value #(usd (:this_month %) 2)}]
+                                    (cost %))}
+                        {:label (t "Share") :align :r
+                         :value #(when-not (:error %) (pct (:cost_usd %) (:cost_usd total)))}
+                        {:label (t "This month") :align :r :value #(cost (:this_month %) 2)}]
                        by_athlete {:key-fn #(or (:name %) "")})
              [:div.sub (t "All athletes together: {0} ({1}) in this range. They share one Claude key, so the Claude Console bills this total."
-                          (usd total 2) (chf total usd_chf))])))
+                          (cost total 2) (approx (:estimated total) (chf (:cost_usd total) usd_chf)))])))
 
 (defn- by-model-card [{:keys [by_model]}]
   (ui/card {:flex "1 1 520px"}
@@ -208,7 +235,7 @@
                       [{:label (t "Model") :value :key}
                        {:label (t "Requests") :align :r :value :requests}]
                       (token-columns)
-                      [{:label (t "Cost") :align :r :value #(usd (:cost_usd %))}])
+                      [{:label (t "Cost") :align :r :value #(cost %)}])
                      by_model {:key-fn :key})))
 
 (defn- status-cell [{:keys [status error stop_reason]}]
@@ -250,7 +277,8 @@
                          {:label (t "Time taken") :align :r
                           :value #(some-> (:duration_ms %) (/ 1000) (.toFixed 1) (str " s"))}
                          {:label (t "Cost") :align :r
-                          :value #(str (or (usd (:cost_usd %)) "—") (when (= 1 (:batch %)) (str " · " (t "batch"))))
+                          :value #(str (or (cost %) "—")
+                                       (when (= 1 (:batch %)) (str " · " (t "batch"))))
                           :title #(when (= 1 (:batch %)) (t "Half-price batch request"))}
                          {:label (t "Status") :render status-cell}])
                        rows {:key-fn :id})
@@ -258,22 +286,19 @@
              (when (some #(= "imported" (:source %)) rows)
                [:div.sub (t "Requests from before the cost log existed were imported from the stored plans; their effort is assumed high and their time taken is unknown.")]))))
 
-(defn- prices-card [{:keys [prices by_model usd_chf imported_until unpriced]}]
-  (let [used (set (map :key by_model))
-        rows (for [[k p] (sort-by key prices) :let [m (name k)]
-                   :when (or (used m)
-                             (#{"claude-fable-5-2" "claude-opus-5-6" "claude-sonnet-5-6" "claude-haiku-5-5"} m))]
-               (assoc p :model m))]
+(defn- prices-card [{:keys [prices usd_chf imported_until unpriced]}]
+  (let [rows (for [[k p] (sort-by key prices)] (assoc p :model (name k)))
+        price (fn [k] #(approx (:estimated %) (usd (k %) 2)))]
     (ui/card {}
              [:details.connect-replace
               [:summary (t "How costs are worked out")]
               [:div.sub (t "Each request's token counts, as the API reports them, times that model's list price. A request that fell back to another model is priced per model. Anthropic bills in USD; CHF uses a fixed rate of {0}. The Claude Console's billing page is the final word (taxes, credits)." usd_chf)]
               (ui/table [{:label (t "Model ($ per million tokens)") :value :model}
-                        {:label (t "Input") :align :r :value #(usd (:input %) 2)}
-                        {:label (t "Cache write 5 min") :align :r :value #(usd (:cache_write_5m %) 2)}
-                        {:label (t "Cache write 1 h") :align :r :value #(usd (:cache_write_1h %) 2)}
-                        {:label (t "Cache read") :align :r :value #(usd (:cache_read %) 2)}
-                        {:label (t "Output") :align :r :value #(usd (:output %) 2)}]
+                        {:label (t "Input") :align :r :value (price :input)}
+                        {:label (t "Cache write 5 min") :align :r :value (price :cache_write_5m)}
+                        {:label (t "Cache write 1 h") :align :r :value (price :cache_write_1h)}
+                        {:label (t "Cache read") :align :r :value (price :cache_read)}
+                        {:label (t "Output") :align :r :value (price :output)}]
                        rows {:key-fn :model})
               (when imported_until
                 [:div.sub (t "Logged from {0} on. Before that only plans and adjustments kept their usage; athlete chat and summary requests from then aren't included." (local-time imported_until))])
@@ -334,10 +359,10 @@
                                    {:label (t "Athlete")
                                     :render #(list (or (:label %) (:name %) (t "Main athlete"))
                                                    (when (:current %) [:span.muted (str " · " (t "this dashboard"))]))})
-                                 {:label (t "Spent today") :align :r :value #(usd (:spent_today %) 2)}
+                                 {:label (t "Spent today") :align :r :value #(cost (:spent_today %) 2)}
                                  {:label (t "Daily limit") :align :r
                                   :render #(limit-cell % :daily :daily_usd (t "Daily limit"))}
-                                 {:label (t "Spent this month") :align :r :value #(usd (:spent_month %) 2)}
+                                 {:label (t "Spent this month") :align :r :value #(cost (:spent_month %) 2)}
                                  {:label (t "Monthly limit") :align :r
                                   :render #(limit-cell % :monthly :monthly_usd (t "Monthly limit"))}
                                  {:label "" :render #(cond (:error %) [:span.error {:title (:error %)}
@@ -349,10 +374,30 @@
                [:div.connect-row [:button.btn-ink {:on {:click [[:claude-limits]]}} (t "Save limits")]]
                [:div.sub (t "Only the main athlete can change these limits.")]))))
 
+(defn- line-name
+  "\"Opus 5.7\"."
+  [{:keys [label version]}]
+  (str label " " version))
+
+(defn- line-changes
+  "A sentence per line of models that changed by itself, or whose newest model the API turned down."
+  [lines]
+  (for [{:keys [id label version changed turned_down]} lines]
+    (list
+     (when changed
+       [:div.sub {:replicant/key (str id "-changed")}
+        (t "{0} {1} since {2}, before that {3}." label version (ui/date-short (:since changed)) (:from changed))])
+     (when turned_down
+       [:div.sub {:replicant/key (str id "-turned-down")}
+        (t "{0} {1} was turned down on {2}; staying on {3}." label (:version turned_down)
+           (ui/date-short (:on turned_down)) version)]))))
+
 (defn- settings-card
-  "Choose the model and effort per task, with what each combination has cost so far."
-  [{:keys [tasks models efforts defaults deliveries scopes]} {:keys [by_task by_setting prices pending_batches]}]
-  (let [task-avg (into {} (for [row by_task :let [n (max 1 (:requests row))]]
+  "Choose the line of models and effort per task, with what each combination has cost so far."
+  [{:keys [tasks lines efforts defaults deliveries scopes]} {:keys [by_task by_setting prices pending_batches]}]
+  (let [line-by-id (into {} (map (juxt :id identity)) lines)
+        guess? (fn [line] (:estimated (get prices (keyword (:model (line-by-id line))))))
+        task-avg (into {} (for [row by_task :let [n (max 1 (:requests row))]]
                             [(:key row) (update-vals (select-keys row [:input_tokens :output_tokens :cache_read
                                                                        :cache_write_5m :cache_write_1h])
                                                      #(/ % n))]))]
@@ -374,21 +419,23 @@
                          (t "Est. per request")]
                         [:th (t "Cost so far per request")]]]
                [:tbody
-                (for [{:keys [id label about why model effort delivery scope]} tasks
+                (for [{:keys [id label about why line effort delivery scope]} tasks
                       :let [task (task-by-id id)
+                            model (:model (line-by-id line))
                             hist (filter #(= id (:task %)) by_setting)
                             avg  (task-avg id)]]
                   [:tr {:replicant/key id}
                    [:td [:div [:span.cell-dot (dot (:color task "--fam-other")) label]]
                     [:div.sub about]
                     [:div.sub.muted
-                     (str (t "Recommended: {0} · {1}." (short-model (get-in defaults [(keyword id) :model]))
+                     (str (t "Recommended: {0} · {1}." (line-name (line-by-id (get-in defaults [(keyword id) :line])))
                              (t (get-in defaults [(keyword id) :effort])))
                           " " why)]]
                    [:td {:data-label (t "Model")} [:select {:aria-label (str label " · " (t "Model"))
-                                  :on {:change [[:ai-setting id :model :event/target-value]]}}
-                         (for [m models]
-                           [:option {:replicant/key (:id m) :value (:id m) :selected (= model (:id m))} (:label m)])]]
+                                  :on {:change [[:ai-setting id :line :event/target-value]]}}
+                         (for [l lines]
+                           [:option {:replicant/key (:id l) :value (:id l) :selected (= line (:id l))}
+                            (t "{0} {1} (newest)" (:label l) (:version l))])]]
                    [:td {:data-label (t "Effort")} [:select {:aria-label (str label " · " (t "Effort"))
                                   :on {:change [[:ai-setting id :effort :event/target-value]]}}
                          (for [e efforts]
@@ -414,31 +461,44 @@
                           [:div.sub (t "Always instant: you're waiting for the answer.")])]
                    [:td.r {:data-label (t "Est. per request")}
                     (let [{:keys [tokens source from]} (output-estimate hist effort)
-                                cost (when (and avg tokens) (est-cost prices model (assoc avg :output_tokens tokens)))]
-                            (if cost
+                                per-request (when (and avg tokens)
+                                              (est-cost prices model (assoc avg :output_tokens tokens)))]
+                            (if per-request
                               [:div {:title (str (t "Input: this task's average so far.") " "
                                                  (if (= source :measured)
                                                    (t "Output: measured at {0} effort." (t effort))
                                                    (t "Output: scaled from {0} effort with rough factors (low ×0.5, medium ×0.75, high ×1, xhigh ×1.4, max ×2)."
                                                       (str/join ", " (map t from))))
-                                                 " " (t "Priced for {0}." model))}
-                               (str (when (= source :scaled) "≈ ") (usd cost))
+                                                 " " (t "Priced for {0}." (line-name (line-by-id line))))}
+                               (approx (or (guess? line) (= source :scaled)) (usd per-request))
                                [:div.sub (if (= source :measured)
                                            (t "measured at {0}" (t effort))
                                            (t "scaled from {0}" (str/join ", " (map t from))))]
                                (when (#{"auto" "batch"} delivery)
-                                 [:div.sub (t "batch: {0}" (usd (* 0.5 cost)))])]
+                                 [:div.sub (t "batch: {0}" (approx (guess? line) (usd (* 0.5 per-request))))])]
                               [:span.muted (t "no history")]))]
                    [:td {:data-label (t "Cost so far per request")} (if (seq hist)
                           [:div.pills
-                           (for [{m :model e :effort b :batch :keys [requests avg_cost_usd]} hist]
+                           (for [{m :model e :effort b :batch est? :estimated :keys [requests avg_cost_usd]} hist]
                              [:span.pill {:replicant/key (str m e b)
                                           :class (when (and (= m model) (= e effort)) "current")
                                           :title (str (t "{0} request(s) with {1} at {2} effort" requests m (t e))
                                                       (when b (str ", " (t "half-price batch"))))}
-                              (str (short-model m) " · " (t e) (when b (str " · " (t "batch"))) " · " (usd avg_cost_usd)
+                              (str (short-model m) " · " (t e) (when b (str " · " (t "batch"))) " · "
+                                   (approx est? (usd avg_cost_usd))
                                    " (" requests ")")])]
-                          [:span.muted "—"])]])]]])))
+                          [:span.muted "—"])]])]]]
+             (line-changes lines)
+             ;; also for the price table further down, which lists every line's model
+             (estimate-note (or (some :estimated (vals prices))
+                                (some (fn [{:keys [id]}] (some #(and (= id (:task %)) (:estimated %)) by_setting))
+                                      tasks))))))
+
+(defn- estimates-above?
+  "Is there an estimate in the tiles, the daily chart or the tables before the settings?"
+  [{:keys [totals this_month by_athlete limits]}]
+  (some :estimated (concat [totals this_month] by_athlete (map :this_month by_athlete)
+                           (mapcat (juxt :spent_today :spent_month) (:athletes limits)))))
 
 (defn view
   "The cost overview and the model settings; shown in Settings (Claude & API
@@ -454,6 +514,7 @@
       (ui/seg range ranges [:set-param :range])]
      (when flash [:div.error flash])
      (some (fn [x] (when-let [e (get errors x)] [:div.error (t "Could not load: {0}" e)])) [u settings-url])
+     (when d (estimate-note (estimates-above? d)))
      (when d
        (if (zero? (get-in d [:totals :requests] 0))
          (ui/card {} [:div.empty (if (pos? (get-in d [:all_time :requests] 0))

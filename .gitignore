@@ -27,6 +27,7 @@ target/
 config.edn
 config-*.edn
 claude-limits.edn
+claude-models.edn
 !.clj-kondo/config.edn
 /sync.lock
 /athletes/
