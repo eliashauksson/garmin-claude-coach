@@ -172,6 +172,25 @@
     (lock-owner-only! path false)
     f))
 
+(defn read-edn-map
+  "The map in the EDN file `f`; {} without the file or, printed as `what`, when it can't be read."
+  [^File f what]
+  (or (when (.isFile f)
+        (try (let [m (edn/read-string (slurp f))] (when (map? m) m))
+             (catch Exception e (println "Could not read" (str what ":") (ex-message e)))))
+      {}))
+
+(defn replace-file!
+  "Writes `content` to `f` in one move, so a reader never sees half a file."
+  [^File f content]
+  (let [tmp (io/file (str f ".tmp"))]
+    (spit tmp content)
+    (java.nio.file.Files/move (.toPath tmp) (.toPath f)
+                              (into-array java.nio.file.CopyOption
+                                          [java.nio.file.StandardCopyOption/REPLACE_EXISTING
+                                           java.nio.file.StandardCopyOption/ATOMIC_MOVE]))
+    nil))
+
 ;; ---------------------------------------------------------------------------
 
 (defn default-data-dir ^File [] (app-file "data"))

@@ -227,3 +227,26 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - Checked after the release: the year in review looks right on the user's phone; the peaks card of every year equals the Peaks page
     (`out/s08/server_year.py`).
   - Not checked: see `STATUS.md`, Not yet checked.
+- Newest models (after S8): approved 2026-12-23. 382 tests (352 before), passing with the stop hook. Changes what Settings offers, the
+  saved choices (converted when read) and some defaults; a new shared file, `claude-models.edn`; no change to the database.
+  - **Asked** (user): the app should use the newest Fable, Opus, Sonnet and Haiku by itself when one is released.
+  - **Built:** `coach.models` (lines, versions, the shared state, the daily check, going back), `claude/list-models`, only `end_turn`
+    counts as a finished answer, `costs/price-of` with estimated prices, lines in place of models in `ai-settings` and on the
+    costs page. Plan: `docs/plans/newest-models-plan.md`.
+  - **Decided** (user, 2026-12-22): the seven points under the plan's Goal and the fixes after the review. 2026-12-23: coach's notes and
+    athlete chat go from low to medium effort, the athlete summary from low to high, without a trial; the sentence about "≈" stands
+    in two places, at the top of the page and below the model table, in place of every card that shows one.
+  - **Trial** before the plan was approved: the API's list of models names each one's line and lifecycle, but no price.
+  - **Written:** `README.md` (also its Privacy table), `docs/user-guide.html`, `docs/architecture.md`, `docs/conventions.md` (Claude),
+    `docs/development.md`, `PLAN.md` (decision log).
+  - **By eye** (user, 2026-12-23): the settings page looks right. The sentence was cut to two places after that look.
+  - **Checks:** lint 0 warnings, `make build` 0 warnings. The settings page in Chromium on a made-up database, at two sizes and in three
+    languages: no errors, nothing wider than the screen, the menu texts fit (`out/newest-models/look.mjs`). The sentence about "≈" in
+    five cases (`notes.mjs`). The new rules broken on purpose in two rounds (`break.log`, `break-fixes.log`), each caught.
+  - **Reviews:** two, with `/simplify` between them. The first had six findings, all fixed (the plan's fixes 1 to 6); the second two, both
+    fixed: an answer under a dated model id had no price, and the tests took the lock of the project's `shared/` folder. The cut of
+    the sentence was checked in the browser, not reviewed.
+  - **Size:** `costs/settings-card` 101 lines (91 before), mostly a table. `api.clj` grew from 928 to 948 lines.
+  - Models: Opus 5.6
+  - Fixes needed after merge (filled in later):
+  - Not checked: a real switch to a newer model, Firefox, a real phone, the new effort levels on real answers.

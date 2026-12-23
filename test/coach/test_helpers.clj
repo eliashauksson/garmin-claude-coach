@@ -1,0 +1,25 @@
+(ns coach.test-helpers
+  "What several tests share: no file of the models in use, and the API's errors."
+  (:require [clojure.data.json :as json]
+            [coach.models :as models]
+            [coach.paths :as paths])
+  (:import (com.anthropic.core JsonValue)
+           (com.anthropic.core.http Headers)
+           (java.io File)
+           (java.nio.file Files)
+           (java.nio.file.attribute FileAttribute)))
+
+(defn without-models-file
+  "Fixture: the models in use come from a file of the app folder. Here there is none, so the bundled ones apply. The
+  lock for changing it is a temporary one too, not that of a running app."
+  [f]
+  (let [dir  (.toFile (Files/createTempDirectory "coach-models" (make-array FileAttribute 0)))
+        file (File. dir "claude-models.edn")]
+    (with-redefs [models/state-file (constantly file)
+                  paths/shared-dir  (constantly dir)]
+      (try (f) (finally (run! File/.delete (reverse (file-seq dir))))))))
+
+(defn error-body [error-type msg]
+  (JsonValue/from (json/read-str (json/write-str {"type" "error" "error" {"type" error-type "message" msg}}))))
+
+(defn headers [] (.build (Headers/builder)))

@@ -32,12 +32,13 @@
 (defn- calls [ds] (:n (first (db/query ds ["SELECT count(*) AS n FROM api_calls"]))))
 
 (deftest limit-hit-test
-  (is (nil? (costs/limit-hit nil {:today 5.0 :month 50.0})) "no limits")
-  (is (nil? (costs/limit-hit {:daily_usd 2.0 :monthly_usd 20.0} {:today 1.99 :month 19.0})))
-  (is (= "day" (:period (costs/limit-hit {:daily_usd 2.0 :monthly_usd 20.0} {:today 2.0 :month 19.0}))))
-  (is (= "month" (:period (costs/limit-hit {:daily_usd 2.0 :monthly_usd 20.0} {:today 5.0 :month 20.0})))
-      "the month goes first: it lasts longer")
-  (is (= "month" (:period (costs/limit-hit {:monthly_usd 20.0} {:today 0.0 :month 21.0})))))
+  (let [hit  (fn [limits today month] (costs/limit-hit limits {:today {:cost_usd today} :month {:cost_usd month}}))
+        both {:daily_usd 2.0 :monthly_usd 20.0}]
+    (is (nil? (hit nil 5.0 50.0)) "no limits")
+    (is (nil? (hit both 1.99 19.0)))
+    (is (= {:period "day" :limit_usd 2.0 :spent_usd 2.0} (hit both 2.0 19.0)))
+    (is (= "month" (:period (hit both 5.0 20.0))) "the month goes first: it lasts longer")
+    (is (= "month" (:period (hit {:monthly_usd 20.0} 0.0 21.0))))))
 
 (deftest save-and-read-test
   (is (= {} (costs/read-limits)) "no file: no limits")
@@ -62,8 +63,8 @@
     (spend! ds 0 1.5)
     (spend! ds 0 0.5)
     (spend! ds 40 9.0)
-    (is (= 2.0 (:today (costs/spent ds))) "only today's")
-    (is (= 2.0 (:month (costs/spent ds))) "a request 40 days ago is last month's")))
+    (is (= 2.0 (:cost_usd (:today (costs/spent ds)))) "only today's")
+    (is (= 2.0 (:cost_usd (:month (costs/spent ds)))) "a request 40 days ago is last month's")))
 
 (deftest request-stops-at-the-limit-test
   (let [ds   (temp-ds)
@@ -110,7 +111,8 @@
       (let [{:keys [can_edit athletes]} (costs/limits-overview ds)
             row (first athletes)]
         (is can_edit)
-        (is (= [1.0 1.0 1.0 9.0] (map row [:spent_today :spent_month :daily_usd :monthly_usd])))
+        (is (= [1.0 1.0] (map :cost_usd ((juxt :spent_today :spent_month) row))))
+        (is (= [1.0 9.0] ((juxt :daily_usd :monthly_usd) row)))
         (is (= "day" (get-in row [:hit :period]))))
       (with-redefs [paths/instance (constantly "anna")]
         (is (false? (:can_edit (costs/limits-overview ds))) "other athletes only look")))))
@@ -118,3 +120,12 @@
 (deftest client-retries-test
   (with-redefs [claude/api-key (constantly "test-key")]
     (is (some? (#'claude/client)) "the client builds with the longer retries")))
+
+(deftest estimated-costs-count-test
+  (let [ds (temp-ds)]
+    (costs/save-limits! [{:name nil :daily_usd 1.0}])
+    (costs/use-db! ds)
+    (costs/log! {:task :week_plan :model "claude-opus-5-7" :served_model "claude-opus-5-7" :stop_reason "end_turn"
+                 :usage {:input_tokens 100000 :output_tokens 50000}})
+    (is (= "day" (:period (costs/limit-reached ds)))
+        "a model without a price of its own still uses up the limit: 0.4 + 1.0 USD at Opus 5.6's price")))

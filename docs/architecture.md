@@ -64,7 +64,14 @@ later step could break are in [conventions.md](conventions.md); the decisions an
 - year-review: Claude's review of a year, on the athlete's click (table `year_reviews`, `POST /api/year/:year/review`):
   `context` is all Claude sees of the year and is stored with the text, so `shown` knows when the numbers have moved;
   `with-review` adds it to the answer of `/api/year/:year`, which the page polls while it is pending
-- ai-settings: model/effort/delivery per task (`tasks`, `defaults`) · costs: per-request Claude cost log, `prices`
+- models: the offered lines (Fable, Opus, Sonnet, Haiku) and the model of each in use (`current`): the bundled one or a newer one the
+  app moved to. `check!` runs once a day in the main athlete's app (`api/start-model-checker!`, not with `--no-sync`): the API's model
+  list, a made-up test request that the new model must answer itself, then the switch. When the API rejects the new model later,
+  `claude/request` sends the request once more on the model before and, if that answers, goes back (`go-back!`); a rejected batch
+  request only makes the app test the model again, once a day (`recheck!`), and go back if it fails. State: `claude-models.edn` in the
+  app folder, shared by all athletes, changed under `paths/with-lock`
+- ai-settings: line of models/effort/delivery per task (`tasks`, `defaults`) · costs: per-request Claude cost log, `prices`, `price-of`
+  (a model without a price gets its predecessor's, marked as an estimate)
 - translate: translates Claude's texts once into all languages (translations table)
 - athlete: athlete.md read/save/backup · athlete-chat: editing athlete.md as a chat with Claude
 - auth: Garmin login expiry countdown · backup: zip snapshots of DB + athlete docs
@@ -162,7 +169,7 @@ api starts garmin-mcp via `requiring-resolve` in `run-job!`; the frontend requir
 - Plan logic: planner.clj (prompt/context), claude.clj (requests, batches), plan_rules.clj, adapt.clj, readiness.clj, season_plan.clj, plan.clj; routes `/api/plan…` in api.clj
 - UI: src/cljs/coach/views/*.cljs; shared bits in ui.cljs, charts.cljs
 - i18n: wrap text in `t` (or `tk` in data), then add the de/fr entries; i18n_test checks they exist
-- AI/cost settings: claude.clj (requests, key), ai_settings.clj (`tasks`), costs.clj (`prices`), views/costs.cljs, views/settings.cljs
+- AI/cost settings: claude.clj (requests, key), models.clj (lines, the newest model), ai_settings.clj (`tasks`), costs.clj (`prices`), views/costs.cljs, views/settings.cljs
 - Auth: auth.clj (Garmin login), `/api/garmin/login|code`, coros_auth.clj + `/api/coros/login|callback`, `/api/claude/key`
 - Metrics: metrics.clj (pure) + analysis.clj
 - Metrics docs: views/metrics.cljs explains every shown metric (entries by :id); cards and tiles link there with `:info "<id>"` / `ui/info`. A new metric shown in the UI gets an entry and a link

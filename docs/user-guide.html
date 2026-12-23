@@ -273,6 +273,7 @@ footer { grid-column: 1 / -1; color: var(--muted); font-size: 14px; text-align: 
       <ul>
         <li><span class="ui">Settings › Claude &amp; API costs</span> lists every request with its cost, per day, per task and per model, so you always know where you stand.</li>
         <li>There you can also choose a smaller, cheaper model for each task, and send requests nobody is waiting for through Anthropic's half-price batch service. That's the default.</li>
+        <li>The app always uses the newest Claude model of the kind you chose (Fable, Opus, Sonnet or Haiku). When Anthropic releases a new one, the app tests it with a small made-up request, which costs next to nothing, and then switches by itself; the page says since when. What the new model costs is an estimate, marked with ≈, until the next app update.</li>
         <li>When the credit runs out, the app says so and planning pauses. Your data and plans stay. Add credit on the <a href="https://platform.claude.com/settings/billing">billing page</a> and click <span class="ui">I've added funds, check again</span>.</li>
       </ul>
       <p class="muted">Start with a small amount, watch the cost page for a couple of weeks, and top up from there.</p>

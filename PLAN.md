@@ -33,6 +33,7 @@ Newest last. A decision that is replaced stays, with a note.
 | 2026-12-21 | Slow is an API answer over 300 ms on the server or a page over 2 s on the phone; only that is made faster | Speed work needs a limit, or it never ends |
 | 2026-12-21 | On a server with several athletes, quitting, updating and starting with the computer are the main athlete's; restoring one's own backup is everyone's and waits for all syncs | They restart the app for everybody. It prevents accidents and is no login: whoever is in the tailnet can open every dashboard |
 | 2026-12-21 | One rule for sport families (`coach.sport`). An e-bike is a bike in totals and in the plan, never for power, FTP or load from power | Its power is partly the motor's; there were four rules that disagreed |
+| 2026-12-22 | The app moves to the newest Claude model of each line by itself, major versions too. It tests the model first, goes back if the API rejects it, and estimates its price from the one before. Settings chooses a line, not a version | Before, every new model needed an app update. A test shows only that the format is right; the athlete reviews every plan anyway |
 | 2026-12-23 | A step runs in one session: the user approves the plan, the `executor` subagent builds it, and the `reviewer` subagent, which sees only the plan and the diff, reviews it beside `/code-review` | The plan file already carries everything a builder needs, and a reviewer that has not seen the conversation judges the change with fresh eyes |
 
 ## Reasoning
@@ -58,4 +59,4 @@ tag (`m1`, `m2`, …). Releases to athletes keep their own `v*` tags.
   kinds limit the damage.
 - The licence of the prominence dataset is not stated; its author has to be asked.
 - Map tiles, Overpass, Nominatim and Mapterhorn are free services with usage limits.
-- Claude's prices and models change: `costs/prices` and the defaults in `ai-settings` need to follow.
+- Claude's prices and models change. The app follows new models by itself (`coach.models`); `costs/prices` needs an app update.

@@ -10,6 +10,10 @@ What is left is under Next action. Since S6 the newer `development-workflow.md` 
 is approved, every new test seen to fail once, the user's look first, `/simplify` before `/code-review`, the advisor off,
 trials and browser runs in the gitignored `out/<step>/`.
 
+Newest models (merged 2026-12-23, not released): once a day the app looks for a newer Claude model in each line, tests it and
+switches by itself (`coach.models`). The rules are in `docs/conventions.md` (Claude), the details in the Execute notes and fixes
+of `docs/plans/newest-models-plan.md`.
+
 Since 2026-12-23 a step runs in one session (`development-workflow.md`, section 5): after the plan is approved, the `executor`
 subagent builds it and the `reviewer` subagent reviews it. The plan and execute sessions named in older entries are gone.
 
@@ -35,6 +39,8 @@ Everything up to v1.23.1 was built before the workflow: see `git log` and the `v
   counts; everything else was measured and left as it is. 334 tests. Approved 2026-12-21.
 - S8: the buffer step of M1: the main athlete's rights and private files on a server, one sport rule (`coach.sport`), every activity
   scored once more, `api/routes` split up. 352 tests. Merge approved 2026-12-22.
+- Newest models: the app moves to the newest Claude model of each line by itself, tests it first and goes back if the API
+  rejects it; Settings chooses a line. 382 tests. Approved 2026-12-23.
 
 ## Not yet checked
 
@@ -54,6 +60,10 @@ The other athlete:
 Claude, after the release:
 
 - The time and memory of peak matching in a sync with a new activity on the server: none was new in the first sync.
+- Newest models: a real switch, the first time Anthropic releases a newer model. Until then it was seen only in tests and on
+  made-up data. After the next release also: does the daily check run on the server without an error in its log?
+- Newest models: coach's notes and athlete chat at medium effort and the athlete summary at high, on real answers. They were
+  chosen from the prompts and Anthropic's documentation, without a trial.
 
 ## Known limits
 
@@ -69,6 +79,9 @@ Claude, after the release:
 - The 3D map was checked without terrain tiles and with software graphics; how the snapped summits sit on the terrain was not.
 - The year's best cycling power was compared with the activities on made-up data only: no stored ride has power, so the card
   doesn't show. Compare it with Trends' power curve once one does.
+- A new Claude model's cost is an estimate from the price of the one before it until an app update brings the real price. If it
+  is dearer, costs and spending limits read too low until then.
+- The test of a new model shows that it answers in the app's format, not that its plans are as good.
 - Owner-only permissions need a POSIX file system. On Windows the data folder keeps what the user's profile gives it.
 
 ## Conventions
@@ -78,7 +91,8 @@ The rules later steps depend on are in `docs/conventions.md`, grouped by area.
 ## Next action
 
 1. The checks above, on the server's v1.24.0. Then the user approves, and `m1` is tagged.
-2. A plan session (`claude`, Opus 5.6, effort high, plan mode) drafts the next milestone.
+2. The release of the newest models, with the user's OK: Claude asks before publishing. `main` is not pushed yet.
+3. A plan session (`claude`, Opus 5.6, effort high, plan mode) drafts the next milestone.
 
 `make offline` opens the project's own `data/`, which is empty; for a look at real pages use `out/s08/serve.sh 8192 $PWD new`.
 `out/` holds `s08/` (`checks.mjs` drives every page in Chromium and Firefox, `same_api.py` compares the API of two versions,
@@ -113,7 +127,7 @@ and `s06/` (made-up databases, Playwright 1.48 in `s06/pw/`) and `cycle-science/
   up, on a laptop): `busiest-area` and `year/bbox` are the places to look.
 - Garmin's names for the changes in a triathlon ("bikeToRunTransition") contain "run" or "bike", so `coach.sport` counts them
   as one, also for a planned session. None is in the trial copy (found in S8). Leave them out once one shows up?
-- Source files over 600 lines, left as they are: `heat.cljs` (1394), `peaks.clj` (1219), `api.clj` (928), `app.cljs`, `planner.clj`,
+- Source files over 600 lines, left as they are: `heat.cljs` (1394), `peaks.clj` (1219), `api.clj` (948), `app.cljs`, `planner.clj`,
   `db.clj`, `garmin_mcp.clj`. Functions over 60 lines that are more than a table: `adapt/signals`, `heat/map-2d`, `load/section`,
   `costs/settings-card`, `activity/view`, `plan-rules/check-week`, `readiness/check`, `metrics/activity-metrics`, `planner/context`.
   Of the routes, `plan-routes` (67). The map comes first: it has no unit tests.
@@ -125,4 +139,4 @@ and `s06/` (made-up databases, Playwright 1.48 in `s06/pw/`) and `cycle-science/
   guards the maps; the cause in the library was not found. Look into it when Replicant is updated?
 - Moving the data to a disk that fills up leaves a partial copy there; it is owner-only, and Settings reports the failure.
 - An upload over the limit is refused while the browser still sends: it may show a network error instead of the message.
-- No shared namespace for test helpers: `temp-dir` and `temp-ds` are written out in most test files.
+- `coach.test-helpers` holds only what the model tests share: `temp-dir` and `temp-ds` are written out in most test files.
