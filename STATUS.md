@@ -91,7 +91,7 @@ The rules later steps depend on are in `docs/conventions.md`, grouped by area.
 ## Next action
 
 1. The checks above, on the server's v1.24.0. Then the user approves, and `m1` is tagged.
-2. The release of the newest models, with the user's OK: Claude asks before publishing. `main` is not pushed yet.
+2. The release of the newest models, with the user's OK: Claude asks before publishing.
 3. A plan session (`claude`, Opus 5.6, effort high, plan mode) drafts the next milestone.
 
 `make offline` opens the project's own `data/`, which is empty; for a look at real pages use `out/s08/serve.sh 8192 $PWD new`.
