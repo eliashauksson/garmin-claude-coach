@@ -1,6 +1,19 @@
 # Development workflow
 
-How a project is built with Claude Code in small, reviewed steps. Claude writes the code and the user reviews it. Each step is planned in one session, on one model, and built in another session, on another model. This file is the whole workflow, taken from the landmotun project (a C++ terrain simulator, December 2026) and made general. Places to adapt are written `<like this>`.
+How a project is built with Claude Code in small, reviewed steps. Claude writes the code and the user reviews it. Each step is planned and approved first, then built by one subagent and reviewed by another that sees only the plan and the change. This file is the whole workflow. Places to adapt are written `<like this>`.
+
+**The workflow on one page**
+
+1. The project is split into milestones, and the next milestone into steps of one to two hours of review each (section 4).
+2. For each step the main session reads the records and the code, tries the plan's riskiest claim on real data, settles the open choices with the user one at a time, and writes a plan (sections 5 and 7).
+3. **The user approves the plan.** Nothing is built before that. The approved plan is committed as a file.
+4. The `executor` subagent builds the approved plan, with tests, and stops if the plan does not fit the code.
+5. The user looks at anything visible, as early as possible.
+6. Claude cleans up, then gives the `reviewer` subagent only the plan and the full diff, shows the user the findings and runs the other checks (section 8).
+7. **The user reviews and approves the step.** Only then does Claude write the records, commit, merge and push (sections 5 and 10).
+8. A buffer step ends every milestone: no new features, everything unchecked gets checked (section 9).
+
+Small fixes skip 2 to 4 and the reviewer: Claude makes them directly, on a branch, and the user still approves before the merge.
 
 ## 1. Setting it up in a new project
 
@@ -8,6 +21,8 @@ How a project is built with Claude Code in small, reviewed steps. Claude writes 
 2. Start Claude Code there and say: "Set up the workflow in `development-workflow.md`."
 3. Claude then:
    - creates the files of section 3 from the templates in section 13 and fills in the places marked `<like this>`, asking one question at a time where it cannot know the answer
+   - looks for the `executor` and `reviewer` agents in `~/.claude/agents/`. If they are missing, it creates them from section 13, in the project's `.claude/agents/`, or in `~/.claude/agents/` if the user wants them in every project
+   - reads `~/.claude/CLAUDE.md`, if there is one, and tells the user where it contradicts this file, before writing the project's `CLAUDE.md`
    - makes the hook executable (`chmod +x .claude/hooks/test-on-stop.sh`) and checks that `jq` is installed
    - adds `out/` and `.claude/` to `.gitignore`
    - saves the working habits of section 12 to its memory
@@ -22,14 +37,15 @@ How a project is built with Claude Code in small, reviewed steps. Claude writes 
 
 **Settings outside the repository.** Setup writes only files in the repository. These live in the user's own Claude Code settings, so the user sets them, or approves Claude setting them:
 
-- the saved effort: `/model claude-opus-5-6`, then `/effort high` (section 6)
+- the main session's model and saved effort: `/model opus`, then `/effort <level>` (section 6)
+- the two agents and the short global `CLAUDE.md` of section 13, if the workflow should hold in every project
 - in auto mode, rules that let the build and test commands run in this project without a prompt, so that checks can run in the background: in `~/.claude/settings.json`, `autoMode.allow`, for example `"Bash(ctest:*) in <project path>"` and `"Bash(cmake --build:*) in <project path>"`
 - the programs the workflow needs: `jq` for the hook, `gdbus` for `run_beside.py`, and the build tools
-- access to Opus 5.6, which every session runs on
+- access to the models the workflow names. Fable is optional (section 6): without it, open-ended planning runs on Opus too.
 
 What must be adapted per project:
 
-- the build and test commands (the stop hook and check 1), and the build presets checked beside the stop hook's (landmotun: release, and a ThreadSanitizer build)
+- the build and test commands (the stop hook and check 1), and the build presets checked beside the stop hook's (for example release, and a ThreadSanitizer build)
 - the paths the build and tests read (the stop hook's fingerprint)
 - the test framework, and how many builds the machine can run at once (section 8, "Order")
 - which checks apply: independent second implementations (check 2), rules that exist more than once (check 3), config files and model cards (check 7), pictures in the README (check 8)
@@ -38,16 +54,18 @@ What must be adapted per project:
 - whether the program opens a window (the early look, `run_beside.py`)
 - the remote, and whether `main` is pushed to it.
 
-A new project with no code yet starts with a plan session that writes `PLAN.md` (the architecture, the decisions and the milestones), then one that writes `IMPLEMENTATION.md` (the first milestones split into steps, starting with a Step 0 for one-time setup). Both are documents only, so each plan session writes them itself (section 5, "One session is enough").
+A new project with no code yet starts with a session that writes `PLAN.md` (the architecture, the decisions and the milestones), then one that writes `IMPLEMENTATION.md` (the first milestones split into steps, starting with a Step 0 for one-time setup). Both are documents only, so the main session writes them itself (section 5, "Which way a piece of work goes"). The first is open-ended planning, so it is a good place for Fable (section 6).
 
 ## 2. Principles
 
 - **Claude writes, the user reviews.** Nothing is merged into `main` until all tests pass and the user has approved the review.
 - **One step, one branch, one review.** `main` always builds and passes.
-- **Plan, then build.** A strong model plans in plan mode and writes the plan to a file. Another model builds from that file without planning again.
+- **Plan, then build.** Anything that is not a small fix gets a written plan, and the user approves it before any code changes. The `executor` builds from the plan file without planning again.
+- **Fresh eyes review.** The `reviewer` gets the plan and the full diff and nothing else: not the conversation, and not what Claude thinks of the change. It cannot edit.
 - **Try before deciding.** The claim a plan depends on most, and is least sure of, is tried on real data before the plan is approved.
 - **Say what was not checked.** Every summary names what was not checked and why. Unchecked things go into `STATUS.md` and a buffer step closes them.
 - **The user sees what Claude cannot.** Claude can't see a window. The user confirms anything visual, and is asked for the look as early as possible.
+- **Reports are for the user.** They start with the result and what the user has to decide, in plain sentences, with charts where figures are compared and a rough time for what comes next. Details go into the records.
 - **One question at a time.** Decisions are put to the user singly, each with a recommendation.
 - **Build only what is asked.** No options or extension points for later, and no abstraction without a second user now. Findings outside the step's scope go into `STATUS.md` Open questions, not into the code.
 - **Every code change has tests.** A step that changes code adds or changes the tests that prove what it does, and each new test is seen to fail when the rule it checks is broken on purpose. Only a step that changes no code (documents, settings) has none.
@@ -59,21 +77,22 @@ A new project with no code yet starts with a plan session that writes `PLAN.md` 
 
 | File | Holds | Who changes it |
 |---|---|---|
-| `PLAN.md` | The decided architecture: a decision log at the top (authoritative), the reasoning below, the milestones and their checks, the risks | A plan session, when a decision is made |
-| `IMPLEMENTATION.md` | Every near milestone split into steps of one session each (format in section 4), later milestones in outline, and a table of how each milestone is confirmed | A plan session, when a milestone is drafted |
+| `PLAN.md` | The decided architecture: a decision log at the top (authoritative), the reasoning below, the milestones and their checks, the risks | The main session, when the user makes a decision |
+| `IMPLEMENTATION.md` | Every near milestone split into steps of one session each (format in section 4), later milestones in outline, and a table of how each milestone is confirmed | The main session, when a milestone is drafted |
 | `STATUS.md` | Where the project stands. Read first after a break (section 10) | Claude, at the end of every step |
 | `HISTORY.md` | The full record of every step, added at the end (section 10). Never rewritten, except for the "Fixes needed after merge" lines | Claude, when a step is approved; buffer steps fill in later fixes |
-| `CLAUDE.md` | The rules every session must follow: sessions, checks before review, buffer steps. Loaded automatically, so kept under about 60 lines | Rarely, on a branch of its own |
-| `development-workflow.md` | This file: how sessions run, models, the plan file, records, templates | Rarely, together with `CLAUDE.md` |
+| `CLAUDE.md` | The rules every session must follow: how a step runs, checks before review, buffer steps. Loaded automatically, so kept under about 60 lines | Rarely, on a branch of its own |
+| `development-workflow.md` | This file: how steps run, models, the plan file, records, templates | Rarely, together with `CLAUDE.md` |
 | `docs/conventions.md` | Rules later steps depend on, grouped by area so that a session reads only the groups its step touches | Check 7; tidied in buffer steps |
-| `docs/plans/sNN-plan.md` | The plan of one step, handed from the plan session to the execute session (template in section 7) | The plan session; "Execute notes" by the execute session |
+| `docs/plans/sNN-plan.md` | The plan of one step, handed to the `executor` and later to the `reviewer` (template in section 7) | The main session, before approval; "Execute notes" while the step is built |
 | `docs/models/<process>.md` | A model card per process or algorithm: purpose, the exact steps, parameters and units, limits, how it is checked | Check 7, when the process changes |
 | `docs/studies/<name>.md` | Measurements that a decision rests on: resolution and time-step studies, comparisons with real data, tuned values | The step that measures |
-| `docs/research/<topic>.md` | What the literature says on a question, written from saved notes and sources, with what it means for the project | A plan session that researches |
+| `docs/research/<topic>.md` | What the literature says on a question, written from saved notes and sources, with what it means for the project | The session that researches |
 | `docs/images/` and its `README.md` | The README's pictures and exactly how to retake each (settings, camera, capture, output format) | Check 8 |
 | `README.md` | What the project does and how to use it, for a reader who knows nothing of the steps: features, usage, limits, roadmap | Check 8 |
+| `executor.md`, `reviewer.md` in `~/.claude/agents/` or `.claude/agents/` | The two subagents, with their model and effort (section 13) | Rarely |
 | `.claude/settings.json`, `.claude/hooks/test-on-stop.sh` | The default model and effort, and the hook that builds and tests before Claude stops | Rarely |
-| `out/` (gitignored) | Throwaway scripts, runs, pictures, worktrees and downloaded sources of the plan sessions and studies, one folder per step (`out/s47a/`, `out/valley/`) | Any session; the user decides when it goes |
+| `out/` (gitignored) | Throwaway scripts, runs, pictures, worktrees and downloaded sources of plans and studies, and the diff given to the reviewer, one folder per step (`out/s12/`, `out/<topic>/`) | Any session; the user decides when it goes |
 
 ## 4. Milestones and steps
 
@@ -81,8 +100,8 @@ A new project with no code yet starts with a plan session that writes `PLAN.md` 
 - **A step** (S1, S2, ...) is sized so that the user can review and check it in one session of one to two hours.
 - **Only the next milestone is split into steps.** Later ones stay in outline under "Later milestones" in `IMPLEMENTATION.md` until the one before is done.
 - **A buffer step ends every milestone**: a review of what was built, with no new features (section 9). A short buffer step ("check-up") can close the built part of a milestone that is paused.
-- **A step added between two others** gets a name instead of a number: "Speed step (between S28 and S29)", "AF1", "Speed 2a". A step split in two keeps its number with a letter (S47, S47a).
-- **A step can be postponed** with a start condition that says when it comes back ("waits until the simulation makes gravel valley floors"), and **a milestone can be paused**: its steps keep their names and drafts. Both are decisions of the user, recorded in `PLAN.md`'s decision log.
+- **A step added between two others** gets a name instead of a number: "Speed step (between S11 and S12)", "Speed 2a". A step split in two keeps its number with a letter (S12a, S12b).
+- **A step can be postponed** with a start condition that says when it comes back ("waits until the import handles large files"), and **a milestone can be paused**: its steps keep their names and drafts. Both are decisions of the user, recorded in `PLAN.md`'s decision log.
 
 Every step in `IMPLEMENTATION.md` is a task specification:
 
@@ -107,80 +126,102 @@ A milestone draft holds: what the user sees today and why it falls short; the mi
 | M0 | Clean build from scratch; one test; `STATUS.md` | S1: fresh-clone build. S2: `ctest` passes. |
 ```
 
-## 5. How every session runs
+## 5. How every step runs
 
-A step takes two sessions, each on one model: a plan session, then an execute session.
+One session on Opus takes a step from plan to merge. The **main session** plans, talks to the user, runs the checks and keeps the records. The **`executor`** builds. The **`reviewer`** reviews.
 
-**Plan session**
-1. Start a fresh `claude` (the project settings choose Opus 5.6), enter plan mode and tell Claude which step to plan: "plan S12".
+**Which way a piece of work goes**
+
+| Work | How |
+|---|---|
+| A small fix, a rename, the README, other documents | Directly by the main session: no plan, `executor` or `reviewer` |
+| A numbered step, or anything else that is not trivial | The whole process below |
+| A milestone draft or a `PLAN.md` decision | Discussed and approved like a plan, but the main session writes the documents itself, as no code changes |
+| A buffer step | The whole process, with the additions of section 9 |
+
+All of them start from a `main` that builds and passes its tests, run on a branch of their own (`step/...`, `fix/...`, `docs/...`, `chore/...`, `plan/...`) and end with the user's review. If a small fix turns out not to be small, Claude stops and writes a plan.
+
+**Plan**
+1. Start `claude` in the project and say which step to do: "do S12".
 2. Claude reads `STATUS.md`, the step in `IMPLEMENTATION.md`, the groups of `docs/conventions.md` it touches and the code it changes. Its first message names the conventions it touches: frozen definitions, rules that exist twice, config keys, file format versions, second definitions.
-3. You discuss the plan until you approve it. The step's "Decide at the start" choices are made here, one question at a time, each with Claude's recommendation.
-4. Before you approve, Claude tries the claim the plan depends on most, and is least sure of, with a throwaway script or program on real data, in `out/<step>/`. It is measured on what the user will see (the real map, the real view), not on a toy. The plan gives the result under Approach, "What was tried". If the trial needs a changed program, Claude builds it in a worktree of its own (`git worktree add --detach out/<step>/wt main`) and keeps the change as a patch (`out/<step>/<name>.patch`). It removes the worktree afterwards.
-5. A trial can show that the step should not be built as drafted. Then the user chooses how to go on (postpone, split, change the step), and the session writes that decision into the documents instead of a plan file.
-6. Claude leaves plan mode, creates the branch `step/sNN-name` from `main`, writes the plan to `docs/plans/sNN-plan.md` and commits it on that branch. It changes no code.
+3. The step's "Decide at the start" choices are made, one question at a time, each with Claude's recommendation.
+4. Claude tries the claim the plan depends on most, and is least sure of, with a throwaway script or program on real data, in `out/<step>/`. It is measured on what the user will see (the real map, the real view), not on a toy. The plan gives the result under Approach, "What was tried". If the trial needs a changed program, Claude builds it in a worktree of its own (`git worktree add --detach out/<step>/wt main`) and keeps the change as a patch (`out/<step>/<name>.patch`). It removes the worktree afterwards.
+5. A trial can show that the step should not be built as drafted. Then the user chooses how to go on (postpone, split, change the step), and Claude writes that decision into the documents instead of a plan.
+6. Claude shows the user the plan, in the form of section 7, and waits. **It changes no code before the user approves.** After approval it creates the branch `step/sNN-name` from `main`, writes the plan to `docs/plans/sNN-plan.md` and commits it there.
 
-**Execute session**
-1. Start a fresh `claude` (the project settings choose Opus) and say which step to do: "do S12".
-2. Claude reads `CLAUDE.md`, `STATUS.md` and the plan file, and names the conventions the plan file lists. If `main` has moved since the plan was written, it rebases the step branch onto `main` and tells you if a file the plan names has changed. It checks that the branch builds and all tests pass before it changes anything.
-3. Claude implements the plan without planning again:
-   - It writes the code and tests for that step only, with no unrequested extras. Every new or changed behaviour gets a test, as the plan's Tests section lists, and each new test is seen to fail once with its rule broken on purpose (section 8).
-   - Where there is something to look at (a window, a picture), it asks you for a look as soon as the change works and the tests that cover it pass: it names what to open and what to look for. The long checks and the documents come after that look.
-   - It runs the checks of `CLAUDE.md` (section 8) and reports each with its result.
-4. If the plan proves wrong (a test can't pass as planned, a file turns out different, a number is off), Claude stops. It writes what it found under "Execute notes" in the plan file, commits the work so far on the step branch and tells you. A short plan session reads the notes and `git diff main`, adds a second round to the plan file and says which of that work stays. A fresh execute session continues from there. Claude does not improvise a new design.
+The plan must stand on its own. The `executor` and the `reviewer` have not seen the conversation, so whatever was agreed in it and matters has to be in the file.
 
-**You review**
+**Build**
+1. Claude checks that the branch builds and all tests pass, then starts the `executor` with the path of the plan and the name of the branch. It does not pass a model or an effort, as the agent's file sets both.
+2. The `executor` works through the plan in order, writes the code and the tests, and runs the tests. It adds nothing the plan does not ask for, does not commit, and reports the steps done, the files changed, the test results and every deviation. It cannot ask the user anything, so an open question in the plan comes back as a stop.
+3. While it works, the main session does not edit the same files. It can draft documents. The stop hook of section 13 waits until the `executor` is done, so it does not test half-written code.
+4. Claude reads the report and `git status`, and writes deviations into the plan's "Execute notes". It does not take "done" on trust: the checks of section 8 run the tests again.
+
+**If the plan proves wrong** (a test can't pass as planned, a file turns out different, a number is off), the `executor` stops and reports instead of improvising. Claude writes what was found under "Execute notes", commits the work so far on the step branch and tells the user. It then adds a second round to the plan, which says what of the existing work stays. The user approves that round like the first, and the `executor` goes on from there.
+
+**Look, clean up, review**
+1. If there is something to see (a window, a picture), Claude asks the user for a look as soon as the change works and the tests that cover it pass. It names what to open and what to look for. Pictures to judge or versions to choose between go on one look page (`CLAUDE.md`, section 13).
+2. `/simplify` runs if the step is large enough (section 8, check 4).
+3. Claude writes the full diff to a file, new files included, and gives the `reviewer` the paths of the plan and of that diff, and nothing else:
+
+   ```bash
+   mkdir -p out/sNN
+   git add -N .     # new files count too; check git status for strays first
+   git diff --merge-base main -- . ':(exclude)docs/plans' > out/sNN/step.diff
+   ```
+
+4. Claude shows the user the reviewer's findings, says which hold up and why the others don't, and fixes those that do. Small fixes it makes itself; a finding that changes the design goes back to the plan.
+5. The remaining checks of section 8 run, and Claude writes the summary (section 8).
+
+**The user reviews**
 - Claude summarises the change and says what most deserves close reading, and what was not checked and why.
-- You read the diff (`git diff main`), run the program, ask questions and request changes. Each round of changes is one more "review round" in the record.
-- When you approve, Claude:
+- The user reads the diff (`git diff main`), runs the program, asks questions and requests changes. Each round of changes is one more "review round" in the record.
+- When the user approves, Claude does all of this without asking again:
   1. updates `STATUS.md` and adds the step's full record to the end of `HISTORY.md` (section 10)
   2. commits on the step branch
   3. merges into `main` with a merge commit (`git merge --no-ff`, message "Merge <step>: <what it did>")
   4. pushes `main` to `<the remote>`, plus the new tag if the step ends a milestone. Step branches stay local.
 
-**One session is enough** for work that needs no plan file:
-- documents, the README, small fixes and renames, in an execute session (Opus, `medium`)
-- a milestone draft or a `PLAN.md` decision, in a plan session, which then writes those documents itself.
-
-Such a session first checks that `main` builds and all tests pass. It works on its own branch (`docs/...`, `chore/...`, `plan/...`, `fix/...`) and ends with the same review, commit and merge.
-
-**A buffer step has both sessions** (section 9).
+**Planning in a session of its own.** Some plans need long research, or Fable (section 6). Then the planning session ends after committing the approved plan on the step branch, and a fresh Opus session starts at "Build". That session rebases the step branch if `main` has moved, and says if a file the plan names has changed. It follows the plan and does not plan again.
 
 **If a step doesn't finish:** the step branch stays unmerged, and `STATUS.md` on that branch says where it stopped. `main` always builds and passes.
 
-**If a plan session pauses** (research done, trials not run): Claude commits what exists on the `plan/...` branch and writes a "Next action" in `STATUS.md` that a fresh session can continue from alone. It says what is done, which documents to read first, which scripts, patches, worktrees and runs exist in `out/` and how they were made, what each remaining trial runs and measures, what counts as success, and the order of what is left.
+**If planning pauses** (research done, trials not run): Claude commits what exists on the `plan/...` branch and writes a "Next action" in `STATUS.md` that a fresh session can continue from alone. It says what is done, which documents to read first, which scripts, patches, worktrees and runs exist in `out/` and how they were made, what each remaining trial runs and measures, what counts as success, and the order of what is left.
 
-**After a break:** ask Claude "what's the next step?". Claude reads `STATUS.md` (Current step, Next action) and `git log`, lists the branches not merged into `main` (a planned step has its plan file on one) and the worktrees, and says which model and session kind the next step needs.
+**After a break:** ask Claude "what's the next step?". Claude reads `STATUS.md` (Current step, Next action) and `git log`, lists the branches not merged into `main` (a planned step has its plan file on one) and the worktrees, and says where the next step stands: to be planned, approved and ready to build, or waiting for review.
 
-**Commits:** the subject names the step and what it did ("S47c: the ground follows the flow on large cells too"), with a body of short bullets and the attribution lines. Claude commits only on a branch, and merges only after approval.
+**Commits:** the subject names the step and what it did ("S12: the import handles large files too"), with a body of short bullets and the attribution lines. Claude commits only on a branch, and merges only after approval.
 
 ## 6. Models, effort and usage
 
-| Work | Model | Effort | Session |
+| Work | Who | Model | Effort |
 |---|---|---|---|
-| Planning a step (approach, files, risks, tests, "done when") | Opus 5.6 | `high` | Plan |
-| Milestone drafts, buffer-step reviews, `PLAN.md` decisions | Opus 5.6 | `high`, `xhigh` if the design is open | Plan |
-| Hard open problems | Opus 5.6; Fable only as below | `xhigh` | Plan |
-| Implementing a step, tests, the checks of `CLAUDE.md` | Opus 5.6 | `high` | Execute |
-| Docs only, README, small fixes, renames | Opus 5.6 | `medium` | Execute |
-| A bug that two attempts did not fix | Opus 5.6, in a fresh session | `high` | Plan (diagnosis only) |
+| Planning, decisions with the user, checks, records, small fixes | Main session | Opus 5.6 | the saved level |
+| Building an approved plan | `executor` | Opus 5.6 | `medium`, set in its file |
+| Reviewing the change against the plan | `reviewer` | Opus 5.6 | `high`, set in its file |
+| Vague, open-ended planning; a second opinion on a major architecture decision | A session of its own | Fable, if the user agrees | the saved level |
 
+- **Everything runs on Opus 5.6.** Claude suggests Fable only for the two cases in the last row, says why, and the user decides. An ordinary step is not one of them.
+- **Don't pass a model or an effort** when starting the `executor` or the `reviewer`. Their files set both, so a change is made in one place.
+- **Building needs less effort than planning,** because the plan has already settled the design. If the `executor` often stops or deviates, look at the plans before raising its effort.
 - **Never `max` effort:** it overthinks and uses up the limit.
-- **Effort is saved per model,** so set it once: `/model claude-opus-5-6`, then `/effort high`. Press `s` in the `/effort` slider to change it for one session only (`medium` for a docs-only session) without changing the saved level.
-- **One model per session.** Don't switch with `/model` in the middle of a session: the next reply rereads the whole history without the cache. The plan goes from the plan session to the execute session through the plan file.
-- **Advisor off.** landmotun tried Fable as an advisor to Opus in execute sessions and turned it off; steps built without it were no worse. To try it, put `"advisorModel": "fable"` in `.claude/settings.json`.
-- **Fable is not used for planning** (user, 2026-12-21). Suggest it only for vague, open-ended planning or a second opinion on a major architecture decision, and let the user decide.
-- **Usage limits.** Everything shares one weekly pool. Check `/usage` after each session until the pattern is known. Don't buy usage credits for routine planning.
-- **Subagents** do broad reading and research (papers, other projects' methods) in parallel. They save their notes to `out/<topic>/notes/` and the texts they read to `out/<topic>/sources/`. The planner writes the research document from those, and the record says if the sources were not read again by the planner or a human.
-- **Checks run side by side** in execute sessions (section 8, "Order"): long builds and test runs as background commands, reading checks by subagents, while Claude goes on with the next check or the documents. `/simplify` and `/code-review` each start several reviewers of their own.
+- **Effort is saved per model,** so set it once: `/model opus`, then `/effort <level>`. Press `s` in the `/effort` slider to change it for one session only, without changing the saved level.
+- **One model per session.** Don't switch with `/model` in the middle of a session: the next reply rereads the whole history without the cache. Work for another model goes through the plan file into a new session.
+- **Usage limits.** Everything shares one pool, and Fable uses it up faster than Opus. Check `/usage` after each session until the pattern is known.
+- **Other subagents** do broad reading and research (papers, other projects' methods) in parallel. They save their notes to `out/<topic>/notes/` and the texts they read to `out/<topic>/sources/`. The main session writes the research document from those, and the record says if the sources were not read again by the main session or a human.
+- **Checks run side by side** (section 8, "Order"): long builds and test runs as background commands, reviews by subagents, while Claude goes on with the next check or the documents.
 
 ## 7. The plan file
 
-Path: `docs/plans/sNN-plan.md`. The plan session commits it on the step branch, so it merges with the step and plans stay comparable later. The execute session follows it and changes only "Execute notes".
+Path: `docs/plans/sNN-plan.md`. It is committed on the step branch once the user has approved it, so it merges with the step and plans stay comparable later. After that only "Execute notes" changes, and a second round if one is needed.
+
+It has two readers who know nothing but what it says: the `executor`, who builds from it, and the `reviewer`, who looks for what the plan asks and the diff lacks, and for what the diff does beyond the plan. A requirement that is not in the plan can't be found missing.
 
 ```markdown
 # SNN plan: <name>
 
-Planned by: Opus 5.6, effort <level>, <date>
+Planned by: <model>, effort <level>, <date>
+Estimated time: building <time>, checks <time>
 Approved by user: <date>
 
 ## Goal
@@ -198,8 +239,8 @@ The claim the plan depends on most, the throwaway script or patch that tried it 
 ### Alternatives dropped
 What else was considered, and why it was dropped.
 
-## Changes
-File by file: what is added or changed. New functions with their signature and purpose.
+## Steps
+In the order they are built, each small enough to test on its own. File by file: what is added or changed. New functions with their signature and purpose.
 
 ## Correctness
 <In a numerical project, "Numerics":> units, what is conserved, stability, what must stay bit for bit the same, what the second definitions must reach.
@@ -217,21 +258,21 @@ What is most likely to go wrong, and what to do if it does.
 What the step must not do, even if tempting.
 
 ## Execute notes
-Filled in by the execute session only: where reality differed from the plan. A second round of the plan, if one was needed, goes below it, dated.
+Filled in while the step is built: where reality differed from the plan. A second round of the plan, if one was needed, goes below it, dated, with the user's approval.
 ```
 
 ## 8. Checks before the user reviews
 
 They are in `CLAUDE.md` (template in section 13), because every session loads it. In short:
 
-- **Tests come with the code.** Every step that changes code adds or changes the tests that prove its new behaviour: unit tests (landmotun: Catch2), or check scripts the test run starts. Each new test is seen to fail once: Claude breaks the rule it checks on purpose (a changed constant, a skipped branch, the old rule back), runs the test, sees it fail, and restores the code. A test that passes with the rule broken proves nothing. What only the screen shows also gets a check the program runs itself where one can see it (landmotun: a scene in `--check-shading`, a check in `--smoke`). The record says which rules were broken and that each was caught. A step that changes no code (documents, settings) has no new tests and says so.
-- **The look first.** If the step changes what the program shows, ask for the user's look as soon as it works and the tests that cover it pass. Name what to open and what to look for.
-- Then the summary lists every check with its result, and "not affected" where it does not apply:
-  1. **Build and tests**: the stop hook run by hand, the other build presets (landmotun: release, and tsan where threads are touched), and the step's "done when" commands, with their output. Programs that open a window are started beside the terminal (`run_beside.py`, section 13), not where the user is working.
+- **Tests come with the code.** Every step that changes code adds or changes the tests that prove its new behaviour: unit tests in the project's test framework, or check scripts the test run starts. Each new test is seen to fail once: the `executor`, or Claude in a small fix, breaks the rule it checks on purpose (a changed constant, a skipped branch, the old rule back), runs the test, sees it fail, and restores the code. A test that passes with the rule broken proves nothing. What only the screen shows also gets a check the program runs itself where one can see it (for example a test scene whose picture it checks, or a check in a smoke run). The record says which rules were broken and that each was caught. A step that changes no code (documents, settings) has no new tests and says so.
+- **The look first.** If the step changes what the program shows, ask for the user's look as soon as it works and the tests that cover it pass. Name what to open and what to look for, on a look page if there are pictures to judge.
+- Then the summary. Checks that passed or don't apply share one line; one that failed, was skipped or surprised gets its own explanation. `HISTORY.md` gets every check with its result:
+  1. **Build and tests**: the stop hook run by hand, the other build presets (for example release, and ThreadSanitizer where threads are touched), and the step's "done when" commands, with their output. Programs that open a window are started beside the terminal (`run_beside.py`, section 13), not where the user is working.
   2. **Second definitions**: an independent implementation that must agree with the main one, run by the tests, and by hand where the tests do not reach the change.
   3. **Rules that exist twice**: every copy changed, and said so.
-  4. **Simplify**: `/simplify` only in a buffer step or above 500 changed lines of program code, and always before the review; always remove debug output, dead code, unused parameters and duplication the step added. Its changes must not change results: outputs are compared before and after.
-  5. **Review**: `/code-review medium` after the simplify changes are in; `high` in buffer steps and where mistakes are hard to see. Fix findings that hold up. The fixes are tested again; they are reviewed again, or the record says they were not.
+  4. **Simplify**: `/simplify` only in a buffer step or above 500 changed lines of program code, and always before the reviews; always remove debug output, dead code, unused parameters and duplication the step added. Its changes must not change results: outputs are compared before and after.
+  5. **Review**: two reviews with different questions, after the simplify changes are in. The `reviewer` gets only the plan and the full diff and asks whether the change does what the plan says, no less and no more (section 5). `/code-review medium` looks for bugs in the diff without the plan; `high` in buffer steps and where mistakes are hard to see. The user is shown the findings, and those that hold up are fixed. The fixes are tested again; they are reviewed again, or the record says they were not.
   6. **Size**: functions over 60 lines and source files over 600 lines, named with reasons; existing ones are listed for the next buffer step, not refactored now.
   7. **Docs**: conventions, every older statement of a changed rule, config files, model cards.
   8. **README**: features, usage, limits, roadmap; pictures retaken in the same step when what they show changes.
@@ -240,31 +281,32 @@ They are in `CLAUDE.md` (template in section 13), because every session loads it
 **Order, and what runs side by side.** The checks are numbered for the summary, not as a queue. Only a few depend on each other:
 
 1. **The look**, if the step changes what the program shows. The tests that cover the change pass first.
-2. **`/simplify`**, if it runs. It changes code, so the review and the final builds wait for it. Meanwhile Claude drafts the documents and the README (checks 7 and 8), which its small changes rarely touch.
+2. **`/simplify`**, if it runs. It changes code, so the reviews and the final builds wait for it. Meanwhile Claude drafts the documents and the README (checks 7 and 8), which its small changes rarely touch.
 3. **Once the code is final for review** (after `/simplify`, or at once if it is skipped), start together:
+   - the `reviewer`, with the plan and a diff written now, not before `/simplify` (check 5)
    - `/code-review` (check 5)
    - the other presets' builds and tests, as background commands, each in its own build folder
    - the "done when" commands, and the second definitions by hand (check 2)
    - size (check 6) and rules that exist twice (check 3): Claude, or a subagent, reads the diff
    - the pictures (check 8), if what they show changed.
-4. **After the review's fixes:** the stop hook again; the other presets and the hand checks again where the fixes touch what they run; then the summary.
+4. **After the fixes from both reviews:** the stop hook again; the other presets and the hand checks again where the fixes touch what they run; then the summary.
 
-Never at the same time: `/simplify` and `/code-review` (the review must see the code that is merged, and two tools editing the same files overwrite each other); timings (landmotun: `--frame-times`, `speed_compare.py`) and anything else, since a build beside them makes their numbers wrong; more builds than the machine holds (landmotun: two on 8 cores and 32 GB, as each test run already uses all 8 cores).
+Never at the same time: `/simplify` and a review (a review must see the code that is merged); the `executor` and anything else that edits code (they overwrite each other); timings and anything else, since a build beside them makes their numbers wrong; more heavy jobs than the machine holds (one where possible, if a test run already uses all cores).
 
 ## 9. Buffer steps
 
-A buffer step ends every milestone. It has both sessions:
+A buffer step ends every milestone. It runs like any other step, with a plan the user approves:
 
-- **Plan session** (Opus 5.6): does what is done by reading, and sorts the Not-yet-checked entries into those the user must try and those Claude checks.
+- **Planning**: Claude does what is done by reading, and sorts the Not-yet-checked entries into those the user must try and those Claude checks.
   - **Complexity**: the largest files and functions, duplication and dead code; it proposes refactors for the user to approve.
   - **Rules that exist twice**: can a copy go, or can a test check that the copies match?
   - **Conventions**: stale entries, overlaps, and test-enforced rules that can shrink to a pointer to the test.
   - **Plan drift**: what was built, compared with `PLAN.md`'s decision log.
-- **Execute session** (Opus 5.6): checks the entries, does the approved refactors (bit for bit: behaviour must not change), runs checks 1 to 8 with `/simplify` and `/code-review high`, and:
+- **Building**: the `executor` does the approved refactors (bit for bit: behaviour must not change). The main session checks the entries with the user, runs checks 1 to 8 with `/simplify` and `/code-review high`, and does the rest:
   - **Not yet checked**: every entry is checked (the user tries what must be seen, in as few sittings as possible), moved to Known limits with a reason, or deleted. None carries over unexamined. Report what closed and what remains.
   - **Later fixes**: fills in "Fixes needed after merge" in `HISTORY.md` for every step since the last buffer step, from `git log` and the later entries: none, or which step fixed what.
   - Open questions lists what was left long on purpose.
-- At the end: the user reviews the whole milestone, `main` is tagged, and the next milestone is drafted (a plan session).
+- At the end: the user reviews the whole milestone, `main` is tagged, and the next milestone is drafted (documents only, section 5).
 
 ## 10. Records
 
@@ -275,7 +317,7 @@ A buffer step ends every milestone. It has both sessions:
 - **Not yet checked**: what a step could not check (by eye, at other sizes, other inputs), with the step's name. A buffer step empties it.
 - **Known limits**: what is accepted as it is, each with its reason and where it was measured.
 - **Conventions**: a pointer to `docs/conventions.md`.
-- **Next action**: exactly what the next session does, with which model and effort, and what to read first (section 5).
+- **Next action**: exactly what the next session does, what to read first, and which model, if it is not Opus (section 5).
 - **Open questions**: findings outside a step's scope, ideas a review left, measurements for later.
 
 **`HISTORY.md`** gets one entry per step, added at the end and not changed later, except for "Fixes needed after merge":
@@ -289,28 +331,31 @@ A buffer step ends every milestone. It has both sessions:
   - **Written:** the documents changed, on which branch.
   - **By eye** (user, <date>): what the user looked at, and what they found.
   - **Checks:** the presets that passed, the programs started (smoke, shading, timings), the rules broken on purpose and whether each was caught, outputs before and after a refactor or `/simplify`; what was run beyond the tests.
-  - **Reviews:** `/code-review <level>`, <n> findings, <how many fixed and what was left>. `/simplify` <ran or skipped, and why>. <Whether the changes made after the review were reviewed again.>
+  - **Reviews:** `reviewer`, <n> findings, <how many held up and were fixed>. `/code-review <level>`, <n> findings, <how many fixed and what was left>. `/simplify` <ran or skipped, and why>. <Whether the changes made after the review were reviewed again.>
   - **Size:** long functions and files, with reasons.
-  - Models: plan Opus 5.6/<effort>, execute Opus 5.6/<effort>, advisor <off|on>
+  - Models: plan <model>/<effort>, executor <model>/<effort>, reviewer <model>/<effort>
+  - Time, estimated / actual: building <e> / <a>, checks <e> / <a>
   - Review rounds before approval: <n>
-  - Plan changes during execute: <none | what>
+  - Plan changes while building: <none | what>
   - Fixes needed after merge (filled in later): <none | step and what>
   - Not checked: what, and why.
 ```
 
-The four model lines make steps comparable: fewer review rounds, fewer plan changes and fewer later fixes show whether the split between models pays off.
+Claude reads the main session's effort with `echo $CLAUDE_EFFORT` when it writes the plan; the subagents' efforts are in their files. The estimated time comes from the plan.
 
-**`docs/conventions.md`** holds only rules that a later step could break without knowing. It is grouped by area, with the code's folder in each heading. A rule a test enforces shrinks to a pointer to that test. A rule that belongs to one piece of code lives in a header comment there, under a name in capitals (`THE FLOW FACETS`, `ROUNDING`), and Conventions points to it by that name and file.
+The model and time lines make steps comparable: fewer review rounds, fewer plan changes and fewer later fixes show whether the split between planner, `executor` and `reviewer` pays off.
+
+**`docs/conventions.md`** holds only rules that a later step could break without knowing. It is grouped by area, with the code's folder in each heading. A rule a test enforces shrinks to a pointer to that test. A rule that belongs to one piece of code lives in a header comment there, under a name in capitals (`FILE LAYOUT`, `ROUNDING`), and Conventions points to it by that name and file.
 
 **`PLAN.md`'s decision log** gets a row for every decision of the user that changes the plan: the date, what was decided, and the reasoning or the options that were not chosen. The log is authoritative, and the reasoning sections below it are kept as the record.
 
 ## 11. Accuracy, research and trials
 
-These grew in landmotun because its results are numerical and visual. Use what fits.
+These are for projects whose results are numerical or visual. Use what fits.
 
 - **Frozen definitions.** An algorithm whose output later work depends on (noise, routing, a file format) is written out exactly in its header comment: order of operations, tie-breaks, constants. A change to it is named in the step's "Conventions touched" and breaks pinned values on purpose.
 - **Pinned results.** Golden hashes or pinned values in the tests catch any change of output. Record them per build preset. For reproducibility in C++: `-ffp-contract=off`, never `-ffast-math`, no `std::` random distributions (their output differs between library implementations).
-- **Second definitions.** Core algorithms have an independent implementation (landmotun: Python scripts in `tools/python/`), written from the header's definition, not from the code. The tests run it on a small input and compare, bit for bit where possible. A change of definition goes into the header first, then into the script from the header. Each test case must check that it reaches what it is for (a case meant to test lakes must have lakes).
+- **Second definitions.** Core algorithms have an independent implementation (for example Python scripts in `tools/python/`), written from the header's definition, not from the code. The tests run it on a small input and compare, bit for bit where possible. A change of definition goes into the header first, then into the script from the header. Each test case must check that it reaches what it is for (a case meant to test an overflow must have one).
 - **Rules that exist twice** (a constant in a shader and in C++, a colour ramp in two places): Conventions lists them, every change touches every copy, and a test that the copies match is better than the list.
 - **Conservation.** Where something must balance (water, mass, money), a ledger sums both sides separately with compensated summation, and the tests require a residual below a stated limit.
 - **Two sizes, two time steps.** Every numerical process is tested at two resolutions and two step lengths, so results do not depend on the grid or `dt` without anyone knowing.
@@ -328,12 +373,12 @@ These grew in landmotun because its results are numerical and visual. Use what f
 These were corrections or requests from the user. Claude saves each as a feedback memory in the new project:
 
 - **One question at a time.** Put a single question in each message or AskUserQuestion call, even when several decisions are pending.
-- **Claude writes, the user reviews.** Commit and merge into `main` only after the user approves. Changes outside numbered steps still go through a branch and approval.
+- **Claude writes, the user reviews.** Two approvals: the plan, before any code changes, and the finished step, before it is merged into `main`. Changes outside numbered steps still go through a branch and approval.
 - **The user confirms visual results**, since Claude can't see the window. Ask for the look early (section 5).
 - **Windows open beside the terminal.** Start everything that opens a window (smoke tests, screenshots, frame timings) with `python3 tools/python/run_beside.py <program> ...`, so it appears on the terminal's workspace and not where the user is working.
 - **Retake pictures in the same step.** When a change alters what a picture in `docs/images/` shows, retake it before the review. Don't leave it "to be retaken with the user". `docs/images/README.md` says how. A temporary patch that loads a saved state, sets the views, saves the pictures and exits lets Claude retake them alone. It is kept in `out/`, built in a worktree, and never merged.
 - **Large outputs on disk.** `<If /tmp is RAM-backed on this machine:>` big runs and files go into `out/`, not the scratchpad.
-- **Answer "what's next" from `STATUS.md`**, and say which model and session kind the next step needs. A session on the wrong model says so rather than switching.
+- **Answer "what's next" from `STATUS.md`**, and say whether the next step is to be planned, built or reviewed. If it is one of Fable's two cases (section 6), say so and let the user choose, rather than switching the model.
 
 ## 13. Templates
 
@@ -342,20 +387,27 @@ These were corrections or requests from the user. Claude saves each as a feedbac
 ```markdown
 # Working on <project>
 
-Follow `development-workflow.md`, "How every session runs". Before starting, read `STATUS.md` (Current step, Not yet checked, Known limits, Open questions) and the groups of `docs/conventions.md` the step touches. `HISTORY.md` is the full record of past steps.
+Follow `development-workflow.md`, "How every step runs". Before starting, read `STATUS.md` (Current step, Not yet checked, Known limits, Open questions) and the groups of `docs/conventions.md` the step touches. `HISTORY.md` is the full record of past steps.
 
-## Two sessions per step
+## How a step runs
 
-A step is planned in one session and built in another. `development-workflow.md` has the models, effort levels, plan file template and usage limits.
+These rules are for the main session. The `executor` and `reviewer` subagents follow their own files: if you are the `executor`, your plan is already approved, so build it and don't plan again, hand it on or commit.
 
-- **Plan session** (Opus 5.6, plan mode): also read the code the step changes and agree the plan with the user. Before it is approved, try the claim it depends on most, and is least sure of, with a throwaway script on real data (in gitignored `out/`), measured on what the user will see; the plan gives the result. Then leave plan mode, write only `docs/plans/sNN-plan.md` and commit it on the step branch. No code changes. A milestone draft or `PLAN.md` decision is the exception: write those documents, on their own branch.
-- **Execute session** (Opus 5.6): also read `docs/plans/sNN-plan.md`. Follow it and don't plan again. If it proves wrong, stop, write what was found under its "Execute notes" and tell the user.
-- Asked to build a numbered step that has no plan file: say so before writing code.
-- Don't change the model in the middle of a session.
+- **Plan.** Anything that is not a small fix gets a written plan first; wait for the user's approval before changing code. Read the code the step changes, and put open choices to the user one at a time. Before approval, try the claim the plan depends on most, and is least sure of, with a throwaway script on real data (in gitignored `out/`), measured on what the user will see; the plan gives the result. Once approved, commit it as `docs/plans/sNN-plan.md` on the step branch. It must stand on its own: the subagents have not seen the conversation.
+- **Build.** Hand the approved plan to the `executor` subagent. If it stops because the plan doesn't fit, write what was found under the plan's "Execute notes", tell the user and get the changed plan approved. Don't improvise a new design.
+- **Review.** Give the `reviewer` subagent only the plan and the full diff, new files included (`development-workflow.md`, section 5, has the command). Show the user its findings.
+- Don't pass a model or effort when starting the two; their files set both.
+- **Small fixes and documents:** do them directly, on a branch, without this process. Milestone drafts and `PLAN.md` decisions are approved first, then written by the main session.
+- Everything runs on Opus 5.6. Suggest Fable only for vague, open-ended planning or a second opinion on a major architecture decision. Don't change the model in the middle of a session.
+- **Heavy jobs,** for the `executor` too: one at a time where possible, never more than <what the machine holds>.
+- **Approval of a finished step** covers its records, commit, merge and push to `<the remote>`. Don't ask again for each.
+- **Reports.** Start with the result and what it means for the user, then what they need to decide. Use plain, full sentences, explain a term or step number the first time, and leave out side details that change nothing for them; those go into the records. Where figures are compared or change over time, show a chart, and keep a table for exact values.
+- **Time.** Give a rough time with every plan (building and checks separately) and when starting a trial or long run. Base it on how long similar steps took. Say so when it turns out much longer, and give the actual time at the end.
+- Commit as done, merge and push only after the user approves the step.
 
 ## Before writing code
 
-- In the first message, name the Conventions the step touches (in an execute session, from the plan file): <frozen definitions, rules that exist twice, config keys, file format version, second definitions>.
+- In the first message, name the Conventions the step touches, and list them in the plan: <frozen definitions, rules that exist twice, config keys, file format version, second definitions>.
 - Build only what the step asks for: no options or extension points for later, and no abstraction without a second user now.
 - Every code change comes with tests that prove it. Break each new test's rule once on purpose and see the test fail, then restore it.
 - Out-of-scope findings go into `STATUS.md` Open questions, not the code.
@@ -364,24 +416,26 @@ A step is planned in one session and built in another. `development-workflow.md`
 
 If the step changes what the program shows, first ask the user for a look, as soon as it works and the tests that cover it pass: name what to open and what to look for. The checks and documents come after that look.
 
-The summary lists every check with its result, "not affected" where it doesn't apply.
+**The look page.** When the user has to judge pictures or choose between versions, make one local page, `out/sNN/look.html`, and give the command that opens it. It has the question at the top, before and after of the same place at the same scale, the spots to look at marked and zoomed in, and the key figures as a small chart. Make it polished and easy to read. The user answers in the terminal. What pictures can't show (movement, controls) is still looked at in the program.
+
+In the summary, checks that passed or don't apply share one line; one that failed, was skipped or surprised gets its own explanation. `HISTORY.md` gets every check with its result.
 
 1. **Build and tests.** Run `echo '{}' | .claude/hooks/test-on-stop.sh` (build and tests) and show the end of `<build dir>/claude-stop-hook.log`. <Also build and test the presets `<release, tsan>`.> Run the step's "done when" commands and show their output. Start everything that opens a window with `python3 tools/python/run_beside.py <program> ...`, so it opens on the terminal's workspace and not where the user is working.
 2. **Second definitions.** <Which independent checks the tests run, and on what.> If a change to <the parts they cover> isn't reached by those, also run them by hand on an input that does.
 3. **Rules that exist twice** or three times, as Conventions lists (<name them>): change every copy and say so.
 4. **Simplify.** `/simplify` only in a buffer step or when `git diff main --shortstat -- <program code paths>` shows over 500 changed lines (tests and documents don't count); else report it skipped. Always remove debug output, dead code, unused parameters and duplication the step added.
-5. **Review.** `/code-review medium` on the step's diff, after `/simplify`'s changes are in; `high` in a buffer step or when <the parts where a mistake is hard to see> change. Fix findings that hold up, run the stop hook again, and say if the fixes were not reviewed again. Don't read the whole diff by hand first.
+5. **Review.** After `/simplify`'s changes are in: the `reviewer` subagent on the plan and the full diff, and `/code-review medium` on the step's diff; `high` in a buffer step or when <the parts where a mistake is hard to see> change. Show the findings, fix those that hold up, run the stop hook again, and say if the fixes were not reviewed again. Don't read the whole diff by hand first.
 6. **Size.** Name, with reasons, each function the step created or lengthened that is over 60 lines, and each non-test source file over 600 lines. List existing long functions for the next buffer step; don't refactor them now.
 7. **Docs.** A new rule later steps rely on goes into `docs/conventions.md`, or a header comment it points to. For a changed rule, update all older statements (`STATUS.md`, `docs/`, comments; not `HISTORY.md`). <A new config key goes into every file in `configs/`.> Update the model card if a process changed.
 8. **README.** Update `README.md` (Features, usage, limits, Roadmap) for every new feature or user-visible change (command, option, key, control, config section, install requirement, limit). Whenever what a picture in `docs/images/` shows changes, retake it in the same step, before the review (`docs/images/README.md`).
 
-**Order.** Run the checks side by side where they don't depend on each other (`development-workflow.md`, section 8). `/simplify` comes first and never alongside `/code-review`; draft the docs while it runs. Then start the review, the other presets (in the background), the "done when" commands and the hand checks together. Timings run alone.
+**Order.** Run the checks side by side where they don't depend on each other (`development-workflow.md`, section 8). `/simplify` comes first and never alongside a review; draft the docs while it runs. Then start both reviews, the other presets (in the background), the "done when" commands and the hand checks together. Timings run alone.
 
 Then say what most deserves close reading, and what wasn't checked and why.
 
 ## Buffer steps (milestone review)
 
-- **Sessions.** The plan session does the reading below (complexity, rules that exist twice, Conventions, plan) and sorts the Not-yet-checked entries. The execute session checks those entries, does the approved refactors and runs checks 1 to 8.
+- **Order.** The plan comes from the reading below (complexity, rules that exist twice, Conventions, plan) and sorts the Not-yet-checked entries. After approval the `executor` does the refactors; the main session checks the entries and runs checks 1 to 8.
 - **Not yet checked.** Check every entry (the user tries what must be seen, Claude the rest), move it to Known limits with a reason, or delete it. None carries over unexamined. Report what closed and what remains.
 - **Complexity.** Review the largest files and functions, duplication and dead code; propose refactors and do those the user approves. Open questions lists what was left long on purpose.
 - **Rules that exist twice.** Can a copy go, or a test check that they match?
@@ -435,11 +489,12 @@ The full record of every step, oldest first. `STATUS.md` says where the project 
   - **Built:** what exists now, and where.
   - **Decided** (user, <date>): the choices made, with the values, and the options that were not chosen.
   - **Checks:** the presets that passed, the programs started, the rules broken on purpose and whether each was caught.
-  - **Reviews:** `/code-review <level>`, <n> findings, <how many fixed>. `/simplify` <ran or skipped, and why>. <Whether the changes after the review were reviewed again.>
+  - **Reviews:** `reviewer`, <n> findings, <how many fixed>. `/code-review <level>`, <n> findings, <how many fixed>. `/simplify` <ran or skipped, and why>. <Whether the changes after the review were reviewed again.>
   - **Size:** long functions and files, with reasons.
-  - Models: plan <model>/<effort>, execute <model>/<effort>, advisor <off|on>
+  - Models: plan <model>/<effort>, executor <model>/<effort>, reviewer <model>/<effort>
+  - Time, estimated / actual: building <e> / <a>, checks <e> / <a>
   - Review rounds before approval: <n>
-  - Plan changes during execute: <none | what>
+  - Plan changes while building: <none | what>
   - Fixes needed after merge (filled in later): <none | step and what>
   - Not checked: what, and why.
 ```
@@ -458,19 +513,83 @@ A step leaves out the lines it has nothing for, such as **Asked**, **Measured** 
 - **<The rule, in bold, as one sentence>** (<NAMED SECTION>, `<header>`). <Why it matters, and which test or second definition holds it.>
 ```
 
+### `executor.md` and `reviewer.md` (the subagents)
+
+In `~/.claude/agents/` they serve every project; in the project's `.claude/agents/` only that one, and there they win over a personal agent of the same name. Claude Code picks up new files without a restart. Commit the project's copies if others work on it (`.gitignore` below leaves `.claude/` out).
+
+`executor.md`:
+
+```markdown
+---
+name: executor
+description: Implements an approved plan step by step and runs the tests. Use only after the user has approved a written plan.
+model: claude-opus-5-6
+effort: medium
+---
+You implement a plan the user has already approved. The task message gives the plan or its path.
+
+- Read the whole plan and the code it touches before you change anything.
+- Work through the steps in order. Build only what the plan asks for.
+- Run the tests the plan or the project names, after each step where that is practical and always at the end.
+- Keep slow commands short without dropping any: run independent ones together where the machine can take it, and
+  make a script you write to check or measure something finish in about a minute, unless a reliable answer needs
+  longer.
+- If the plan doesn't fit the code (a wrong assumption, a missing step, a conflict), stop. Don't improvise or
+  re-plan. Report what you found, what is done and what isn't.
+- Don't commit or push unless the plan says so.
+
+Report at the end: the steps done, the files changed, the test commands with their results, and anything
+skipped or different from the plan. Report failing tests as failing.
+```
+
+`reviewer.md` can only read (`tools`) and does not load any `CLAUDE.md` (`omitClaudeMd`), so nothing but the plan and the diff shapes its view:
+
+```markdown
+---
+name: reviewer
+description: Read-only review of a finished change against its plan. Give it only the plan and the diff, as text or file paths.
+tools: Read, Grep, Glob
+model: claude-opus-5-6
+effort: high
+omitClaudeMd: true
+---
+You review a change against its plan. You get the plan and the diff, nothing else. You can't change anything.
+
+Look for:
+1. Bugs: inputs or states in which the change gives a wrong result or fails.
+2. Missed requirements: what the plan asks for and the diff lacks.
+3. Deviations: what the diff does differently from the plan, or beyond it.
+
+Open the surrounding code only to confirm or rule out a finding. If the plan or the diff is missing, say so
+and stop.
+
+Report the findings, most severe first, each with file and line, what is wrong and a concrete case in which it
+shows. Mark what you couldn't confirm. If you find nothing, say so; don't pad the list with style remarks.
+```
+
+### `~/.claude/CLAUDE.md` (optional: the core of the workflow in every project)
+
+It is the user's own file, so Claude adds this only with the user's approval, and to what is already there. A project's `CLAUDE.md` from the template above says the same in more detail.
+
+```markdown
+# Workflow
+
+- Non-trivial tasks: write a plan first and wait for my approval.
+- Then hand the approved plan to the `executor` subagent. When it is done, give the `reviewer` subagent only the
+  plan and the full diff, new files included. Show me its findings.
+- Don't pass a model or effort when starting them; their files set both.
+- Small fixes: do them directly, without this process.
+- Everything runs on Opus 5.6. Suggest Fable only for vague, open-ended planning or a second opinion on a major
+  architecture decision.
+```
+
 ### `.claude/settings.json`
 
-Every session runs on Opus 5.6, so it is the default. `.claude/` is gitignored in landmotun, so this file stays local; commit it if the project is shared. The settings that live outside the repository (effort, auto-mode rules) are in section 1.
+Opus is the default model, and the stop hook is set up here. The `.gitignore` below leaves out `.claude/`, so this file stays local; commit it if the project is shared. The settings that live outside the repository (effort, auto-mode rules) are in section 1. To fix the effort for one project, add `"modelSettings": {"claude-opus-5-6": {"effortLevel": "high"}}`. Its keys are full model IDs, so an entry for one version does nothing for the next: update it when the model changes.
 
 ```json
 {
-  "model": "claude-opus-5-6",
-  "modelSettings": {
-    "claude-opus-5-6": { "effortLevel": "high" },
-    "claude-opus-5-5": { "effortLevel": "high" },
-    "claude-sonnet-5-5": { "effortLevel": "medium" },
-    "claude-fable-5-2": { "effortLevel": "high" }
-  },
+  "model": "opus",
   "hooks": {
     "Stop": [
       {
@@ -490,13 +609,14 @@ Every session runs on Opus 5.6, so it is the default. `.claude/` is gitignored i
 
 ### `.claude/hooks/test-on-stop.sh`
 
-Builds and tests whenever Claude stops and the code differs from the last tested version. Make it executable (`chmod +x`). It needs `jq`. Adapt the three places marked ADAPT. Keep the tests fast enough to run at every stop: landmotun builds its debug preset (with AddressSanitizer and UBSan, warnings as errors) at `-O1` and runs the tests in parallel, about 80 s for 650 tests.
+Builds and tests whenever Claude stops and the code differs from the last tested version. It does nothing while the `executor` is at work, and runs at the next stop after that. Make it executable (`chmod +x`). It needs `jq`. Adapt the three places marked ADAPT. Keep the tests fast enough to run at every stop: for C++, a debug build at `-O1` (with AddressSanitizer and UBSan, warnings as errors) and tests run in parallel help most.
 
 ```bash
 #!/usr/bin/env bash
 # Stop hook: when the code differs from the last tested version, build and
 # run the tests.
 #
+# - The executor subagent is still building: exit 0, the code is half-written.
 # - Code unchanged since the last pass: exit 0 at once.
 # - Tests fail: exit 2, so Claude is shown the failure and keeps working.
 # - Claude already continued once because of this hook (stop_hook_active):
@@ -512,6 +632,11 @@ input=$(cat)
 cd "${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel)}" || exit 0
 
 active=$(jq -r '.stop_hook_active // false' <<<"$input" 2>/dev/null)
+
+# background_tasks lists what is still running when Claude stops.
+if jq -e 'any(.background_tasks[]?; .agent_type == "executor")' <<<"$input" >/dev/null 2>&1; then
+    exit 0
+fi
 
 build_dir=build/debug   # ADAPT: where the stamps and the log go
 log="$build_dir/claude-stop-hook.log"
@@ -704,7 +829,7 @@ if __name__ == "__main__":
 ## 14. Keeping it working
 
 - When the workflow itself changes, change this file and `CLAUDE.md` together, on a branch of their own (`chore/...`), with the same review. Write the reason into `PLAN.md`'s decision log or the commit body.
-- Measure the workflow too: the model lines in `HISTORY.md` show whether a change (another model, an advisor, earlier looks) gave fewer review rounds, fewer plan changes and fewer later fixes. Before a decision such as a plan renewal, fill in the open "Fixes needed after merge" lines and compare the steps since the change with a baseline (landmotun: S45 onward, Fable plans and Opus builds, against S29 to S44 on one model). Record the decision in `PLAN.md`'s decision log.
-- Look for lost time in the session logs now and then. In landmotun the stop hook once took 9 of 54 hours; running tests 8 at a time and building debug at `-O1` cut the suite from 861 s to 77 s.
+- Measure the workflow too: the model lines in `HISTORY.md` show whether a change (another model, another split of the work, earlier looks) gave fewer review rounds, fewer plan changes and fewer later fixes. Before a decision such as a plan renewal, fill in the open "Fixes needed after merge" lines and compare the steps since the change with a baseline. Record the decision in `PLAN.md`'s decision log.
+- Look for lost time in the session logs now and then. A slow stop hook can take a large share of a session; running the tests in parallel and building debug at `-O1` can make it many times faster.
 - Keep the stop hook fast. A slow hook makes every stop expensive; speed up the debug build before cutting tests.
-- In landmotun the session rules sat in `IMPLEMENTATION.md` ("How every session runs") and the models in `model-workflow.md`. Here both are in this one file, so a new project needs only `CLAUDE.md` and `development-workflow.md`.
+- **Watch the first few steps.** Does the `executor` stop when it should, are plans complete enough to build from, and does the `reviewer` find what `/code-review` does not? If one of the two reviews never adds anything, drop it.

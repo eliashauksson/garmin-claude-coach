@@ -221,4 +221,9 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - Review rounds before approval:
   - Plan changes during execute: `quit` gets no token; the rest is in the Execute notes
   - Fixes needed after merge (filled in later):
+  - Released as v1.24.0 on 2026-12-22. On the server the first sync and the rescoring of every athlete took 2.5 minutes together, at
+    most 173 MB; no activity was lost and the summed training load moved by 2 at most. `/api/peaks/squares` answers in 0.25 s the
+    first time measured, then in 0.02 s; the year in under 0.2 s.
+  - Checked after the release: the year in review looks right on the user's phone; the peaks card of every year equals the Peaks page
+    (`out/s08/server_year.py`).
   - Not checked: see `STATUS.md`, Not yet checked.

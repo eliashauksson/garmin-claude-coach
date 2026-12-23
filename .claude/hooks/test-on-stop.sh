@@ -2,6 +2,7 @@
 # Stop hook: when the code differs from the last tested version, lint and
 # run the tests (about 70 s).
 #
+# - The executor subagent is still building: exit 0, the code is half-written.
 # - Code unchanged since the last pass: exit 0 at once.
 # - Tests fail: exit 2, so Claude is shown the failure and keeps working.
 # - Claude already continued once because of this hook (stop_hook_active):
@@ -20,6 +21,11 @@ input=$(cat)
 cd "${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel)}" || exit 0
 
 active=$(jq -r '.stop_hook_active // false' <<<"$input" 2>/dev/null)
+
+# background_tasks lists what is still running when Claude stops.
+if jq -e 'any(.background_tasks[]?; .agent_type == "executor")' <<<"$input" >/dev/null 2>&1; then
+    exit 0
+fi
 
 build_dir=target
 log="$build_dir/claude-stop-hook.log"
