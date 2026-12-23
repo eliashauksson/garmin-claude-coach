@@ -85,7 +85,8 @@ The namespaces and the data flow are described in [architecture.md](architecture
 code in [conventions.md](conventions.md).
 
 ## How it is developed
-In small steps with Claude Code, each planned in one session, built in another and reviewed before it is merged:
+In small steps with Claude Code. Each is planned and approved first, built by one subagent, reviewed by another and merged only
+after approval:
 [development-workflow.md](../development-workflow.md). Where things stand is in [STATUS.md](../STATUS.md), the
 decisions are in [PLAN.md](../PLAN.md).
 

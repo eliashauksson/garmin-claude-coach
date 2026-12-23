@@ -1,6 +1,6 @@
 # Plan
 
-The decided architecture. A plan session changes this file when a decision is made. How the parts work today is in
+The decided architecture. This file changes when the user makes a decision. How the parts work today is in
 [docs/architecture.md](docs/architecture.md).
 
 ## Decision log
@@ -24,7 +24,7 @@ Newest last. A decision that is replaced stays, with a note.
 | 2026-11-23 | Cycle tracking is opt-in and never periodizes by phase | The evidence does not support it (cycle-science.md) |
 | 2026-11-25 | Summit positions are moved to the top of Mapterhorn's terrain, at most 150 m | The dataset is often tens of metres off, so climbed peaks were missed |
 | 2026-11-26 | Metrics the device never measures are hidden | Empty cards say nothing |
-| 2026-12-13 | Development follows `development-workflow.md`: planned and built in separate sessions, its records public without personal data | Small, reviewed steps |
+| 2026-12-13 | Development follows `development-workflow.md`: planned and built in separate sessions, its records public without personal data. *The separate sessions replaced 2026-12-23* | Small, reviewed steps |
 | 2026-12-13 | M1 is the year in review: a story of full-screen cards for any calendar year, the current one as "so far" | The form athletes know from other apps; one headline number per card reads well on a phone |
 | 2026-12-13 | The app computes the year's numbers; Claude writes only a short review from them, on the athlete's request | Numbers must be testable and free; the story works without Claude |
 | 2026-12-13 | Only the summary card can be saved as a picture, drawn in the browser, without map tiles | Sharing stays the athlete's own act; nothing is uploaded |
@@ -33,6 +33,7 @@ Newest last. A decision that is replaced stays, with a note.
 | 2026-12-21 | Slow is an API answer over 300 ms on the server or a page over 2 s on the phone; only that is made faster | Speed work needs a limit, or it never ends |
 | 2026-12-21 | On a server with several athletes, quitting, updating and starting with the computer are the main athlete's; restoring one's own backup is everyone's and waits for all syncs | They restart the app for everybody. It prevents accidents and is no login: whoever is in the tailnet can open every dashboard |
 | 2026-12-21 | One rule for sport families (`coach.sport`). An e-bike is a bike in totals and in the plan, never for power, FTP or load from power | Its power is partly the motor's; there were four rules that disagreed |
+| 2026-12-23 | A step runs in one session: the user approves the plan, the `executor` subagent builds it, and the `reviewer` subagent, which sees only the plan and the diff, reviews it beside `/code-review` | The plan file already carries everything a builder needs, and a reviewer that has not seen the conversation judges the change with fresh eyes |
 
 ## Reasoning
 

@@ -1,7 +1,7 @@
 # Implementation
 
 Every milestone of [PLAN.md](PLAN.md), split into steps of one session each. Only the next milestone is split; the
-format of a step is in [development-workflow.md](development-workflow.md), section 3. Steps are numbered from S1 and
+format of a step is in [development-workflow.md](development-workflow.md), section 4. Steps are numbered from S1 and
 the numbers run on across milestones.
 
 ## M1: Year in review
