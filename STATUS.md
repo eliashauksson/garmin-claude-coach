@@ -4,13 +4,12 @@ Read this first after a break. Claude updates it at the end of every step. Step 
 
 ## Current step
 
-S8, the buffer step that ends M1 (year in review): built, checked, merged and released as v1.24.0 (2026-12-22), which the server
-runs. M1 is approved after the checks on the phone.
+S8, the buffer step that ends M1 (year in review): built, checked, merged and released as v1.24.0 (2026-12-22). M1 is approved after the checks on the phone.
 What is left is under Next action. Since S6 the newer `development-workflow.md` holds (2026-12-21): a trial before a plan
 is approved, every new test seen to fail once, the user's look first, `/simplify` before `/code-review`, the advisor off,
 trials and browser runs in the gitignored `out/<step>/`.
 
-Newest models (merged 2026-12-23, not released): once a day the app looks for a newer Claude model in each line, tests it and
+Newest models (released as v1.25.0 on 2026-12-23, which the server runs): once a day the app looks for a newer Claude model in each line, tests it and
 switches by itself (`coach.models`). The rules are in `docs/conventions.md` (Claude), the details in the Execute notes and fixes
 of `docs/plans/newest-models-plan.md`.
 
@@ -61,7 +60,7 @@ Claude, after the release:
 
 - The time and memory of peak matching in a sync with a new activity on the server: none was new in the first sync.
 - Newest models: a real switch, the first time Anthropic releases a newer model. Until then it was seen only in tests and on
-  made-up data. After the next release also: does the daily check run on the server without an error in its log?
+  made-up data. The first daily check on the server left no error in its log.
 - Newest models: coach's notes and athlete chat at medium effort and the athlete summary at high, on real answers. They were
   chosen from the prompts and Anthropic's documentation, without a trial.
 
@@ -90,8 +89,8 @@ The rules later steps depend on are in `docs/conventions.md`, grouped by area.
 
 ## Next action
 
-1. The checks above, on the server's v1.24.0. Then the user approves, and `m1` is tagged.
-2. The release of the newest models, with the user's OK: Claude asks before publishing.
+1. The checks above, on the server's v1.25.0. Then the user approves, and `m1` is tagged.
+2. S9 (`docs/plans/s09-plan.md`): two new rules for today's runners. Then the new sports in `training-principles.md`.
 3. A plan session (`claude`, Opus 5.6, effort high, plan mode) drafts the next milestone.
 
 `make offline` opens the project's own `data/`, which is empty; for a look at real pages use `out/s08/serve.sh 8192 $PWD new`.
