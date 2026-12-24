@@ -29,6 +29,15 @@ function Download($url, $target) {
   }
 }
 
+function Verify($file, $sha256, $name) {
+  # Stops and deletes the file unless it is the expected one, also when that can't be checked (-ne ignores case)
+  $sum = try { (Get-FileHash -Algorithm SHA256 -LiteralPath $file).Hash } catch { $null }
+  if ($sum -ne $sha256) {
+    Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue
+    throw "The downloaded $name isn't the file this installer expects, so it wasn't used. Try again later."
+  }
+}
+
 function Expand-Single($zip, $target) {
   # Unzips $zip and moves the content of its single top folder (or the files
   # themselves, if there is none) to $target.
@@ -44,9 +53,25 @@ function Expand-Single($zip, $target) {
 }
 
 function Install-GarminCoach {
+  # The Java this installer was tested with, and the checksum of each file. To
+  # change it, update the versions, file names and checksums, and the same in
+  # install.sh. Take the checksums from the GitHub release
+  # (adoptium/temurin21-binaries) and compare them with a source outside
+  # Adoptium, such as Scoop, before they go in here. ARM64 has an older
+  # version because there is no newer one for it.
   switch ($env:PROCESSOR_ARCHITECTURE) {
-    'AMD64' { $javaArch = 'x64';     $uvArch = 'x86_64' }
-    'ARM64' { $javaArch = 'aarch64'; $uvArch = 'aarch64' }
+    'AMD64' {
+      $uvArch      = 'x86_64'
+      $javaVersion = '21.0.13.1+2'
+      $javaFile    = 'OpenJDK21U-jre_x64_windows_hotspot_21.0.13.1_2.zip'
+      $javaSha256  = 'e15ee1e54a5a3b38027a09cedfa87bc3348d7dd3ce50866dd3d9671d7fffc6c1'
+    }
+    'ARM64' {
+      $uvArch      = 'aarch64'
+      $javaVersion = '21.0.12.1+1'
+      $javaFile    = 'OpenJDK21U-jre_aarch64_windows_hotspot_21.0.12.1_1.zip'
+      $javaSha256  = 'e82cc17e0bf89a25b0b0ed106d072f2ea420587d0a6870534b71b1dce3ae28c3'
+    }
     default { throw "This computer's processor ($($env:PROCESSOR_ARCHITECTURE)) isn't supported." }
   }
 
@@ -73,7 +98,8 @@ function Install-GarminCoach {
     Write-Host 'Java: already there.'
   } else {
     Say '1/4  Downloading Java (about 50 MB)...'
-    Download "https://api.adoptium.net/v3/binary/latest/21/ga/windows/$javaArch/jre/hotspot/normal/eclipse" "$tmp\jre.zip"
+    Download "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-$($javaVersion.Replace('+', '%2B'))/$javaFile" "$tmp\jre.zip"
+    Verify "$tmp\jre.zip" $javaSha256 'Java'
     Expand-Single "$tmp\jre.zip" "$Dir\runtime\jre"
   }
 
