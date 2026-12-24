@@ -447,3 +447,30 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - Plan changes while building: free redrafts early in a block. Rest in Execute notes.
   - Fixes needed after merge (filled in later):
   - Not checked: A real athlete's block. The French texts by a native speaker.
+- S15 (plans for swimmers): approved and merged 2026-12-24, unreleased. 477 tests (458 before) passed with the stop hook.
+  New for athletes whose main sport is swimming. Everyone's recorded swims show metres and pace per 100 m. No migration, config or sync changes.
+  - **Asked** (user): Plan swimming, the next of the new sports, and start before S13 and S14 were merged.
+  - **Built:** `:swimming` in `coach.main-sport` with six `SWIM_` sessions, steps in metres with paces per 100 m (`distance_m`, `swim_pace`), `coach.workout/total-m` and `swim?`,
+    `analysis/swim-pace`, the swim checks in `plan-rules`, `last_css_test` in the planner's context. The plan page shows a swim's sets, the page of a recorded swim metres and pace per 100 m.
+    `device-workout/sendable` refuses swims.
+  - **Decided** (user): Whole recorded time, no sending yet, load by heart rate, and the limits for swimmers (`PLAN.md`). Kilometres stay on the map popup, the feedback card,
+    "Last activity", the activity table and the year in review.
+  - **Trial** before approval: Four real weeks for made-up swimmers, 13 swims. All metres, paces and rests added up (0.70 USD, plus up to 0.40 for a run the app's restart cut off).
+  - **Written:** Codex wrote the step plan. Then its quota ran out: Claude wrote the interface texts in three languages, `README.md`, `docs/user-guide.html`, `docs/architecture.md`,
+    `docs/conventions.md`, `docs/research/sport-training.md`, `docs/img/README.md`, `PLAN.md` and these records. Added `docs/img/plan-swimmer.png` and `docs/img/swim-session.png`.
+  - **By eye** (user): "Looks good" (made-up swimmer, port 8190). Chromium, three languages, desktop and phone, no errors, before the fixes after the reviews.
+  - **Checks:** Lint and `make build` gave zero warnings. `out/s15/same.sh` matched `main` with S13 on 27,177 records for a made-up runner, cyclist and mountaineer.
+    Caught all deliberate breaks (executor 45, after `/simplify` 7, after the reviews 9). Haiku read the main sport right in 6 of 6 made-up documents.
+    Opus planned valid weeks and a season for an untested made-up swimmer and replaced swims by walks for a painful shoulder. With a planned or just finished CSS test it added no second one in a week or
+    in three adjustments (about 1.14 USD together).
+  - **Reviews:** `/simplify` ran. `/code-review high`: three findings shown, all fixed (the CSS test broke the app's own limits; it was planned again until its result was written down; a pace that included
+    rests). `reviewer`: six findings, three fixed (a second test in an adjustment, a run with metres treated as a swim, wrong names in the Execute notes), one left to `STATUS.md`,
+    two needed nothing (kilometres the user had accepted, records due after approval). The fixes were tested but not reviewed again.
+    Codex didn't review: its quota was used up in two attempts, and the user chose to go on without it.
+  - **Size:** `planner.clj` 916 lines, `api.clj` 958, `analysis.clj` 627. `planner/context`, `plan-rules/check-week` and `activity/view` grew. All were long already.
+  - Models: Opus 5.6/xhigh, executor Opus 5.6/medium, reviewer Opus 5.6/high, Codex as writer of the plan
+  - Time, estimated / actual: building 35 / about 23 min, checks 45 min / not measured, with waits for Codex
+  - Review rounds before approval: 1
+  - Plan changes while building: the CSS test's exemption. Rest in Execute notes.
+  - Fixes needed after merge (filled in later):
+  - Not checked: A real swimmer's weeks, a recorded open-water swim. The French texts by a native speaker.

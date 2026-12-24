@@ -1,7 +1,8 @@
 (ns coach.plan-rules
   "Checks a proposed or planned week against training-principles.md (Load &
   recovery, Intensity distribution, ADS, Strength / ME, Running: Progression,
-  Cycling and Mountain sports: Replaces in GENERAL, Plan procedure step 7) and the athlete's overrides in athlete.md.
+  Swimming: Progression, Cycling, Mountain sports and Swimming: Replaces in GENERAL,
+  Plan procedure step 7) and the athlete's overrides in athlete.md.
   Pure; returns warnings, it never rejects - the athlete decides. What differs between
   main sports comes from coach.main-sport."
   (:require [clojure.string :as str]
@@ -10,15 +11,16 @@
             [coach.season :as season]))
 
 (def sessions
-  "Session library (principles: Running › Sessions, Cycling › Sessions, Mountain sports › Sessions, Strength / ME,
-  Testing, Cross-training). Which of them an athlete is offered: `main-sport/sports`.
-  id -> {:label :kind (:run :strength :hike :ride :mountain) and flags}:
+  "Session library (principles: Running › Sessions, Cycling › Sessions, Mountain sports › Sessions, Swimming › Sessions,
+  Strength / ME, Testing, Cross-training). Which of them an athlete is offered: `main-sport/sports`.
+  id -> {:label :kind (:run :strength :hike :ride :mountain :swim) and flags}:
   :hard?   a quality session; counts toward the weekly hard-session limit
   :z3?     Z3-Z5 work, not allowed with ADS
   :long?   a long session (next day easy, spacing and long-session checks)
   :key?    needs fresh legs although not hard (tests)
   :b2b?    the second day of a back-to-back; may follow a long day
   :race-sim? exempt from the run-length check
+  :long-rest? long because of its rest: exempt from the limits on the longest session, not from the athlete's own cap
   :test?   a test; exempt from the ADS check
   :heavy-legs? max strength / ME for the legs: not within 48 h before a key
            session, not in the final 10 days
@@ -67,6 +69,13 @@
    "MTN_VO2"     {:label "Uphill VO2max or sprint repeats, on foot or skis (Z5)" :kind :mountain :hard? true :z3? true}
    "MTN_AET_TEST" {:label "Uphill AeT drift test" :kind :mountain :key? true :test? true}
    "MTN_LT_TEST" {:label "LT test (30 min all-out uphill)" :kind :mountain :hard? true :z3? true :test? true}
+   "SWIM_REC"    {:label "Technique or recovery swim (Rec-Z1)" :kind :swim :easy? true :rest? true}
+   "SWIM_EASY"   {:label "Aerobic swim (Z1-Z2)" :kind :swim :easy? true}
+   "SWIM_LONG"   {:label "Long aerobic swim, pool or open water (Z1-Z2)" :kind :swim :long? true :easy? true}
+   "SWIM_THR"    {:label "Threshold repeats in the water (Z4)" :kind :swim :hard? true :z3? true}
+   "SWIM_VO2"    {:label "VO2max repeats or sprints in the water (Z5)" :kind :swim :hard? true :z3? true}
+   "SWIM_CSS_TEST" {:label "CSS test (400 m and 200 m all-out)" :kind :swim :hard? true :z3? true :test? true
+                    :long-rest? true}
    "GYM_LOWER"   {:label "Gym: lower body (max strength / ME)" :kind :strength :heavy-legs? true}
    "GYM_UPPER"   {:label "Gym: upper body + core" :kind :strength}
    "GYM_MAINT"   {:label "Gym: short maintenance" :kind :strength}})
@@ -98,14 +107,14 @@
 
 (defn lengths
   "The sessions of kind `k` among `ws` that have a duration, as [{:date :min}], none already done (what was recorded
-  counts instead), with their :ascent_m where climbing is planned. A race simulation is marked :race-sim?: it counts in
-  the week's time, not in the length check."
+  counts instead), with their :ascent_m where climbing is planned. A race simulation, and a session with a long rest, is
+  marked :race-sim?: it counts in the week's time, not in the length check."
   [k ws]
   (for [{:keys [date duration_min ascent_m status] :as w} ws
         :when (and (= k (kind w)) (not= "done" status) duration_min (pos? duration_min))]
     (cond-> {:date date :min duration_min}
       ascent_m (assoc :ascent_m ascent_m)
-      (flag w :race-sim?) (assoc :race-sim? true))))
+      (or (flag w :race-sim?) (flag w :long-rest?)) (assoc :race-sim? true))))
 
 (defn longest-before
   "Minutes of the longest of `before` [{:date :min}] on the 1 to 30 days before `date`, without race simulations, or nil."
@@ -131,13 +140,17 @@
           :text   (tk "The ride on {0} is {1} min, over the limit of {2} min: the longest ride of the 30 days before is {3} min (Cycling: Replaces in GENERAL).")}
    :mountain {:before :mountain
               :limit  #(+ 30 %)
-              :text   (tk "The mountain session on {0} lasts {1} min, above the {2} min limit. The longest hike, ski tour, climb or run in the 30 days before is {3} min (TRAIL / MOUNTAIN, Long sessions).")}})
+              :text   (tk "The mountain session on {0} lasts {1} min, above the {2} min limit. The longest hike, ski tour, climb or run in the 30 days before is {3} min (TRAIL / MOUNTAIN, Long sessions).")}
+   :swim {:before :swims
+          :limit  #(+ 15 %)
+          :text   (tk "The swim on {0} is {1} min, over the limit of {2} min: the longest swim of the 30 days before is {3} min (Swimming: Replaces in GENERAL).")}})
 
 (defn- earlier-of [before kinds] (mapcat #(get before (get-in length-checks [% :before])) kinds))
 
 (defn before-week
   "What a week is checked against, for `check-week` and `too-long`: {:sport :runs}, for a cyclist :rides too, for a
-  mountain athlete :mountain. `earlier` gives the sessions of a kind before the week, [{:date :min}]."
+  mountain athlete :mountain, for a swimmer :swims. `earlier` gives the sessions of a kind before the
+  week, [{:date :min}]."
   [sport earlier]
   (into {:sport sport} (for [k (main-sport/kinds sport)]
                          [(get-in length-checks [k :before]) (earlier k)])))
@@ -255,38 +268,38 @@
 
 (defn- volume-warnings
   "The main sport's time (and climbing) against last week's (after a recovery week, the last normal one's), and its
-  longest long session against the athlete's cap and the week."
+  longest long session (:cap-every?: its longest of any) against the athlete's cap and the week."
   [workouts {:keys [sport prev settings]}]
-  (let [{:keys [total long-limit texts volume-kinds] main :kind} (main-sport/of sport)
+  (let [{:keys [total long-limit cap-every? strict-growth? texts volume-kinds] main :kind} (main-sport/of sport)
         {:keys [run_increase_pct long_run_max_min]} settings
         ours      (filter #(volume-kinds (kind %)) workouts)
         mins      (minutes ours)
         base      (get prev (keyword total))
-        endurance (minutes (filter #(#{:run :hike :ride} (kind %)) workouts))
-        ;; without a share of the week (mountain sports) the cap is for any day out
-        capped?   #(and (= main (kind %)) (or (long? %) (nil? long-limit)) (not (flag % :race-sim?)))
+        endurance (minutes (filter #(#{:run :hike :ride :swim} (kind %)) workouts))
+        capped?   #(and (= main (kind %)) (or (long? %) cap-every?) (not (flag % :race-sim?)))
         longest   (apply max 0 (keep :duration_min (filter capped? workouts)))
-        most      (when long-limit (long-limit endurance))
+        shared    (apply max 0 (keep :duration_min (filter #(and (capped? %) (not (flag % :long-rest?))) workouts)))
+        most      (when long-limit (long-limit endurance (count ours)))
         ;; back up to a level already held: +20%; above it the athlete's limit, else 10% (d)
-        cap       (if (<= mins (or (:peak_min prev) 0)) 20 (or run_increase_pct 10))]
+        cap       (if (and (not strict-growth?) (<= mins (or (:peak_min prev) 0))) 20 (or run_increase_pct 10))]
     [(when (and base (pos? base) (> mins (* (+ 1 (/ cap 100.0)) base)))
        (t ((if (:before-recovery? prev) :volume-build :volume) texts) mins cap (long base)))
      (climbing-warning (reduce + 0 (keep :ascent_m ours)) mins (or base 0) prev)
      (when (and long_run_max_min (> longest long_run_max_min))
        (t (:cap texts) longest (long long_run_max_min)))
-     (when (and most (pos? longest) (> longest most))
-       (t (:share texts) longest endurance (long most)))]))
+     (when (and most (pos? shared) (> shared most))
+       (t (:share texts) shared endurance (long most)))]))
 
 (defn check-week
   "Warnings for `workouts` planned in the week starting `monday`.
   `sport` is the athlete's main sport (nil: running); a runner's rides get no
   checks of their own. `prev` is {:run_min :peak_min} ({:ride_min :peak_min}
-  for a cyclist): the main sport's time in the week before `monday`, recorded or
+  for a cyclist, {:swim_min :peak_min} for a swimmer): the main sport's time in the week before `monday`, recorded or
   still planned (`week-before-min`), and the highest recorded weekly time of the
   recent weeks; :before-recovery? says the time is that of the last week before
   a recovery week. A mountain athlete's `prev` ({:mountain_min …}) also has
   :ascent_m, the climbing of the same week, and :peak_ascent. `runs` (and for
-  a cyclist `rides`, for a mountain athlete `mountain`) are those before the
+  a cyclist `rides`, for a mountain athlete `mountain`, for a swimmer `swims`) are those before the
   week's sessions, [{:date :min}]: recorded, or planned before this week;
   `loaded` are the loaded sessions before it (`loaded`).
   `phase` and `race-date` come from the season plan, `settings` from athlete.md (coach.athlete/settings). `full-week?`
@@ -294,16 +307,18 @@
   Checks without their values are skipped, except that an aerobic threshold
   (AeT) not known to be tested counts as untested: then the AeT-LT gap says
   nothing and one hard session a week is the limit, or the athlete's own if
-  lower."
+  lower. A swimmer has no AeT test: `aet_tested` says the critical swim speed
+  (CSS) is, and the gap is never looked at."
   [monday workouts {:keys [sport phase race-date settings full-week?] :as opts}]
-  (let [{:keys [lt_hr easy_hr_max aet_tested quality_max]} settings
+  (let [{:keys [no-ads? texts]} (main-sport/of sport)
+        {:keys [lt_hr easy_hr_max aet_tested quality_max]} settings
         sunday    (season/add-days monday 6)
         training  (remove #(goal-day? race-date %) workouts)
         by-date   (group-by :date training)
         dates     (map #(season/add-days monday %) (range 7))
         hard      (filter hard? workouts)
         q-max     (if aet_tested (or quality_max 2) (min 1 (or quality_max 1)))
-        gap       (when (and aet_tested lt_hr easy_hr_max) (/ (- lt_hr easy_hr_max) (double lt_hr)))
+        gap       (when (and (not no-ads?) aet_tested lt_hr easy_hr_max) (/ (- lt_hr easy_hr_max) (double lt_hr)))
         key-day?  (fn [d] (some key-session? (by-date d)))
         final?    #(<= 0 (season/days-between (:date %) race-date) 10)]
     (vec
@@ -315,8 +330,7 @@
               [(when (> (count hard) q-max)
                  (if aet_tested
                    (t "{0} hard sessions; the limit is {1} a week (Intensity distribution)." (count hard) (long q-max))
-                   (t "{0} hard sessions; the limit is {1} a week until the aerobic threshold (AeT) is tested (ADS)."
-                      (count hard) (long q-max))))
+                   (t (:untested texts) (count hard) (long q-max))))
                (when (and gap (> gap 0.10) (some #(and (flag % :z3?) (not (flag % :test?))) workouts))
                  (t "AeT-LT gap is {0}% (ADS): no Z3-Z5 sessions, only strides, hill sprints and strength (ADS)."
                     (format "%.0f" (* 100 gap))))
@@ -329,7 +343,7 @@
                  (t "Hard or long sessions on consecutive days: the day after is easy (Load & recovery)."))
                (when (and full-week?
                           (not-any? (fn [d] (every? #(flag % :rest?) (by-date d))) dates))
-                 (t (get-in (main-sport/of sport) [:texts :rest-day])))
+                 (t (:rest-day texts)))
                (when (and full-week? (not= "Race week" phase)
                           (not-any? #(= :strength (flag % :kind)) workouts))
                  (t "No strength session: never below maintenance, 1 a week (Core)."))

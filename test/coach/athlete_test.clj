@@ -73,6 +73,8 @@
     (is (= :cycling (athlete/sport)))
     (athlete/save-summary-only! {:race "x" :sport "mountain"})
     (is (= :mountain (athlete/sport)))
+    (athlete/save-summary-only! {:race "x" :sport "swimming"})
+    (is (= :swimming (athlete/sport)))
     (athlete/save-summary-only! {:race "x" :sport "cycling"})
     (testing "the last known sport holds until the new text has its overview"
       (athlete/save! "# Athlete\nLTHR 171" nil)
@@ -96,9 +98,13 @@
       (is (= :running (athlete/sport))))))
 
 (deftest sports-of-the-overview-test
-  (is (= ["running" "cycling" "mountain"] (get-in chat/schema ["properties" "summary" "properties" "sport" "enum"])))
-  (doseq [s ["\"mountain\" is mountaineering, ski touring, skimo, trekking and" "trail running is \"running\""
-             "the first day of a goal over several days" "mountain: one mountain day"]]
+  (is (= ["running" "cycling" "mountain" "swimming"]
+         (get-in chat/schema ["properties" "summary" "properties" "sport" "enum"])))
+  (doseq [s ["\"mountain\" is mountaineering, ski touring,\n  skimo, trekking and hiking" "trail running is \"running\""
+             "the first day of a goal over several days" "mountain: one mountain day"
+             "\"swimming\" is swimming in a pool or in open water" "anything else (triathlon...)" "swimmer: one swim"
+             "only when they were tested in the water, else 0" "1 only when the file gives a CSS from the"
+             "swimmer: swimming-time" "CSS / 1:45 per 100 m"]]
     (is (str/includes? chat/system-intro s) s)))
 
 (deftest ongoing-test

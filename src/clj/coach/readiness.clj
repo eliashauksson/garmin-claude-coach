@@ -10,11 +10,12 @@
 (def ^:private easier
   "Easy sessions and what they become when the body needs it easier still."
   {"EASY" "REC" "EASY_ST" "REC" "HILL_SPRINT" "REC" "DOWNHILL" "REC" "RIDE" "RIDE_REC"
-   "MTN_EASY" "MTN_REC" "MTN_PACK" "MTN_REC" "MTN_DOWN" "MTN_REC"})
+   "MTN_EASY" "MTN_REC" "MTN_PACK" "MTN_REC" "MTN_DOWN" "MTN_REC"
+   "SWIM_EASY" "SWIM_REC"})
 
 (def ^:private easy-session
   "Kind of session -> what a key one becomes on a bad morning; a run by default."
-  {:ride "RIDE" :mountain "MTN_EASY"})
+  {:ride "RIDE" :mountain "MTN_EASY" :swim "SWIM_EASY"})
 
 (defn check
   "`days` are wellness rows, oldest first, ending today (:hrv_avg :hrv_status

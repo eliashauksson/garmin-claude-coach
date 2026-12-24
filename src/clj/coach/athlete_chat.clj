@@ -51,29 +51,34 @@ in short fragments, never sentences:
 - `race_legs`: the standard distances the goal race is made of, from
   \"5k\", \"10k\", \"half\" and \"marathon\" (e.g. [\"marathon\"]); [] when it is anything else
   (trail, ultra, triathlon...).
-- `sport`: \"cycling\", \"mountain\" or \"running\", the sport the plan is made for: what the file names as the
-  athlete's main sport, else the sport of the goal. \"mountain\" is mountaineering, ski touring, skimo, trekking and
-  hiking; trail running is \"running\", and so is anything else (triathlon...) and when the file doesn't say.
+- `sport`: \"cycling\", \"mountain\", \"swimming\" or \"running\", the sport the plan is made for: what the
+  file names as the athlete's main sport, else the sport of the goal. \"mountain\" is mountaineering, ski touring,
+  skimo, trekking and hiking; \"swimming\" is swimming in a pool or in open water; trail running is \"running\", and
+  so is anything else (triathlon...) and when the file doesn't say.
   A second sport they also do doesn't count.
 - `athlete`: name and a few words (e.g. \"Alex, 34 · teacher\").
 - `stats`: the 3-4 numbers that shape training most, each a short `label` and a `value` with
-  its unit (e.g. LTHR / 170 bpm, Easy zone / 133–145 bpm). No more than 4.
+  its unit (e.g. LTHR / 170 bpm, Easy zone / 133–145 bpm; for a swimmer CSS / 1:45 per 100 m). No more
+  than 4.
 - `settings`: numbers the dashboard's rule checks use, taken from the file; 0 when the file
   doesn't give one. `easy_hr_max`, `steady_hr`, `aet_tested`, `lt_hr`, `run_increase_pct` and
   `long_run_max_min` are those of the main sport (`sport`): for a cyclist the cycling values, never running ones;
-  for \"mountain\" the values on foot or on skis, running included.
+  for \"mountain\" the values on foot or on skis, running included; for \"swimming\" `easy_hr_max`, `steady_hr` and
+  `lt_hr` only when they were tested in the water, else 0.
   `easy_hr_max`: the aerobic threshold, top of Z2 (bpm, tested or provisional).
   `steady_hr`: average HR above which an easy run (cyclist: ride; mountain: hike or tour) counts as too
   hard (bpm; the AeT if no separate limit is given). `aet_tested`: 1 when the file says the aerobic
   threshold comes from the
   athlete's own test (a drift test or a lab test; one that names no sport counts as one in the
   main sport); 0 when it is estimated, provisional, from Garmin, tested only in another sport or not
-  given. `lt_hr`: lactate threshold HR (bpm). `hrv_low`: bottom of the athlete's normal
+  given. For \"swimming\" it is about the critical swim speed instead: 1 only when the file gives a CSS from the
+  athlete's own test, else 0. `lt_hr`: lactate threshold HR (bpm). `hrv_low`: bottom of the athlete's normal
   overnight HRV range (ms). `rhr_high`: baseline resting HR + 5 (bpm). `quality_max`: hard
   sessions allowed per week if the file overrides the default of 2. `run_increase_pct`: the
-  largest weekly running-time (cyclist: riding-time; mountain: time on foot and skis) increase the
-  file allows (%; the highest value if it gives a range or several). `long_run_max_min`: the cap on a single long run
-  (cyclist: long ride; mountain: one mountain day) (minutes).
+  largest weekly running-time (cyclist: riding-time; mountain: time on foot and skis; swimmer: swimming-time)
+  increase the file allows (%; the highest value if it gives a range or several).
+  `long_run_max_min`: the cap on a single long run
+  (cyclist: long ride; mountain: one mountain day; swimmer: one swim) (minutes).
 - `focus`: the single most important point for the plan, at most about 8 words.
 ")
 

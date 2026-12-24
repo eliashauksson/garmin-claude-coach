@@ -59,11 +59,13 @@ namespace works is in [architecture.md](architecture.md).
 - Which sport a type key is, is decided in `coach.sport` only: `family` for totals and colours, `unassisted-ride?`
   (no e-bikes) for power, FTP and training load from power, `fulfils?` for matching activities to planned sessions
   (`session-kind` for non-mountain sessions).
-- Use `analysis/training-secs` for weekly summaries, plan checks and adjustment signals. In mountain plans, mountain
-  activities count for their full recorded time, including short breaks. All other activities use moving time, including
-  runs. If one time is missing, use the other. The mountain exception never affects training load or figures for
-  runners and cyclists.
-  For mountain athletes, `coach.api/with-training-time` sets `:training_s`. `ui/active-secs` reads it for the calendar,
+- Use `analysis/training-secs` for weekly summaries, plan checks and adjustment signals. Mountain activities in mountain
+  plans and swims in swimming plans count for their full recorded time, with short breaks and rests at the wall
+  (`analysis/whole-time-kind`). All other activities use moving time, including runs. If one time is missing, use the
+  other. These exceptions never affect training load or figures for runners and cyclists.
+- A swim's pace per 100 m comes from its moving time (`analysis/swim-pace`), never from the time that counts in the plan. A swim is
+  scored by heart rate, and isn't compared step by step with its plan: a pool recording has no speed second by second.
+- For mountain athletes and swimmers, `coach.api/with-training-time` sets `:training_s`. `ui/active-secs` reads it for the calendar,
   its activity cards and the day page. If a mountain activity lacks measured ascent, use the matched session’s
   planned ascent. Without either, `plan-rules/week-before-ascent` returns nil, skipping that week’s ascent comparison.
 - Change how activities are scored (a sport rule, a formula) → raise `analysis/scoring-rules`: every database then scores

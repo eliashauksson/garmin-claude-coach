@@ -115,7 +115,7 @@
     :items
     [{:id "tss" :name (tk "Training stress score (TSS)") :src :app
       :what (tk "A single number for how hard one activity was, taking its length and its intensity into account. 100 means one hour at your threshold, the hardest effort you could hold for an hour.")
-      :how (tk "Length times intensity squared, so a hard hour counts for much more than an easy one. The method depends on the data: power and FTP on the bike (TSS), pace on runs (rTSS), swim pace (sTSS), otherwise heart rate (hrTSS). \"hrTSS-scaled\" means heart rate was missing for part of the activity, \"hrTSS-est\" that only the average heart rate was there.")
+      :how (tk "Length times intensity squared, so a hard hour counts for much more than an easy one. The method depends on the data: power and FTP on the bike (TSS), pace on runs (rTSS), otherwise heart rate, as for swims (hrTSS). \"hrTSS-scaled\" means heart rate was missing for part of the activity, \"hrTSS-est\" that only the average heart rate was there.")
       :read (tk "Power and pace scores are more precise than heart-rate scores. Compare TSS with TSS, not with Garmin's training load.")
       :levels [["< 150" (tk "Low: you will probably feel fine the next day.")]
                ["150–300" (tk "Medium: some tiredness the next day.")]
@@ -374,7 +374,7 @@
       :read (tk "Shows what you did in the hardest parts. The short ones show your sprint, the long ones your endurance.")}
      {:id "planned-vs-actual" :name (tk "Planned vs actual") :src :app
       :what (tk "For an activity that fulfilled a planned session: each block's target next to what you did. The coloured bars in the charts are the targets, one per block.")
-      :how (tk "The coach gives every step a target: heart rate when the point is staying in a zone, pace (min/km) when it is about a specific speed, power on rides. The blocks are laid over the activity by time from its start. Each step's actual value is its average over that time (pace from the average speed). A single target value gets a small band (±2 bpm, ±5 s/km, ±5 W).")
+      :how (tk "The coach gives every step a target: heart rate when the point is staying in a zone, pace (min/km) when it is about a specific speed, power on rides. The blocks are laid over the activity by time from its start. Each step's actual value is its average over that time (pace from the average speed). A single target value gets a small band (±2 bpm, ±5 s/km, ±5 W). Swims are not compared: their pace targets are per 100 m, and a pool recording has no speed second by second.")
       :read (tk "Look at the work blocks first. Pauses and a late start shift the activity against the plan, so later blocks can be off by a few minutes.")}
      {:id "aerobic-te" :name (tk "Aerobic training effect") :src :garmin
       :what (tk "Garmin's rating from 0 to 5 of how much an activity improved your aerobic fitness.")

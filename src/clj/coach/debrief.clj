@@ -11,6 +11,7 @@
             [coach.costs :as costs]
             [coach.db :as db]
             [coach.i18n :as i18n]
+            [coach.main-sport :as main-sport]
             [coach.plan :as plan]
             [coach.season :as season]
             [coach.translate :as translate]
@@ -20,7 +21,11 @@
 
 (def min-active-s "Shorter activities (a walk to the bus) get no automatic note." 600)
 
-(def system-intro
+(defn system-intro
+  "The instructions for an athlete of main sport `main`."
+  [main]
+  (main-sport/fill
+   main
   "You write the coach's note after one workout. The athlete's data for it is in the user turn: the
 activity, the planned session it fulfilled (goal and blocks, planned vs actual per step), how the athlete
 rated it (often not yet: the note is written when the workout syncs), the week so
@@ -33,10 +38,10 @@ How to write:
   Use only numbers that are in the data. Never praise by habit and never invent a cause.
 - Pain or an RPE far above what the session called for comes first: say what to watch and, if it
   is more than a passing ache, to see a doctor or physio. Don't diagnose.
-- No planned session: just describe the effort and its place in the week.
+{swim-note}- No planned session: just describe the effort and its place in the week.
 - You change nothing in the plan. If the plan should change, say so in one sentence (the athlete
   can ask for an adjustment).
-- `takeaway`: at most 8 words, the one thing to remember (shown on the dashboard).")
+- `takeaway`: at most 8 words, the one thing to remember (shown on the dashboard)."))
 
 (def schema
   {"type" "object"
@@ -54,9 +59,9 @@ How to write:
 
 (defn steps-vs-actual
   "The planned steps with what the stream shows, from coach.workout/compare-segments: only the steps
-  with a target and samples. `blocks` are the session's blocks, `stream` the activity's."
+  with a target and samples, and none of a swim. `blocks` are the session's blocks, `stream` the activity's."
   [blocks stream]
-  (when (and (seq blocks) (seq (:t stream)))
+  (when (and (seq blocks) (not (workout/swim? blocks)) (seq (:t stream)))
     (->> (workout/compare-segments (workout/expand blocks) stream)
          (filter :verdict)
          (take max-steps)
@@ -69,6 +74,8 @@ How to write:
   "Everything the note is written from, for activity `a` (a row of coach.analysis/activities)."
   [ds a]
   (let [date    (:date a)
+        main    (athlete/sport)
+        pace    (analysis/swim-pace main a)
         monday  (season/monday date)
         planned (plan/planned-for-activity ds a)
         [stream] (analysis/stream-with-hr ds a)
@@ -77,9 +84,10 @@ How to write:
     {:today    (season/today)
      :activity (cond-> {:date date :sport (:sport a) :name (:name a)
                         :km (r1 (some-> (:distance_m a) (/ 1000.0)))
-                        :minutes (r0 (/ (analysis/training-secs (athlete/sport) a) 60.0))
+                        :minutes (r0 (/ (analysis/training-secs main a) 60.0))
                         :avg_hr (r0 (:avg_hr a)) :max_hr (r0 (:max_hr a)) :elevation_m (r0 (:elev_gain_m a))
                         :tss (r0 (:tss a)) :intensity_factor (r1 (:intensity a))}
+                 pace (assoc :pace_100m pace)
                  (:garmin_load a) (assoc :garmin_load (r0 (:garmin_load a))))
      :planned  (when planned
                  (-> (select-keys planned [:title :session_id :duration_min :distance_km :intensity :description
@@ -183,7 +191,7 @@ How to write:
 
 (defn- opts [ds a more?]
   {:knowledge (claude/knowledge (athlete/content))
-   :system    system-intro
+   :system    (system-intro (athlete/sport))
    :messages  [[:user (user-message (context ds a))]]
    :schema    schema
    :task      :debrief

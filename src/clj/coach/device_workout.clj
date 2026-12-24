@@ -34,27 +34,30 @@
 ;; ---------------------------------------------------------------------------
 ;; Who may be sent where
 
-(defn sendable
-  "nil when `w` ({:status :date :kind}; kind :run :ride :hike :mountain :strength from
-  coach.plan-rules) can go to `service` (:garmin or :coros) on `today`, else
-  why not: :not-planned, :past, :unsupported, :too-far."
-  [{:keys [status date kind]} service today]
-  (cond
-    (not= "planned" status)                                   :not-planned
-    (neg? (compare date today))                               :past
-    (nil? kind)                                               :unsupported
-    (and (= :coros service) (= :strength kind))               :unsupported
-    (and (= :coros service) (pos? (compare date (season/add-days today coros-max-days)))) :too-far))
-
-;; ---------------------------------------------------------------------------
-;; Garmin
-
+;; The kinds of session each service takes, as it names them. No swims: COROS takes none, and Garmin needs the pool
+;; length.
 (def ^:private garmin-sports
   {:run      {:sportTypeId 1 :sportTypeKey "running"}
    :ride     {:sportTypeId 2 :sportTypeKey "cycling"}
    :hike     {:sportTypeId 12 :sportTypeKey "walking"}
    :mountain {:sportTypeId 12 :sportTypeKey "walking"}
    :strength {:sportTypeId 5 :sportTypeKey "strength_training"}})
+
+(def ^:private coros-sports {:run 1 :ride 2 :hike 5 :mountain 5})
+
+(defn sendable
+  "nil when `w` ({:status :date :kind}; kind :run :ride :hike :mountain :swim :strength from
+  coach.plan-rules) can go to `service` (:garmin or :coros) on `today`, else
+  why not: :not-planned, :past, :unsupported, :too-far."
+  [{:keys [status date kind]} service today]
+  (cond
+    (not= "planned" status)                                   :not-planned
+    (neg? (compare date today))                               :past
+    (not (contains? (if (= :coros service) coros-sports garmin-sports) kind)) :unsupported
+    (and (= :coros service) (pos? (compare date (season/add-days today coros-max-days)))) :too-far))
+
+;; ---------------------------------------------------------------------------
+;; Garmin
 
 (def ^:private garmin-step-types
   {"warmup"   {:stepTypeId 1 :stepTypeKey "warmup"}
@@ -127,8 +130,6 @@
 
 ;; ---------------------------------------------------------------------------
 ;; COROS
-
-(def ^:private coros-sports {:run 1 :ride 2 :hike 5 :mountain 5})
 
 (def ^:private coros-section-types
   {"warmup" 1 "cooldown" 4 "recovery" 3})

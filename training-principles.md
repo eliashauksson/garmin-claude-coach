@@ -299,8 +299,9 @@ Applies to POOL and OPEN WATER. Grades: [A] reviews or several trials, [B] singl
 ### Replaces in GENERAL
 - AeT test: swimming has none, the CSS test takes its place. Before it ≤1 hard swim/wk, after it GENERAL's normal limits. (d)
 - ADS: the CSS test gives no ADS conclusion, and ADS found in running or cycling doesn't block hard swims. (d)
-- Long session: longest swim ≤50% of the week's endurance time but ≤90 min; ≤35% once that is more (from ~4.3 h/wk). 2 h/wk → 60 min, 3 h → 90 min, 5 h → 105 min. Two swims a week: about equally long; one: only the 90 min count. Only for athletes who train for swimming alone; else see TRIATHLON / DUATHLON. (d)
-- Longest swim: ≤10–15 min longer per week, pool and open water. (d)
+- Time: the whole session counts, rests at the wall included, as the watch records it. (d)
+- Long session: longest swim ≤50% of the week's endurance time but ≤90 min; ≤35% once that is more (from ~4.3 h/wk). 2 h/wk → 60 min, 3 h → 90 min, 5 h → 105 min. The 50% count from three swims a week on; with one or two only the 90 min (or 35%), two about equally long. Only for athletes who train for swimming alone; else see TRIATHLON / DUATHLON. (d)
+- Longest swim: ≤10–15 min longer per week, pool and open water; the CSS test, long because of its rest, is no longest swim. (d)
 
 ### Specifics
 - Technique (drag, propelling efficiency) sets the energy cost → technique work all year, first in the session, with outside or video feedback. [B]
@@ -309,7 +310,7 @@ Applies to POOL and OPEN WATER. Grades: [A] reviews or several trials, [B] singl
 - Load = time per zone (GENERAL); give metres alongside. (d)
 
 ### CSS test
-- Warm up; 400 m all-out, full recovery (~30 min, mostly rest), 200 m all-out, same pool and stroke, push start. CSS per 100 m = (T400 − T200)/2. Repeat every 6–8 wk (d). [B]
+- Warm up; 400 m all-out, full recovery (~30 min, mostly rest), 200 m all-out, same pool and stroke, push start; about an hour in the pool (d). CSS per 100 m = (T400 − T200)/2. Repeat every 6–8 wk (d). [B]
 - CSS is not LT: typically 1–5% faster than max steady pace, holds ~15–40 min. One badly paced trial spoils it. Changes <~3% may be noise. Adding an 800 m trial makes it more valid. [B]
 
 ### Zones (% of CSS speed | RPE 0–10)

@@ -16,8 +16,8 @@ or soldiers counts for less when it is applied to amateurs, and the text says wh
 read in the abstract only; each source says what was read, and "full text" means that the parts a rule depends on were
 read. The numbers in brackets are the sources at the end of each sport.
 
-The app doesn't plan the sports other than running yet, so their rules are not sent to Claude
-(`coach.claude/unsent-sections`).
+The app plans running, cycling, mountain sports and swimming. An athlete's requests to Claude carry the rules for running and
+for their own main sport. The rules for triathlon and duathlon aren't sent yet (`coach.claude/unsent-sections`).
 
 ## Cycling
 
