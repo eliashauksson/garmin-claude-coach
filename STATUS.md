@@ -138,8 +138,6 @@ and `s06/` (made-up databases, Playwright 1.48 in `s06/pw/`) and `cycle-science/
 
 ## Open questions
 
-- `docs/server.md` says that only the Claude key is shared between athletes, but the peak data is too, as it says itself further down. It also doesn't say that
-  testing the Claude key still works once a spending limit is reached (found by Codex in the writer's trial). Correct both when a step touches the file?
 - When next week is planned before this one is over, its time is compared with this week's so far: "440 min is more than +10% over last week's
   170 min". Runners get it too, also in the weeks planned ahead (found in S11). Compare with the last full week, or count what is still planned?
 - On a Monday the signals know only this week's plan, so last week's hard session counts as unplanned and can become "RPE 9 on an easy/long run",
@@ -193,3 +191,5 @@ and `s06/` (made-up databases, Playwright 1.48 in `s06/pw/`) and `cycle-science/
 - Moving the data to a disk that fills up leaves a partial copy there; it is owner-only, and Settings reports the failure.
 - An upload over the limit is refused while the browser still sends: it may show a network error instead of the message.
 - `coach.test-helpers` holds only what the model tests share: `temp-dir` and `temp-ds` are written out in most test files.
+- `docs/server.md` says that only the Claude key is shared between athletes, but the peak data is too, as it says itself further down. It also doesn't say that
+  testing the Claude key still works once a spending limit is reached (found by Codex in the writer's trial). Correct both when a step touches the file?
