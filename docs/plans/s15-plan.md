@@ -195,3 +195,7 @@ race-pace swims, pool-length setting and automated temperature or open-water saf
 Wall conversations count unless paused. COROS counts pauses too. HR understates swim load. Evidence mainly covers young trained swimmers.
 
 ## Execute notes
+
+- **Started before S13 and S14 (user, 2026-12-24).** The step is built on `main` at 9430ba4, without either of them. Leave out the interview point of
+  step 1 (“Once S14 merges …”): S14 has to offer swimming itself, or S15 adds it if S14 is merged first. Whichever of S13 and S15 is merged second
+  takes in the other's changes in `planner`, `season-plan`, `athlete`, `athlete-chat` and the dictionaries, and runs all checks again.
