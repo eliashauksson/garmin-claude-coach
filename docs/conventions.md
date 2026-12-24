@@ -32,6 +32,9 @@ namespace works is in [architecture.md](architecture.md).
 - The year's review is written from `year-review/context` only: rounded numbers and the names of summits, never an
   activity's name, an id or a track (`year_review_test`, `context-test`). A new section of the year's answer reaches Claude
   only once it is named there, and any change to it offers "Write again" for every stored review.
+- `training-principles.md` goes into every request, except the sections of `claude/unsent-sections`: sports the app has no
+  sessions and checks for yet. A step that adds a sport takes its heading off that list. A new rule for one of these sports
+  ends with a grade ([A], [B], [C]) or "(d)", and an [A] or [B] has a finding with its source in `docs/research/sport-training.md`.
 - Personal values (thresholds, limits, race date, goal time) are read from the athlete document, never hard-coded.
 
 ## Athletes and the API

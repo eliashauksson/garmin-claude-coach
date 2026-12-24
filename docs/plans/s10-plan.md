@@ -35,6 +35,14 @@ With this plan, 2026-12-24:
 4. Several sports: an untested sport gets at most 1 hard session a week, all sports together at most 2.
 5. The research record is public (`docs/`). Literature only.
 
+Before the merge, 2026-12-24 (they add to 2 and to the weekly increase per sport):
+
+6. Triathletes' long run: up to 50% of the week's running time, at most 90 min (sprint, Olympic) or 2 h (half, full), instead of ROAD's 30%; 30% once
+   that is more. The limit for a single run (+10%) and the easy day after stay. Duathlon by its race time.
+7. Triathletes' weekly increase: swimming and cycling up to 10% or 20 min, whichever is more; running and the total 10%.
+8. Athletes who only swim: the longest swim takes up to 50% of the week, at most 90 min; 35% once that is more. It grows by 10-15 min a week at most,
+   in the pool too. With one swim a week no share counts.
+
 ## Steps
 
 ### 1. `training-principles.md`: 5K
@@ -101,3 +109,24 @@ be used); a tidy-up of GENERAL.
 **Time:** building about 25 minutes, checks and reviews 30.
 
 ## Execute notes
+- Replaced limits stand in a `### Replaces in GENERAL` block at the top of each section. The sections say themselves that they win there, as the
+  triathlon draft's "the more conservative rule wins" would have undone the decisions.
+- Long ride: race-pace blocks stay allowed in the specific period and count as a hard session, as the cycling draft has them; else it is easy.
+- Mountain also takes over the other points of `notes.md` section 5: no fixed share for the long day, the multi-day goal exempt from the rest-day rules,
+  steep hiking with poles and roller skiing as ski-specific work without snow.
+- Draft rules whose numbers the notes don't support were changed: cycling heart rate 4-15 bpm lower (was 4-14); strength from ~11RM in 3-4 sets
+  (10RM, 3 sets), without the named exercises; VO2max 3-6 x 4-5 min (4-6), its short sets and the sprint dose marked (d); cross-country race time left out; 10 km swim
+  pace 93% of CSS (92%); full distance 13-15 h a week (13-14); the swim decides least "except among Olympic-distance professionals" (draft-legal racing).
+- Now (d) instead of [B], as the notes have no source: the swimming VO2max sets, strokes per length, what to do about shoulder pain. The concussion rule
+  too: the consensus paper was read only in the abstract, which has no such rule.
+- The 5K lines explain [B] and [C] once, as RUNNING is sent and has no key to the grades.
+- Source titles, and whether each DOI exists, were looked up at Crossref (DOIs only): the notes shorten some titles. All 246 exist. `docs/development.md` got half
+  a sentence about the sections left out.
+- A sport with few hours could hardly grow by 10% a week, though the triathlon section wants a block for the weakest sport: settled by decision 7.
+- Safety rules compared with CDC, UIAA, RLSS, Swim Wales, World Aquatics, USMS and 17 abstracts (main session): none was wrong. Added: the first night at
+  altitude, few open-water swims in the season as a risk, short swims below 15 °C even in a wetsuit, no hot shower after a cold swim, the event's
+  own water rules first.
+- After the reviews: a retracted meta-analysis was taken out of the cycling record (the rule rests on the other two), and all other DOIs were checked
+  for retractions (`out/s10/retracted.py`, none). In the triathlon section the hard-session limit names the AeT.
+- After decisions 6 to 8 a second review: the 20 min replace SWIMMING's 10% too; the triathlon section names the longest swim (GENERAL's 30-35% of all
+  sports, as before); ROAD's 5K long run doesn't limit a triathlete; a duathlon of up to about 4 h counts as SHORT (d).

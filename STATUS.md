@@ -9,6 +9,10 @@ What is left is under Next action. Since S6 the newer `development-workflow.md` 
 is approved, every new test seen to fail once, the user's look first, `/simplify` before `/code-review`, the advisor off,
 trials and browser runs in the gitignored `out/<step>/`.
 
+S10 (merged 2026-12-24, not released): `training-principles.md` has rules for cycling, mountain sports, swimming and triathlon, and running starts
+at 5K. Only the 5K rules are used: `claude/unsent-sections` keeps the other sports out of every request until the app has their sessions and
+checks. The evidence is in `docs/research/sport-training.md`.
+
 S9 (released as v1.25.1 on 2026-12-24, which the server runs): two new rules for today's runners. Only a tested aerobic threshold can lead to ADS, until the test one
 hard session a week; no run more than 10% longer than the longest of the last 30 days. The rules are in `training-principles.md` (ADS;
 RUNNING, Progression), the checks in `plan-rules/check-week`, what counts as a run before in `planner/runs-before`.
@@ -46,6 +50,8 @@ Everything up to v1.23.1 was built before the workflow: see `git log` and the `v
   rejects it; Settings chooses a line. 382 tests. Approved 2026-12-23.
 - S9: only a tested aerobic threshold blocks hard training, and no run is more than 10% longer than the longest of the last 30 days.
   391 tests. Approved 2026-12-24.
+- S10: the rules for cycling, mountain sports, swimming and triathlon (text only, not sent to Claude yet), and for 5K. 393 tests. Approved
+  2026-12-24.
 
 ## Not yet checked
 
@@ -70,6 +76,7 @@ Claude, after the release:
 - Newest models: coach's notes and athlete chat at medium effort and the athlete summary at high, on real answers. They were
   chosen from the prompts and Anthropic's documentation, without a trial.
 - S9: a real weekly plan and a real adjustment under the new rules.
+- S10: a real plan for a 5K goal; tried once with a made-up runner only.
 
 ## Known limits
 
@@ -97,7 +104,8 @@ The rules later steps depend on are in `docs/conventions.md`, grouped by area.
 ## Next action
 
 1. The checks above, on the server's v1.25.1. Then the user approves, and `m1` is tagged.
-2. A plan for the new sports in `training-principles.md`, text only at first.
+2. The release of S10 (only the 5K rules take effect), with the user's OK. Then a plan for the first new sport, cycling: its sessions, its plan
+   checks and the choice of sport; it takes "## CYCLING" off `claude/unsent-sections`.
 3. A plan session (`claude`, Opus 5.6, effort high, plan mode) drafts the next milestone.
 
 `make offline` opens the project's own `data/`, which is empty; for a look at real pages use `out/s08/serve.sh 8192 $PWD new`.

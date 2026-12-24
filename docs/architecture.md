@@ -60,7 +60,9 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   returns an `adjust_note` the athlete can send to the normal adjustment (review/accept on the Plan page)
 - debrief: the coach's short note per workout (`activity_debriefs`; half-price batch after each sync via `jobs/notes-soon!`, instant on a click or
   `POST /api/activities/:id/debrief`); shown on the activity page and Today, its takeaway goes into the planner context as `:coach_note`
-- claude: every Claude call (`request`, half-price batches), API key, shared system prompt (`knowledge`/`principles`)
+- claude: every Claude call (`request`, half-price batches), API key, shared system prompt (`knowledge`/`principles`: training-principles.md
+  without `unsent-sections`, the sports the app can't plan yet, and athlete.md). The evidence behind the sport sections and the 5K rules, with
+  sources, is in [research/sport-training.md](research/sport-training.md); the app doesn't read it
 - year-review: Claude's review of a year, on the athlete's click (table `year_reviews`, `POST /api/year/:year/review`):
   `context` is all Claude sees of the year and is stored with the text, so `shown` knows when the numbers have moved;
   `with-review` adds it to the answer of `/api/year/:year`, which the page polls while it is pending

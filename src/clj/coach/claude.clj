@@ -45,7 +45,20 @@
     (slurp (if (.exists f) f (or (io/resource file)
                                  (throw (ex-info (str file " is missing") {:file file})))))))
 
-(defn- general-text [] (doc-text general-file))
+(def unsent-sections
+  "Sections of `general-file` left out of every request, by their heading: rules for sports the app has no sessions
+  and plan checks for yet. A step that adds a sport takes its heading off this list."
+  #{"## CYCLING" "## MOUNTAIN SPORTS" "## SWIMMING" "## TRIATHLON / DUATHLON"})
+
+(defn without-sections
+  "The Markdown `text` without the `## ` sections whose whole heading line is in `headings`, each from its heading to
+  the next `## ` one."
+  [text headings]
+  (->> (str/split text #"(?m)^(?=## )")
+       (remove #(contains? headings (first (str/split-lines %))))
+       str/join))
+
+(defn- general-text [] (without-sections (doc-text general-file) unsent-sections))
 
 (defn knowledge
   "The first system block of every Claude request: the general principles and
