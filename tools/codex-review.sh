@@ -7,15 +7,18 @@
 # Codex sees a copy of the files git tracks (or would track) and step.diff, and
 # runs inside a fence made with bwrap. The project folder with its ignored files
 # (data/, shared/, out/) and the rest of the home folder don't exist in there.
-# There is no network in there either, except through codex-review-relay.js,
-# which connects to OpenAI's hosts only: a running dashboard and other servers
-# can't be reached. Before every review the fence is tested; if a private path
-# is visible or a server on this computer can be reached, the script stops and
-# Codex is not started. Codex's own sandbox can't start inside the fence, and
-# its settings can't be relied on, so neither is used.
+# Of ~/.codex it gets a temporary copy of the login (auth.json) and nothing else.
+# If Codex renews the login, the new one goes back to the real folder. There is no
+# network in there either, except through codex-review-relay.js, which connects
+# to OpenAI's hosts only: a running dashboard and other servers can't be reached.
+# Before every review the fence is tested; if a private path is visible or a
+# server on this computer can be reached, the script stops and Codex is not
+# started. Codex's own sandbox can't start inside the fence, and its settings
+# can't be relied on, so neither is used.
 #
-# Left open: commands that Codex runs can read ~/.codex (its login), but can
-# send it nowhere except to OpenAI.
+# Left open: commands that Codex runs can read its login, but can send it nowhere
+# except to OpenAI. They can also change it; a changed login is taken back only if
+# nothing but its tokens and their date differ.
 #
 # Tests: tools/codex-review-test.sh
 set -euo pipefail
@@ -39,6 +42,9 @@ relay=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/codex-review-relay.js
 checkout=$(git rev-parse --show-toplevel)
 cd "$checkout"
 plan=${2#"$checkout"/}
+result=out/$step/codex
+# Older results must not pass for this review's, also when the script stops early.
+$check_only || rm -f "$result/review.md" "$result/review.log" "$result/relay.log"
 # The script may run in a worktree; the private data is in the main checkout.
 main_checkout=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
 
@@ -47,21 +53,52 @@ codex=$(command -v codex) || die "codex is missing (npm package: @openai/codex)"
 codex=$(readlink -f "$codex")
 package=${codex%%/@openai/codex/*}/@openai/codex
 [[ $codex == "$package"/* ]] || die "$codex is not in an npm package folder @openai/codex"
+login=$(readlink -m "$HOME/.codex/auth.json")
+[ -f "$login" ] || die "there is no login (~/.codex/auth.json): run codex login"
 
 canary=""
 helpers=() # processes to end with the script
 work=$(mktemp -d)
+
+# Put a login that Codex renewed back into the real folder. mv takes the file
+# out of the folder Codex can write to before it is looked at.
+restore_login() {
+    local new=$work/login.new temporary
+    [ -e "$work/login" ] || return 0
+    if ! mv -T "$work/codex/auth.json" "$new" || [ -L "$new" ] || [ ! -f "$new" ]; then
+        echo "codex-review: WARNING: Codex left no usable login; the real one stays as it is." >&2
+    elif cmp -s "$work/login" "$new"; then
+        return 0
+    elif ! node -e '// Only the tokens and their date may differ: not the account, no added key.
+        const fixed = (file) => {
+            const { last_refresh, tokens, ...login } = JSON.parse(require("fs").readFileSync(file, "utf8"));
+            const { id_token, access_token, refresh_token, ...account } = tokens;
+            return { login, account };
+        };
+        require("assert").deepStrictEqual(fixed(process.argv[1]), fixed(process.argv[2]))' \
+        "$work/login" "$new" 2>/dev/null; then
+        echo "codex-review: WARNING: Codex left a broken login or one of another account; the real one stays as it is." >&2
+    elif ! cmp -s "$work/login" "$login"; then
+        echo "codex-review: WARNING: Codex renewed its login, but the real one has changed too and stays as it is." >&2
+    else
+        # mktemp makes it with mode 600; in the same folder, so that mv is atomic
+        temporary=$(mktemp "$login.XXXXXX") && cat "$new" >"$temporary" && mv -f "$temporary" "$login" ||
+            echo "codex-review: WARNING: could not save the login that Codex renewed. Run codex login if Codex asks for it." >&2
+    fi
+}
+
 cleanup() {
     if [ ${#helpers[@]} -gt 0 ]; then
         kill "${helpers[@]}" 2>/dev/null || true
         wait "${helpers[@]}" 2>/dev/null || true
     fi
+    restore_login || true
     [ -z "$canary" ] || rm -f "$canary"
     rm -rf "${work:?}"
 }
 trap cleanup EXIT
 export_dir=$work/export
-mkdir "$export_dir" "$work/objects" "$work/net"
+mkdir "$export_dir" "$work/objects" "$work/net" "$work/codex"
 
 # --- 1. Export ---------------------------------------------------------------
 
@@ -99,9 +136,16 @@ check_export() {
 
 snapshot "$work/step.diff" || die "could not make the diff against main"
 [ -s "$work/step.diff" ] || die "the diff against main is empty"
-snapshot_git checkout-index -a --prefix="$export_dir/"
+# The files themselves, not git's version of them, which can have other line
+# endings. Entries with mode 160000 are repositories inside this one: left out.
+snapshot_git ls-files -s -z | sed -z '/^160000 /d; s/^[^\t]*\t//' |
+    xargs -0 -r cp -P --parents -t "$export_dir" -- || die "could not copy the files"
 check_export
-[ -f "$export_dir/$plan" ] || die "the plan $plan is missing from the files git tracks or would track"
+[[ -f $export_dir/$plan && $(realpath "$export_dir/$plan") == "$(realpath "$export_dir")"/* ]] ||
+    die "the plan $plan is missing from the files git tracks or would track"
+if [ -e "$export_dir/step.diff" ] || [ -L "$export_dir/step.diff" ]; then
+    die "the repository has a step.diff of its own, the name the review needs for the diff"
+fi
 cp "$work/step.diff" "$export_dir/step.diff"
 
 # --- 2. Fence ----------------------------------------------------------------
@@ -122,6 +166,10 @@ relay_pid=$!
 helpers+=("$relay_pid")
 wait_for "$relay_pid" "$work/net/sock" || die "the relay did not start, Codex was not started: $(cat "$work/relay.err")"
 
+cp "$login" "$work/codex/auth.json"
+chmod 600 "$work/codex/auth.json"
+cp "$work/codex/auth.json" "$work/login"
+
 # Run a command in the fence. The test below and the review both use it.
 relay_port=3128 # inside the fence, which has its own 127.0.0.1
 fence() {
@@ -134,7 +182,7 @@ fence() {
         --proc /proc --dev /dev \
         --tmpfs /tmp --tmpfs "$HOME" \
         --ro-bind "$package" "$package" \
-        --bind "$HOME/.codex" "$HOME/.codex" \
+        --bind "$work/codex" "$HOME/.codex" \
         --ro-bind "$export_dir" /review --chdir /review \
         --clearenv --setenv HOME "$HOME" --setenv PATH /usr/bin:/bin \
         --setenv HTTPS_PROXY "http://127.0.0.1:$relay_port" \
@@ -164,7 +212,9 @@ shift 2
 for path; do
     if [ -e "$path" ] || [ -L "$path" ]; then echo "visible: $path"; bad=1; fi
 done
-if (: >/review/write-test) 2>/dev/null; then echo "writable: /review"; bad=1; fi
+codex_home=$(ls -A "$HOME/.codex")
+if [ "$codex_home" != auth.json ]; then echo "not only auth.json in ~/.codex:" $codex_home; bad=1; fi
+if mktemp -p /review >/dev/null 2>&1; then echo "writable: /review"; bad=1; fi
 if ! head -c 1 /review/step.diff >/dev/null 2>&1; then echo "not readable: /review/step.diff"; bad=1; fi
 if (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null; then echo "reachable: a server on this computer"; bad=1; fi
 answer="no answer"
@@ -187,7 +237,8 @@ fi
 
 # --- 4. Review ---------------------------------------------------------------
 
-reviewer=.claude/agents/reviewer.md
+# The project's own from the export, which has nothing that git ignores.
+reviewer=$export_dir/.claude/agents/reviewer.md
 [ -f "$reviewer" ] || reviewer=$HOME/.claude/agents/reviewer.md
 [ -f "$reviewer" ] || die "reviewer.md is in neither .claude/agents/ nor ~/.claude/agents/"
 {
@@ -200,9 +251,7 @@ Points that the plan's notes call deliberate or known are not findings, unless t
 PROMPT
 } >"$work/prompt"
 
-result=out/$step/codex
 mkdir -p "$result"
-rm -f "$result/review.md" # an older review must not pass for this one
 status=0
 SECONDS=0
 # timeout runs inside, so when it ends the fence takes all of Codex's processes with it.

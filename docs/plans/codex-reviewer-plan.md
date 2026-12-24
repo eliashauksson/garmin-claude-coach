@@ -118,3 +118,8 @@ TLS with the name `discord.com` reaches discord.com; with the right TLS name but
 7. **The plan** (Codex) must be a file of the export: `../step.diff` or another path outside stops the script.
 8. **Old results** (`reviewer`, `/code-review`) are deleted right after the arguments are checked, except with `--check`.
 Header comment to match. A test for each, seen to fail once.
+- Round 3 as built, beyond its wording: a renewed login is taken back only if nothing but its tokens and their date differ (else a review could swap the account), also
+  when the script is killed; encrypted TLS names (ECH) are refused, as the readable name can then be a pretext; repositories inside this one are left out of the export.
+  A refused TLS name closes the connection, with the reason in `relay.log`.
+- Known and left: the relay reads the first TLS greeting only. OpenAI's own servers refuse another `Host` inside a right connection (403, tried).
+- S9 and S10 ended before this branch was merged, so S10 had no Codex review. The trial is S9 and the next two steps after the merge.
