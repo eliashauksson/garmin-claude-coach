@@ -371,10 +371,11 @@ Structure: this section holds only what combining the sports changes. Rules for 
 ### Replaces in GENERAL
 - Cross-training: swimming, cycling and running all count as the athlete's own sport (duathlon: running and cycling); only other sports are cross-training. (d)
 - Weekly increase: ≤10% for the total and for running; swimming and cycling ≤10% or +20 min, whichever is more, inside the total's 10% (d); this replaces SWIMMING's 10% too. Check each sport, run first: a stable total can hide a run spike. [B]
+- After a break the total and running still grow by ≤10%: no +20% back to a level already held. A sport without any time in the week compared with has no limit of its own that week. (d)
 - Hard sessions: ≤2/wk over all sports together, a hard swim counts; ≤1 in a sport whose AeT is untested (swimming: CSS). Never on consecutive days, even in different sports. (d)
 - ADS is per sport: in running or cycling it withholds Z3–Z5 in that sport only. (d)
 - Long sessions: long ride, long run and longest swim each ≤30–35% of the week's endurance time over all sports. CYCLING's 50% doesn't apply. (d)
-- Long run, instead of ROAD's limits: ≤50% of the week's running time but ≤90 min (SHORT) or ≤2 h (LONG); ≤30% once that is more. 3 h running/wk → 90 min, 4 h → 90 min or 2 h. Duathlon: SHORT up to ~4 h race time, else LONG. RUNNING's single-run limit still holds. (d)
+- Long run, instead of ROAD's limits: ≤50% of the week's running time but ≤90 min (SHORT) or ≤2 h (LONG); ≤30% once that is more. 3 h running/wk → 90 min, 4 h → 90 min or 2 h. The 50% counts from 3 runs a week on, a run off the bike included. (d) Duathlon: SHORT up to ~4 h race time, else LONG. RUNNING's single-run limit still holds. (d)
 - Long ride and long run never on consecutive days: long run midweek. The day after either is easy, swim or rest. [C]
 
 ### Specifics
@@ -390,10 +391,15 @@ Structure: this section holds only what combining the sports changes. Rules for 
 
 ### Counting
 - A brick is one session: hard if either part is hard; its minutes count in each sport. An easy 10–20 min run straight off the long ride is part of the ride, not a second session. [C]
-- ≥1 day/wk with no training; an easy swim is a recovery session, not a rest day. [C]
+- ≥1 day/wk with no training; an easy swim is a recovery session, not a rest day. [C] Nor is a recovery ride or run. (d)
+- No session on race day: the race is the day's training. (d)
 
 ### Progression
 - Raise one sport at a time (d). [C]
+
+### Tests
+- ≤1 test/wk, never in a recovery week; the day before and the day after are easy or rest, without a long or hard session. (d)
+- Order: CSS, then AeT on the bike, then AeT of the run, then FTP and LT; leave out what doesn't apply or is already tested. (d)
 
 ### Sessions (dur | zone | notes)
 - Easy brick: ride 45–90 min + run 10–20 min (d) | Z1–Z2 | OK for ADS [C]
@@ -404,7 +410,7 @@ Structure: this section holds only what combining the sports changes. Rules for 
 
 ### By period
 - All periods: ~75–85% of total time Z1–Z2. Check each sport: amateurs often manage only ~50% easy, worst on bike and run. [B]
-- Base: volume, technique in the weakest sport, max strength 2×/wk (improves bike and run economy). [B]
+- Base: volume, technique in the weakest sport, max strength 2×/wk (improves bike and run economy). [B] No bricks yet (d).
 - Specific: 1 brick/wk (d), fueling practice on the bike, open water if the race has it. [C]
 - Taper: cut volume progressively by 41–60%, keep frequency and short intensity, in all sports. [B]
 

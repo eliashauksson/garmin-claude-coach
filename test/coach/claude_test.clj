@@ -28,10 +28,14 @@
          (claude/unsent-sections :running)))
   (is (= #{"## MOUNTAIN SPORTS" "## SWIMMING" "## TRIATHLON / DUATHLON"} (claude/unsent-sections :cycling)))
   (is (= #{"## CYCLING" "## SWIMMING" "## TRIATHLON / DUATHLON"} (claude/unsent-sections :mountain)))
-  (is (= claude/unplanned-sections (claude/unsent-sections :any)) "a sport not known yet")
+  (is (= #{} (claude/unsent-sections :any)) "a sport not known yet")
   (is (= #{"## CYCLING" "## MOUNTAIN SPORTS" "## TRIATHLON / DUATHLON"} (claude/unsent-sections :swimming)))
+  (is (= #{"## MOUNTAIN SPORTS"} (claude/unsent-sections :triathlon)))
+  (is (= #{"## MOUNTAIN SPORTS" "## SWIMMING"} (claude/unsent-sections :duathlon)))
   (doseq [[sport own] {:running [] :cycling ["## CYCLING"] :mountain ["## MOUNTAIN SPORTS"]
-                       :swimming ["## SWIMMING"]}]
+                       :swimming ["## SWIMMING"]
+                       :triathlon ["## TRIATHLON / DUATHLON" "## SWIMMING" "## CYCLING"]
+                       :duathlon ["## TRIATHLON / DUATHLON" "## CYCLING"]}]
     (testing (name sport)
       (let [lines    (str/split-lines (claude/doc-text claude/general-file))
             headings (claude/unsent-sections sport)
@@ -44,7 +48,7 @@
           (doseq [h headings]
             (is (= 1 (count (filter #{h} lines))) h)))
         (testing "neither the headings nor a line that only these sections have is sent"
-          (is (> (count unsent) 140) "the sections were found")
+          (is (> (count unsent) 70) "the sections were found")
           (is (empty? (filter sent? headings)))
           (is (empty? (filter sent? (remove shared unsent)))))
         (testing "the rest is sent: every line of the other sections, with the 5K rules, and athlete.md"

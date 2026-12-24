@@ -164,8 +164,8 @@
   (add-days iso (- (mod (+ (.getDay (parse-date iso)) 6) 7))))
 
 (defn active-secs
-  "An activity's moving time in seconds (its duration when unknown); for a mountain athlete and a swimmer the
-  time that counts in the plan (:training_s from the server, coach.analysis/training-secs)."
+  "An activity's moving time in seconds (its duration when unknown); for a mountain athlete, a swimmer and a triathlete
+  the time that counts in the plan (:training_s from the server, coach.analysis/training-secs)."
   [a]
   (or (:training_s a) (:moving_s a) (:duration_s a)))
 
@@ -200,8 +200,8 @@
   [sport]
   (family-by-id (sport/family sport)))
 
-;; Session library names (training-principles.md: Running, Cycling, Mountain sports and Swimming › Sessions; athlete.md:
-;; Overrides & specifics); the IDs are those of coach.plan-rules/sessions (main_sport_test)
+;; Session library names (training-principles.md: Running, Cycling, Mountain sports, Swimming and Triathlon / Duathlon ›
+;; Sessions; athlete.md: Overrides & specifics); the IDs are those of coach.plan-rules/sessions (main_sport_test)
 (def session-names-en
   {"REC" (tk "Recovery run") "EASY" (tk "Easy run") "EASY_ST" (tk "Easy + strides")
    "HILL_SPRINT" (tk "Easy + hill sprints")
@@ -210,6 +210,7 @@
    "RACE_PACE" (tk "Race pace") "TEMPO" (tk "Tempo") "THR" (tk "Threshold") "VO2" (tk "VO2max")
    "HILL_REP" (tk "Hill repeats")
    "RACE_SIM" (tk "Race simulation") "AET_TEST" (tk "AeT drift test") "LT_TEST" (tk "LT test")
+   "BRICK" (tk "Easy brick run") "BRICK_RP" (tk "Brick run at race effort")
    "HIKE" (tk "Hike") "RIDE" (tk "Ride")
    "RIDE_REC" (tk "Recovery ride") "RIDE_LONG" (tk "Long ride") "RIDE_LONG_RP" (tk "Long ride, race pace")
    "RIDE_TEMPO" (tk "Tempo ride") "RIDE_THR" (tk "Threshold ride") "RIDE_VO2" (tk "VO2max ride")
@@ -457,6 +458,9 @@
                         :else                      :run))))
 
 (defn planned-swim? [session-id] (= :swim (:id (planned-family session-id))))
+
+(defn planned-brick-run? "The run of a brick, planned beside its ride in the same slot." [session-id]
+  (str/starts-with? (str session-id) "BRICK"))
 
 (defn planned-distance
   "A planned session's distance: \"2200 m\" for a swim, else \"12 km\"; nil without one."

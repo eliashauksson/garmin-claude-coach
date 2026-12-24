@@ -1,5 +1,5 @@
 (ns coach.main-sport-test
-  "What a runner, a cyclist, a mountain athlete and a swimmer are offered, asked and told (coach.main-sport)."
+  "What a runner, a cyclist, a mountain athlete, a swimmer, a triathlete and a duathlete are offered, asked and told (coach.main-sport)."
   (:require [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
             [coach.debrief :as debrief]
@@ -24,19 +24,30 @@
   ["EASY" "GYM_LOWER" "GYM_MAINT" "GYM_UPPER" "HIKE" "REC" "RIDE" "SWIM_CSS_TEST" "SWIM_EASY" "SWIM_LONG" "SWIM_REC"
    "SWIM_THR" "SWIM_VO2"])
 
+(def duathlete-ids
+  ["AET_TEST" "BRICK" "BRICK_RP" "EASY" "EASY_ST" "GYM_LOWER" "GYM_MAINT" "GYM_UPPER" "HILL_SPRINT" "LONG" "LT_TEST"
+   "RACE_PACE" "REC" "RIDE" "RIDE_AET_TEST" "RIDE_FTP_TEST" "RIDE_LONG" "RIDE_LONG_RP" "RIDE_REC" "RIDE_TEMPO"
+   "RIDE_THR" "RIDE_VO2" "TEMPO" "THR" "VO2"])
+
+(def triathlete-ids
+  ["AET_TEST" "BRICK" "BRICK_RP" "EASY" "EASY_ST" "GYM_LOWER" "GYM_MAINT" "GYM_UPPER" "HILL_SPRINT" "LONG" "LT_TEST"
+   "RACE_PACE" "REC" "RIDE" "RIDE_AET_TEST" "RIDE_FTP_TEST" "RIDE_LONG" "RIDE_LONG_RP" "RIDE_REC" "RIDE_TEMPO"
+   "RIDE_THR" "RIDE_VO2" "SWIM_CSS_TEST" "SWIM_EASY" "SWIM_LONG" "SWIM_REC" "SWIM_THR" "SWIM_VO2" "TEMPO" "THR" "VO2"])
+
 (defn- enum-of [schema list-key]
   (get-in schema ["properties" list-key "items" "properties" "session_id" "enum"]))
 
 (deftest offered-sessions-test
   (doseq [[sport ids] {:running runner-ids :cycling cyclist-ids :mountain mountain-ids
-                       :swimming swimmer-ids}]
+                       :swimming swimmer-ids :triathlon triathlete-ids :duathlon duathlete-ids}]
     (testing (name sport)
       (is (= ids (rules/session-ids sport)))
       (is (= ids (enum-of (planner/response-schema sport) "workouts")
              (enum-of (planner/adjust-schema sport) "changes")))
       (is (= ids (map second (re-seq #"(?m)^- ([A-Z0-9_]+): " (planner/system-intro sport)))))))
   (testing "the lists hold known sessions only, and every session is on one"
-    (is (= (set (keys rules/sessions)) (into #{} cat [runner-ids cyclist-ids mountain-ids swimmer-ids])))))
+    (is (= (set (keys rules/sessions))
+           (into #{} cat [runner-ids cyclist-ids mountain-ids swimmer-ids triathlete-ids])))))
 
 (deftest sessions-have-names
   (let [names (second (re-find #"(?s)\(def session-names-en\s+\{(.*?)\}\)" (slurp "src/cljs/coach/ui.cljs")))
@@ -96,12 +107,19 @@
 (deftest entries-test
   (testing "every sport has the same words and texts"
     (is (apply = (map (comp set keys :prompt) (vals main-sport/sports))))
-    (is (apply = (map #(conj (set (keys (:texts %))) :share) (vals main-sport/sports))))
-    (doseq [{:keys [long-limit texts]} (vals main-sport/sports)]
+    (is (apply = (for [[sport {:keys [texts]}] main-sport/sports
+                       part (if (main-sport/combined? sport) (main-sport/parts sport) [sport])]
+                   (into #{:share :ads :run-limit}
+                         (keys (if (= part sport) texts (main-sport/part-texts sport part))))))
+        "in a sport made of several, about each part")
+    (is (apply = #{:volume :volume-build :volume-full :rest-day :bad-sleep :missed}
+               (map (comp set keys :texts main-sport/sports) (filter main-sport/combined? (keys main-sport/sports))))
+        "and about the whole week")
+    (doseq [{:keys [long-limit texts parts]} (vals main-sport/sports) :when (not parts)]
       (is (= (some? long-limit) (contains? texts :share)) "a text for the share of the week where there is a limit")))
   (testing "names"
-    (is (= [:cycling :running :mountain :swimming nil nil]
-           (map main-sport/parse ["cycling" "running" "mountain" "swimming" "triathlon" nil])))
+    (is (= [:cycling :running :mountain :swimming :triathlon :duathlon nil nil]
+           (map main-sport/parse ["cycling" "running" "mountain" "swimming" "triathlon" "duathlon" "rowing" nil])))
     (is (= [:mountain :cycling :running] (map main-sport/of-request [(main-sport/in-context {} :mountain)
                                                                      (main-sport/in-context {} :cycling)
                                                            (main-sport/in-context {} :running)])))

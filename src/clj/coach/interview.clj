@@ -19,7 +19,7 @@
 (def main-sports
   "What the file's line \"Main sport: …\" can say. `athlete-chat/system-intro` has the rules that turn it into one of
   `main-sport/sports`."
-  ["running" "cycling" "swimming" "mountaineering" "ski touring" "trekking" "hiking"])
+  ["running" "cycling" "swimming" "triathlon" "duathlon" "mountaineering" "ski touring" "trekking" "hiking"])
 
 (def instructions
   "Added to `athlete-chat/system-intro` for the interview."
@@ -36,8 +36,9 @@ Find out, in this order, skipping what they have already told you:
    need. Always ask for the age.
 3. Time: days and hours a week, the longest day, fixed days off, work or family limits.
 4. Preferences: what they like and dislike, terrain and equipment, strength training, time of day.
-   A swimmer: also the length of their pool and their CSS (critical swim speed, pace per 100 m) or best 400 m and 200 m
-   times, if they know them.
+   A swimmer or triathlete: also the length of their pool and their CSS (critical swim speed, pace per 100 m) or best
+   400 m and 200 m times, if they know them. A triathlete or duathlete: also whether they have a power meter, and
+   whether they have tested their thresholds on the bike (AeT drift test, FTP).
 5. Injuries, pain or illness, now or recurring, and anything a doctor told them. Always ask this before proposing the
    file.
 Rules:
@@ -66,7 +67,8 @@ Rules:
   athlete wants from it. For a race whose date isn't known yet, name the race and write that they train without a race
   date until the date is set.
   Thresholds & zones gives each value with its source; estimates are marked as untested. A swimmer's paces come from
-  the CSS; without one, write that it isn't tested yet. `lthr` is a running threshold, not one for the water.
+  the CSS; without one, write that it isn't tested yet. `lthr` is a running threshold, not one for the water. A
+  triathlete's or duathlete's values are given for each sport by itself.
 "))
 
 (def draft-instructions

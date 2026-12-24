@@ -53,11 +53,15 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   `CycleSource`/`get_menstrual_calendar_data`, parser `garmin-mcp/cycle-rows` guesses the undocumented shape), `sync!`, `overview` (Today card and Day page), `days` (calendar), `summary` (Trends, `/api/cycle/summary`: stats, history rows, `symptom-map` by cycle day, phase days, patterns; shown as tiles, a bar per cycle with the usual 21–35 band, a symptom heatmap and HRV/RHR by phase). Everything is
   off unless female + tracking on. Evidence says no phase-based periodization: the planner's `cycle-rules` (added to the system prompt only when the
   data has `menstrual_cycle`) adapt to logged symptoms and individual readiness, not to the phase alone
-- main-sport: pure, `sports` defines running, cycling, mountain and swimming plans. Each entry sets the available sessions,
+- main-sport: pure, `sports` defines running, cycling, mountain, swimming, triathlon and duathlon plans. `combined` builds
+  the last two entries from cycling and running (`:parts`), adding swimming for triathlon. Each entry sets the available sessions,
   Claude's instructions (`fill`), field names, limits and texts. Only `:mountain` sets `:climbing?` to plan and check
-  ascent, only `:swimming` sets `:sets?`: steps with metres (`distance_m`) and paces per 100 m (`swim_pace`). The athlete's main sport comes from `athlete/sport`. Requests name it unless it's running (`in-context`).
+  ascent. Swimming and triathlon set `:sets?` for swim steps in metres (`distance_m`) with pace per 100 m (`swim_pace`).
+  The athlete's main sport comes from `athlete/sport`. Requests name it unless it's running (`in-context`).
   Batch answers are checked against the sport of the original request (`of-request`)
-- plan-rules: pure checks of a week against training-principles.md (warnings only) and the session library (`sessions`)
+- plan-rules: pure checks of a week against training-principles.md (warnings only) and the session library (`sessions`).
+  `combined-warnings` checks the week as a whole and each sport separately, including whether a brick run has a ride
+  in the same slot. `together` groups the pair for counting hard sessions. See `plan/with-done` for recording matches
 - season: date helpers + week position in the season, and when a block without a race ends (`block-ending?`)
 - season-plan: Claude drafts every week to race day or, for an athlete without a race date (`target!`), a block of 12 weeks
   (`block-weeks`, `block-phases`: no taper, no race week). `next-block?` says when the pages offer the next one; the draft starts
@@ -69,8 +73,9 @@ later step could break are in [conventions.md](conventions.md); the decisions an
 - debrief: the coach's short note per workout (`activity_debriefs`; half-price batch after each sync via `jobs/notes-soon!`, instant on a click or
   `POST /api/activities/:id/debrief`); shown on the activity page and Today, its takeaway goes into the planner context as `:coach_note`
 - claude: every Claude call (`request`, half-price batches), API key, shared system prompt (`knowledge`/`principles`: training-principles.md
-  without `unsent-sections`, the sports the app can't plan yet and the main sports the athlete doesn't have, and athlete.md). The evidence behind the sport sections and the 5K rules, with
-  sources, is in [research/sport-training.md](research/sport-training.md); the app doesn't read it
+  and athlete.md). `unsent-sections` filters out rules specific to other main sports using each entry's `:sections`.
+  [research/sport-training.md](research/sport-training.md) gives the evidence and sources for the sport sections
+  and the 5K rules. The app doesn't read it
 - year-review: Claude's review of a year, on the athlete's click (table `year_reviews`, `POST /api/year/:year/review`):
   `context` is all Claude sees of the year and is stored with the text, so `shown` knows when the numbers have moved;
   `with-review` adds it to the answer of `/api/year/:year`, which the page polls while it is pending
@@ -84,7 +89,8 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   (a model without a price gets its predecessor's, marked as an estimate)
 - translate: translates Claude's texts once into all languages (translations table)
 - athlete: athlete.md read/save/backup, `settings` and the main sport (`sport`) from its overview; the last known sport holds
-  while a changed text has no overview yet · athlete-chat: editing athlete.md as a chat with Claude
+  while a changed text has no overview yet · athlete-chat: editing athlete.md as a chat with Claude. `system-intro`
+  tells Claude how to identify the main sport and extract separate thresholds for running and cycling
 - interview: the same route (`POST /api/athlete/chat`) while there is no athlete.md. Claude asks a new athlete, with what the app has
   recorded (`recorded`), and proposes the whole file. The server saves nothing: the page (views/interview) keeps the proposal and
   sends it back as `draft`, which Claude edits further · first-question: pure, the fixed opening, shown by the page and sent by the server

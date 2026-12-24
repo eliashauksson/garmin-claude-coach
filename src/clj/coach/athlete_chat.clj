@@ -50,11 +50,13 @@ in short fragments, never sentences:
 - `race_legs`: the standard distances the goal race is made of, from
   \"5k\", \"10k\", \"half\" and \"marathon\" (e.g. [\"marathon\"]); [] when it is anything else
   (trail, ultra, triathlon...).
-- `sport`: \"cycling\", \"mountain\", \"swimming\" or \"running\", the sport the plan is made for: what the
+- `sport`: \"cycling\", \"mountain\", \"swimming\", \"triathlon\", \"duathlon\" or \"running\", the sport the plan
+  is made for: what the
   file names as the athlete's main sport, else the sport of the goal. \"mountain\" is mountaineering, ski touring,
-  skimo, trekking and hiking; \"swimming\" is swimming in a pool or in open water; trail running is \"running\", and
-  so is anything else (triathlon...) and when the file doesn't say.
-  A second sport they also do doesn't count.
+  skimo, trekking and hiking; \"swimming\" is swimming in a pool or in open water; \"triathlon\" is swim, bike and
+  run at any distance, off-road too; \"duathlon\" is run, bike, run; trail running is \"running\", and
+  so is anything else and when the file doesn't say.
+  A second sport they also do doesn't count, nor does a triathlon or duathlon they once did.
 - `athlete`: name and a few words (e.g. \"Alex, 34 · teacher\").
 - `stats`: the 3-4 numbers that shape training most, each a short `label` and a `value` with
   its unit (e.g. LTHR / 170 bpm, Easy zone / 133–145 bpm; for a swimmer CSS / 1:45 per 100 m). No more
@@ -63,7 +65,8 @@ in short fragments, never sentences:
   doesn't give one. `easy_hr_max`, `steady_hr`, `aet_tested`, `lt_hr`, `run_increase_pct` and
   `long_run_max_min` are those of the main sport (`sport`): for a cyclist the cycling values, never running ones;
   for \"mountain\" the values on foot or on skis, running included; for \"swimming\" `easy_hr_max`, `steady_hr` and
-  `lt_hr` only when they were tested in the water, else 0.
+  `lt_hr` only when they were tested in the water, else 0; for \"triathlon\" and \"duathlon\" the running values,
+  never those of the bike (a test that names no sport counts as one in running).
   `easy_hr_max`: the aerobic threshold, top of Z2 (bpm, tested or provisional).
   `steady_hr`: average HR above which an easy run (cyclist: ride; mountain: hike or tour) counts as too
   hard (bpm; the AeT if no separate limit is given). `aet_tested`: 1 when the file says the aerobic
@@ -78,12 +81,17 @@ in short fragments, never sentences:
   increase the file allows (%; the highest value if it gives a range or several).
   `long_run_max_min`: the cap on a single long run
   (cyclist: long ride; mountain: one mountain day; swimmer: one swim) (minutes).
+  The next six are only for \"triathlon\" and \"duathlon\", 0 for every other sport. `ride_easy_hr_max`,
+  `ride_steady_hr`, `ride_lt_hr`, `ride_aet_tested`: like the four without `ride_`, but the values on the bike, 0 when
+  the file gives none for the bike; never copy a running value. `css_tested`: 1 only when the file gives a critical
+  swim speed (CSS) from the athlete's own test, else 0. `long_course`: 1 when the goal race is a triathlon over the
+  half or full distance (70.3, Ironman) or a duathlon that takes more than about 4 hours, else 0.
 - `focus`: the single most important point for the plan, at most about 8 words.
 ")
 
 (def setting-keys
   ["easy_hr_max" "steady_hr" "aet_tested" "lt_hr" "hrv_low" "rhr_high" "quality_max" "run_increase_pct"
-   "long_run_max_min"])
+   "long_run_max_min" "ride_easy_hr_max" "ride_steady_hr" "ride_lt_hr" "ride_aet_tested" "css_tested" "long_course"])
 
 (def schema
   {"type" "object"

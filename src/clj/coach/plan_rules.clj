@@ -2,7 +2,7 @@
   "Checks a proposed or planned week against training-principles.md (Load &
   recovery, Intensity distribution, ADS, Strength / ME, Running: Progression,
   Swimming: Progression, Cycling, Mountain sports and Swimming: Replaces in GENERAL,
-  Plan procedure step 7) and the athlete's overrides in athlete.md.
+  Triathlon / Duathlon, Plan procedure step 7) and the athlete's overrides in athlete.md.
   Pure; returns warnings, it never rejects - the athlete decides. What differs between
   main sports comes from coach.main-sport."
   (:require [clojure.string :as str]
@@ -27,6 +27,7 @@
   :loaded? done with a heavy pack: at least 7 days between two, not in the final 10 days
   :three-easy-after? the three days after it are easy
   :daylight? stays in the morning after a bad night
+  :brick?  the run of a brick, straight after the ride in the same slot; both together are one session (`together`)
   :easy?   easy effort (Rec-Z2)
   :rest?   so easy that a day with nothing else counts as a rest day"
   {"REC"         {:label "Recovery run" :kind :run :easy? true :rest? true}
@@ -45,6 +46,8 @@
    "RACE_SIM"    {:label "Race simulation (several runs with breaks)" :kind :run :long? true :race-sim? true}
    "AET_TEST"    {:label "AeT drift test" :kind :run :key? true :test? true}
    "LT_TEST"     {:label "LT test (30 min time trial)" :kind :run :hard? true :z3? true :test? true}
+   "BRICK"       {:label "Easy run straight off the bike (Z1-Z2)" :kind :run :easy? true :brick? true}
+   "BRICK_RP"    {:label "Run straight off the bike at race effort" :kind :run :hard? true :z3? true :brick? true}
    "HIKE"        {:label "Hike / time on feet" :kind :hike :easy? true}
    "RIDE"        {:label "Easy ride" :kind :ride :easy? true}
    "RIDE_REC"    {:label "Recovery ride (Rec-Z1)" :kind :ride :easy? true :rest? true}
@@ -91,6 +94,22 @@
 (defn hard? [w] (boolean (flag w :hard?)))
 (defn long? [w] (boolean (flag w :long?)))
 (defn daylight? [w] (boolean (flag w :daylight?)))
+(defn brick? [w] (boolean (flag w :brick?)))
+
+(defn together
+  "Which session a workout of `ws` belongs to, as a function of the workout: for a ride or run with a brick run in its
+  slot of the day that slot, [date slot], so a brick counts once, else nil: a session of its own."
+  [ws]
+  (let [slot   (juxt :date :slot)
+        bricks (into #{} (comp (filter brick?) (map slot)) ws)]
+    #(when (#{:ride :run} (kind %)) (bricks (slot %)))))
+
+(defn part-of-hard
+  "Whether a workout of `ws` is hard, or the other part of its brick is (`together`), as a function of the workout."
+  [ws]
+  (let [slot (together ws)
+        hard (into #{} (comp (filter hard?) (keep slot)) ws)]
+    #(or (hard? %) (contains? hard (slot %)))))
 
 (defn key-session?
   "Hard, long or test sessions: they need fresh legs and are followed by an
@@ -149,8 +168,8 @@
 
 (defn before-week
   "What a week is checked against, for `check-week` and `too-long`: {:sport :runs}, for a cyclist :rides too, for a
-  mountain athlete :mountain, for a swimmer :swims. `earlier` gives the sessions of a kind before the
-  week, [{:date :min}]."
+  mountain athlete :mountain, for a swimmer :swims, for a triathlete all but :mountain. `earlier` gives the sessions of
+  a kind before the week, [{:date :min}]."
   [sport earlier]
   (into {:sport sport} (for [k (main-sport/kinds sport)]
                          [(get-in length-checks [k :before]) (earlier k)])))
@@ -200,7 +219,8 @@
 (defn too-long
   "The sessions of `workouts` that are too long for the 30 days before them (`before-week`, and the week's own):
   runs, and those of the main sport, as [{:kind :date :min :limit :longest}].
-  Those of the main sport are compared with all that counts in its time (:volume-kinds), others with their own kind.
+  Those of the main sport are compared with all that counts in its time (:volume-kinds), others, and those of a
+  triathlete, with their own kind.
   Easy ones count too; one without any before it isn't checked, nor is one on the day of the race or a mountain goal's
   later days."
   [workouts before race-date]
@@ -273,6 +293,19 @@
              [false :volume-full]  (tk "Planned ascent of {0} m exceeds the {1} m limit. Add at most 20% or 300 m to the {2} m of the longer of your last two full weeks, whichever is greater (Mountain sports: Replaces in GENERAL)."))
            ascent (long most) ascent_m)))))
 
+(defn- grows-over?
+  "Whether `mins` is more than `cap`% above `base`, the minutes of the week compared with; not without any there."
+  [mins cap base]
+  (and base (pos? base) (> (* 100 mins) (* (+ 100 cap) base)))) ; whole numbers: 1.15 x 100 < 115 in floats
+
+(defn- ads-gap
+  "The gap between the aerobic and the lactate threshold in %, as text, when it is too wide (ADS) for the Z3-Z5 work
+  that `ws` has, else nil. Only a tested aerobic threshold counts."
+  [ws {:keys [lt_hr easy_hr_max aet_tested]}]
+  (when (and aet_tested lt_hr easy_hr_max (some #(and (flag % :z3?) (not (flag % :test?))) ws))
+    (let [gap (/ (- lt_hr easy_hr_max) (double lt_hr))]
+      (when (> gap 0.10) (format "%.0f" (* 100 gap))))))
+
 (defn- volume-warnings
   "The main sport's time (and climbing) against that of the week it is compared with (`prev`, see `check-week`), and its
   longest long session (:cap-every?: its longest of any) against the athlete's cap and the week."
@@ -289,13 +322,115 @@
         most      (when long-limit (long-limit endurance (count ours)))
         ;; back up to a level already held: +20%; above it the athlete's limit, else 10% (d)
         cap       (if (and (not strict-growth?) (<= mins (or (:peak_min prev) 0))) 20 (or run_increase_pct 10))]
-    [(when (and base (pos? base) (> (* 100 mins) (* (+ 100 cap) base))) ; whole numbers: 1.15 x 100 < 115 in floats
+    [(when (grows-over? mins cap base)
        (t ((compared-with prev) texts) mins cap (long base)))
      (climbing-warning (reduce + 0 (keep :ascent_m ours)) mins (or base 0) prev)
      (when (and long_run_max_min (> longest long_run_max_min))
        (t (:cap texts) longest (long long_run_max_min)))
      (when (and most (pos? shared) (> shared most))
        (t (:share texts) shared endurance (long most)))]))
+
+(defn- intensity-warnings
+  "The week's hard sessions against the limit, and Z3-Z5 work with ADS."
+  [workouts {:keys [sport settings]}]
+  (let [{:keys [no-ads? texts]} (main-sport/of sport)
+        {:keys [aet_tested quality_max]} settings
+        hard  (filter hard? workouts)
+        q-max (if aet_tested (or quality_max 2) (min 1 (or quality_max 1)))]
+    [(when (> (count hard) q-max)
+       (if aet_tested
+         (t "{0} hard sessions; the limit is {1} a week (Intensity distribution)." (count hard) (long q-max))
+         (t (:untested texts) (count hard) (long q-max))))
+     (when-let [gap (and (not no-ads?) (ads-gap workouts settings))]
+       (t "AeT-LT gap is {0}% (ADS): no Z3-Z5 sessions, only strides, hill sprints and strength (ADS)." gap))]))
+
+;; ---------------------------------------------------------------------------
+;; A sport made of several (`main-sport/parts`): the week as a whole, and each part by itself
+
+(defn- parts-of
+  "[{:kind :texts :settings :ws}] for each part of `sport`, :ws its sessions among `workouts`."
+  [workouts {:keys [sport settings]}]
+  (for [part (main-sport/parts sport)
+        :let [k (:kind (main-sport/of part))]]
+    {:kind k :texts (main-sport/part-texts sport part)
+     :settings (main-sport/part-settings sport part settings)
+     :ws (filter #(= k (kind %)) workouts)}))
+
+(defn- combined-growth-warnings
+  "The week's time and each part's against those of the week compared with (`prev`, see `check-week`): 10% more at most,
+  for runs the athlete's own limit if there is one, for swims and rides 10% or 20 min, whichever is more. A part without
+  time in that week isn't compared."
+  [parts {:keys [sport prev]}]
+  (let [text  (compared-with prev)
+        total (minutes (mapcat :ws parts))
+        {:keys [total_min]} prev]
+    (cons (when (grows-over? total 10 total_min) (t (text (:texts (main-sport/of sport))) total 10 (long total_min)))
+          (for [{k :kind :keys [texts settings ws]} parts
+                :let [mins (minutes ws)
+                      base (get-in prev [:by-kind k])
+                      cap  (or (:run_increase_pct settings) 10)]
+                :when (and (grows-over? mins cap base) (or (= :run k) (> mins (+ base 20))))]
+            (t (text texts) mins (long cap) (long base))))))
+
+(defn- combined-length-warnings
+  "The longest session of each part against the week's time, the longest run also against that of all runs, and against
+  the athlete's own cap. What is left of a week that has begun says nothing about its shares, only the time for the race
+  still counts."
+  [parts {:keys [settings rest-of-week?]}]
+  (let [total (minutes (mapcat :ws parts))]
+    (mapcat
+     (fn [{k :kind :keys [texts ws] {:keys [long_run_max_min]} :settings}]
+       (let [longest (apply max 0 (keep :duration_min (remove #(flag % :long-rest?) ws)))]
+         [(when (and long_run_max_min (> longest long_run_max_min))
+            (t (:cap texts) longest (long long_run_max_min)))
+          (when (and (not rest-of-week?) (> longest (* 35/100 total)))
+            (t (:share texts) longest total))
+          (when (= :run k)
+            (let [mins (minutes ws)
+                  race (if (:long_course settings) 120 90)
+                  most (max (if (or rest-of-week? (< (count ws) 3)) race (min race (/ mins 2))) (* 30/100 mins))]
+              (when (> longest most)
+                (t (:run-limit texts) longest (long most) race mins))))]))
+     parts)))
+
+(defn- combined-intensity-warnings
+  "Hard sessions, a brick counted once: two a week over all sports or the athlete's own limit, one in a sport whose
+  aerobic threshold (swims: CSS) isn't tested. ADS is about one sport only."
+  [workouts parts {:keys [settings]}]
+  (let [slot   (together workouts)
+        number (fn [ws] (let [hard (filter hard? ws)]
+                          (+ (count (remove slot hard)) (count (distinct (keep slot hard))))))
+        all    (number workouts)
+        q-max  (or (:quality_max settings) 2)]
+    (concat
+     [(when (> all q-max)
+        (t "{0} hard sessions; the limit is {1} a week (Intensity distribution)." all (long q-max)))]
+     (for [{:keys [texts ws settings]} parts
+           :let [n (number ws)]
+           :when (and (not (:aet_tested settings)) (> n 1))]
+       (t (:untested texts) n 1))
+     (for [{:keys [texts ws settings]} parts
+           :let [gap (ads-gap ws settings)]
+           :when gap]
+       (t (:ads texts) gap)))))
+
+(defn lone-bricks
+  "The brick runs among `workouts` without a ride in their slot."
+  [workouts]
+  (let [slot  (together workouts)
+        rides (into #{} (comp (filter #(= :ride (kind %))) (keep slot)) workouts)]
+    (filter #(and (brick? %) (not (rides (slot %)))) workouts)))
+
+(defn lone-brick-warning [{:keys [date session_id]}]
+  (t "{0} on {1} has no ride in the same half of the day. For a brick, plan a ride followed immediately by a run, both in the morning or both in the afternoon (Triathlon / Duathlon: Counting)."
+     session_id date))
+
+(defn- combined-warnings [workouts opts]
+  (let [parts (parts-of workouts opts)]
+    (concat (combined-growth-warnings parts opts)
+            (combined-length-warnings parts opts)
+            (combined-intensity-warnings workouts parts opts)
+            (map lone-brick-warning (lone-bricks workouts)))))
 
 (defn check-week
   "Warnings for `workouts` planned in the week starting `monday`.
@@ -307,27 +442,30 @@
   a recovery week, :last-full? that it is that of the higher of the last two full
   weeks, because the week before `monday` was never planned (`planner/validate`).
   A mountain athlete's `prev` ({:mountain_min …}) also has :ascent_m, the
-  climbing of the same week, and :peak_ascent. `runs` (and for
-  a cyclist `rides`, for a mountain athlete `mountain`, for a swimmer `swims`) are those before the
+  climbing of the same week, and :peak_ascent. That of a sport made of several is {:total_min :by-kind}, :by-kind the
+  time of each kind of session in the same week. `runs` (and for
+  a cyclist `rides`, for a mountain athlete `mountain`, for a swimmer `swims`, for a triathlete all but `mountain`) are
+  those before the
   week's sessions, [{:date :min}]: recorded, or planned before this week;
   `loaded` are the loaded sessions before it (`loaded`).
   `phase` and `race-date` come from the season plan, `settings` from athlete.md (coach.athlete/settings). `full-week?`
-  says the workouts are the whole week (not just the days from today).
+  says the workouts are the whole week (not just the days from today), `rest-of-week?` that they are surely not.
   Checks without their values are skipped, except that an aerobic threshold
   (AeT) not known to be tested counts as untested: then the AeT-LT gap says
   nothing and one hard session a week is the limit, or the athlete's own if
   lower. A swimmer has no AeT test: `aet_tested` says the critical swim speed
-  (CSS) is, and the gap is never looked at."
-  [monday workouts {:keys [sport phase race-date settings full-week?] :as opts}]
-  (let [{:keys [no-ads? texts]} (main-sport/of sport)
-        {:keys [lt_hr easy_hr_max aet_tested quality_max]} settings
+  (CSS) is, and the gap is never looked at. In a sport made of several each part has its own (`combined-warnings`),
+  and only a day without any session is a rest day."
+  [monday workouts {:keys [sport phase race-date full-week?] :as opts}]
+  (let [combined? (main-sport/combined? sport)
         sunday    (season/add-days monday 6)
         training  (remove #(goal-day? race-date %) workouts)
         by-date   (group-by :date training)
         dates     (map #(season/add-days monday %) (range 7))
-        hard      (filter hard? workouts)
-        q-max     (if aet_tested (or quality_max 2) (min 1 (or quality_max 1)))
-        gap       (when (and (not no-ads?) aet_tested lt_hr easy_hr_max) (/ (- lt_hr easy_hr_max) (double lt_hr)))
+        ;; a race is training too
+        rest-day? (if combined?
+                    #(and (empty? (by-date %)) (not= race-date %))
+                    (fn [d] (every? #(flag % :rest?) (by-date d))))
         key-day?  (fn [d] (some key-session? (by-date d)))
         final?    #(<= 0 (season/days-between (:date %) race-date) 10)]
     (vec
@@ -335,24 +473,18 @@
              (concat
               [(when (some #(or (neg? (compare (:date %) monday)) (pos? (compare (:date %) sunday))) workouts)
                  (t "Some sessions fall outside this week."))]
-              (volume-warnings training opts)
-              [(when (> (count hard) q-max)
-                 (if aet_tested
-                   (t "{0} hard sessions; the limit is {1} a week (Intensity distribution)." (count hard) (long q-max))
-                   (t (:untested texts) (count hard) (long q-max))))
-               (when (and gap (> gap 0.10) (some #(and (flag % :z3?) (not (flag % :test?))) workouts))
-                 (t "AeT-LT gap is {0}% (ADS): no Z3-Z5 sessions, only strides, hill sprints and strength (ADS)."
-                    (format "%.0f" (* 100 gap))))
-               (when (and (= "Transition" phase) (some #(and (hard? %) (not (flag % :test?))) workouts))
+              (if combined?
+                (combined-warnings training opts)
+                (concat (volume-warnings training opts) (intensity-warnings workouts opts)))
+              [(when (and (= "Transition" phase) (some #(and (hard? %) (not (flag % :test?))) workouts))
                  (t "No hard sessions in Transition: easy, unstructured training (Periodization)."))
                (when (some #(and (key-day? %)
                                  (some (fn [w] (and (key-session? w) (not (flag w :b2b?))))
                                        (by-date (season/add-days % 1))))
                            dates)
                  (t "Hard or long sessions on consecutive days: the day after is easy (Load & recovery)."))
-               (when (and full-week?
-                          (not-any? (fn [d] (every? #(flag % :rest?) (by-date d))) dates))
-                 (t (:rest-day texts)))
+               (when (and full-week? (not-any? rest-day? dates))
+                 (t (:rest-day (:texts (main-sport/of sport)))))
                (when (and full-week? (not= "Race week" phase)
                           (not-any? #(= :strength (flag % :kind)) workouts))
                  (t "No strength session: never below maintenance, 1 a week (Core)."))

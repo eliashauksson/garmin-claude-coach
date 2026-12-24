@@ -32,13 +32,19 @@ namespace works is in [architecture.md](architecture.md).
 - The year's review is written from `year-review/context` only: rounded numbers and the names of summits, never an
   activity's name, an id or a track (`year_review_test`, `context-test`). A new section of the year's answer reaches Claude
   only once it is named there, and any change to it offers "Write again" for every stored review.
-- `training-principles.md` goes into every request, except the sections of `claude/unsent-sections`: sports the app has no
-  sessions and checks for yet (`unplanned-sections`), and those of the main sports the athlete doesn't have. A new rule for one of these sports
+- Claude's shared prompt includes `training-principles.md`. List each sport-specific heading under `:sections` in every
+  `main-sport/sports` entry that needs it. `claude/unsent-sections` excludes sections listed only for other main sports.
+  Everyone gets RUNNING. The first interview (`:any`) gets all sections. A new rule for a listed sport
   ends with a grade ([A], [B], [C]) or "(d)", and an [A] or [B] has a finding with its source in `docs/research/sport-training.md`.
 - What differs between main sports (offered sessions, words in the instructions, field names, limits, the texts of checks and
   signals) is in `main-sport/sports`; the docstring of `coach.main-sport` lists what else a new sport needs. Requests and answers follow the
   sport named in the request's context (`main-sport/of-request`), not the athlete's sport when a batch comes back. A
   runner's requests name no sport.
+- A main sport can combine others in `:parts`. Use `main-sport/parts` for the sports, `main-sport/kinds` for session
+  kinds (runs first) and `main-sport/part-settings` for each sport's settings. Never branch on `:triathlon` or `:duathlon`.
+- Mark the run straight after a ride with `:brick?` in `plan-rules/sessions`. Plan both in the same half of the same day.
+  `plan-rules/together` groups them as one session, hard if either is hard. `plan/with-done` matches them separately,
+  reserving the day's first run after a ride for the brick. Otherwise it uses a run left over after other matches.
 - Personal values (main sport, thresholds, limits, race date, goal time) are read from the athlete document, never hard-coded.
 - An athlete trains to a race date or `ongoing`, without one; a race date always wins (`athlete/race`, `season-plan/target!`). A
   season plan without a race has a nil `:race_date` (the column is NOT NULL and holds ""), and `plan/current-season` marks it
@@ -62,14 +68,15 @@ namespace works is in [architecture.md](architecture.md).
   (no e-bikes) for power, FTP and training load from power, `fulfils?` for matching activities to planned sessions
   (`session-kind` for non-mountain sessions).
 - Use `analysis/training-secs` for weekly summaries, plan checks and adjustment signals. Mountain activities in mountain
-  plans and swims in swimming plans count for their full recorded time, with short breaks and rests at the wall
+  plans and swims in swimming or triathlon plans count for their full recorded time, with short breaks and rests at the wall
   (`analysis/whole-time-kind`). All other activities use moving time, including runs. If one time is missing, use the
   other. These exceptions never affect training load or figures for runners and cyclists.
 - A swim's pace per 100 m comes from its moving time (`analysis/swim-pace`), never from the time that counts in the plan. A swim is
   scored by heart rate, and isn't compared step by step with its plan: a pool recording has no speed second by second.
-- For mountain athletes and swimmers, `coach.api/with-training-time` sets `:training_s`. `ui/active-secs` reads it for the calendar,
-  its activity cards and the day page. If a mountain activity lacks measured ascent, use the matched session’s
-  planned ascent. Without either, `plan-rules/week-before-ascent` returns nil, skipping that week’s ascent comparison.
+- For mountain athletes, swimmers and triathletes, `coach.api/with-training-time` sets `:training_s`.
+  `ui/active-secs` reads it for the calendar, its activity cards and the day page. If a mountain activity lacks
+  measured ascent, use the matched session’s planned ascent. Without either, `plan-rules/week-before-ascent` returns
+  nil, skipping that week’s ascent comparison.
 - Change how activities are scored (a sport rule, a formula) → raise `analysis/scoring-rules`: every database then scores
   all its activities once more, or old and new ones would follow different rules.
 

@@ -76,24 +76,36 @@
       (first (sort-by #(abs (- plan-s (analysis/training-secs :mountain %))) as))
       (first as))))
 
+(defn- after-a-ride
+  "The activities of a day, in the order they started, that started after its first ride."
+  [as]
+  (drop-while #(not (sport/fulfils? :ride (:sport %))) as))
+
 (defn with-done
   "Status as seen by the athlete: a planned workout is done when an activity
   of the same kind exists that day (each activity matches one workout), and
   missed when its day has passed without one. A workout marked done by hand
   stays done. On a day without a mountain activity a run that no planned run
-  took (a treadmill, a hill nearby) stands in for a mountain session."
+  took (a treadmill, a hill nearby) stands in for a mountain session. On a day with a planned brick run the
+  activities are matched in the order they started, and the first run after a ride is the brick's; without one it gets
+  the run that no other session took."
   [workouts activities today]
-  (let [left     (atom (group-by :date activities))
+  (let [open?    #(#{"planned" "done"} (:status %))
+        by-start (fn [by-date date] (update by-date date (partial sort-by :start_time_local)))
+        left     (atom (reduce by-start (group-by :date activities)
+                               (into #{} (comp (filter rules/brick?) (filter open?) (map :date)) workouts)))
         mountain-days (into #{} (comp (filter #(sport/fulfils? :mountain (:sport %))) (map :date)) activities)
-        take-one (fn [{:keys [date] :as w} k]
-                   (let [a (when (#{"planned" "done"} (:status w))
-                             (closest w (filter #(sport/fulfils? k (:sport %)) (@left date))))]
+        take-one (fn [{:keys [date] :as w} k & [among]]
+                   (let [a (when (open? w)
+                             (closest w (filter #(sport/fulfils? k (:sport %)) ((or among identity) (@left date)))))]
                      (if a
                        (do (swap! left update date (partial remove #(identical? a %)))
                            (assoc w :status "done" :activity_id (:id a) :deviation (deviation w a)))
                        w)))]
-    (->> (sort-by (juxt :date :slot) workouts)
-         (mapv #(take-one % (rules/kind %)))
+    (->> (sort-by (juxt :date :slot rules/brick?) workouts)
+         (mapv #(if (rules/brick? %) (take-one % :run after-a-ride) %))
+         (mapv #(if (rules/brick? %) % (take-one % (rules/kind %))))
+         (mapv #(if (and (rules/brick? %) (not (:activity_id %))) (take-one % :run) %))
          (mapv #(if (and (= :mountain (rules/kind %)) (not (:activity_id %)) (not (mountain-days (:date %))))
                   (take-one % :run)
                   %))
@@ -120,7 +132,8 @@
    (mapv parse-blocks
          (with-done (db/query ds ["SELECT * FROM planned_workouts WHERE date BETWEEN ? AND ? AND status <> 'cancelled'
                                    ORDER BY date, slot" from to])
-           (db/query ds ["SELECT a.id, a.date, a.sport, a.duration_s, a.moving_s, m.intensity FROM activities a
+           (db/query ds ["SELECT a.id, a.date, a.start_time_local, a.sport, a.duration_s, a.moving_s, m.intensity
+                         FROM activities a
                          LEFT JOIN activity_metrics m ON m.activity_id = a.id WHERE a.date BETWEEN ? AND ?" from to])
            today))))
 

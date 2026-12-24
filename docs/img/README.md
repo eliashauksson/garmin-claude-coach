@@ -15,7 +15,9 @@ change. Finish in the same step before reviews.
   Kim Example, a road cyclist with a power meter. Write the season plan and the week by hand.
   For `plan-mountain.png`, use a third fictional athlete, Noa Example, a mountaineer. For `plan-ongoing.png`, use a fourth,
   Lou Example, a gravel cyclist without a race. For `plan-swimmer.png` and `swim-session.png`, use a fifth, Sasha Example,
-  who trains for a lake crossing. For `onboarding.png`, use Alex Example, a runner
+  who trains for a lake crossing. For `plan-triathlete.png`, use a sixth, Charlie Example, a triathlete training for the
+  Sample Lake Triathlon. Scroll to week 9 so Sunday’s brick is visible.
+  For `onboarding.png`, use Alex Example, a runner
   with twelve weeks of training and no athlete file. The coach's replies come from a live interview and are played back, so taking the
   picture sends nothing.
 - **Taking them:** Playwright with Chromium, after `make build`. Scripts and databases stay in `out/<step>/`. 1440 × 900 at
@@ -32,6 +34,7 @@ change. Finish in the same step before reviews.
 | `plan-ongoing.png` | Season plan without a race, week 10 of 12, with the offer of the next 12 weeks | 2026-12-24 |
 | `plan-swimmer.png` | Week 6 of a swimmer's plan with metres and pace per session | 2026-12-24 |
 | `swim-session.png` | A threshold swim as sets, with metres, pace per 100 m and rests | 2026-12-24 |
+| `plan-triathlete.png` | Week 9 of a triathlete’s plan with Sunday’s ride and brick run | 2026-12-25 |
 | `trends.png` | Trends: fitness, fatigue and form | 2026-12-24 |
 | `peaks.png`, `map-3d.jpg`, `globe.jpg` | the Peaks page, the 3D map and the globe | 2026-12-24 |
 | `year.jpg` | four cards of the year in review at phone size, side by side: totals, tracks, fitness, summary | S8 |

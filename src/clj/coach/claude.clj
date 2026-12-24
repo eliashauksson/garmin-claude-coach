@@ -46,19 +46,14 @@
     (slurp (if (.exists f) f (or (io/resource file)
                                  (throw (ex-info (str file " is missing") {:file file})))))))
 
-(def unplanned-sections
-  "Sections of `general-file` left out of every request, by their heading: rules for sports the app has no sessions
-  and plan checks for yet. A step that adds a sport moves its heading to its entry in `main-sport/sports`."
-  #{"## TRIATHLON / DUATHLON"})
-
 (defn unsent-sections
-  "The sections left out for an athlete of main sport `sport`: `unplanned-sections` and those of the other main
-  sports. RUNNING isn't one of these, everyone gets it. `:any` is an athlete whose sport isn't known yet
-  (`coach.interview`): the sections of every main sport are sent."
+  "The sections of `general-file`, by their heading, left out for an athlete of main sport `sport`: those of the other
+  main sports (`main-sport/sports`, :sections) that aren't also this one's. RUNNING isn't one of these, everyone gets
+  it. `:any` is an athlete whose sport isn't known yet (`coach.interview`): nothing is left out."
   [sport]
   (if (= :any sport)
-    unplanned-sections
-    (into unplanned-sections (keep :section) (vals (dissoc main-sport/sports sport)))))
+    #{}
+    (reduce disj (into #{} (mapcat :sections) (vals main-sport/sports)) (:sections (main-sport/of sport)))))
 
 (defn without-sections
   "The Markdown `text` without the `## ` sections whose whole heading line is in `headings`, each from its heading to
