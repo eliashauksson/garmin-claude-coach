@@ -43,6 +43,8 @@ checkout=$(git rev-parse --show-toplevel)
 cd "$checkout"
 plan=${2#"$checkout"/}
 result=out/$step/codex
+# Results are deleted and written there: not in a folder that a link leads to.
+[ "$(realpath -m "$result")" = "$(realpath "$checkout")/$result" ] || die "a link in $result leads elsewhere"
 # Older results must not pass for this review's, also when the script stops early.
 $check_only || rm -f "$result/review.md" "$result/review.log" "$result/relay.log"
 # The script may run in a worktree; the private data is in the main checkout.
@@ -69,11 +71,12 @@ restore_login() {
         echo "codex-review: WARNING: Codex left no usable login; the real one stays as it is." >&2
     elif cmp -s "$work/login" "$new"; then
         return 0
-    elif ! node -e '// Only the tokens and their date may differ: not the account, no added key.
+    elif ! node -e '// Only the tokens and their date may differ: not the account, no key added, no token gone.
         const fixed = (file) => {
             const { last_refresh, tokens, ...login } = JSON.parse(require("fs").readFileSync(file, "utf8"));
             const { id_token, access_token, refresh_token, ...account } = tokens;
-            return { login, account };
+            const present = [id_token, access_token, refresh_token].map((token) => typeof token === "string" && token !== "");
+            return { login, account, present };
         };
         require("assert").deepStrictEqual(fixed(process.argv[1]), fixed(process.argv[2]))' \
         "$work/login" "$new" 2>/dev/null; then

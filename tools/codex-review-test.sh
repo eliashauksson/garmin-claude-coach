@@ -243,18 +243,37 @@ test_failures() {
 
     # Not with run, which removes the log itself. No codex: the first thing to stop it.
     echo old >out/s1/codex/review.log
+    # The system's programs without codex and bwrap: a real codex could be among them.
+    mkdir "$root/bin"
+    ln -s /usr/bin/* "$root/bin"
+    rm -f "$root/bin/codex" "$root/bin/bwrap"
+    ln -s "$(command -v bwrap)" "$root/bin/bwrap"
     mv "$HOME/.local/bin/codex" "$root/codex-link"
     status=0
-    "$script" s1 "$plan" >"$root/output" 2>&1 || status=$?
+    PATH=$HOME/.local/bin:$root/bin "$script" s1 "$plan" >"$root/output" 2>&1 || status=$?
     check "a missing codex stops it" stopped_before_codex "codex is missing"
     check "old results are gone when it stops early" [ -z "$(ls out/s1/codex)" ]
     mv "$root/codex-link" "$HOME/.local/bin/codex"
 
-    mkdir "$root/bin"
-    ln -s /usr/bin/* "$root/bin"
     rm "$root/bin/bwrap"
     PATH=$HOME/.local/bin:$root/bin run s1 "$plan"
     check "a missing bwrap stops it" stopped_before_codex "bwrap is missing"
+
+    # Results in a folder that a link leads to, at either level. Not with run, which removes the log.
+    local linked
+    mkdir -p "$root/elsewhere/codex"
+    for linked in out/s1/codex out/s1; do
+        echo mine >"$root/elsewhere/review.md"
+        echo mine >"$root/elsewhere/codex/review.md"
+        rm -rf out/s1
+        mkdir -p "$(dirname "$linked")"
+        ln -s "$root/elsewhere" "$linked"
+        status=0
+        "$script" s1 "$plan" >"$root/output" 2>&1 || status=$?
+        check "a link in place of $linked stops it" stopped_before_codex "leads elsewhere"
+        check "and nothing behind it is deleted" [ "$(cat "$root/elsewhere/review.md" "$root/elsewhere/codex/review.md")" = $'mine\nmine' ]
+        rm "$linked"
+    done
     nothing_left
 }
 
@@ -296,6 +315,14 @@ test_login() {
         run s1 "$plan"
         check "a login of another account is not taken back: $other" has_line "$login" "$first"
         check "and gives a warning" has "$root/output" "one of another account"
+    done
+
+    for other in '{"tokens": {"account_id": "mine"}}' "${renewed/renewed/}" "${renewed/\"renewed\"/null}"; do
+        echo "$first" >"$login"
+        echo "$other" >"$orders/new-login"
+        run s1 "$plan"
+        check "a login without its token is not taken back: $other" has_line "$login" "$first"
+        check "and gives a warning" has "$root/output" "broken login"
     done
 
     # A link that commands in the fence made would be followed out here.

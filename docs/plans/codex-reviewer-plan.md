@@ -122,4 +122,17 @@ Header comment to match. A test for each, seen to fail once.
   when the script is killed; encrypted TLS names (ECH) are refused, as the readable name can then be a pretext; repositories inside this one are left out of the export.
   A refused TLS name closes the connection, with the reason in `relay.log`.
 - Known and left: the relay reads the first TLS greeting only. OpenAI's own servers refuse another `Host` inside a right connection (403, tried).
-- S9 and S10 ended before this branch was merged, so S10 had no Codex review. The trial is S9 and the next two steps after the merge.
+- S9, S10 and S11 ended before this branch was merged, so S10 and S11 had no Codex review. The trial is S9 and the next two reviewed steps after the merge.
+
+### Round 4: Codex's second review, of round 3 (main session)
+Six findings. Fixed, each with a test that was seen to fail once:
+1. The results folder `out/<step>/codex` must not lie behind a link: old results would be deleted, and new ones written, somewhere else.
+2. A changed login is taken back only if it has the same tokens as before, each a text that isn't empty; one without tokens replaced the working login.
+3. The test for a missing Codex runs without the system's own programs of that name, so it can't start a real one in `/usr/bin`.
+
+Known and left:
+- If another Codex renews the real login in the few milliseconds between the last comparison and the replacement, its renewal is lost, and Codex may ask for
+  `codex login`. Codex takes no lock that the script could use.
+- The export is copied right after the diff's index is made. A file that changes in between and changes back before the end gives no warning; one that stays changed does.
+- The relay checks the name in a TLS greeting, not that the rest makes sense. A greeting with a flaw elsewhere, such as no ciphers, goes on to the host it names, which is one of OpenAI's.
+
