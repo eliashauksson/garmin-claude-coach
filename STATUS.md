@@ -14,28 +14,27 @@ Installer Java (merged 2026-12-25). The push to `main` reaches new installations
 from Adoptium’s GitHub releases and refuse the archive unless its SHA-256 matches the installer’s checksum. Existing installations keep their Java.
 To change versions, see [Making a release](docs/development.md#making-a-release).
 
-First week warning (merged 2026-12-24, unreleased). If this week was never planned, next week’s proposal is checked against the higher main-sport time
+First week warning (released as v1.27.0 on 2026-12-25). If this week was never planned, next week’s proposal is checked against the higher main-sport time
 of the last two full weeks. For mountain athletes, use that week’s climbing too. This week counts only once its minutes exceed both totals. If neither full week
 had main-sport training, skip both comparisons. Other checks are unchanged. See `planner/unplanned-now?` and `planner/compared-week`.
 
-S14 (merged 2026-12-24, unreleased): a new athlete is interviewed on the Athlete page. The first question is fixed (`coach.first-question`), then Claude asks about
+S14 (released as v1.27.0 on 2026-12-25): a new athlete is interviewed on the Athlete page. The first question is fixed (`coach.first-question`), then Claude asks about
 experience and age, time, preferences and injuries (`coach.interview`), with what the app has recorded and answers to tap. It proposes the whole athlete file, which
 is saved only when the athlete uses it, and the page then offers the season plan. It offers every main sport, swimming included. Athletes who have a file see no
 change, apart from this: an answer to a chat that was closed no longer opens it again, and restoring a backup closes an open chat.
 
-S15 (merged 2026-12-24, unreleased): an athlete whose main sport is swimming gets weekly plans, adjustments and a season plan. Swims are written as sets with
+S15 (released as v1.27.0 on 2026-12-25): an athlete whose main sport is swimming gets weekly plans, adjustments and a season plan. Swims are written as sets with
 metres, pace per 100 m and rests at the wall. The paces follow the critical swim speed (CSS), whose test takes the place of the AeT test. See SWIMMING in
 `training-principles.md`, `:swimming` in `coach.main-sport` and `plan-rules/check-week`. The user chose to count a swim's whole recorded time, not to send
 swims to devices yet, and to keep scoring their load by heart rate. After the reviews the CSS test was exempted from the 15-minute limit and the week's share.
 Everyone's recorded swims now show metres and pace per 100 m. Requests, plans and warnings of the other sports are the same as before.
 
-S13 (merged 2026-12-24, unreleased): an athlete without a race, or without a date yet, gets a season plan too, a block of 12 weeks without taper
+S13 (released as v1.27.0 on 2026-12-25): an athlete without a race, or without a date yet, gets a season plan too, a block of 12 weeks without taper
 or race week (`season-plan/target!`, `ongoing` in the athlete's overview). In its last three weeks Today and Plan › Season offer the next 12 weeks. They
 start only on the athlete's click and keep the weeks that are left; an earlier redraft may change all of them. For athletes with a race date
 requests, plans and warnings are the same as before. After the update Claude rewrites an overview without a race date once, as it lacks `ongoing`.
-S13 and S14 are meant to be released together.
 
-S12 (merged 2026-12-24, unreleased) adds weeks, adjustments and season plans for mountaineering, ski touring, trekking and hiking.
+S12 (released as v1.27.0 on 2026-12-25) adds weeks, adjustments and season plans for mountaineering, ski touring, trekking and hiking.
 See MOUNTAIN SPORTS in `training-principles.md`, `coach.main-sport` and `plan-rules/check-week`. The user chose to count runs
 with mountain activities, keep rides extra, include short breaks on hikes and tours, and plan and check ascent while keeping
 pack weight as text. After review, the user chose to resume mountain checks 14 days after the goal starts.
@@ -198,8 +197,7 @@ The rules later steps depend on are in `docs/conventions.md`, grouped by area.
 ## Next action
 
 1. The checks above, on the server's v1.26.1. Then the user approves, and `m1` is tagged.
-2. Release v1.27.0 (S12 to S15 and the first week warning fix) awaits the user’s approval. We tried the update from v1.26.1 and prepared
-   `out/release-v1.27.0/notes.md`. Only the installation test failed during Adoptium’s outage. It now passes.
+2. v1.27.0 is released (2026-12-25), the server still runs v1.26.1. Update it when the user asks.
 3. All sports chosen 2026-12-23 have plans. Once a real sample exists, split multisport watch recordings in a small separate step.
    Sending swims to Garmin is a small step of its own, after a session was sent once to a real account.
 4. A plan session (`claude`, Opus 5.6, effort high, plan mode) drafts the next milestone.

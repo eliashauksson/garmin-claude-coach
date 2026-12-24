@@ -389,7 +389,7 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - Plan changes while building: Execute notes.
   - Fixes needed after merge (filled in later):
   - Not checked: Real plans and real Monday signals.
-- S12 (plans for mountain athletes): approved and merged 2026-12-24, unreleased. 448 tests (421 before) passed with the stop hook.
+- S12 (plans for mountain athletes): approved and merged 2026-12-24, released as v1.27.0 2026-12-25. 448 tests (421 before) passed with the stop hook.
   New for mountaineering, ski touring, trekking and hiking. Runner/cyclist warnings and requests (week, adjustment, season plan,
   coach chat) unchanged. `planned_workouts` and `proposal_items` gained `ascent_m`. No config/sync changes.
   - **Asked** (user): Add mountain sports next.
@@ -420,7 +420,7 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - Plan changes while building: 14-day exemption. Rest in Execute notes.
   - Fixes needed after merge (filled in later):
   - Not checked: A real mountain athlete's weeks or `MTN_DOWN`, `MTN_REC` and `MTN_LT_TEST` in real requests.
-- S13 (training without a race day): approved and merged 2026-12-24, unreleased. 458 tests (448 before) passed with the stop hook.
+- S13 (training without a race day): approved and merged 2026-12-24, released as v1.27.0 2026-12-25. 458 tests (448 before) passed with the stop hook.
   Athletes without a race date get a season plan of 12 weeks and are offered the next one before it ends. No migration, config or sync changes: the column
   `season_plans.race_date` holds "" for such a plan.
   - **Asked** (user): Better onboarding for new athletes, as a chat with Claude. Its first question is what they train for, and the app could plan only
@@ -447,7 +447,7 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - Plan changes while building: free redrafts early in a block. Rest in Execute notes.
   - Fixes needed after merge (filled in later):
   - Not checked: A real athlete's block. The French texts by a native speaker.
-- S15 (plans for swimmers): approved and merged 2026-12-24, unreleased. 477 tests (458 before) passed with the stop hook.
+- S15 (plans for swimmers): approved and merged 2026-12-24, released as v1.27.0 2026-12-25. 477 tests (458 before) passed with the stop hook.
   New for athletes whose main sport is swimming. Everyone's recorded swims show metres and pace per 100 m. No migration, config or sync changes.
   - **Asked** (user): Plan swimming, the next of the new sports, and start before S13 and S14 were merged.
   - **Built:** `:swimming` in `coach.main-sport` with six `SWIM_` sessions, steps in metres with paces per 100 m (`distance_m`, `swim_pace`), `coach.workout/total-m` and `swim?`,
@@ -474,7 +474,7 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - Plan changes while building: the CSS test's exemption. Rest in Execute notes.
   - Fixes needed after merge (filled in later):
   - Not checked: A real swimmer's weeks, a recorded open-water swim. The French texts by a native speaker.
-- S14 (the first interview): approved and merged 2026-12-24, after S15 and unreleased. 487 tests (477 before) passed with the stop hook.
+- S14 (the first interview): approved and merged 2026-12-24, after S15, released as v1.27.0 2026-12-25. 487 tests (477 before) passed with the stop hook.
   A new athlete answers the coach's questions, about five, and gets the athlete file to check. No migration, config or sync changes, and no new route.
   - **Asked** (user): Better onboarding: a chat with Claude that starts with the most important questions, what they train for, experience, available time and preferences.
   - **Built:** `coach.interview` (instructions, `recorded`, `chat`), `coach.first-question`, `views/interview`. `POST /api/athlete/chat` is the interview while there is no athlete file.
@@ -499,7 +499,7 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - Plan changes while building: only loaded weeks in `recorded`, swimming. Rest in Execute notes.
   - Fixes needed after merge (filled in later):
   - Not checked: A real new athlete. The French texts by a native speaker.
-- First week warning. Approved and merged 2026-12-24, unreleased. 495 tests (487 before) passed with the stop hook.
+- First week warning. Approved and merged 2026-12-24, released as v1.27.0 2026-12-25. 495 tests (487 before) passed with the stop hook.
   No migration, config or sync changes. Claude’s requests stayed the same.
   - **Asked** (user): Before release, fix new athletes’ false first-week “+10%” warning.
   - **Built:** `planner/unplanned-now?` identifies an unplanned current week. `planner/compared-week` picks the week and `plan-rules/compared-with` selects the wording.
@@ -521,7 +521,7 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - Plan changes while building: one planned gym session in the test data.
   - Fixes needed after merge (filled in later):
   - Not checked: Real first weeks, real rides, mountain weeks or swims, French texts by a native speaker.
-- Installer Java. Approved and merged 2026-12-25. All 498 tests (495 before) passed with the stop hook. The app, database and configuration stayed unchanged.
+- Installer Java. Approved and merged 2026-12-25, before the release of v1.27.0 the same day. All 498 tests (495 before) passed with the stop hook. The app, database and configuration stayed unchanged.
   - **Asked** (user): The installation test failed. Secure the installers before v1.27.0.
   - **Built:** Both scripts pin the Java version, filenames and checksums. `verify` in `install.sh` and `Verify` in `install.ps1` check SHA-256 before extraction.
     Added `installers_test` and “An altered Java is refused” for Windows and Linux in `release.yml`.
