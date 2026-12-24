@@ -46,8 +46,9 @@ check_document() { # check_document <path>
     [[ $1 != *$'\n'* ]] || die "a document's name has a line break" # $(...) would cut it off
     [[ $1 == *.md || $1 == *.html ]] || die "$1 is not a document (.md or .html)"
     is_plain_path "$1" || die "$1 is outside the repository, behind a link, or not written as a plain path"
+    # Rules for models, and code.
     case $1 in
-        .claude/* | src/* | resources/* | training-principles.md | cycle-science.md) die "$1 is not for Codex to write" ;;
+        CLAUDE.md | .claude/* | tools/codex-writer.md | training-principles.md | cycle-science.md | src/* | resources/*) die "$1 is not for Codex to write" ;;
     esac
     [ ! -e "$1" ] || [ -f "$1" ] || die "$1 is not a file"
     printf '%s\0' "$1" | git check-ignore --no-index -z --stdin >/dev/null || ignored=$?

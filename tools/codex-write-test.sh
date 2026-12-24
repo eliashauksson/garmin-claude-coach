@@ -20,7 +20,7 @@ add_documents() {
     printf 'First line.\nSecond line.\n' >README.md
     echo '<p>The guide.</p>' >docs/guide.html
     echo 'Other.' >docs/other.md
-    echo 'Rules.' | tee training-principles.md cycle-science.md .claude/notes.md >src/notes.md
+    echo 'Rules.' | tee CLAUDE.md training-principles.md cycle-science.md .claude/notes.md >src/notes.md
     git add -A
     git commit -qm documents
     echo "Write about the new line." >"$task"
@@ -268,6 +268,8 @@ test_arguments() {
     refused "is not for Codex to write" s1 "$task" src/notes.md
     refused "is not for Codex to write" s1 "$task" src/new.md
     refused "is not for Codex to write" s1 "$task" resources/public/index.html
+    refused "is not for Codex to write" s1 "$task" CLAUDE.md
+    refused "is not for Codex to write" s1 "$task" tools/codex-writer.md
     refused "is not for Codex to write" s1 "$task" training-principles.md
     refused "is not for Codex to write" s1 "$task" cycle-science.md
     refused "is not a file" s1 "$task" folder.md
