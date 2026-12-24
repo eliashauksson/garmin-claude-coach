@@ -99,3 +99,9 @@ reviews led to four more rounds of fixes; most of what they found is in the shar
 documents and one for the records, 2 to 5 minutes each, partly beside other checks.
 
 ## Execute notes
+- `codex-fence.sh` also has the call of Codex and the check of its result, as both scripts need them. The test setup is in `tools/codex-test-setup.sh`.
+- Beyond the plan's wording: `resources/` is refused too (`index.html` there is the app); task files can't be called `review` or `relay`, whose names the review's
+  results have; a named document that Codex didn't create counts as failed. After the run the script works on a private copy of what Codex left.
+- The patch has everything Codex changed, also in files that weren't named, so it is for reading and not for applying whole.
+- Known and left: commands in the fence can read Codex's login, so it could end up in a document. Reading the patch before the commit is the protection. If the
+  disk fills up while the documents are taken back, those already written stay; the script says so.
