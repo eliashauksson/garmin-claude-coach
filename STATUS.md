@@ -4,6 +4,10 @@ Read this first after a break. Codex updates it at the end of every step. Step n
 
 ## Current step
 
+First week warning (merged 2026-12-24, unreleased). If this week was never planned, next week’s proposal is checked against the higher main-sport time
+of the last two full weeks. For mountain athletes, use that week’s climbing too. This week counts only once its minutes exceed both totals. If neither full week
+had main-sport training, skip both comparisons. Other checks are unchanged. See `planner/unplanned-now?` and `planner/compared-week`.
+
 S14 (merged 2026-12-24, unreleased): a new athlete is interviewed on the Athlete page. The first question is fixed (`coach.first-question`), then Claude asks about
 experience and age, time, preferences and injuries (`coach.interview`), with what the app has recorded and answers to tap. It proposes the whole athlete file, which
 is saved only when the athlete uses it, and the page then offers the season plan. It offers every main sport, swimming included. Athletes who have a file see no
@@ -33,7 +37,7 @@ is approved, every new test seen to fail once, the user's look first, `/simplify
 trials and browser runs in the gitignored `out/<step>/`.
 
 Wrong warnings (released as v1.26.1 on 2026-12-24, which the server runs). For runners and cyclists, the weekly check counts completed and remaining planned minutes in the
-preceding week. After a marked recovery week it uses the higher total from that week and the last non-recovery week within four weeks. With 42 days of
+preceding week (if that week was planned, see First week warning above). After a marked recovery week it uses the higher total from that week and the last non-recovery week within four weeks. With 42 days of
 plan history, Monday's signals recognize last week's hard sessions. Planned hard sessions no longer trigger the high-effort warning for easy
 or long sessions, regardless of length.
 
@@ -102,6 +106,7 @@ Everything up to v1.23.1 was built before the workflow: see `git log` and the `v
 - S13: Training without a race day in blocks of 12 weeks. 458 tests. Approved 2026-12-24.
 - S15: Plans for swimmers, with swims as sets in metres. 477 tests. Approved 2026-12-24.
 - S14: The first interview for new athletes. 487 tests. Approved 2026-12-24.
+- First week warning. 495 tests. Approved 2026-12-24.
 
 ## Not yet checked
 
@@ -120,6 +125,7 @@ The other athlete:
 
 Claude, after the release:
 
+- Check real weeks after a season plan starts midweek. The trial used stored running weeks only. Real rides, mountain weeks and swims remain untested.
 - S14: the interview of a real new athlete, above all right after the first sync and while the history loads. All was tried with made-up athletes only.
 - S14 had no Codex review, and the fixes made after its other two reviews and the swimming part were tested but not reviewed again.
 - S15: a real swimmer's first weeks, and a recorded open-water swim with GPS. All was tried with made-up swimmers only.
@@ -172,7 +178,7 @@ The rules later steps depend on are in `docs/conventions.md`, grouped by area.
 ## Next action
 
 1. The checks above, on the server's v1.26.1. Then the user approves, and `m1` is tagged.
-2. A release with S12 to S15, once the user asks for it.
+2. Release S12 to S15 and the first week warning fix when the user asks.
 3. Triathlon, the last of the new sports, needs a plan. Sending swims to Garmin is a small step of its own, after a session was sent once to a real account.
 4. A plan session (`claude`, Opus 5.6, effort high, plan mode) drafts the next milestone.
 
@@ -186,6 +192,8 @@ without a race; `real.clj`, `next.clj` and `overview.clj` send real requests; `s
 a race; `look/` has the database, server and pictures of the look), `s15/` (`trial.clj`, `real.clj` and `adjust.clj` send real requests for made-up swimmers; `same.sh` compares two versions for
 the other sports; `brk.clj` breaks each rule once in a copy; `pic/` has the database, server and pictures of the look), `s14/` (`live.sh` runs live interviews with five made-up athletes, `season.clj` a season
 plan for the file one of them left; `look/run.sh` clicks through the interview with a stand-in for Claude, `look/` has the database and server of the look). What the clean-up deleted is listed in `out/deleted/`.
+`first-week/` holds `made.clj` (a made-up runner, all seven days), `real.py` (read-only comparison of yardsticks on stored real weeks), `break.clj`
+and the prototype, `proto.patch`.
 
 ## Open questions
 
@@ -253,8 +261,7 @@ plan for the file one of them left; `look/run.sh` clicks through the interview w
   `plan-rules/key-session?` does?
 - Codex (Wrong warnings) found `plan/with-done` can swap effort ratings between same-day sessions of one sport. The query leaves recordings
   unordered. Sort by start time?
-- A season plan that starts in the middle of a week makes a false warning likely: next week's proposal is compared with a week that had no planned sessions
-  yet ("250 min is more than +10% over last week's 68 min"). Found in S13, the same for plans to a race. Most new athletes would see it in their first week.
-  Skip the check until a whole week was planned or trained?
+- `planner/proposed-week` and `sessions-to-come` consult only the latest proposal. A failed second proposal hides an older open one for that week,
+  so later weeks’ checks miss its undecided sessions. Codex found this pre-existing issue. Look for the latest open proposal instead?
 - Two wordings for swimmers are missing in the interview's instructions (`interview/instructions`, noted by the S15 session): that `swim_min` includes the rests at the wall, so that
   no pace is worked out from it, and to ask whether they swim in a pool or in open water. The live interview with a made-up swimmer went well without them. Add them?

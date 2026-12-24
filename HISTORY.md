@@ -499,3 +499,25 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - Plan changes while building: only loaded weeks in `recorded`, swimming. Rest in Execute notes.
   - Fixes needed after merge (filled in later):
   - Not checked: A real new athlete. The French texts by a native speaker.
+- First week warning. Approved and merged 2026-12-24, unreleased. 495 tests (487 before) passed with the stop hook.
+  No migration, config or sync changes. Claude’s requests stayed the same.
+  - **Asked** (user): Before release, fix new athletes’ false first-week “+10%” warning.
+  - **Built:** `planner/unplanned-now?` identifies an unplanned current week. `planner/compared-week` picks the week and `plan-rules/compared-with` selects the wording.
+    Six new warning texts. Whole-number arithmetic for weekly time limits.
+  - **Decided** (user): Use the higher of the last two full weeks. Add one line of data to `batch-answer-follows-its-request`, which relied on the old comparison.
+  - **Trial** before approval: Reproduced with a made-up runner on all seven days, compared four yardsticks on stored real running weeks
+    (table in [the plan](docs/plans/first-week-plan.md#what-was-tried)) and tried a prototype.
+  - **Written:** Codex wrote the plan and six texts in English, German and French, inserted verbatim. Claude's corrections: 0.
+    Codex wrote these records. README, user guide and pictures unchanged.
+  - **By eye** (user): Only the warning texts were new on screen. Nobody viewed them in the app.
+  - **Checks:** Lint and `make build` gave no warnings. With a planned week, `out/s13/same.sh` matched `main` on 27,210 records for a made-up runner, cyclist and mountaineer.
+    Caught all deliberate breaks (executor 29, one after review). Final code matched the prototype.
+  - **Reviews:** Skipped `/simplify` (106 changed source lines). `reviewer` found no bugs, `/code-review medium` no important issues. Codex found two pre-existing issues in two rounds.
+    Fixed rounding that could warn exactly at a personal limit such as 15%. Left the hidden open proposal in `STATUS.md`. The comparison is fairer there now.
+  - **Size:** `planner.clj` 953 lines, already long.
+  - Models: Opus 5.6/high, executor Opus 5.6/medium, reviewer Opus 5.6/high, Codex as writer and reviewer
+  - Time, estimated / actual: building 15 / about 20 min including a stop for the test, checks 30 / about 15 min
+  - Review rounds before approval: 1
+  - Plan changes while building: one planned gym session in the test data.
+  - Fixes needed after merge (filled in later):
+  - Not checked: Real first weeks, real rides, mountain weeks or swims, French texts by a native speaker.

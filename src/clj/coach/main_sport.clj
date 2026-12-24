@@ -90,6 +90,7 @@ ski tour - are never planned"
     :texts
     {:volume     (tk "Running time {0} min is more than +{1}% over last week's {2} min (Running: Progression).")
      :volume-build (tk "Running time {0} min is more than +{1}% over the {2} min of the last week before recovery (Running: Progression).")
+     :volume-full (tk "Running time {0} min is more than +{1}% over {2} min, the higher of your last two full weeks (Running: Progression).")
      :cap        (tk "Long run {0} min is over the {1} min cap (Running: Progression).")
      :share      (tk "Long run {0} min is more than 35% of the week's {1} min endurance time (Load & recovery).")
      :untested   (tk "{0} hard sessions; the limit is {1} a week until the aerobic threshold (AeT) is tested (ADS).")
@@ -146,6 +147,7 @@ ski tour - are never planned"
     :texts
     {:volume     (tk "Riding time {0} min is more than +{1}% over last week's {2} min (Cycling: Progression).")
      :volume-build (tk "Riding time {0} min is more than +{1}% over the {2} min of the last week before recovery (Cycling: Progression).")
+     :volume-full (tk "Riding time {0} min is more than +{1}% over {2} min, the higher of your last two full weeks (Cycling: Progression).")
      :cap        (tk "Long ride {0} min is over your own cap of {1} min (Cycling: Replaces in GENERAL).")
      :share      (tk "Long ride {0} min is over the limit of {2} min: half of the week's {1} min endurance time but at most 4 h, or 35% if that is more (Cycling: Replaces in GENERAL).")
      :untested   (tk "{0} hard sessions; the limit is {1} a week until the aerobic threshold (AeT) is tested (ADS).")
@@ -212,6 +214,7 @@ and weather conditions override the plan."
     :texts
     {:volume     (tk "Your {0} min on foot and skis are more than {1}% above last week's {2} min (Mountain sports: Replaces in GENERAL).")
      :volume-build (tk "Your {0} min on foot and skis are more than {1}% above the {2} min of the last week before recovery (Mountain sports: Replaces in GENERAL).")
+     :volume-full (tk "Your {0} min on foot and skis are more than {1}% above {2} min, the higher of your last two full weeks (Mountain sports: Replaces in GENERAL).")
      :cap        (tk "The {0} min mountain day exceeds your personal limit of {1} min (Mountain sports: Replaces in GENERAL).")
      :untested   (tk "{0} hard sessions; the limit is {1} a week until the aerobic threshold (AeT) is tested (ADS).")
      :rest-day   (tk "No rest day (Load & recovery: at least one a week; a recovery walk or run alone counts).")
@@ -294,6 +297,7 @@ text."
     :texts
     {:volume     (tk "Swimming time {0} min is more than +{1}% over last week's {2} min (Swimming: Progression).")
      :volume-build (tk "Swimming time {0} min is more than +{1}% over the {2} min of the last week before recovery (Swimming: Progression).")
+     :volume-full (tk "Swimming time {0} min is more than +{1}% over {2} min, the higher of your last two full weeks (Swimming: Progression).")
      :cap        (tk "The {0} min swim is over your own cap of {1} min (Swimming: Replaces in GENERAL).")
      :share      (tk "The {0} min swim is over this week's limit of {2} min: 90 min or 35% of the {1} min endurance time, whichever is more, and from three swims on at most half of that time (Swimming: Replaces in GENERAL).")
      :untested   (tk "{0} hard sessions; the limit is {1} a week until the CSS test (Swimming: Replaces in GENERAL).")
