@@ -389,3 +389,34 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - Plan changes while building: Execute notes.
   - Fixes needed after merge (filled in later):
   - Not checked: Real plans and real Monday signals.
+- S12 (plans for mountain athletes): approved and merged 2026-12-24, unreleased. 448 tests (421 before) passed with the stop hook.
+  New for mountaineering, ski touring, trekking and hiking. Runner/cyclist warnings and requests (week, adjustment, season plan,
+  coach chat) unchanged. `planned_workouts` and `proposal_items` gained `ascent_m`. No config/sync changes.
+  - **Asked** (user): Add mountain sports next.
+  - **Built:** `:mountain` in `coach.main-sport`, eleven `MTN_…` sessions, `analysis/training-secs`, ascent from proposal through acceptance,
+    updated signals and readiness. `plan-rules` checks weekly time and ascent, longest day, loaded sessions and three easy days
+    after `MTN_ME`, except goal days. Calendar and day page show total mountain time via `:training_s`.
+  - **Decided** (user): Three choices in `PLAN.md` (runs count, plan ascent, include short breaks). After reviews, resume
+    mountain checks 14 days after the goal starts. Rejected waiting until the following Monday or a new season plan.
+  - **Trial** before approval: Compared real weeks against limits. A fictional mountaineer and ski tourer each got a week
+    within every limit (33 cents, 25 announced).
+  - **Written:** Codex wrote `docs/plans/s12-plan.md`, 31 interface texts in three languages, `README.md`, `docs/user-guide.html`,
+    `docs/conventions.md`, `docs/architecture.md`, `docs/img/README.md` and these records. Claude changed two texts, corrected zero statements in the documents, one in
+    these records, and replaced one athlete’s activity counts with proportions before plan publication. Added `docs/img/plan-mountain.png`.
+  - **By eye** (user): “Looks right” (fictional mountaineer, Plan and Athlete, port 8090). Chromium, three languages,
+    desktop and phone, no errors. Later calendar total read in Chromium only.
+  - **Checks:** Lint and `make build` gave zero warnings. `out/s12/same.sh` matched `main` on 18,126 fictional runner/cyclist outputs.
+    Caught all deliberate breaks (executor 49, goal days 2, later fixes 29), one after correcting its test.
+    Haiku identified sports in 6/6 fictional documents. Opus followed the rules for a fictional trekker’s season plan, week and
+    adjustment (47 cents total).
+  - **Reviews:** Over 700 changed source lines prompted `/simplify` (shared session fields, repeated lookups removed).
+    Fixed 4/5 `reviewer` findings, 8/8 `/code-review high` and 8/13 Codex (five unique). Codex rechecked fixes.
+    Fixed 1/9 (run replacing undecided mountain session counted twice), tested without further review. Rest accepted or in `STATUS.md`.
+  - **Size:** `planner.clj` 892 lines, `api.clj` 956, `db.clj` 670, `analysis.clj` 608, `adapt/signals` 118, `planner/context` 77,
+    `plan-rules/check-week` 70, `readiness/check` 65. `analysis.clj` had 599 lines before, the rest was long already.
+  - Models: Opus 5.6/high, executor Opus 5.6/medium, reviewer Opus 5.6/high, Codex gpt-6.3-astra
+  - Time, estimated / actual: building 45 / about 25 min, checks 45 / about 45 min
+  - Review rounds before approval: 1
+  - Plan changes while building: 14-day exemption. Rest in Execute notes.
+  - Fixes needed after merge (filled in later):
+  - Not checked: A real mountain athlete's weeks or `MTN_DOWN`, `MTN_REC` and `MTN_LT_TEST` in real requests.
