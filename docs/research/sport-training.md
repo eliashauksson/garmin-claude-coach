@@ -16,8 +16,9 @@ or soldiers counts for less when it is applied to amateurs, and the text says wh
 read in the abstract only; each source says what was read, and "full text" means that the parts a rule depends on were
 read. The numbers in brackets are the sources at the end of each sport.
 
-The app plans running, cycling, mountain sports and swimming. An athlete's requests to Claude carry the rules for running and
-for their own main sport. The rules for triathlon and duathlon aren't sent yet (`coach.claude/unsent-sections`).
+The app plans running, cycling, mountain sports, swimming, triathlon and duathlon. Claude receives the running rules
+and those for the athlete's main sport (`coach.claude/unsent-sections`). Triathlon and duathlon plans both use the
+shared triathlon/duathlon rules and the cycling rules. Triathlon plans also use the swimming rules.
 
 ## Cycling
 

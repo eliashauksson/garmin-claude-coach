@@ -38,10 +38,10 @@
 (defn- gym? [a] (= :strength (sport/session-kind (:sport a))))
 
 (defn- easy-pct
-  "The share of `acts`' time with an average HR at or below the top of the athlete's Easy zone (athlete.md:
-  Thresholds & zones); nil without that zone or without time."
-  [main acts]
-  (let [easy-max (:easy_hr_max (athlete/settings))
+  "The share of `acts`' time with an average HR at or below the top of the athlete's Easy zone in `part`, one of the
+  `main-sport/parts` of `main` (athlete.md: Thresholds & zones); nil without that zone or without time."
+  [main part settings acts]
+  (let [easy-max (:easy_hr_max (main-sport/part-settings main part settings))
         total    (secs main acts)]
     (when (and easy-max (pos? total))
       (Math/round (* 100.0 (/ (secs main (filter #(and (:avg_hr %) (<= (:avg_hr %) easy-max)) acts)) total))))))
@@ -49,41 +49,49 @@
 (defn week-summary
   "Weekly metrics from recorded activities, for an athlete of main sport `main`: the runs, and for a cyclist the rides
   too, for a mountain athlete the time, climbing and longest day of mountain activities and runs together, for a swimmer
-  the swims, whose time includes the rests at the wall. Easy
-  (`easy-pct`) = the main sport's. Climbing nobody measured is left out."
+  the swims, whose time includes the rests at the wall. For a sport made of several, the time of all together and the
+  fields of each part. Easy (`easy-pct`) = the main sport's, or that of runs and that of rides, where it is known.
+  Climbing nobody measured is left out."
   [main monday acts]
   (let [{:keys [volume-kinds climbing?]} (main-sport/of main)
+        combined? (main-sport/combined? main)
+        settings (athlete/settings)
         of-kind (fn [k] (filter #(sport/trains? k (:sport %)) acts))
         ours    (filter #(sport/trains-any? volume-kinds (:sport %)) acts)
         runs    (of-kind :run)
+        rides   (of-kind :ride)
+        swims   (of-kind :swim)
         longest (fn [as] (Math/round (/ (apply max 0 (map #(analysis/training-secs main %) as)) 60.0)))
         climbs  (keep :elev_gain_m ours)
         marches (filter #(march? main %) acts)
-        mins    (Math/round (/ (secs main ours) 60.0))
-        rt      (secs main runs)]
+        mins    (fn [as] (Math/round (/ (secs main as) 60.0)))
+        easy    (fn [part as] (easy-pct main part settings as))]
     (cond->
      {:monday       monday
       :run_km       (r1 (/ (reduce + 0 (keep :distance_m runs)) 1000.0))
-      :run_hours    (r1 (/ rt 3600.0))
-      :run_min      (Math/round (/ rt 60.0))
+      :run_hours    (r1 (/ (secs main runs) 3600.0))
+      :run_min      (mins runs)
       :longest_min  (longest runs)
       :runs         (count runs)
-      :easy_pct     (easy-pct main ours)
       :longest_km   (r1 (/ (apply max 0 (keep :distance_m runs)) 1000.0))
       :marches      (count marches)
       :march_hours  (r1 (/ (secs main marches) 3600.0))
       :gym_sessions (count (filter gym? acts))
       :tss          (Math/round (double (reduce + 0 (keep :tss acts))))}
-      (= :cycling main) (assoc :ride_min mins
-                               :rides (count ours)
-                               :longest_ride_min (longest ours))
-      (= :mountain main) (assoc :mountain_min mins
+      (not combined?) (assoc :easy_pct (easy main ours))
+      (volume-kinds :ride) (assoc :ride_min (mins rides)
+                                  :rides (count rides)
+                                  :longest_ride_min (longest rides))
+      (= :mountain main) (assoc :mountain_min (mins ours)
                                 :mountain_sessions (count (of-kind :mountain))
                                 :longest_day_min (longest ours))
-      (= :swimming main) (assoc :swim_min mins
-                                :swims (count ours)
-                                :swim_km (r1 (/ (reduce + 0 (keep :distance_m ours)) 1000.0))
-                                :longest_swim_min (longest ours))
+      (volume-kinds :swim) (assoc :swim_min (mins swims)
+                                  :swims (count swims)
+                                  :swim_km (r1 (/ (reduce + 0 (keep :distance_m swims)) 1000.0))
+                                  :longest_swim_min (longest swims))
+      combined? (-> (assoc :total_min (mins ours))
+                    (into (remove (comp nil? val))
+                          {:run_easy_pct (easy :running runs) :ride_easy_pct (easy :cycling rides)}))
       (and climbing? (or (empty? ours) (seq climbs)))
       (assoc :ascent_m (Math/round (double (reduce + 0 climbs)))))))
 
@@ -203,7 +211,7 @@
   [ds monday]
   (let [today   (str (LocalDate/now))
         main    (athlete/sport)
-        {:keys [kind longest-before volume-kinds climbing?]} (main-sport/of main)
+        {:keys [volume-kinds climbing?]} (main-sport/of main)
         cycle   (cycle-data/planner-context ds today monday (season/add-days monday 6))
         from    (season/add-days monday -42)
         acts    (analysis/activities ds {:from from :to today})
@@ -219,9 +227,11 @@
         ;; as the last day of the week sees it, so the limit holds on every day; else what its first day sees
         longest-of (fn [kinds]
                      (some #(rules/longest-before (mapcat lengths kinds) %) [(season/add-days monday 6) monday]))
-        longest (longest-of volume-kinds)
-        run     (when (and (volume-kinds :run) (not= :run kind)) (longest-of [:run]))
-        css     (when (= :swimming main) (last-css-test ds today))
+        ;; of each part, and of the runs where they count
+        longest (for [part (distinct (concat (main-sport/parts main) (when (volume-kinds :run) [:running])))
+                      :let [{:keys [longest-before volume-kinds]} (main-sport/of part)]]
+                  [longest-before (longest-of volume-kinds)])
+        css     (when (volume-kinds :swim) (last-css-test ds today))
         fields  #(session-fields main %)]
     (cond->
      {:today            today
@@ -267,8 +277,7 @@
       cycle (assoc :menstrual_cycle cycle)
       ;; only where there is data: weigh-ins, sessions of the last 30 days, heat or altitude acclimation
       body   (assoc :body body)
-      longest (assoc longest-before longest)
-      run     (assoc :longest_run_last_30_days_min run)
+      true   (into (filter second) longest)
       css     (assoc :last_css_test css)
       acclim (assoc :acclimation acclim)
       true   (main-sport/in-context main))))
@@ -340,7 +349,7 @@ distance_km 0 when distance doesn't apply. Keep the text short - the athlete rea
 
 (defn- sets? [main] (:sets? (main-sport/of main)))
 
-(defn- target-types [main] (if (sets? main) workout/swim-target-types workout/target-types))
+(defn- target-types [main] (:target-types (main-sport/of main) workout/target-types))
 
 (defn- step-schema [main]
   (cond-> {"type" "object" "additionalProperties" false
@@ -408,10 +417,17 @@ distance_km 0 when distance doesn't apply. Keep the text short - the athlete rea
            "blocks" (blocks-schema main)}
     (:climbing? (main-sport/of main)) (assoc "ascent_m" {"type" "integer"})))
 
+(defn- target-minutes
+  "The fields of an answer's `targets` that are minutes: the main sport's time, for one made of several the total and
+  each part's."
+  [main]
+  (distinct (map #(:total (main-sport/of %)) (cons main (main-sport/parts main)))))
+
 (defn response-schema
   "The answer's JSON schema for an athlete of main sport `main`."
   [main]
-  (let [{:keys [total longest climbing?]} (main-sport/of main)
+  (let [{:keys [longest climbing?]} (main-sport/of main)
+        minutes  (target-minutes main)
         required #(cond-> % climbing? (conj "ascent_m"))]
     {"type" "object"
      "additionalProperties" false
@@ -419,10 +435,9 @@ distance_km 0 when distance doesn't apply. Keep the text short - the athlete rea
      "properties"
      {"summary"  {"type" "string"}
       "targets"  {"type" "object" "additionalProperties" false
-                  "required" (required [total longest "quality"])
-                  "properties" (cond-> (array-map total {"type" "integer"}
-                                                  longest {"type" "string"}
-                                                  "quality" {"type" "string"})
+                  "required" (required (into (vec minutes) [longest "quality"]))
+                  "properties" (cond-> (into (array-map) cat [(for [k minutes] [k {"type" "integer"}])
+                                                              (for [k [longest "quality"]] [k {"type" "string"}])])
                                  climbing? (assoc "ascent_m" {"type" "integer"}))}
       "warnings" {"type" "array" "items" {"type" "string"}}
       "workouts" {"type" "array"
@@ -453,10 +468,12 @@ distance_km 0 when distance doesn't apply. Keep the text short - the athlete rea
         (ascent-field main)))
 
 (defn- Response [main]
-  (let [{:keys [total longest]} (main-sport/of main)]
+  (let [{:keys [longest]} (main-sport/of main)]
     [:map
      [:summary :string]
-     [:targets (into [:map [(keyword total) int?] [(keyword longest) :string] [:quality :string]] (ascent-field main))]
+     [:targets (-> [:map [(keyword longest) :string] [:quality :string]]
+                   (into (for [k (target-minutes main)] [(keyword k) int?]))
+                   (into (ascent-field main)))]
      [:warnings [:vector :string]]
      [:workouts [:vector (into [:map] (session-entries main))]]]))
 
@@ -541,7 +558,8 @@ Menstrual cycle (heading \"Menstrual cycle\"): the data has `menstrual_cycle` be
   compared with that one's, as recovery weeks are lighter on purpose.
   :full-weeks, the Mondays of the last two full weeks, latest first, is there only when the week before was never
   planned and counts instead of :normal-week: the time is compared with the higher of the two, or with that of the week
-  before once it exceeds both. Without main-sport training in either, time and climbing aren't compared."
+  before once it exceeds both. Without main-sport training in either, time and climbing aren't compared. Of a sport
+  made of several the total chooses the week, and each part's time is that of the same one."
   [monday response ctx {:keys [sport] :as before}]
   (when-let [err (m/explain (Response sport) response)]
     (throw (ex-info (str "Invalid plan from the model: " (pr-str (me/humanize err))) {:response response})))
@@ -555,6 +573,10 @@ Menstrual cycle (heading \"Menstrual cycle\"): the data has `menstrual_cycle` be
                         :before-recovery? (= :normal which)
                         :last-full? (= :full which)
                         :peak_min (apply max 0 (keep total weeks))}
+                 (and after (main-sport/combined? sport))
+                 (assoc :by-kind (into {} (for [part (main-sport/parts sport)]
+                                            [(:kind (main-sport/of part))
+                                             (rules/week-before-min (assoc before :sport part) after)])))
                  (:climbing? (main-sport/of sport))
                  (assoc :ascent_m (when after (rules/week-before-ascent before after))
                         :peak_ascent (apply max 0 (keep :ascent_m weeks))))]
@@ -719,8 +741,8 @@ Menstrual cycle (heading \"Menstrual cycle\"): the data has `menstrual_cycle` be
 (defn validate-adjustment
   "Schema check; drops changes that target unknown or finished sessions or
   fall outside the scope; rule-checks every affected week. A week without a
-  change of its own only gets the length and loaded-session warnings the
-  changes cause.
+  change of its own only gets the warnings about lengths, loaded sessions and brick runs
+  without their ride that the changes cause.
   `info-of` gives a week's season position (coach.plan/week-info) from its
   Monday, `before` (`rules/before-week`) are the sessions outside the plan in
   scope: done or still proposed."
@@ -738,14 +760,18 @@ Menstrual cycle (heading \"Menstrual cycle\"): the data has `menstrual_cycle` be
         weeks    (distinct (map monday changes))
         week     (fn [m sessions] (filter #(= m (monday %)) sessions))
         earlier  (fn [m sessions] (rules/add-lengths before (filter #(neg? (compare (:date %) m)) sessions)))
-        check    (fn [m] (rules/check-week m (week m after) (merge (rule-opts (info-of m)) (earlier m after))))
+        check    (fn [m] (rules/check-week m (week m after) (merge (rule-opts (info-of m)) (earlier m after)
+                                                                 ;; what is before today isn't in scope
+                                                                 {:rest-of-week? (neg? (compare m today))})))
         caused   (fn [m]
                    (let [found    (fn [rule sessions]
                                     (rule (week m sessions) (earlier m sessions) (:race_date (info-of m))))
                          new-ones (fn [rule id]
                                     (remove (comp (set (map id (found rule current))) id) (found rule after)))]
                      (concat (map rules/length-warning (new-ones rules/too-long (juxt :kind :date :min)))
-                             (map rules/loaded-warning (new-ones rules/too-soon-loaded (juxt :date :session_id))))))]
+                             (map rules/loaded-warning (new-ones rules/too-soon-loaded (juxt :date :session_id)))
+                             (map rules/lone-brick-warning
+                                  (new-ones (fn [ws _ _] (rules/lone-bricks ws)) (juxt :date :slot))))))]
     {:response (assoc response :changes changes)
      :warnings (vec (distinct (concat (mapcat check weeks)
                                       (when (seq changes)

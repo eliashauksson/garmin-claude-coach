@@ -353,15 +353,15 @@
 
 (defn whole-time-kind
   "The kind of activity that counts with its whole recorded time for `sport` (a main sport, or the kind of a session),
-  or nil: hikes and ski tours, and swims."
+  or nil: hikes and ski tours, and swims, also those of a triathlete."
   [sport]
-  (#{:mountain :swim} (get-in main-sport/sports [sport :kind] sport)))
+  (some #{:mountain :swim} (get-in main-sport/sports [sport :volume-kinds] [sport])))
 
 (defn training-secs
   "The time of activity `a` that is compared with the plan. For `sport` :mountain (the main sport, or the kind of a
   session) a mountain activity counts with its whole recorded time, short breaks included: watches miss slow climbs in
-  the moving time. For :swimming, or a session's :swim, so does a swim, with its rests at the wall. Everything else
-  counts with its moving time (`active-secs`)."
+  the moving time. For :swimming and :triathlon, or a session's :swim, so does a swim, with its rests at the
+  wall. Everything else counts with its moving time (`active-secs`)."
   [sport a]
   (let [whole (whole-time-kind sport)]
     (if (and whole (sport/trains? whole (:sport a)))

@@ -77,8 +77,12 @@
 ;; ---------------------------------------------------------------------------
 ;; Proposal review
 
-(defn- diff-badge [item existing]
-  (let [same-slot (first (filter #(and (= (:date %) (:date item)) (= (:slot %) (:slot item))
+(defn- diff-badge
+  "What a proposed session replaces. A brick's run and ride share a slot, so the run is only compared with a brick run."
+  [item existing]
+  (let [brick?    (comp ui/planned-brick-run? :session_id)
+        same-slot (first (filter #(and (= (:date %) (:date item)) (= (:slot %) (:slot item))
+                                       (= (brick? %) (brick? item))
                                        (nil? (:proposal_id %))) existing))]
     (cond
       (nil? same-slot) [:span.pill (t "new")]
@@ -181,12 +185,18 @@
        [:div (:summary response)]
        (when-let [tg (:targets response)]
          ;; each main sport has fields of its own (coach.main-sport), an old proposal kilometres
-         (ui/pills (ui/pill (cond (:mountain_min tg) (t "Target {0} min on foot and skis" (:mountain_min tg))
+         (ui/pills (ui/pill (cond (:total_min tg) (t "Total target {0} min" (:total_min tg))
+                                  (:mountain_min tg) (t "Target {0} min on foot and skis" (:mountain_min tg))
                                   (:ride_min tg) (t "Target {0} min riding" (:ride_min tg))
                                   (:swim_min tg) (t "Target {0} min swimming" (:swim_min tg))
                                   (:run_min tg)  (t "Target {0} min running" (:run_min tg))
                                   :else          (t "Target {0} km running" (:run_km tg))))
-                   (ui/pill (t "Longest: {0}" (or (:longest_day tg) (:longest_ride tg) (:longest_swim tg)
+                   (when (:total_min tg)
+                     (for [[k family] [[:swim_min :swim] [:ride_min :bike] [:run_min :run]] :when (k tg)
+                           :let [{:keys [label color]} (ui/family-by-id family)]]
+                       [:span {:replicant/key k} (ui/pill color (str (t label) " " (k tg) " min"))]))
+                   (ui/pill (t "Longest: {0}" (or (:longest_session tg) (:longest_day tg) (:longest_ride tg)
+                                                     (:longest_swim tg)
                                                      (:longest_run tg))))
                    (when (:ascent_m tg) (ui/pill (t "Ascent: {0} m" (:ascent_m tg))))
                    (ui/pill (t "Quality: {0}" (:quality tg)))))

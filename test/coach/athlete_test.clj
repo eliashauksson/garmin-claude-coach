@@ -98,11 +98,13 @@
       (is (= :running (athlete/sport))))))
 
 (deftest sports-of-the-overview-test
-  (is (= ["running" "cycling" "mountain" "swimming"]
+  (is (= ["running" "cycling" "mountain" "swimming" "triathlon" "duathlon"]
          (get-in chat/schema ["properties" "summary" "properties" "sport" "enum"])))
   (doseq [s ["\"mountain\" is mountaineering, ski touring,\n  skimo, trekking and hiking" "trail running is \"running\""
              "the first day of a goal over several days" "mountain: one mountain day"
-             "\"swimming\" is swimming in a pool or in open water" "anything else (triathlon...)" "swimmer: one swim"
+             "\"swimming\" is swimming in a pool or in open water" "\"triathlon\" is swim, bike and\n  run"
+             "\"duathlon\" is run, bike, run" "nor does a triathlon or duathlon they once did"
+             "The next six are only for \"triathlon\" and \"duathlon\", 0 for every other sport" "swimmer: one swim"
              "only when they were tested in the water, else 0" "1 only when the file gives a CSS from the"
              "swimmer: swimming-time" "CSS / 1:45 per 100 m"]]
     (is (str/includes? chat/system-intro s) s)))

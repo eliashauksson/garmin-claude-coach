@@ -66,7 +66,8 @@
           (is (= [:athlete_chat true] ((juxt :task :cache?) request)))
           (is (str/includes? (:knowledge request) "(no athlete.md yet)"))
           (is (every? #(str/includes? (:knowledge request) %) ["\n## RUNNING" "\n## CYCLING"
-                                                                 "\n## MOUNTAIN SPORTS" "\n## SWIMMING"])
+                                                                 "\n## MOUNTAIN SPORTS" "\n## SWIMMING"
+                                                                 "\n## TRIATHLON / DUATHLON"])
               "the rules of every sport it can turn out to be")))))
   (testing "with a file: the chat as it was, and a draft is ignored"
     (with-chat "# Athlete\nLTHR 170\n"
@@ -142,7 +143,8 @@
                                                          "## Preferences" "## Thresholds & zones" "## Baselines"
                                                          "## Overrides & specifics" "## Proposed macro"])))
                  interview/instructions)))
-  (doseq [s ["one of: running, cycling, swimming, mountaineering, ski touring, trekking, hiking."
+  (doseq [s ["one of: running, cycling, swimming, triathlon, duathlon, mountaineering, ski touring, trekking, hiking."
+             "A swimmer or triathlete: also the length of their pool" "A triathlete or duathlete: also whether they have"
              "no Markdown" "Always ask for the age" "`recorded_since`" "Ongoing training, no race date"]]
     (is (str/includes? interview/instructions s) s)))
 

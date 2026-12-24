@@ -157,6 +157,9 @@
   :quality_max, :run_increase_pct, :long_run_max_min (coach.plan-rules),
   :aet_tested (1 when :easy_hr_max comes from the athlete's own test; missing
   means untested, which limits hard sessions).
+  In a sport made of several these are those of running; :ride_easy_hr_max :ride_steady_hr :ride_lt_hr
+  :ride_aet_tested are the bike's, :css_tested the swim's (`main-sport/part-settings`), and :long_course is 1 for
+  a long race.
   Unknown values are left out, and their checks skipped."
   []
   (into {} (filter #(and (number? (val %)) (pos? (val %)))) (:settings (summary))))

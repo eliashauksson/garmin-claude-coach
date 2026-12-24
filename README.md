@@ -52,15 +52,18 @@ then how much time they have, with answers to tap (made-up data)">
 - **No race? No problem.** Tell the coach that you train without a race date, or
   until one is set. Claude then plans 12 weeks at a time and offers the next 12 three weeks before
   they end. They start only when you click.
-- **For runners, cyclists, swimmers and mountain athletes.** The coach plans for your main sport, with
-  sessions, rules and checks to match. In your athlete information, say *"Main sport: cycling"*,
-  *"Main sport: swimming"* or *"Main sport: mountaineering"*. Ski touring (including skimo), trekking and
-  hiking count as mountain sports. Trail running counts as running. If you omit your main sport, your goal decides.
+- **For runners, cyclists, swimmers, mountain athletes, triathletes and duathletes.** Sessions, rules and checks
+  match your main sport. In your athlete information, say *"Main sport: running"*, *"Main sport: cycling"*,
+  *"Main sport: swimming"*, *"Main sport: mountaineering"*, *"Main sport: triathlon"* or *"Main sport: duathlon"*.
+  Ski touring (including skimo), trekking and hiking count as mountain sports. Trail running counts as running.
+  If you omit your main sport, your goal decides.
   A mountain plan counts the full recorded time for hikes and ski tours, including short breaks.
   For runs, it uses your moving time.
 - **Swims you can swim from.** Pool and open-water sessions come as sets: metres, pace per 100 m and rests at the
   wall. The paces follow your critical swim speed (CSS). Until you have tested it, you swim by feel and the coach
   plans the test. A swim counts with its rests.
+- **Triathlon and duathlon.** Season plans, weeks and revisions cover all your race sports plus gym work.
+  Duathletes get no swims. A brick pairs a ride with a run straight off the bike.
 - **Always two weeks ahead.** Every Monday the coach plans a new week from your training so far.
   Workouts come with heart-rate, pace or power targets and a block structure.
 - **It adapts.** Poor sleep, a niggle, a missed session, *"sick since yesterday"*: the coach
@@ -96,6 +99,12 @@ An aerobic swim (2200 m) and a long swim (2600 m) remain, each with minutes, met
 
 <img src="docs/img/swim-session.png" alt="A threshold swim as sets: 200 m warm-up, 4 × 50 m, 8 × 200 m at 1:49 to 1:53 per 100 m
 with 45 s rest, 200 m cool-down (made-up data)">
+
+Week 9 of an 18-week plan for the Sample Lake Triathlon (Olympic distance).
+
+<img src="docs/img/plan-triathlete.png" alt="A threshold swim (1900 m), an easy ride, a long run, an aerobic
+swim (1900 m) and an easy run are done. A short gym session and an easy run with strides remain before Sunday’s
+brick. A 140-minute long ride with race-effort blocks leads straight into a 20-minute easy run (made-up data)">
 
 Week 10 of 12 for a gravel cyclist without a race.
 

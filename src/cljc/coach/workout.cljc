@@ -14,7 +14,6 @@
 
 (def kinds ["warmup" "steady" "work" "recovery" "cooldown"])
 (def target-types ["hr" "pace" "power" "open"])
-(def swim-target-types "Those a swimmer's sessions can have." ["swim_pace" "hr" "power" "open"])
 
 (def tolerance
   "Half-width of the band around a single-value target."

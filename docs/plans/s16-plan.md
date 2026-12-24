@@ -229,5 +229,26 @@ Most trials were small and mainly involved trained men. Duathlon evidence is sca
     part's minutes come from the same week, the one before the Monday `:after`.
   - `prev` has the flag `:last-full?` beside `:before-recovery?`. `plan-rules/compared-with` turns them into the text key `:volume`, `:volume-build` or `:volume-full`.
   - Limits are compared in whole numbers (`(> (* 100 mins) (* (+ 100 cap) base))`), as 1.15 x 100 is a little below 115 in floating point. Do the same for the parts.
+- **While building, 2026-12-24:** the page of a session shows its `goal` and its steps, but the description only in the proposal. So the sentence about recording two activities (decision 2) goes
+  into the `goal` of the ride and of the brick run. The proposal and the session's page show it, and it goes to the watch with the workout.
+- For an adjustment to a week that has begun, the shares of the week (35%, 50%) aren't checked, as the days left say nothing about them. The 90 min or 2 h of the longest run still are; 30% of the running left may exceed them, as it is
+  then also at most 30% of the whole week's.
 - `out/s15/same.sh` compares the main folder with an old copy of `main` and has no swimmer. Make `out/s16/same.sh` and `same.clj` from it (scripts and results stay in
   gitignored `out/s16/`): `git archive a4e8a04` against this checkout, with the swimmer and with days that have two runs.
+- **2026-12-25, after `/simplify`** (the results are the same, `out/s16/same.sh` included):
+  - A combined sport's `:texts` hold only those about the whole week (`:volume…`, `:rest-day`, `:bad-sleep`, `:missed`), not all shared keys as step 1 says: the rest is read per part (`part-texts`), so
+    copies of it would never be shown. `entries-test` checks both.
+  - `:part-settings` in the entry says how a part's own settings are called; running needs none, as the bare names are its own. `:target-types` in the entries of swimming and triathlon replaces
+    `workout/swim-target-types`.
+  - `main-sport/kinds` gives runs first for every sport, so length warnings about runs come first.
+- **2026-12-25, after the first reviews:**
+  - Only rides and runs in the slot belong to a brick (`plan-rules/together`), not a swim in it: a hard swim there is a hard session of its own.
+  - In the signals about high effort and the last two key sessions both parts of a brick count as hard when one that was done is (`plan-rules/part-of-hard`). The limit of
+    one hard session in an untested sport still looks at that sport's own part: an easy run off a hard ride isn't a hard run.
+  - Claude's instructions say with which week to compare when last week isn't over or was never planned, as the check does, and that only a brick puts two sessions in one slot.
+  - An adjustment that takes the ride away from a brick run in another week gets the warning about a brick run without a ride (`planner/validate-adjustment`).
+  - With `:last-full?` a part's warning says that its minutes are those of the week with more training in total, as they needn't be the higher ones of the two weeks.
+  - The pill on a proposal reads "Total target {0} min", the writer's wording.
+  - One more real request, for a made-up duathlete whose current week was never planned (0.20 USD): 385 min after 366 in the last full week, 170 of running after 157, no warnings, a brick in one slot.
+  - Step 6 stays as approved: the brick run gets the first run after any ride that day. After a commute by bike, or when the brick run is dropped and another run follows later that day, the
+    wrong session is ticked off. Known limit.
