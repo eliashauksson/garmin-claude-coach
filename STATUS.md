@@ -9,16 +9,16 @@ What is left is under Next action. Since S6 the newer `development-workflow.md` 
 is approved, every new test seen to fail once, the user's look first, `/simplify` before `/code-review`, the advisor off,
 trials and browser runs in the gitignored `out/<step>/`.
 
-Wrong warnings (merged 2026-12-24, unreleased). For runners and cyclists, the weekly check counts completed and remaining planned minutes in the
+Wrong warnings (released as v1.26.1 on 2026-12-24, which the server runs). For runners and cyclists, the weekly check counts completed and remaining planned minutes in the
 preceding week. After a marked recovery week it uses the higher total from that week and the last non-recovery week within four weeks. With 42 days of
 plan history, Monday's signals recognize last week's hard sessions. Planned hard sessions no longer trigger the high-effort warning for easy
 or long sessions, regardless of length.
 
-S11 (released as v1.26.0 on 2026-12-24, which the server runs): an athlete whose main sport is cycling gets weekly plans, adjustments and a season plan for cycling, with ride
+S11 (released as v1.26.0 on 2026-12-24): an athlete whose main sport is cycling gets weekly plans, adjustments and a season plan for cycling, with ride
 sessions and checks of their own. The sport comes from the athlete document (`athlete/sport`); what differs between running and cycling is in
 `coach.main-sport`. For runners nothing changes.
 
-S10 (released as v1.26.0 on 2026-12-24, which the server runs): `training-principles.md` has rules for cycling, mountain sports, swimming and triathlon, and running starts
+S10 (released as v1.26.0 on 2026-12-24): `training-principles.md` has rules for cycling, mountain sports, swimming and triathlon, and running starts
 at 5K. `claude/unplanned-sections` keeps mountain sports, swimming and triathlon out of every request until the app has their sessions and
 checks. The evidence is in `docs/research/sport-training.md`.
 
@@ -131,8 +131,8 @@ The rules later steps depend on are in `docs/conventions.md`, grouped by area.
 
 ## Next action
 
-1. The checks above, on the server's v1.26.0. Then the user approves, and `m1` is tagged.
-2. With user approval, release Wrong warnings as v1.26.1. Get separate approval for server deployment. Then plan the next new sport.
+1. The checks above, on the server's v1.26.1. Then the user approves, and `m1` is tagged.
+2. Plan the next new sport.
 3. A plan session (`claude`, Opus 5.6, effort high, plan mode) drafts the next milestone.
 
 `make offline` opens the project's own `data/`, which is empty; for a look at real pages use `out/s08/serve.sh 8192 $PWD new`.

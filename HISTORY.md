@@ -366,7 +366,7 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - Plan changes while building: Minor changes are in the Execute notes.
   - Fixes needed after merge (filled in later):
   - Not checked: Codex writing interface text or rewriting a real step plan.
-- Wrong warnings. User-approved and merged 2026-12-24, unreleased. 421 tests (413 before).
+- Wrong warnings. User-approved, merged and released as v1.26.1 2026-12-24. 421 tests (413 before).
   - **Asked** (user): Stop false weekly time and Monday effort warnings for runners and cyclists.
   - **Built:** Compare against completed and remaining planned minutes, excluding misses. After marked recovery weeks, use the last normal
     week's total if higher and within four weeks. Signals see 42 days of past plans.
