@@ -517,14 +517,32 @@ Menstrual cycle (heading \"Menstrual cycle\"): the data has `menstrual_cycle` be
   [info]
   {:phase (:phase info) :race-date (:race_date info) :settings (athlete/settings)})
 
+(defn- compared-week
+  "The earlier week that the time of the week of `monday` is compared with, by the main sport's minutes in `before`
+  (see `validate`): {:min :after :which}, :after the Monday following it and :which :last, :normal or :full. On a tie
+  a full week, else last week. Nil when the full weeks are asked for and have no such training."
+  [monday {:keys [normal-week full-weeks] :as before}]
+  (let [week      (fn [which after] {:which which :after after :min (rules/week-before-min before after)})
+        following #(season/add-days % 7)
+        higher    (fn [a b] (if (> (:min b) (:min a)) b a))
+        last-week (week :last monday)]
+    (cond
+      full-weeks  (let [full (reduce higher (map #(week :full (following %)) full-weeks))]
+                    (when (pos? (:min full)) (higher full last-week)))
+      normal-week (higher last-week (week :normal (following normal-week)))
+      :else       last-week)))
+
 (defn validate
   "Schema check plus the hard-rule checks. Returns the response with
   sessions outside the week dropped, and all warnings. `before` are the
   sessions before the week's (`rules/before-week`, :loaded the loaded ones),
   with the main sport the request was made for, and :normal-week, the Monday of the last normal week
   after a recovery week (`season/week-before-recovery`): the week's time is
-  compared with that one's, as recovery weeks are lighter on purpose."
-  [monday response ctx {:keys [sport normal-week] :as before}]
+  compared with that one's, as recovery weeks are lighter on purpose.
+  :full-weeks, the Mondays of the last two full weeks, latest first, is there only when the week before was never
+  planned and counts instead of :normal-week: the time is compared with the higher of the two, or with that of the week
+  before once it exceeds both. Without main-sport training in either, time and climbing aren't compared."
+  [monday response ctx {:keys [sport] :as before}]
   (when-let [err (m/explain (Response sport) response)]
     (throw (ex-info (str "Invalid plan from the model: " (pr-str (me/humanize err))) {:response response})))
   (let [sunday (season/add-days monday 6)
@@ -532,15 +550,13 @@ Menstrual cycle (heading \"Menstrual cycle\"): the data has `menstrual_cycle` be
         ws     (mapv with-block-time (filter inside (:workouts response)))
         weeks  (:last_6_weeks ctx)
         total  (keyword (:total (main-sport/of sport)))
-        last-week (rules/week-before-min before monday)
-        after-normal (some-> normal-week (season/add-days 7))
-        normal (if after-normal (rules/week-before-min before after-normal) 0)
-        recovered? (> normal last-week)
-        prev   (cond-> {total (max last-week normal)
-                        :before-recovery? recovered?
+        {:keys [which after] mins :min} (compared-week monday before)
+        prev   (cond-> {total mins
+                        :before-recovery? (= :normal which)
+                        :last-full? (= :full which)
                         :peak_min (apply max 0 (keep total weeks))}
                  (:climbing? (main-sport/of sport))
-                 (assoc :ascent_m (rules/week-before-ascent before (if recovered? after-normal monday))
+                 (assoc :ascent_m (when after (rules/week-before-ascent before after))
                         :peak_ascent (apply max 0 (keep :ascent_m weeks))))]
     {:response (assoc response :workouts ws)
      :warnings (rules/check-week monday ws (merge (rule-opts (:target_week ctx)) before
@@ -552,6 +568,15 @@ Menstrual cycle (heading \"Menstrual cycle\"): the data has `menstrual_cycle` be
   (let [main (main-sport/of-request ctx)]
     (claude-opts main (user-message ctx) (response-schema main) log-opts)))
 
+(defn- unplanned-now?
+  "Whether the week before `monday` is the current one and was never planned: it has no planned sessions, whatever
+  became of them (cancelled ones don't count), and no undecided ones. So far it has a few days of training at most."
+  [ds monday]
+  (let [before (season/add-days monday -7)]
+    (and (= before (season/monday (plan/today)))
+         (empty? (plan/workouts ds before (season/add-days before 6)))
+         (empty? (proposed-week ds before)))))
+
 (defn- finish-week!
   "Checks and stores the answer, for the sport its request was made for."
   [ds id monday ctx response usage]
@@ -559,7 +584,9 @@ Menstrual cycle (heading \"Menstrual cycle\"): the data has `menstrual_cycle` be
         before (assoc (rules/before-week main #(lengths-before ds % monday))
                       ;; others are offered no loaded session
                       :loaded (when (= :mountain main) (loaded-before ds monday))
-                      :normal-week (season/week-before-recovery monday (plan/current-season ds)))
+                      :normal-week (season/week-before-recovery monday (plan/current-season ds))
+                      :full-weeks (when (unplanned-now? ds monday)
+                                    (map #(season/add-days monday %) [-14 -21])))
         {:keys [response warnings]} (validate monday response ctx before)]
     (plan/finish-proposal! ds id {:context ctx :response response :warnings warnings :usage usage})
     (claude/translate-soon! (translate/proposal-texts ds id))))

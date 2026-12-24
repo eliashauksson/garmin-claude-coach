@@ -247,11 +247,16 @@
     (t "{0} on {1} falls in the 3 days after MTN_ME on {2}. Keep all 3 days easy (Mountain sports: Sessions)."
        (:session_id w) (:date w) (:date me))))
 
+(defn- compared-with
+  "Which wording names the week that `prev` (see `check-week`) is of: the key of a main sport's :texts."
+  [{:keys [last-full? before-recovery?]}]
+  (cond last-full? :volume-full before-recovery? :volume-build :else :volume))
+
 (defn- climbing-warning
   "The week's climbing against that of the week its time is compared with (`prev`, see `check-week`), skipped when that
   one's isn't known. When time rises by more than 5%, 5% more climbing and at least 100 m is allowed; else 20% and at
   least 300 m, also when neither is above the most of the recent weeks. All of these numbers are (d)."
-  [ascent mins base {:keys [ascent_m peak_min peak_ascent before-recovery?]}]
+  [ascent mins base {:keys [ascent_m peak_min peak_ascent] :as prev}]
   (when ascent_m
     (let [held?   (and (<= mins (or peak_min 0)) (<= ascent (or peak_ascent 0)))
           rising? (and (> (* 100 mins) (* 105 base)) (not held?))
@@ -259,15 +264,17 @@
                     (max (* 105/100 ascent_m) (+ ascent_m 100))
                     (max (* 120/100 ascent_m) (+ ascent_m 300)))]
       (when (> ascent most)
-        (t (case [rising? (boolean before-recovery?)]
-             [true false]  (tk "Planned ascent of {0} m exceeds the {1} m limit. Time also increases, so add at most 5% or 100 m to last week's {2} m, whichever is greater (Mountain sports: Replaces in GENERAL).")
-             [true true]   (tk "Planned ascent of {0} m exceeds the {1} m limit. Time also increases, so add at most 5% or 100 m to the {2} m of the last week before recovery, whichever is greater (Mountain sports: Replaces in GENERAL).")
-             [false false] (tk "Planned ascent of {0} m exceeds the {1} m limit. Add at most 20% or 300 m to last week's {2} m, whichever is greater (Mountain sports: Replaces in GENERAL).")
-             [false true]  (tk "Planned ascent of {0} m exceeds the {1} m limit. Add at most 20% or 300 m to the {2} m of the last week before recovery, whichever is greater (Mountain sports: Replaces in GENERAL)."))
+        (t (case [rising? (compared-with prev)]
+             [true :volume]        (tk "Planned ascent of {0} m exceeds the {1} m limit. Time also increases, so add at most 5% or 100 m to last week's {2} m, whichever is greater (Mountain sports: Replaces in GENERAL).")
+             [true :volume-build]  (tk "Planned ascent of {0} m exceeds the {1} m limit. Time also increases, so add at most 5% or 100 m to the {2} m of the last week before recovery, whichever is greater (Mountain sports: Replaces in GENERAL).")
+             [true :volume-full]   (tk "Planned ascent of {0} m exceeds the {1} m limit. Time also increases, so add at most 5% or 100 m to the {2} m of the longer of your last two full weeks, whichever is greater (Mountain sports: Replaces in GENERAL).")
+             [false :volume]       (tk "Planned ascent of {0} m exceeds the {1} m limit. Add at most 20% or 300 m to last week's {2} m, whichever is greater (Mountain sports: Replaces in GENERAL).")
+             [false :volume-build] (tk "Planned ascent of {0} m exceeds the {1} m limit. Add at most 20% or 300 m to the {2} m of the last week before recovery, whichever is greater (Mountain sports: Replaces in GENERAL).")
+             [false :volume-full]  (tk "Planned ascent of {0} m exceeds the {1} m limit. Add at most 20% or 300 m to the {2} m of the longer of your last two full weeks, whichever is greater (Mountain sports: Replaces in GENERAL)."))
            ascent (long most) ascent_m)))))
 
 (defn- volume-warnings
-  "The main sport's time (and climbing) against last week's (after a recovery week, the last normal one's), and its
+  "The main sport's time (and climbing) against that of the week it is compared with (`prev`, see `check-week`), and its
   longest long session (:cap-every?: its longest of any) against the athlete's cap and the week."
   [workouts {:keys [sport prev settings]}]
   (let [{:keys [total long-limit cap-every? strict-growth? texts volume-kinds] main :kind} (main-sport/of sport)
@@ -283,7 +290,7 @@
         ;; back up to a level already held: +20%; above it the athlete's limit, else 10% (d)
         cap       (if (and (not strict-growth?) (<= mins (or (:peak_min prev) 0))) 20 (or run_increase_pct 10))]
     [(when (and base (pos? base) (> mins (* (+ 1 (/ cap 100.0)) base)))
-       (t ((if (:before-recovery? prev) :volume-build :volume) texts) mins cap (long base)))
+       (t ((compared-with prev) texts) mins cap (long base)))
      (climbing-warning (reduce + 0 (keep :ascent_m ours)) mins (or base 0) prev)
      (when (and long_run_max_min (> longest long_run_max_min))
        (t (:cap texts) longest (long long_run_max_min)))
@@ -297,8 +304,10 @@
   for a cyclist, {:swim_min :peak_min} for a swimmer): the main sport's time in the week before `monday`, recorded or
   still planned (`week-before-min`), and the highest recorded weekly time of the
   recent weeks; :before-recovery? says the time is that of the last week before
-  a recovery week. A mountain athlete's `prev` ({:mountain_min …}) also has
-  :ascent_m, the climbing of the same week, and :peak_ascent. `runs` (and for
+  a recovery week, :last-full? that it is that of the higher of the last two full
+  weeks, because the week before `monday` was never planned (`planner/validate`).
+  A mountain athlete's `prev` ({:mountain_min …}) also has :ascent_m, the
+  climbing of the same week, and :peak_ascent. `runs` (and for
   a cyclist `rides`, for a mountain athlete `mountain`, for a swimmer `swims`) are those before the
   week's sessions, [{:date :min}]: recorded, or planned before this week;
   `loaded` are the loaded sessions before it (`loaded`).

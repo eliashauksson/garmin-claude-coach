@@ -90,3 +90,9 @@ Telling Claude the last of `last_6_weeks` is incomplete, planning this week's re
 in adjustments (open in `STATUS.md`).
 
 ## Execute notes
+
+- **The plan contradicts itself in one place; found while building, waits for the user.** "Keep existing tests unchanged" doesn't hold for `batch-answer-follows-its-request` (`planner_test`). It checks that an answer is
+  judged by the sport it was asked for, and expects "Riding time 133 min is more than +20% over last week's 110 min". Its current week was never planned, has one ride of 110 min, and the two full weeks before are empty, so
+  decision 2 skips the comparison. Proposed: one more line in the test's data, a planned gym session in that week. What the test checks stays the same.
+- The flag in `prev` is `:last-full?`, as `check-week` has an option `:full-week?` with another meaning.
+- `planner/compared-week` chooses the compared week for all cases. On a tie a full week counts.
