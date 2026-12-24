@@ -106,3 +106,17 @@ Push a version tag (`git tag v1.0.0 && git push origin v1.0.0`): the Release wor
 tests, builds `garmin-coach.jar` and publishes it with the installers. To try an installer with a
 local build, run `make app` and then `bash installer/install.sh` (or `installer\install-windows.cmd`)
 from the repository: it installs `target/garmin-coach.jar` instead of the release.
+
+`installer/install.sh` and `installer/install.ps1` pin Adoptium’s GitHub release and SHA-256
+per platform, rejecting mismatched Java downloads. After each Adoptium Java 21
+update (roughly quarterly), change versions, filenames and checksums in both before our next
+release. `installers_test` checks versions, filenames, checksum format and uniqueness.
+
+Add a checksum only when GitHub’s digest for that file matches an independent source.
+For Linux, check `pkgs/development/compilers/temurin-bin/sources.json` in nixpkgs.
+For Windows, check `bucket/temurin21-jre.json` in ScoopInstaller/Java. Neither ARM archive
+had independent confirmation on 2026-12-24.
+
+`gh workflow run release.yml --ref <branch>` tests both installers on fresh Windows and Linux
+machines without publishing. Pushes to `main` immediately reach new installations that
+fetch the scripts there, without a release.

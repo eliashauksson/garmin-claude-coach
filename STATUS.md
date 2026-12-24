@@ -197,6 +197,10 @@ and the prototype, `proto.patch`.
 
 ## Open questions
 
+- Both installers download the latest uv from GitHub without verifying it, as they did with Java before this step. Pin a version and checksum?
+- The installers keep the app’s existing Java, so it gets no security updates through them. Replace it when the installer offers a newer version?
+- `installers_test` reads both scripts, but `.claude/hooks/test-on-stop.sh` ignores `installer/` when deciding whether to rerun tests.
+  Changes to the scripts alone get checked by `make test` and the release build. Should the hook watch that folder too?
 - An adjustment in the middle of a week judges the longest session against the days that are left, without the sessions already done. A warning can be
   false or missing, in every sport (found in S15). Count the whole week?
 - Codex found a pre-S12 issue in `views/plan.cljs`. “Cancel edit” hides a proposed session’s form but retains edits. “Accept” saves them.
