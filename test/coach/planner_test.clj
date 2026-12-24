@@ -1,11 +1,12 @@
 (ns coach.planner-test
-  "The runs a planned week is checked against (coach.planner/lengths-before), from a made-up database."
+  "What a planned week is checked against (coach.planner/lengths-before, validate), from a made-up database."
   (:require [clojure.test :refer [deftest is testing]]
             [coach.athlete :as athlete]
             [coach.claude :as claude]
             [coach.coach-chat :as coach-chat]
             [coach.db :as db]
             [coach.plan :as plan]
+            [coach.plan-rules :as rules]
             [coach.planner :as planner]
             [coach.season :as season]
             [coach.test-helpers :as helpers]))
@@ -31,7 +32,8 @@
                                   :response {:summary "s" :warnings [] :workouts (vec sessions)}})
     id))
 
-(defn- lengths [ds k monday] (map (juxt :date :min) (sort-by :date (planner/lengths-before ds k monday))))
+(defn- lengths [ds k monday]
+  (map (juxt :date :min) (sort-by :date (remove :race-sim? (planner/lengths-before ds k monday)))))
 (defn- runs [ds monday] (lengths ds :run monday))
 
 (deftest runs-before-test
@@ -89,7 +91,20 @@
         (propose! ds "2027-01-11" (session today "LONG" 90))
         (is (= [[today 90]] (runs ds "2027-01-18")))
         (db/upsert-activities! ds [(activity 1 today "running" 40)])
-        (is (= [[today 40]] (runs ds "2027-01-18")))))))
+        (is (= [[today 40]] (runs ds "2027-01-18")))))
+    (testing "the second undecided run of today counts until it is recorded too"
+      (let [ds (temp-ds)]
+        (propose! ds "2027-01-11" (session today "EASY" 40) (assoc (session today "EASY" 60) :slot "PM"))
+        (db/upsert-activities! ds [(activity 1 today "running" 41)])
+        (is (= [41 60] (sort (map second (runs ds "2027-01-18")))))
+        (db/upsert-activities! ds [(activity 2 today "running" 59)])
+        (is (= [41 59] (sort (map second (runs ds "2027-01-18")))))))
+    (testing "also when the first one was accepted before it was run"
+      (let [ds (temp-ds)
+            id (propose! ds "2027-01-11" (session today "EASY" 40) (assoc (session today "EASY" 60) :slot "PM"))]
+        (plan/decide-item! ds id 0 "accepted" nil)
+        (db/upsert-activities! ds [(activity 1 today "running" 41)])
+        (is (= [41 60] (sort (map second (runs ds "2027-01-18")))))))))
 
 (deftest finish-adjustment-test
   (with-redefs [plan/today (constantly today)
@@ -131,6 +146,157 @@
                                                        {:runs [{:date "2027-01-10" :min longest}]}))))]
       (is (re-find #"2027-01-20 is 67 min, over the limit of 66 min" (warnings 60)))
       (is (not (re-find #"The run on" (warnings 61)))))))
+
+(defn- volume-warning
+  "The weekly time warning for `sessions` planned in the week of `monday`, or nil. `weeks` are the recorded totals."
+  [ds sport monday weeks & sessions]
+  (let [targets (assoc (if (= :cycling sport) {:ride_min 1 :longest_ride ""} {:run_min 1 :longest_run ""}) :quality "")
+        {:keys [warnings]} (planner/validate monday
+                                             {:summary "s" :warnings [] :targets targets :workouts (vec sessions)}
+                                             {:last_6_weeks weeks}
+                                             (rules/before-week sport #(planner/lengths-before ds % monday)))]
+    (some #(when (re-find #"over last week's" %) %) warnings)))
+
+(deftest validate-weekly-time-test
+  (with-redefs [plan/today       (constantly today)
+                athlete/settings (constantly {})]
+    (let [ds   (temp-ds)
+          ;; what the request's data knows on Thursday: 100 min so far, never more than 200
+          week (fn [monday & mins]
+                 (apply volume-warning ds :running monday [{:run_min 200} {:run_min 100}]
+                        (map-indexed #(session (season/add-days monday (* 2 %1)) "EASY" %2) mins)))]
+      (db/upsert-activities! ds [(activity 1 "2027-01-08" "running" 90)
+                                 (activity 2 "2027-01-10" "running" 110)
+                                 (activity 3 "2027-01-11" "running" 40)
+                                 (activity 4 "2027-01-13" "running" 60)])
+      (doseq [s [(session "2027-01-12" "EASY" 70) ; missed
+                 (session "2027-01-15" "EASY" 50) (session "2027-01-17" "LONG" 100)
+                 (session "2027-01-16" "GYM_UPPER" 45)]]
+        (plan/add-workout! ds s))
+      (testing "next week against all of this one: 100 min recorded and 150 to come, without the missed 70"
+        (is (nil? (week "2027-01-18" 90 90 90)) "+8%")
+        (is (= "Running time 325 min is more than +10% over last week's 250 min (Running: Progression)."
+               (week "2027-01-18" 100 100 125)) "+30%")
+        (is (some? (week "2027-01-18" 90 90 96)) "+10.4%: neither the missed run nor the gym is in the base"))
+      (testing "two weeks ahead: nothing to compare with until next week is planned"
+        (is (nil? (week "2027-01-25" 180 180 180)))
+        (plan/add-workout! ds (session "2027-01-19" "EASY" 130))
+        (plan/add-workout! ds (session "2027-01-24" "LONG" 140))
+        (is (nil? (week "2027-01-25" 90 100 100)) "+7%")
+        (is (re-find #"540 min is more than \+10% over last week's 270 min" (str (week "2027-01-25" 180 180 180)))))
+      (testing "this week against the last one, all recorded"
+        (is (nil? (week "2027-01-11" 100 120)) "+10%")
+        (is (re-find #"221 min is more than \+10% over last week's 200 min" (str (week "2027-01-11" 100 121)))))
+      (testing "back up to a level already recorded +20% is fine"
+        (let [warning #(volume-warning ds :running "2027-01-18" [{:run_min %}] (session "2027-01-20" "EASY" 290))]
+          (is (nil? (warning 290)) "+16%")
+          (is (some? (warning 289))))))
+    (testing "but not to one that is only planned"
+      (let [ds (temp-ds)]
+        (plan/add-workout! ds (session "2027-01-16" "LONG" 300))
+        (plan/add-workout! ds (session "2027-01-20" "LONG" 200))
+        (is (re-find #"230 min is more than \+10% over last week's 200 min"
+                     (str (volume-warning ds :running "2027-01-25" [{:run_min 100}]
+                                          (session "2027-01-27" "EASY" 230)))))))))
+
+(deftest recorded-week-is-rounded-once-test
+  (with-redefs [plan/today       (constantly today)
+                athlete/settings (constantly {})]
+    (let [ds   (temp-ds)
+          acts (for [[i d] (map-indexed vector ["2027-01-04" "2027-01-06" "2027-01-08" "2027-01-10"])]
+                 (assoc (activity i d "running" 50) :moving_s (+ (* 50 60) 29)))]
+      (db/upsert-activities! ds acts)
+      (is (= 202 (:run_min (planner/week-summary :running "2027-01-04" acts))
+             (rules/week-before-min (rules/before-week :running #(planner/lengths-before ds % "2027-01-11"))
+                                    "2027-01-11"))
+          "4 x 50:29, as Claude is told"))))
+
+(deftest week-after-a-recovery-week-test
+  (with-redefs [plan/today             (constantly today)
+                athlete/settings       (constantly {})
+                athlete/sport          (constantly :running)
+                claude/translate-soon! (constantly nil)]
+    (let [season!  (fn [ds & recovery]
+                     (let [id (plan/create-season-plan! ds "2027-04-25" "2026-12-28" "m")]
+                       (plan/finish-season-plan!
+                        ds id {:response {:summary "s" :warnings []
+                                          :weeks (for [i (range 6) :let [m (season/add-days "2026-12-28" (* 7 i))]]
+                                                   {:monday m :phase "Base" :tss 300 :focus "x"
+                                                    :cutback (contains? (set recovery) m)})}})))
+          warning  (fn [ds monday mins]
+                     (let [id (plan/create-proposal! ds monday "test")]
+                       (#'planner/finish-week! ds id monday {:last_6_weeks [{:run_min 300}]}
+                                               {:summary "s" :warnings []
+                                                :workouts [(session (season/add-days monday 1) "EASY" mins)]
+                                                :targets {:run_min 1 :longest_run "" :quality ""}} {})
+                       (some #(when (re-find #"^Running time" %) %) (:warnings (plan/proposal ds id)))))
+          plan!    (fn [ds & date-mins]
+                     (doseq [[date mins] (partition 2 date-mins)] (plan/add-workout! ds (session date "EASY" mins))))]
+      (testing "against the last normal week, recorded or still to come"
+        (let [ds (temp-ds)]
+          (season! ds "2027-01-18")
+          (db/upsert-activities! ds [(activity 1 "2027-01-12" "running" 100)])
+          (plan! ds "2027-01-16" 200 "2027-01-20" 180)
+          (is (nil? (warning ds "2027-01-25" 330)))
+          (is (= "Running time 331 min is more than +10% over the 300 min of the last week before recovery (Running: Progression)."
+                 (warning ds "2027-01-25" 331)))))
+      (testing "two recovery weeks in a row"
+        (let [ds (temp-ds)]
+          (season! ds "2027-01-11" "2027-01-18")
+          (db/upsert-activities! ds [(activity 1 "2027-01-06" "running" 300)])
+          (plan! ds "2027-01-16" 180 "2027-01-20" 150)
+          (is (nil? (warning ds "2027-01-25" 330)))))
+      (testing "a week that is only lighter, not marked as recovery, is the base as before"
+        (let [ds (temp-ds)]
+          (season! ds)
+          (db/upsert-activities! ds [(activity 1 "2027-01-12" "running" 300)])
+          (plan! ds "2027-01-20" 180)
+          (is (re-find #"over last week's 180 min" (warning ds "2027-01-25" 300)))))
+      (testing "a recovery week with more time than the normal one before it is the base itself"
+        (let [ds (temp-ds)]
+          (season! ds "2027-01-18")
+          (plan! ds "2027-01-16" 100 "2027-01-20" 150)
+          (is (nil? (warning ds "2027-01-25" 165)))
+          (is (re-find #"over last week's 150 min" (warning ds "2027-01-25" 301))))))))
+
+(deftest week-before-recovery-test
+  (let [before (fn [& recovery]
+                 (season/week-before-recovery "2027-02-01" {:weeks (for [m recovery] {:monday m :cutback true})}))]
+    (is (nil? (before)) "no season plan")
+    (is (nil? (before "2027-01-18" "2027-02-01")) "the week before is a normal one")
+    (is (= "2027-01-18" (before "2027-01-25")))
+    (is (= "2027-01-11" (before "2027-01-25" "2027-01-18")))
+    (is (nil? (before "2027-01-25" "2027-01-18" "2027-01-11" "2027-01-04")) "nothing normal in four weeks")))
+
+(deftest race-simulation-in-the-week-before-test
+  (with-redefs [plan/today       (constantly today)
+                athlete/settings (constantly {})]
+    (let [ds (temp-ds)]
+      (plan/add-workout! ds (session "2027-01-19" "EASY" 100))
+      (plan/add-workout! ds (session "2027-01-24" "RACE_SIM" 200))
+      (testing "counts in the time of the week before"
+        (is (nil? (volume-warning ds :running "2027-01-25" [] (session "2027-01-27" "EASY" 330))) "+10%")
+        (is (re-find #"331 min is more than \+10% over last week's 300 min"
+                     (str (volume-warning ds :running "2027-01-25" [] (session "2027-01-27" "EASY" 331))))))
+      (testing "but not as the longest run before, and it isn't checked for its own length"
+        (let [before   (rules/before-week :running #(planner/lengths-before ds % "2027-01-25"))
+              too-long #(map :min (rules/too-long [(session "2027-01-27" % 150)] before nil))]
+          (is (= 100 (rules/longest-before (:runs before) "2027-01-27")))
+          (is (= [150] (too-long "EASY")))
+          (is (= [] (too-long "RACE_SIM"))))))))
+
+(deftest validate-weekly-riding-time-test
+  (with-redefs [plan/today       (constantly today)
+                athlete/settings (constantly {})]
+    (let [ds      (temp-ds)
+          warning #(volume-warning ds :cycling "2027-01-18" [{:ride_min 100}] (session "2027-01-20" "RIDE" %))]
+      (db/upsert-activities! ds [(activity 1 "2027-01-11" "road_biking" 100)
+                                 (activity 2 "2027-01-12" "e_bike_fitness" 240)
+                                 (activity 3 "2027-01-13" "running" 50)])
+      (plan/add-workout! ds (session "2027-01-16" "RIDE_LONG" 100))
+      (is (nil? (warning 220)) "+10%")
+      (is (= "Riding time 221 min is more than +10% over last week's 200 min (Cycling: Progression)."
+             (warning 221)) "no e-bike ride and no run"))))
 
 (deftest context-longest-run-test
   (let [ds   (temp-ds)
@@ -198,15 +364,15 @@
                    (let [id (plan/create-proposal! ds "2027-01-18" "test")]
                      (done ds {:id id :monday "2027-01-18" :ctx ctx} response {})
                      (plan/proposal ds id)))
-          ride   (session "2027-01-20" "RIDE_THR" 131)
+          ride   (session "2027-01-20" "RIDE_THR" 133)
           bike   {:main_sport "cycling" :last_6_weeks [{:ride_min 150} {:ride_min 100}]}]
       (db/upsert-activities! ds [(activity 1 "2027-01-12" "cycling" 110)])
       (testing "asked for a cyclist, though the athlete is a runner by now"
         (with-redefs [athlete/sport (constantly :running)]
           (let [{:keys [status warnings]} (result bike (answer :ride_min :longest_ride ride))]
             (is (= "open" status))
-            (is (some #(re-find #"The ride on 2027-01-20 is 131 min, over the limit of 130 min" %) warnings))
-            (is (some #(re-find #"Riding time 131 min is more than \+20% over last week's 100 min" %) warnings)))))
+            (is (some #(re-find #"The ride on 2027-01-20 is 133 min, over the limit of 130 min" %) warnings))
+            (is (some #(re-find #"Riding time 133 min is more than \+20% over last week's 110 min" %) warnings)))))
       (testing "asked for a runner, though the athlete is a cyclist by now"
         (with-redefs [athlete/sport (constantly :cycling)]
           (is (thrown-with-msg? Exception #"Invalid plan" (result {} (answer :ride_min :longest_ride ride))))

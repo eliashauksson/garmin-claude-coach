@@ -67,3 +67,14 @@ Remove the two questions this step resolves from `STATUS.md` and update `HISTORY
 
 Lint reports no warnings, all tests pass and `made.clj` reproduces the fixed results using the app's own `validate` and `adapt-inputs`.
 Complete reviews by `reviewer`, `/code-review medium` and Codex. Release v1.26.1 needs a separate request.
+
+## Execute notes
+
+- `plan-rules/lengths` left out planned race simulations, as the length check exempts them. The week before then looked too short, against decision 1.
+  They now stay in the list, marked `:race-sim?`. The weekly time counts them. `longest-before` and `too-long` skip them, as before.
+- The reviews showed that comparing with a recovery week warns about every normal week after it (300 min after 180 min), against "from last build week" in
+  `training-principles.md`. Changed with the user's approval, 2026-12-24: when the season plan marks the week before as `:cutback`, the base is the last week before it that
+  isn't marked, up to four weeks back (`season/week-before-recovery`), unless the recovery week had more time. It has a warning text of its own, so decision 3 holds only for the existing texts.
+- Also approved then: a session planned to be hard gives no "RPE 9 on an easy/long run", however long it is. Before, 75 min (rides 150) made it a long one.
+- Fixed after the reviews: "The last two key sessions felt easy" looks at the last two rated hard sessions, not the last two that felt easy; the week's recorded time is
+  rounded once; a second undecided run of today still counts after the first is recorded.

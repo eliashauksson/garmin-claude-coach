@@ -48,8 +48,8 @@
   :trigger? :message :principle}. `key` is stable per occurrence, so the same
   signal never triggers twice.
   `ctx`: {:today :acts (last 6 weeks, newest last, with metrics/feedback)
-          :wellness (last 3 days, oldest first) :workouts (this + next week,
-          with status) :tsb :phase (season plan, or nil)
+          :wellness (last 3 days, oldest first) :workouts (from 6 weeks back, like
+          :acts, to the end of next week, with status) :tsb :phase (season plan, or nil)
           :settings (the athlete's thresholds: :steady_hr :rhr_high, athlete.md: Baselines; a
           signal without its threshold is skipped) :sport (the main sport, nil: running; easy, long and hard
           sessions and missed minutes are those of this sport)
@@ -73,11 +73,13 @@
         upcoming-long (filter #(and (= "planned" (:status %)) (rules/long? %) (= k (rules/kind %))
                                     (>= (compare (:date %) today) 0))
                               workouts)
-        high-rpe   (filter #(and (or (easy? %) (long? %))
+        planned-hard? #(some-> (session-of %) rules/sessions :hard?)
+        high-rpe   (filter #(and (or (easy? %) (long? %)) (not (planned-hard? %))
                                  (some-> (analysis/effective-rpe %) (>= 8))) recent)
-        low-rpe-keys (take-last 2 (filter #(and (ours? %) (some-> (session-of %) rules/sessions :hard?)
-                                                (some-> (analysis/effective-rpe %) (<= 3)))
-                                          (filter #(>= (compare (:date %) (season/add-days today -14)) 0) acts)))
+        rated-keys (filter #(and (ours? %) (planned-hard? %) (analysis/effective-rpe %)
+                                 (>= (compare (:date %) (season/add-days today -14)) 0))
+                           acts)
+        low-rpe-keys (filter #(<= (analysis/effective-rpe %) 3) (take-last 2 rated-keys))
         pain       (filter #(and (pos? (or (:pain %) 0)) (>= (compare (:date %) (season/add-days today -3)) 0)) acts)
         last2      (take-last 2 wellness)
         hrv-bad    (and (= 2 (count last2))

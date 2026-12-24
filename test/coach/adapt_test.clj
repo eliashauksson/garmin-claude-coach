@@ -1,6 +1,8 @@
 (ns coach.adapt-test
   (:require [clojure.test :refer [deftest is testing]]
             [coach.adapt :as adapt]
+            [coach.analysis :as analysis]
+            [coach.athlete :as athlete]
             [coach.db :as db]
             [coach.plan :as plan]
             [coach.planner :as planner]))
@@ -35,6 +37,15 @@
   (testing "RPE: watch value or in-app; pain"
     (is (contains? (ids (adapt/signals (assoc calm :acts [(run 3 "2027-01-13" 40 :garmin_rpe 8.0)]))) :rpe-high))
     (is (contains? (ids (adapt/signals (assoc calm :acts [(run 3 "2027-01-13" 40 :rpe 9)]))) :rpe-high))
+    (testing "not after a session planned to be hard, however long"
+      (let [high? (fn [session-id mins]
+                    (contains? (ids (adapt/signals
+                                     (assoc calm :acts [(run 3 "2027-01-13" mins :rpe 9)]
+                                            :workouts [{:id 1 :date "2027-01-13" :session_id session-id :status "done"
+                                                        :activity_id 3}])))
+                               :rpe-high))]
+        (is (= [false false false] [(high? "TEMPO" 60) (high? "TEMPO" 80) (high? "LONG_RP" 150)]))
+        (is (= [true true] [(high? "EASY" 80) (high? "LONG" 150)]))))
     (is (= :high
            (:severity (by (adapt/signals (assoc calm :acts [(run 3 "2027-01-13" 40 :pain 1 :pain_location "Achilles")]))
                           :pain)))))
@@ -88,6 +99,14 @@
                            :workouts [{:id 1 :date "2027-01-11" :session_id "RIDE_THR" :status "done" :activity_id 1}
                                       {:id 2 :date "2027-01-13" :session_id "RIDE_VO2" :status "done" :activity_id 2}]}
                           :too-easy))))
+    (testing "the last two rated key sessions, not the last two easy ones"
+      (let [easy? (fn [& rpes]
+                    (some? (message {:acts (map-indexed #(ride %1 (str "2027-01-0" (+ 5 %1)) 60 :rpe %2) rpes)
+                                     :workouts (map (fn [i] {:id i :date (str "2027-01-0" (+ 5 i)) :status "done"
+                                                             :session_id "RIDE_THR" :activity_id i})
+                                                    (range (count rpes)))}
+                                    :too-easy)))]
+        (is (= [false true true] [(easy? 2 9 3) (easy? 9 2 3) (easy? 2 3 nil)]))))
     (testing "missed riding minutes; a missed run isn't among them"
       (let [ws [{:id 1 :date "2027-01-11" :session_id "RIDE" :status "missed" :duration_min 60}
                 {:id 2 :date "2027-01-12" :session_id "EASY" :status "missed" :duration_min 40}
@@ -156,6 +175,53 @@
            (map (juxt :date :session_id) (plan/workouts ds "2027-01-11" "2027-01-24")))
         "every change applied; replace is ignored, so untouched sessions stay")
     (is (every? #{"accepted"} (map :decision (:items (plan/proposal ds pid)))))))
+
+(deftest plan-behind-the-signals-test
+  (let [monday "2027-01-18"
+        ds     (temp-ds)
+        act    (fn [id date mins & {:as m}]
+                 (merge {:id id :date date :start_time_local (str date " 08:00:00") :sport "running" :name "Run"
+                         :moving_s (* 60 mins) :distance_m 9000.0 :raw "{}" :fetched_at "x"} m))
+        plan!  (fn [date session mins]
+                 (plan/add-workout! ds (assoc base-w :date date :session_id session :duration_min mins)))
+        on     (fn [date]
+                 (with-redefs [plan/today (constantly date)]
+                   (adapt/signals (planner/adapt-inputs ds date))))]
+    (with-redefs [athlete/settings (constantly {:steady_hr 150})
+                  athlete/sport    (constantly :running)]
+      (db/upsert-activities! ds [(act 1 "2027-01-14" 60) (act 2 "2027-01-16" 45)])
+      (plan! "2027-01-14" "TEMPO" 60)
+      (plan! "2027-01-16" "EASY" 45)
+      (doseq [id [1 2]] (analysis/save-feedback! ds id {:rpe 9}))
+      (testing "last week's hard session is still one on Monday, an easy run at RPE 9 a signal"
+        (is (= ["rpe-high:2"] (map :key (on "2027-01-17"))))
+        (is (= ["rpe-high:2"] (map :key (on monday)))))
+      (testing "the plan reaches back as far as the activities, and on to the end of next week"
+        (doseq [date ["2026-12-06" "2026-12-07" "2027-01-31" "2027-02-01"]] (plan! date "GYM_UPPER" 30))
+        (with-redefs [plan/today (constantly monday)]
+          (is (= ["2026-12-07" "2027-01-14" "2027-01-16" "2027-01-31"]
+                 (map :date (:workouts (planner/adapt-inputs ds monday)))))))
+      (testing "only this week's missed sessions and minutes count"
+        (plan! "2027-01-15" "THR" 60)
+        (plan! "2027-01-17" "LONG" 120)
+        (is (= #{:rpe-high} (ids (on monday))) "missed last week")
+        (plan! monday "THR" 60)
+        (plan! "2027-01-23" "EASY" 60)
+        (let [sigs (on "2027-01-19")]
+          (is (= [(str "missed:" (:id (first (plan/workouts ds monday monday))))]
+                 (map :key (filter #(= :missed-key (:id %)) sigs))))
+          (is (= "60 of 120 planned running minutes missed this week (> 30%): don't raise volume next week"
+                 (:message (by sigs :missed-volume)))))))))
+
+(deftest upcoming-long-run-test
+  (testing "only a long run from today on can be the next one, whatever the plan behind it holds"
+    (let [trigger? (fn [date]
+                     (:trigger? (by (adapt/signals
+                                     (assoc calm :acts [(run 7 "2027-01-09" 120 :decoupling 11.2)]
+                                            :workouts [{:id 1 :date date :session_id "LONG" :status "planned"
+                                                        :distance_km 24}]))
+                                    :long-drift)))]
+      (is (= [false true] (map trigger? ["2027-01-13" today]))))))
 
 (deftest missed-and-done-test
   (let [past [{:id 1 :date "2020-01-01" :slot "AM" :session_id "EASY" :status "planned"}

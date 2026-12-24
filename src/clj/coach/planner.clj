@@ -79,15 +79,15 @@
 
 (defn- done-lengths
   "The sessions of kind `k` (:run, :ride) done that a week starting `monday` is checked against
-  (coach.plan-rules/check-week), as [{:date :min}]: the recorded ones, without e-bikes, and with their planned time
-  those marked done by hand without a recording."
+  (coach.plan-rules/check-week), as [{:date :min}]: the recorded ones (with their exact :secs), without e-bikes,
+  and with their planned time those marked done by hand without a recording."
   [ds k monday]
   (let [from (season/add-days monday -30)
         to   (plan/today)]
     (concat (for [a     (analysis/activities ds {:from from :to to})
                   :let  [mins (Math/round (/ (analysis/active-secs a) 60.0))]
                   :when (and (sport/trains? k (:sport a)) (pos? mins))]
-              {:date (:date a) :min mins})
+              {:date (:date a) :min mins :secs (analysis/active-secs a)})
             (->> (plan/workouts ds from to)
                  (filter #(and (= "done" (:status %)) (nil? (:activity_id %))))
                  (map #(assoc % :status "planned"))
@@ -95,13 +95,16 @@
 
 (defn- pending-sessions
   "The undecided sessions of the open proposal for the week of `monday` that can still take place: from today on, and
-  those of kind `k` of today only while none is recorded in `done` (`done-lengths`)."
+  those of kind `k` of today without the first ones, as many as `done` (`done-lengths`) has today beyond the accepted
+  sessions that are done."
   [ds k monday done]
-  (let [today    (plan/today)
-        did?     (some #(= today (:date %)) done)]
-    (->> (proposed-week ds monday)
-         (remove #(neg? (compare (:date %) today)))
-         (remove #(and did? (= today (:date %)) (= k (rules/kind %)))))))
+  (let [today  (plan/today)
+        now?   #(and (= today (:date %)) (= k (rules/kind %)))
+        ws     (remove #(neg? (compare (:date %) today)) (proposed-week ds monday))
+        extra  (- (count (filter #(= today (:date %)) done))
+                  (count (filter #(and (now? %) (= "done" (:status %))) (plan/workouts ds today today))))]
+    (concat (drop extra (filter now? ws))
+            (remove now? ws))))
 
 (defn lengths-before
   "`done-lengths` plus the sessions of kind `k` planned from today on in the weeks before `monday`, so weeks planned
@@ -414,8 +417,10 @@ Menstrual cycle (heading \"Menstrual cycle\"): the data has `menstrual_cycle` be
   "Schema check plus the hard-rule checks. Returns the response with
   sessions outside the week dropped, and all warnings. `before` are the
   sessions before the week's (`rules/before-week`), with the main sport the
-  request was made for."
-  [monday response ctx {:keys [sport] :as before}]
+  request was made for, and :normal-week, the Monday of the last normal week
+  after a recovery week (`season/week-before-recovery`): the week's time is
+  compared with that one's, as recovery weeks are lighter on purpose."
+  [monday response ctx {:keys [sport normal-week] :as before}]
   (when-let [err (m/explain (Response sport) response)]
     (throw (ex-info (str "Invalid plan from the model: " (pr-str (me/humanize err))) {:response response})))
   (let [sunday (season/add-days monday 6)
@@ -423,7 +428,10 @@ Menstrual cycle (heading \"Menstrual cycle\"): the data has `menstrual_cycle` be
         ws     (mapv with-block-time (filter inside (:workouts response)))
         weeks  (:last_6_weeks ctx)
         total  (keyword (:total (main-sport/of sport)))
-        prev   {total (get (last weeks) total)
+        last-week (rules/week-before-min before monday)
+        normal (if normal-week (rules/week-before-min before (season/add-days normal-week 7)) 0)
+        prev   {total (max last-week normal)
+                :before-recovery? (> normal last-week)
                 :peak_min (apply max 0 (keep total weeks))}]
     {:response (assoc response :workouts ws)
      :warnings (rules/check-week monday ws (merge (rule-opts (:target_week ctx)) before
@@ -438,7 +446,8 @@ Menstrual cycle (heading \"Menstrual cycle\"): the data has `menstrual_cycle` be
 (defn- finish-week!
   "Checks and stores the answer, for the sport its request was made for."
   [ds id monday ctx response usage]
-  (let [before (rules/before-week (main-sport/of-request ctx) #(lengths-before ds % monday))
+  (let [before (assoc (rules/before-week (main-sport/of-request ctx) #(lengths-before ds % monday))
+                      :normal-week (season/week-before-recovery monday (plan/current-season ds)))
         {:keys [response warnings]} (validate monday response ctx before)]
     (plan/finish-proposal! ds id {:context ctx :response response :warnings warnings :usage usage})
     (claude/translate-soon! (translate/proposal-texts ds id))))
@@ -560,7 +569,7 @@ Menstrual cycle (heading \"Menstrual cycle\"): the data has `menstrual_cycle` be
     {:today    today
      :acts     (reverse (analysis/activities ds {:from (season/add-days today -42) :to today}))
      :wellness (analysis/wellness-with-limits ds (season/add-days today -2) today)
-     :workouts (plan/workouts ds monday (season/add-days monday 13))
+     :workouts (plan/workouts ds (season/add-days today -42) (season/add-days monday 13))
      :tsb      (:tsb (last (analysis/pmc ds today today)))
      :phase    (:phase (plan/week-info ds today))
      :settings (athlete/settings)
