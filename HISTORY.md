@@ -323,3 +323,23 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - Plan changes while building: small ones, in the Execute notes
   - Fixes needed after merge (filled in later):
   - Not checked: real rides; a plan by Opus after the last changes to a cyclist's instructions; the year review's request for a runner wasn't compared with `main`.
+- Codex reviewer (after S11): approved 2026-12-24. The app is unchanged: 413 tests as before, passing with the stop hook. New tools and changed rules for
+  how a step is reviewed.
+  - **Asked** (user): a review by a model of another company, without asking in between, and with nothing private reaching OpenAI.
+  - **Built:** `tools/codex-review.sh`, `tools/codex-review-relay.js` and their test `tools/codex-review-test.sh`. Plan: `docs/plans/codex-reviewer-plan.md`.
+  - **Decided** (user): Codex reviews beside the other two, on trial (`PLAN.md`).
+  - **Trial** before the plan was approved: on S9 Codex had 8 findings, 3 held up, 2 of them seen by no other review (in `STATUS.md`, Open questions). Its own
+    permission settings fail open, so it runs behind a fence of its own.
+  - **Written:** `development-workflow.md`, `CLAUDE.md`, `PLAN.md`, `STATUS.md`. README and user guide don't change, as the app doesn't.
+  - **By eye:** nothing to see in the dashboard.
+  - **Checks:** lint 0 warnings, `tools/codex-review-test.sh` passed in 32 s with two other runs beside it, `--check` passed. The rules of the later fixes were
+    broken on purpose, each caught. A short real request to Codex worked in the final fence.
+  - **Reviews:** `reviewer`, `/code-review` and Codex on the first version: the fixes are round 3 of the plan. Codex (gpt-6.3-astra) again, 6 findings: 3 fixed, 2 true only
+    within milliseconds, 1 harmless. `reviewer` on the whole branch, 6 findings: 4 fixed, 2 noted as known; the main one: the fence showed all of `/etc`. Codex on the
+    final diff, 5 findings: 4 fixed, 1 noted as known. The last fixes were tested, not reviewed again. `/simplify` skipped (no program code of the app).
+  - **Size:** no function over 60 lines but the tests' groups; the test script has 668 lines.
+  - Models: Opus 5.6; executor Opus 5.6/medium, reviewer Opus 5.6/high, Codex gpt-6.3-astra/high
+  - Time, estimated / actual: 10 to 15 min in all / not measured, much longer: three more rounds of fixes
+  - Plan changes while building: rounds 2 to 5, in the Execute notes
+  - Fixes needed after merge (filled in later):
+  - Not checked: a review of a normal step from the main checkout; a login that Codex really renews during a review.

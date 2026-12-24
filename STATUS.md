@@ -28,6 +28,9 @@ of `docs/plans/newest-models-plan.md`.
 Since 2026-12-23 a step runs in one session (`development-workflow.md`, section 5): after the plan is approved, the `executor`
 subagent builds it and the `reviewer` subagent reviews it. The plan and execute sessions named in older entries are gone.
 
+Since 2026-12-24 OpenAI's Codex reviews beside them (`tools/codex-review.sh`; `development-workflow.md`, section 8, check 5), on trial for S9 and the
+next two reviewed steps after S11 (S10 and S11 had no Codex review). Then the user keeps or drops it, by the Reviews lines in `HISTORY.md`.
+
 ## Done
 
 Everything up to v1.23.1 was built before the workflow: see `git log` and the `v*` releases.
@@ -57,6 +60,8 @@ Everything up to v1.23.1 was built before the workflow: see `git log` and the `v
 - S10: the rules for cycling, mountain sports, swimming and triathlon (text only, not sent to Claude yet), and for 5K. 393 tests. Approved
   2026-12-24.
 - S11: plans for cyclists: the main sport from the athlete document, eight new ride sessions, checks and signals for rides. 413 tests. Approved
+  2026-12-24.
+- Codex reviewer: OpenAI's Codex reviews a step beside the other two reviews, behind a fence (`tools/codex-review.sh`). The app is unchanged. Approved
   2026-12-24.
 
 ## Not yet checked
@@ -136,6 +141,9 @@ and `s06/` (made-up databases, Playwright 1.48 in `s06/pw/`) and `cycle-science/
 - The check of hard sessions knows less than the rules text (found in S9): "no hard sessions" in `athlete.md` (0) can't be told from "not
   given"; a line there that treats an untested athlete as ADS gives no warning, Claude only reads it; and an adjustment doesn't count a hard
   session done earlier in the week. A setting for the first two, and the whole week for the third?
+- Two cases in which a run over the new limit gives no warning (found by Codex in S9, reproduced; live since v1.25.1). A week
+  replanned after it has begun: a missed run still listed in the proposal raises the limit for later days (`planner/validate`). An adjustment while a
+  weekly proposal is open: the planned run the proposal would replace still counts (`planner/finish-adjustment!`).
 - After more than 30 days without a run no planned run is checked for its length, as decided in S9; before, a long run was still compared with
   the last six weeks. Does the rule for returning after a break need a check of its own?
 - The weekly increase in running time isn't checked in adjustments (found in S9).
