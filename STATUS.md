@@ -14,7 +14,7 @@ Installer Java (merged 2026-12-25). The push to `main` reaches new installations
 from Adoptium’s GitHub releases and refuse the archive unless its SHA-256 matches the installer’s checksum. Existing installations keep their Java.
 To change versions, see [Making a release](docs/development.md#making-a-release).
 
-First week warning (released as v1.27.0 on 2026-12-25). If this week was never planned, next week’s proposal is checked against the higher main-sport time
+First week warning (released as v1.27.0 on 2026-12-25, which the server runs). If this week was never planned, next week’s proposal is checked against the higher main-sport time
 of the last two full weeks. For mountain athletes, use that week’s climbing too. This week counts only once its minutes exceed both totals. If neither full week
 had main-sport training, skip both comparisons. Other checks are unchanged. See `planner/unplanned-now?` and `planner/compared-week`.
 
@@ -45,7 +45,7 @@ What is left is under Next action. Since S6 the newer `development-workflow.md` 
 is approved, every new test seen to fail once, the user's look first, `/simplify` before `/code-review`, the advisor off,
 trials and browser runs in the gitignored `out/<step>/`.
 
-Wrong warnings (released as v1.26.1 on 2026-12-24, which the server runs). For runners and cyclists, the weekly check counts completed and remaining planned minutes in the
+Wrong warnings (released as v1.26.1 on 2026-12-24). For runners and cyclists, the weekly check counts completed and remaining planned minutes in the
 preceding week (if that week was planned, see First week warning above). After a marked recovery week it uses the higher total from that week and the last non-recovery week within four weeks. With 42 days of
 plan history, Monday's signals recognize last week's hard sessions. Planned hard sessions no longer trigger the high-effort warning for easy
 or long sessions, regardless of length.
@@ -196,8 +196,8 @@ The rules later steps depend on are in `docs/conventions.md`, grouped by area.
 
 ## Next action
 
-1. The checks above, on the server's v1.26.1. Then the user approves, and `m1` is tagged.
-2. v1.27.0 is released (2026-12-25), the server still runs v1.26.1. Update it when the user asks.
+1. The checks above, on the server's v1.27.0. Then the user approves, and `m1` is tagged.
+2. Release S16 when the user asks. The server's update is asked for separately.
 3. All sports chosen 2026-12-23 have plans. Once a real sample exists, split multisport watch recordings in a small separate step.
    Sending swims to Garmin is a small step of its own, after a session was sent once to a real account.
 4. A plan session (`claude`, Opus 5.6, effort high, plan mode) drafts the next milestone.
