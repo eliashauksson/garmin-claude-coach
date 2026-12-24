@@ -42,7 +42,7 @@ Small fixes and documents skip 2 to 4 and the reviewer. Claude handles them dire
 - in auto mode, rules that let the build and test commands run in this project without a prompt, so that checks can run in the background: in `~/.claude/settings.json`, `autoMode.allow`, for example `"Bash(ctest:*) in <project path>"` and `"Bash(cmake --build:*) in <project path>"`
 - the programs the workflow needs: `jq` for the hook, `gdbus` for `run_beside.py`, and the build tools
 - access to the models the workflow names. Fable is optional (section 6): without it, open-ended planning runs on Opus too.
-- for Codex, which reviews and writes the documents (without it Claude writes them): the files `tools/codex-*` of this project, Codex, installed with `npm install -g --prefix ~/.local @openai/codex` and signed in with `codex login`, and `bwrap`. Ubuntu 24.04 also needs the AppArmor profile `bwrap-userns-restrict` from the package `apparmor-profiles`. `tools/codex-review.sh --check <step> <plan>` tests the export and the fence without starting Codex; it needs a login, but doesn't check that it still works.
+- for Codex (optional, see “Without Codex” in section 5), which reviews and writes the documents: the files `tools/codex-*` of this project, Codex, installed with `npm install -g --prefix ~/.local @openai/codex` and signed in with `codex login`, and `bwrap`. Ubuntu 24.04 also needs the AppArmor profile `bwrap-userns-restrict` from the package `apparmor-profiles`. `tools/codex-review.sh --check <step> <plan>` tests the export and the fence without starting Codex; it needs a login, but doesn't check that it still works.
 
 What must be adapted per project:
 
@@ -161,6 +161,18 @@ tools/codex-write.sh s12 out/s12/codex/texts.md
 Only named documents return from the fenced copy. Read `out/s12/codex/readme.patch` independently of the answer. Never apply it wholesale. It includes discarded edits too. Omit documents for interface text. Claude checks and inserts Codex’s answer verbatim by key in every language (here English, German and French).
 
 Claude checks coverage and word limits, verifies additions against code or task, restores deleted facts unless obsolete or preserved elsewhere and undoes unrelated edits. Correct facts minimally. Leave style alone. For larger problems list them for one rerun and recheck. On script failure or exhausted quota Claude writes and says so. Never bypass the fence.
+
+**Without Codex**
+
+This overrides all Codex instructions here and in `CLAUDE.md`. Claude runs `codex login status` once when starting each step, small fix or document (0 logged in, 1 logged out, 127 missing).
+
+On failure skip Codex throughout. No task files, `tools/codex-write.sh` or `tools/codex-review.sh`. Don’t stop, ask, wait, install Codex or log in.
+
+Claude’s main session writes everything (plan, documents, interface text in every language, pictures’ surrounding and alt text, records and commit message). The `executor` skips documents. Keep the usual reviews (`reviewer` and `/code-review`) without replacing Codex.
+
+Explain the skip in one summary sentence. In `HISTORY.md`, “Written” credits Claude and “Reviews” says Codex didn’t run.
+
+The check sees only the stored login. If expiry or exhausted quota later causes either script to fail, continue without Codex and report it.
 
 **Plan**
 1. Start `claude` in the project and say which step to do: "do S12".
@@ -425,6 +437,7 @@ These rules are for the main session. The `executor` and `reviewer` subagents fo
 - **Review.** Give the `reviewer` subagent only the plan and the full diff, new files included (`development-workflow.md`, section 5, has the command). Codex reviews beside it (check 5). Show the user the findings of all reviews in one list.
 - Don't pass a model or effort when starting the two; their files set both.
 - **Small fixes and documents:** do them directly, on a branch, without a plan, `executor` or `reviewer`. Codex still writes documents. Get approval first for milestone drafts and `PLAN.md` decisions.
+- **Without Codex.** Overrides every Codex instruction here. Start each step, small fix or document by running `codex login status` once. On failure skip Codex, task files and both scripts throughout. Write everything yourself and report it.
 - **Writing.** Codex writes all reader-facing text in its own style. You write prompts, program or model inputs, comments, docstrings, terminal replies and isolated version, date or count updates.
   - Decide and draft the plan, naming affected documents. Have Codex rewrite it. Check nothing was lost before showing the user.
   - The `executor` skips documents and uses simple interface text. Insert Codex’s answers in each language verbatim by key (omit document arguments).

@@ -23,6 +23,7 @@ These rules are for the main session. The `executor` and `reviewer` subagents (`
 - **Review.** Give the `reviewer` subagent only the plan and the full diff, new files included (`development-workflow.md`, section 5, has the command). Codex reviews beside it (check 5). Show the user the findings of all reviews in one list.
 - Don't pass a model or effort when starting the two; their files set both.
 - **Small fixes and documents:** do them directly, on a branch, without a plan, `executor` or `reviewer`. Codex still writes documents. Get approval first for milestone drafts and `PLAN.md` decisions.
+- **Without Codex.** Overrides every Codex instruction here. Start each step, small fix or document by running `codex login status` once. On failure skip Codex, task files and both scripts throughout. Write everything yourself and report it.
 - **Writing.** Codex writes all reader-facing text in its own style. You write prompts, program or model inputs (`training-principles.md`, `cycle-science.md`), comments, docstrings, terminal replies and isolated version, date or count updates.
   - Decide and draft the plan, naming affected documents. Have Codex rewrite it in `docs/plans/`, not committed. Check nothing was lost before showing the user.
   - The `executor` skips documents and uses simple interface text. Insert Codex’s English, German and French answers verbatim by key (omit document arguments).
