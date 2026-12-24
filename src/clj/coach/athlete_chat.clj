@@ -36,12 +36,15 @@ Output fields:
   file (new file or full rewrite) use a single edit with `old_text` \"\".
 - `summary`: when you propose edits, the overview of the whole athlete file as it will be after
   the edits (rules below); when you are asked for the overview, the overview of the file as it
-  is; otherwise leave every field empty (\"\" and []; `sport` is then not used).
+  is; otherwise leave every field empty (\"\", [] and `ongoing` false; `sport` is then not used).
 
 The overview is a small card on the Plan page, read at a glance. Keep only what matters most,
 in short fragments, never sentences:
-- `race`: the goal race name only (e.g. \"City Marathon\").
+- `race`: the goal race name only (e.g. \"City Marathon\"). A race the file says is over is never the goal: leave it
+  out here and in every race field, its date too.
 - `race_date`: its date as YYYY-MM-DD (the first day of a goal over several days), or \"\" if there is none.
+- `ongoing`: true only when the file gives no date of a race still to come and says that the athlete trains
+  without one, or trains without one until a date is set; else false.
 - `race_detail`: what the race is, a few words (e.g. \"Marathon · 42.2 km\").
 - `race_goal`: the goal finish time as H:MM:SS (e.g. \"3:30:00\"; for several races on one day,
   their total), or \"\" if the file gives none.
@@ -89,10 +92,11 @@ in short fragments, never sentences:
                         "required" ["old_text" "new_text"]
                         "properties" {"old_text" {"type" "string"} "new_text" {"type" "string"}}}}
     "summary" {"type" "object" "additionalProperties" false
-               "required" ["race" "race_date" "race_detail" "race_goal" "race_legs" "sport" "athlete" "stats"
+               "required" ["race" "race_date" "ongoing" "race_detail" "race_goal" "race_legs" "sport" "athlete" "stats"
                            "focus" "settings"]
                "properties" {"race" {"type" "string"}
                              "race_date" {"type" "string"}
+                             "ongoing" {"type" "boolean"}
                              "race_detail" {"type" "string"}
                              "race_goal" {"type" "string"}
                              "race_legs" {"type" "array"
@@ -150,7 +154,7 @@ in short fragments, never sentences:
 
 (def summary-request
   "Write the overview of the current athlete.md (rules above) in `summary`, filling in every
-field the file gives (race, date, goal, sport, athlete, stats, settings, focus). You are asked for the
+field the file gives (race, date, ongoing, goal, sport, athlete, stats, settings, focus). You are asked for the
 overview, so `summary` must not be left empty even though nothing is edited: `reply` can be
 empty and `edits` must be [].")
 
@@ -180,10 +184,12 @@ empty and `edits` must be [].")
   (let [doc  (athlete/content)
         hash (athlete/sha doc)
         ;; also an overview from before the race legs, the sport or whether the AeT is tested were part of it,
-        ;; or from before the list of sports grew
+        ;; or from before the list of sports grew; or, without a race date, from before it said whether the athlete
+        ;; trains without one
         need (and doc (let [s (athlete/summary)]
                         (not (and (contains? s :race_legs) (contains? s :sport)
                                   (contains? (:settings s) :aet_tested)
+                                  (or (contains? s :ongoing) (:date (athlete/race)))
                                   (athlete/sport-choice-current?)))))
         [old _] (swap-vals! summary-job
                             #(if (and need (not (:running %)) (not= hash (get-in % [:failed :hash])))

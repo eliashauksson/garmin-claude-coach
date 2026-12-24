@@ -140,14 +140,15 @@
                (let [[from to] (date-range query-params 0)]
                  (ok-tr ds {:weeks (plan/weeks ds from to)
                       :workouts (plan/workouts ds from to)
-                      :season (plan/week-info ds (season/today))})))}]
+                      :season (plan/week-info ds (season/today))
+                      :block_ending (season-plan/next-block? ds (season/today))})))}]
    ["/readiness" {:get (fn [_] (ok-tr ds (readiness-today ds)))}]
    ["/season"
     ["" {:get    (fn [_] (ok-tr ds (season-plan/overview ds (season/today))))
          :post   (guarded (fn [_]
                             (claude/api-key) ; fail fast with a clear message
                             (claude/principles)
-                            (season-plan/race-date!)
+                            (season-plan/target!)
                             (json-response 202 {:id (season-plan/draft! ds)})))
          :delete (guarded (fn [_]
                             (season-plan/delete! ds (season/today))

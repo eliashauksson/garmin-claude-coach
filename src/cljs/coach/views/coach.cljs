@@ -10,7 +10,7 @@
   "Questions to start from; each is a button that asks it."
   [(tk "How is my form?")
    (tk "Why is today's session this one?")
-   (tk "Am I on track for race day?")
+   (tk "Am I on track for my goal?")
    (tk "Can I move tomorrow's session?")])
 
 (defn- adjust-offer

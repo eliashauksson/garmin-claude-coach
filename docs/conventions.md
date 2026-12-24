@@ -40,6 +40,9 @@ namespace works is in [architecture.md](architecture.md).
   sport named in the request's context (`main-sport/of-request`), not the athlete's sport when a batch comes back. A
   runner's requests name no sport.
 - Personal values (main sport, thresholds, limits, race date, goal time) are read from the athlete document, never hard-coded.
+- An athlete trains to a race date or `ongoing`, without one; a race date always wins (`athlete/race`, `season-plan/target!`). A
+  season plan without a race has a nil `:race_date` (the column is NOT NULL and holds ""), and `plan/current-season` marks it
+  `:ongoing`. Requests for an athlete with a race date never mention any of this, so they stay as they were.
 
 ## Athletes and the API
 - One app serves several athletes. State that belongs to an athlete uses `context/per-athlete-atom`, never a plain

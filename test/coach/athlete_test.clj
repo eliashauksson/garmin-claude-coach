@@ -101,10 +101,23 @@
              "the first day of a goal over several days" "mountain: one mountain day"]]
     (is (str/includes? chat/system-intro s) s)))
 
+(deftest ongoing-test
+  (is (some #{"ongoing"} (get-in chat/schema ["properties" "summary" "required"])))
+  (is (= {"type" "boolean"} (get-in chat/schema ["properties" "summary" "properties" "ongoing"])))
+  (is (str/includes? chat/system-intro "- `ongoing`: true only when"))
+  (with-temp
+    (doseq [[overview expected] [[{:race_date "" :ongoing true} [nil true]]
+                                 [{:race_date "2027-04-11" :ongoing true} ["2027-04-11" false]]
+                                 [{:race_date "" :ongoing false} [nil false]]
+                                 [{:race_date ""} [nil false]]]]
+      (athlete/save-summary-only! overview)
+      (is (= expected ((juxt :date :ongoing) (athlete/race))) overview))))
+
 (deftest ensure-summary-test
   (with-temp
     (let [requests (atom 0)
-          fresh    {:race "City Marathon" :race_legs [] :sport "running" :settings {:lt_hr 170 :aet_tested 0}}
+          fresh    {:race "City Marathon" :race_legs [] :sport "running" :ongoing false
+                    :settings {:lt_hr 170 :aet_tested 0}}
           ;; the job runs in the background: wait until it is done
           ensure!  (fn []
                      (chat/ensure-summary!)
@@ -138,7 +151,14 @@
             (let [f (#'athlete/summary-file)]
               (spit f (json/write-str (dissoc (json/read-str (slurp f)) "sports"))))
             (is (= requests (ensure!)) sport)
-            (is (= requests (ensure!)) sport))))
+            (is (= requests (ensure!)) sport)))
+        (testing "one that doesn't say whether the athlete trains without a race is kept with a date, rewritten without"
+          (athlete/save-summary-only! (assoc (dissoc fresh :ongoing) :race_date "2027-04-11"))
+          (is (= 5 (ensure!)))
+          (athlete/save-summary-only! (assoc (dissoc fresh :ongoing) :race_date ""))
+          (is (= 6 (ensure!)))
+          (is (false? (:ongoing (athlete/summary))))
+          (is (= 6 (ensure!)))))
       (testing "before the app plans by itself it waits for the sport of a changed document; a failure doesn't hold it up"
         (with-redefs [claude/knowledge       (constantly "K")
                       claude/api-key?        (constantly true)

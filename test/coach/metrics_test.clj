@@ -215,7 +215,7 @@
         daily (zipmap dates (repeat 60.0))
         today "2026-02-10"]
     (testing "no planned weeks: the load only decays, like pmc"
-      (let [fc  (m/forecast daily [] today "2026-02-17")
+      (let [fc  (m/forecast daily [] today "2026-02-17" "2026-02-17")
             ref (drop-while #(<= (compare (:date %) today) 0)
                             (m/pmc daily "2026-01-01" "2026-02-17"))]
         (is (= (map :date ref) (map :date fc)))
@@ -231,4 +231,10 @@
         (is (= #{"2026-02-10" "2026-02-11" "2026-02-12" "2026-02-13"} (set (keys plan))))
         (is (close? 75.0 (get plan "2026-02-11") 1e-9))))
     (testing "nothing after the race"
-      (is (nil? (m/forecast daily [] today today))))))
+      (is (nil? (m/forecast daily [] today today today))))
+    (testing "the last week of a block without a race: its whole TSS, on all its days"
+      (let [weeks [{:monday "2026-02-09" :tss 140} {:monday "2026-02-16" :tss 700}]
+            load  (fn [race] (:tss (first (filter #(= "2026-02-20" (:date %))
+                                                  (m/forecast daily weeks today "2026-02-22" race)))))]
+        (is (close? 100.0 (load nil) 1e-9))
+        (is (close? (/ 350.0 6) (load "2026-02-22") 0.1) "half of it with a race on the Sunday")))))

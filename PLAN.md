@@ -52,6 +52,9 @@ Newest last. A decision that is replaced stays, with a note.
 | 2026-12-24 | Plan, display and check ascent (metres). Pack weight stays text. | Watches record ascent but omit weight. |
 | 2026-12-24 | Hikes and tours use total recorded time, short breaks included. | Moving time missed slow climbs (>20% short on roughly half the ski tours). |
 | 2026-12-24 | Exempt mountain sessions from mountain checks for 14 days from the goal’s start. | Rejected the following Monday or a new season plan. |
+| 2026-12-24 | Athletes without a race, or without a date yet, get real ongoing plans: blocks of 12 weeks without taper or race week. | The app could plan only towards a race. Not chosen: agreeing on a made-up target day; requiring a race |
+| 2026-12-24 | The next block starts only when the athlete clicks, offered from three weeks before the end. The weeks left stay as they are. | No cost nobody asked for, and the plan never changes by itself. Not chosen: an automatic draft to review; adding a week every Monday |
+| 2026-12-24 | A redraft earlier in a block may change all of its weeks. | After an injury, for example, the old weeks no longer fit |
 
 ## Reasoning
 

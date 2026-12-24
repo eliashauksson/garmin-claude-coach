@@ -13,7 +13,8 @@ change. Finish in the same step before reviews.
   trains in the Dolomites for the Example City Marathon: tours on public paths (routes by brouter.de, data © OpenStreetMap
   contributors), heart rate, nights and plan from a script. For `plan-cyclist.png`, use a second made-up athlete,
   Kim Example, a road cyclist with a power meter. Write the season plan and the week by hand.
-  For `plan-mountain.png`, use a third fictional athlete, Noa Example, a mountaineer.
+  For `plan-mountain.png`, use a third fictional athlete, Noa Example, a mountaineer. For `plan-ongoing.png`, use a fourth,
+  Lou Example, a gravel cyclist without a race.
 - **Taking them:** Playwright with Chromium, after `make build`. Scripts and databases stay in `out/<step>/`. 1440 × 900 at
   a density of 1.11 gives the size above. Hide the notices about the missing logins. The 3D map and the globe need the
   graphics chip (`--headless=new --use-angle=gl-egl`); without it they take minutes.
@@ -24,6 +25,7 @@ change. Finish in the same step before reviews.
 | `plan-season.png`, `plan-week.png` | Plan: the season and one week | 2026-12-24 |
 | `plan-cyclist.png` | Plan for a road cyclist, week 6 | 2026-12-24 |
 | `plan-mountain.png` | Week 6 of a mountaineer's plan with ascent per session | 2026-12-24 |
+| `plan-ongoing.png` | Season plan without a race, week 10 of 12, with the offer of the next 12 weeks | 2026-12-24 |
 | `trends.png` | Trends: fitness, fatigue and form | 2026-12-24 |
 | `peaks.png`, `map-3d.jpg`, `globe.jpg` | the Peaks page, the 3D map and the globe | 2026-12-24 |
 | `year.jpg` | four cards of the year in review at phone size, side by side: totals, tracks, fitness, summary | S8 |

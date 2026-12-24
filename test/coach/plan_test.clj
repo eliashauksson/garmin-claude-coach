@@ -26,6 +26,26 @@
   (testing "without a season plan only the dates"
     (is (= {:monday "2026-10-26" :sunday "2026-11-01"} (season/week-info "2026-10-29" nil)))))
 
+(deftest block-without-a-race-test
+  (let [block   {:race_date nil :ongoing true
+                 :weeks (vec (for [i (range 12)]
+                               {:monday (season/add-days "2026-11-02" (* 7 i)) :phase "Base" :tss 100}))}
+        ;; a day in week `n` of the block
+        day     (fn [n] (season/add-days "2026-11-02" (+ 3 (* 7 (dec n)))))
+        ending? #(season/block-ending? % block)]
+    (testing "the next block is offered from Monday of week 10 on, also after the block"
+      (is (= [false false true true true true] (map (comp ending? day) [1 9 10 12 13 20])))
+      (is (= [false true] (map ending? ["2027-01-03" "2027-01-04"])) "the Sunday before, the Monday"))
+    (testing "never for a plan with a race, nor without a plan"
+      (is (not-any? #(season/block-ending? % sample-season) ["2026-12-14" "2026-12-27" "2027-01-15"]))
+      (is (false? (season/block-ending? "2026-12-14" nil))))
+    (testing "the week's place in the block"
+      (is (= {:monday "2027-01-18" :sunday "2027-01-24" :week 12 :weeks_total 12 :phase "Base" :tss_target 100
+              :phase_week 12 :phase_weeks 12}
+             (season/week-info (day 12) block)))
+      (is (= "After the block" (:phase (season/week-info (day 13) block))))
+      (is (= "Before the plan" (:phase (season/week-info "2026-11-01" block)))))))
+
 (defn- w [date session mins & [slot]]
   {:date date :slot (or slot "AM") :session_id session :duration_min mins})
 

@@ -446,14 +446,14 @@
           [d (/ left (count ahead))])))
 
 (defn forecast
-  "The PMC after `today` up to `end` (race day), if the season plan's weeks
-  are trained as planned (rows like `pmc`). Without planned weeks the load
-  just decays."
-  [daily-tss weeks today end]
+  "The PMC after `today` up to `end`, if the season plan's weeks are trained
+  as planned (rows like `pmc`); `race-date` nil for a plan without a race.
+  Without planned weeks the load just decays."
+  [daily-tss weeks today end race-date]
   (when (pos? (compare end today))
     (let [start (or (first (sort (keys daily-tss))) today)]
       (filterv #(pos? (compare (:date %) today))
-               (pmc (merge daily-tss (planned-daily-tss weeks today daily-tss end)) start end)))))
+               (pmc (merge daily-tss (planned-daily-tss weeks today daily-tss race-date)) start end)))))
 
 ;; ---------------------------------------------------------------------------
 ;; Volume

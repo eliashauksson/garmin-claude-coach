@@ -229,20 +229,23 @@
 
 (defn race
   "The goal race (coach.athlete/race) against today's predictions: the legs'
-  fresh-race predictions added up, and the margin to the goal."
-  [{:keys [name date goal_s legs]} now trend today]
+  fresh-race predictions added up, and the margin to the goal. :ongoing true
+  for an athlete who trains without a race date."
+  [{:keys [name date ongoing goal_s legs]} now trend today]
   (let [legs  (vec (sort-by #(.indexOf ^java.util.List leg-order %) legs))
         times (map #(get now (leg-keys %)) legs)
         total (when (and (seq legs) (every? number? times)) (round (reduce + times)))]
-    {:name         name
-     :date         date
-     :goal_s       goal_s
-     :legs         legs
-     :now          (select-keys now [:t5k :t10k :thalf :tmar])
-     :trend        (mapv #(select-keys % [:date :t10k :thalf :tmar]) trend)
-     :total_s      total
-     :margin_s     (when (and total goal_s) (- goal_s total))
-     :days_to_race (when date (season/days-between today date))}))
+    (cond->
+     {:name         name
+      :date         date
+      :goal_s       goal_s
+      :legs         legs
+      :now          (select-keys now [:t5k :t10k :thalf :tmar])
+      :trend        (mapv #(select-keys % [:date :t10k :thalf :tmar]) trend)
+      :total_s      total
+      :margin_s     (when (and total goal_s) (- goal_s total))
+      :days_to_race (when date (season/days-between today date))}
+      ongoing (assoc :ongoing true))))
 
 (defn endurance
   "Score, class and gauge limits. garmin_mcp gives the class limits but not

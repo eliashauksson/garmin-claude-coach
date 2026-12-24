@@ -844,15 +844,16 @@ Menstrual cycle (heading \"Menstrual cycle\"): the data has `menstrual_cycle` be
            (some #(#{"accepted" "edited"} (:decision %)) (:items p)))))
 
 (defn weeks-to-plan
-  "The next `horizon-weeks` weeks after the current one (up to race week)
+  "The next `horizon-weeks` weeks after the current one (up to race week,
+  or to the end of a block without a race)
   with no sessions planned and nothing proposed for them (see plan-again?)."
   [ds today]
-  (let [m    (season/monday today)
-        race (:race_date (plan/current-season ds))]
+  (let [m   (season/monday today)
+        end (season/last-monday (plan/current-season ds))]
     (vec (for [i (range 1 (inc horizon-weeks))
                :let [mo (season/add-days m (* 7 i))
                      p  (plan/latest-proposal ds mo)]
-               :when (and race (<= (compare mo (season/monday race)) 0)
+               :when (and end (<= (compare mo end) 0)
                           (empty? (plan/workouts ds mo (season/add-days mo 6)))
                           (plan-again? p))]
            mo))))

@@ -1,5 +1,7 @@
 (ns coach.season-plan-test
-  (:require [clojure.test :refer [deftest is testing]]
+  (:require [clojure.string :as str]
+            [clojure.test :refer [deftest is testing]]
+            [coach.analysis]
             [coach.athlete :as athlete]
             [coach.claude :as claude]
             [coach.db]
@@ -33,13 +35,169 @@
       (is (thrown? Exception (sp/validate (update good :weeks conj (wk "2027-04-12" "Race week" 1)) ctx))))
     (testing "unknown phases and negative TSS are rejected"
       (is (thrown? Exception (sp/validate (assoc-in good [:weeks 0 :phase] "Peak") ctx)))
-      (is (thrown? Exception (sp/validate (assoc-in good [:weeks 0 :tss] -5) ctx))))))
+      (is (thrown? Exception (sp/validate (assoc-in good [:weeks 0 :tss] -5) ctx))))
+    (testing "a block without a race has no taper and no race week"
+      (let [block (fn [phase] {:summary "s" :warnings [] :weeks [(wk "2027-03-29" "Base" 200)
+                                                                 (wk "2027-04-05" phase 200)]})]
+        (doseq [phase ["Taper" "Race week"]]
+          (is (= (block phase) (sp/validate (block phase) ctx)) phase)
+          (is (thrown? Exception (sp/validate (block phase) (assoc ctx :ongoing true))) phase))
+        (doseq [phase ["Transition" "Base" "Specific"]]
+          (is (= (block phase) (sp/validate (block phase) (assoc ctx :ongoing true))) phase))))))
+
+(deftest target-test
+  (doseq [[race target] [[{:date "2027-04-11" :ongoing false} {:race-date "2027-04-11"}]
+                         [{:date nil :ongoing true} {:ongoing true}]
+                         [{:date "2027-04-11" :ongoing true} {:race-date "2027-04-11"}]]]
+    (with-redefs [athlete/race (constantly race)]
+      (is (= target (sp/target!)))))
+  (with-redefs [athlete/race (constantly {:date nil :ongoing false})]
+    (is (= :no-target (try (sp/target!) (catch Exception e (:type (ex-data e))))))))
+
+(deftest ongoing-instructions-test
+  (let [phases #(get-in (sp/response-schema %) ["properties" "weeks" "items" "properties" "phase" "enum"])
+        race   (sp/system-intro :running)
+        block  (sp/system-intro :running true)]
+    (is (= ["Transition" "Base" "Specific" "Taper" "Race week"] (phases nil)))
+    (is (= ["Transition" "Base" "Specific"] (phases true)))
+    (is (= [true false] (map #(str/includes? % "The last week is `Race week`") [race block])))
+    (is (= [false true] (map #(str/includes? % "Draft the next block of 12 weeks") [race block])))
+    (is (= [false true] (map #(str/includes? % "`current_block`, when present") [race block])))
+    (is (not (re-find #"\{[a-z-]+\}" block)) "every placeholder has its word")))
+
+(defn- temp-ds []
+  (let [f (doto (java.io.File/createTempFile "coach-test" ".db") .deleteOnExit)]
+    (doto (coach.db/datasource (.getPath f)) coach.db/migrate!)))
 
 (defn- with-season!
   "A current season plan with race day `race` (default 28 Mar 2027); the weeks don't matter here."
   [ds & [race]]
   (let [id (coach.plan/create-season-plan! ds (or race "2027-03-28") "2026-10-26" "m")]
     (coach.plan/finish-season-plan! ds id {:response {:summary "s" :warnings [] :weeks []}})))
+
+(defn- with-block!
+  "A current 12-week block without a race from the Monday `start`. Returns its id."
+  [ds start]
+  (let [id   (coach.plan/create-season-plan! ds nil start "m")
+        week #(assoc (wk (coach.season/add-days start (* 7 %)) "Base" (+ 100 %)) :cutback (= 3 (mod % 4)))]
+    (coach.plan/finish-season-plan! ds id {:response {:summary "s" :warnings [] :weeks (mapv week (range 12))}})
+    id))
+
+(deftest block-storage-test
+  (let [ds (temp-ds)
+        a  (with-block! ds "2026-11-02")]
+    (testing "no race date wherever a plan is read"
+      (is (nil? (:race_date (coach.plan/latest-season-plan ds "ready"))))
+      (is (= [nil true 12] ((juxt :race_date :ongoing (comp count :weeks)) (coach.plan/current-season ds)))))
+    (coach.plan/delete-season-plan! ds)
+    (is (= [[a nil]] (map (juxt :id :race_date) (coach.plan/season-backups ds))))
+    (is (nil? (coach.plan/current-season ds)))
+    (coach.plan/restore-season-plan! ds a)
+    (is (= [nil true] ((juxt :race_date :ongoing) (coach.plan/current-season ds))))
+    (testing "a plan with a race says nothing of ongoing"
+      (coach.plan/finish-season-plan! ds (coach.plan/create-season-plan! ds "2027-03-28" "2026-10-26" "m")
+                                      {:response {:summary "s" :warnings [] :weeks []}})
+      (is (= {:race_date "2027-03-28" :weeks []} (coach.plan/current-season ds))))))
+
+(deftest block-context-test
+  (let [ds    (temp-ds)
+        block #(sp/context ds % {:ongoing true})]
+    (with-redefs [athlete/sport (constantly :running)]
+      (testing "12 weeks, the current one first, and no race"
+        (let [ctx (block "2026-11-05")]
+          (is (= ["2026-11-02" "2027-01-18" 12] ((juxt first last count) (:weeks_to_plan ctx))))
+          (is (true? (:ongoing ctx)))
+          (is (not-any? #(contains? ctx %) [:race_date :days_to_race :current_block]))))
+      (with-block! ds "2026-11-02")
+      (testing "what is left of the current block, this week included"
+        (is (= [{:monday "2027-01-04" :phase "Base" :tss 109 :cutback false}
+                {:monday "2027-01-11" :phase "Base" :tss 110 :cutback false}
+                {:monday "2027-01-18" :phase "Base" :tss 111 :cutback true}]
+               (:current_block (block "2027-01-06"))))
+        (is (= 1 (count (:current_block (block "2027-01-24")))))
+        (is (not (contains? (block "2027-01-25") :current_block)) "nothing is left after it"))
+      (testing "a redraft before its last three weeks is free to change them"
+        (is (not-any? #(contains? (block %) :current_block) ["2026-11-16" "2027-01-03"])))
+      (testing "never for a plan to a race"
+        (is (= [:today :race_date :days_to_race :weeks_to_plan :load_today :last_12_weeks :this_week_so_far]
+               (keys (sp/context ds "2027-01-06" {:race-date "2027-04-11"})))))
+      (coach.plan/finish-season-plan! ds (coach.plan/create-season-plan! ds "2027-01-24" "2026-11-02" "m")
+                                      {:response {:summary "s" :warnings []
+                                                  :weeks [(wk "2027-01-04" "Taper" 90)
+                                                          (wk "2027-01-18" "Race week" 200)]}})
+      (testing "a plan to a race isn't a block to keep"
+        (is (not (contains? (block "2027-01-06") :current_block)))))))
+
+(deftest block-weeks-to-plan-test
+  (let [ds (temp-ds)]
+    (with-redefs [coach.plan/today (constantly "2026-11-02")]
+      (with-block! ds "2026-11-02")
+      ;; a day of weeks 9 to 13
+      (is (= [["2027-01-04" "2027-01-11"] ["2027-01-11" "2027-01-18"] ["2027-01-18"] [] []]
+             (map #(coach.planner/weeks-to-plan ds %)
+                  ["2026-12-30" "2027-01-06" "2027-01-13" "2027-01-20" "2027-01-27"]))))))
+
+(deftest block-overview-test
+  (let [ds   (temp-ds)
+        now  (coach.season/today)
+        shown (juxt :ongoing :block_ending :race_date :days_to_race)
+        race (atom {:date nil :ongoing true})]
+    (with-redefs [athlete/race (fn [] @race)]
+      (is (= [true false nil nil] (shown (sp/overview ds now))) "no plan yet")
+      (with-block! ds (coach.season/add-days (coach.season/monday now) (* -7 8)))
+      (is (= [true false nil nil] (shown (sp/overview ds now))) "week 9")
+      (is (= (coach.season/add-days (coach.season/monday now) 27)
+             (:date (last (coach.analysis/forecast ds now (coach.plan/current-season ds)))))
+          "the forecast ends on the block's last Sunday")
+      (with-block! ds (coach.season/add-days (coach.season/monday now) (* -7 9)))
+      (is (= [true true nil nil] (shown (sp/overview ds now))) "week 10")
+      (testing "not while the overview is missing: the click would be refused"
+        (reset! race {:date nil :ongoing false})
+        (is (= [true false nil nil] (shown (sp/overview ds now)))))
+      (testing "a race date added since: the next plan leads to it, so no block is offered"
+        (reset! race {:date (coach.season/add-days now 60) :ongoing false})
+        (is (= [true false nil nil] (shown (sp/overview ds now)))))
+      (testing "a plan to a race"
+        (with-season! ds (coach.season/add-days now 60))
+        (is (= [false false (coach.season/add-days now 60) 60] (shown (sp/overview ds now))))))))
+
+(deftest keep-block-test
+  (let [new-weeks [(wk "2027-01-11" "Specific" 205) (wk "2027-01-18" "Base" 190) (wk "2027-01-25" "Base" 220)]
+        left      [{:monday "2027-01-11" :phase "Base" :tss 195 :cutback false}
+                   {:monday "2027-01-18" :phase "Base" :tss 110 :cutback true}]
+        kept      (:weeks (sp/keep-block {:summary "s" :weeks new-weeks} {:current_block left}))]
+    (is (= left (map #(select-keys % [:monday :phase :tss :cutback]) (take 2 kept))) "as they were planned")
+    (is (= ["x" "x" "x"] (map :focus kept)))
+    (is (= (last new-weeks) (last kept)) "the new weeks are Claude's")
+    (is (= new-weeks (:weeks (sp/keep-block {:weeks new-weeks} {}))) "nothing to keep")))
+
+(deftest block-draft-test
+  (let [ds   (temp-ds)
+        now  (coach.season/today)
+        week #(wk (coach.season/add-days (coach.season/monday now) (* 7 %)) "Base" 100)
+        sent (atom nil)]
+    (with-redefs [athlete/sport         (constantly :running)
+                  athlete/content       (constantly "# Kim Example")
+                  athlete/race          (constantly {:date nil :ongoing true})
+                  claude/translate-soon! (constantly nil)
+                  coach.planner/plan-ahead! (constantly [])
+                  claude/request        (fn [opts]
+                                          (reset! sent opts)
+                                          {:response {:summary "s" :warnings [] :weeks (mapv week (range 12))}
+                                           :usage {}})]
+      (sp/draft! ds)
+      (is (helpers/until #(not= "running" (:status (coach.plan/latest-season-plan ds)))))
+      (is (= ["ready" nil] ((juxt :status :race_date) (coach.plan/latest-season-plan ds))))
+      (is (= [(sp/system-intro :running true) (sp/response-schema true)] ((juxt :system :schema) @sent)))
+      (is (re-find #"\"ongoing\":true" (second (first (:messages @sent)))))
+      (testing "the next block, asked for in week 10, keeps the three weeks left"
+        (with-block! ds (coach.season/add-days (coach.season/monday now) (* -7 9)))
+        (let [left #(map (juxt :monday :tss :cutback) (take 3 %))
+              old  (drop 9 (:weeks (coach.plan/current-season ds)))
+              id   (sp/draft! ds)]
+          (is (helpers/until #(not= "running" (:status (coach.plan/latest-season-plan ds)))))
+          (is (= [id "ready"] ((juxt :id :status) (coach.plan/latest-season-plan ds))))
+          (is (= (left old) (left (:weeks (coach.plan/current-season ds))))))))))
 
 (deftest weeks-to-plan-test
   (let [f  (java.io.File/createTempFile "coach-test" ".db")

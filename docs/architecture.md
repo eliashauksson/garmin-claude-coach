@@ -58,7 +58,10 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   ascent. The athlete's main sport comes from `athlete/sport`. Requests name it unless it's running (`in-context`).
   Batch answers are checked against the sport of the original request (`of-request`)
 - plan-rules: pure checks of a week against training-principles.md (warnings only) and the session library (`sessions`)
-- season: date helpers + week position in the season · season-plan: Claude drafts every week to race day
+- season: date helpers + week position in the season, and when a block without a race ends (`block-ending?`)
+- season-plan: Claude drafts every week to race day or, for an athlete without a race date (`target!`), a block of 12 weeks
+  (`block-weeks`, `block-phases`: no taper, no race week). `next-block?` says when the pages offer the next one; the draft starts
+  only on the athlete's click and keeps the weeks that are left (`current_block`)
 - plan: storage for weeks, proposals and accepted workouts. Both `proposal_items` and `planned_workouts` store planned
   ascent in metres in `ascent_m` · planner: Claude week proposals, adjustments, session structure
 - coach-chat: Ask the coach (`#/coach`, `POST /api/coach/chat`): answers from the planner's context + signals + notes; it never changes the plan, it only
