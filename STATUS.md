@@ -1,6 +1,6 @@
 # Status
 
-Read this first after a break. Claude updates it at the end of every step. Step numbers refer to the entries in `HISTORY.md`, the full record of each step.
+Read this first after a break. Codex updates it at the end of every step. Step numbers refer to the entries in `HISTORY.md`, the full record of each step.
 
 ## Current step
 
@@ -30,6 +30,10 @@ subagent builds it and the `reviewer` subagent reviews it. The plan and execute 
 
 Since 2026-12-24 OpenAI's Codex reviews beside them (`tools/codex-review.sh`; `development-workflow.md`, section 8, check 5), on trial for S9 and the
 next two reviewed steps after S11 (S10 and S11 had no Codex review). Then the user keeps or drops it, by the Reviews lines in `HISTORY.md`.
+
+On 2026-12-24 the user chose Codex to write all reader-facing text (`tools/codex-write.sh`, `development-workflow.md` section 5).
+Across two finished steps all twelve statements checked were right. Check word limits, omissions and unnecessary rewrites each time.
+Step plans and interface text remain untried.
 
 ## Done
 

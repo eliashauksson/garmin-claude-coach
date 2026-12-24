@@ -22,8 +22,14 @@ These rules are for the main session. The `executor` and `reviewer` subagents (`
 - **Build.** Hand the approved plan to the `executor` subagent. If it stops because the plan doesn't fit, write what was found under the plan's "Execute notes", tell the user and get the changed plan approved. Don't improvise a new design.
 - **Review.** Give the `reviewer` subagent only the plan and the full diff, new files included (`development-workflow.md`, section 5, has the command). Codex reviews beside it (check 5). Show the user the findings of all reviews in one list.
 - Don't pass a model or effort when starting the two; their files set both.
-- **Small fixes and documents:** do them directly, on a branch, without this process. Milestone drafts and `PLAN.md` decisions are approved first, then written by the main session.
-- Everything runs on Opus 5.6. Suggest Fable only for vague, open-ended planning or a second opinion on a major architecture decision. Don't change the model in the middle of a session.
+- **Small fixes and documents:** do them directly, on a branch, without a plan, `executor` or `reviewer`. Codex still writes documents. Get approval first for milestone drafts and `PLAN.md` decisions.
+- **Writing.** Codex writes all reader-facing text in its own style. You write prompts, program or model inputs (`training-principles.md`, `cycle-science.md`), comments, docstrings, terminal replies and isolated version, date or count updates.
+  - Decide and draft the plan, naming affected documents. Have Codex rewrite it. Check nothing was lost before showing the user.
+  - The `executor` skips documents and uses simple interface text. Insert Codex’s English, German and French answers verbatim by key (omit document arguments).
+  - After step approval Codex updates records from your facts and returns the commit message. In `HISTORY.md` “Written” include writer and number of statements you corrected.
+  - `tools/codex-write.sh s12 out/s12/codex/readme.md README.md`. Task files in `out/<step>/codex/` list files, readers, added-word limits per file, decisions, results, times and open points. OpenAI receives them. Exclude athlete names, health or training data, server addresses and logins.
+  - Read the patch. Check limits and completeness. Verify additions against code or task. Restore deletions unless obsolete or covered elsewhere. Undo unrelated edits. Correct facts minimally, never style. List larger problems for at most one rerun. If the writer stops or exhausts its quota, write the text yourself and say so. Never bypass the fence.
+- Claude runs on Opus 5.6. Suggest Fable only for vague, open-ended planning or a second opinion on a major architecture decision. Don't change the model in the middle of a session.
 - **Heavy jobs** (`make test`, `make build`, `make app`, browser runs), for the `executor` too: one at a time where possible, never more than two.
 - **Approval of a finished step** covers its records, commit, merge and push of `main` to `origin`. Don't ask again for each. A release (a `v*` tag) and anything on the server are asked for separately.
 - **Reports.** Start with the result and what it means for the user, then what they need to decide. Use plain, full sentences, explain a term or step number the first time, and leave out side details that change nothing for them; those go into the records. Where figures are compared or change over time, show a chart, and keep a table for exact values.
@@ -55,7 +61,7 @@ In the summary, checks that passed or don't apply share one line; one that faile
 7. **Docs.** A new rule later steps rely on goes into `docs/conventions.md`, or a docstring it points to; a new or changed namespace into `docs/architecture.md`. For a changed rule, update all older statements (`STATUS.md`, `docs/`, comments; not `HISTORY.md`).
 8. **README.** Update `README.md` and `docs/user-guide.html` for every new feature or user-visible change, its Privacy table when something new leaves the machine. Whenever what a picture in `docs/img/` shows changes, retake it in the same step, before the review, from a made-up database, never real athlete data (`docs/img/README.md` says how; the first step that retakes one writes it).
 
-**Order.** Run the checks side by side where they don't depend on each other (`development-workflow.md`, section 8). `/simplify` comes first and never alongside a review; draft the docs while it runs. Then start the three reviews, `make build` (in the background), the "done when" commands and the hand checks together. Speed measurements run alone.
+**Order.** Run the checks side by side where they don't depend on each other (`development-workflow.md`, section 8). `/simplify` comes first and never alongside a review. Once code is final, have Codex write the documents. Check the patch. Then start the three reviews, `make build` (in the background), the "done when" commands and the hand checks together. Speed measurements run alone.
 
 Then say what most deserves close reading, and what wasn't checked and why.
 
@@ -67,7 +73,7 @@ Then say what most deserves close reading, and what wasn't checked and why.
 - **Rules that exist twice.** Can a copy go, or a test check that they match?
 - **Conventions.** Remove stale entries, merge overlaps, shorten test-enforced ones to a pointer to the test.
 - **Plan.** Compare what was built with `PLAN.md`'s decision log and raise drift.
-- **Later fixes.** Fill in "Fixes needed after merge" in `HISTORY.md` for every step since the last buffer step, from `git log` and the later entries: none, or which step fixed what.
+- **Later fixes.** Have Codex fill in "Fixes needed after merge" in `HISTORY.md` for every step since the last buffer step, from `git log` and the later entries: none, or which step fixed what.
 
 ## As the project grows
 

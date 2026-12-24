@@ -105,3 +105,6 @@ documents and one for the records, 2 to 5 minutes each, partly beside other chec
 - The patch has everything Codex changed, also in files that weren't named, so it is for reading and not for applying whole.
 - Known and left: commands in the fence can read Codex's login, so it could end up in a document. Reading the patch before the commit is the protection. If the
   disk fills up while the documents are taken back, those already written stay; the script says so.
+- Step 5, the first real run: 2 min 44 s, all four files within their limits, every fact right. Claude corrected 7 rules: "anything that is not a small fix gets a
+  plan" had become code only; small fixes skip the `reviewer` too; Claude writes a plan's Execute notes itself, as a run for each note would cost minutes; and four older
+  statements outside the passages, which Codex had reported. Its change to the template of the user's global `CLAUDE.md` was undone (not included).
