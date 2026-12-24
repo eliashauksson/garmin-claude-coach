@@ -3,7 +3,8 @@
             [clojure.test :refer [deftest is testing]]
             [coach.athlete :as athlete]
             [coach.athlete-chat :as chat]
-            [coach.claude :as claude]))
+            [coach.claude :as claude]
+            [coach.test-helpers :as helpers]))
 
 (defn- temp-dir []
   (str (java.nio.file.Files/createTempDirectory "athlete" (make-array java.nio.file.attribute.FileAttribute 0))))
@@ -61,15 +62,42 @@
       (athlete/save-summary-only! {:race "x" :settings {:aet_tested 0 :lt_hr 170}})
       (is (= {:lt_hr 170} (athlete/settings))))))
 
+(deftest sport-test
+  (with-temp
+    (is (= :running (athlete/sport)) "never known")
+    (athlete/save-summary-only! {:race "x" :sport "running"})
+    (is (= :running (athlete/sport)))
+    (athlete/save-summary-only! {:race "x" :sport "cycling"})
+    (is (= :cycling (athlete/sport)))
+    (testing "the last known sport holds until the new text has its overview"
+      (athlete/save! "# Athlete\nLTHR 171" nil)
+      (is (nil? (athlete/summary)))
+      (is (= :cycling (athlete/sport)))
+      (athlete/save! "# Athlete\nLTHR 172" nil "upload")
+      (is (= :cycling (athlete/sport)) "after a second change too")
+      (Thread/sleep 5)
+      (athlete/restore! (:id (first (athlete/backups))))
+      (is (= :cycling (athlete/sport)) "and after a restore")
+      (spit athlete/*doc-file* "# Edited outside the app")
+      (is (= :cycling (athlete/sport))))
+    (testing "a new overview with another sport changes it, one from before the sport was in it means running"
+      (athlete/save-summary-only! {:race "x" :sport "running"})
+      (is (= :running (athlete/sport)))
+      (athlete/save-summary-only! {:race "x"})
+      (is (= [{:race "x"} :running] [(athlete/summary) (athlete/sport)])))
+    (testing "deleting the document forgets it"
+      (athlete/save-summary-only! {:race "x" :sport "cycling"})
+      (athlete/delete!)
+      (is (= :running (athlete/sport))))))
+
 (deftest ensure-summary-test
   (with-temp
     (let [requests (atom 0)
-          fresh    {:race "City Marathon" :race_legs [] :settings {:lt_hr 170 :aet_tested 0}}
+          fresh    {:race "City Marathon" :race_legs [] :sport "running" :settings {:lt_hr 170 :aet_tested 0}}
           ;; the job runs in the background: wait until it is done
           ensure!  (fn []
                      (chat/ensure-summary!)
-                     (loop [n 0]
-                       (when (and (:running @chat/summary-job) (< n 500)) (Thread/sleep 10) (recur (inc n))))
+                     (helpers/until #(not (:running @chat/summary-job)))
                      @requests)]
       (reset! chat/summary-job {:running false :failed nil})
       (with-redefs [claude/knowledge       (constantly "K")
@@ -87,7 +115,35 @@
           (athlete/save-summary-only! (dissoc fresh :race_legs))
           (is (= 2 (ensure!)))
           (athlete/save-summary-only! (dissoc fresh :settings))
-          (is (= 3 (ensure!))))))))
+          (is (= 3 (ensure!))))
+        (testing "and one without the sport, once"
+          (athlete/save-summary-only! (dissoc fresh :sport))
+          (is (= 4 (ensure!)))
+          (is (= "running" (:sport (athlete/summary))))
+          (is (= 4 (ensure!)))))
+      (testing "before the app plans by itself it waits for the sport of a changed document; a failure doesn't hold it up"
+        (with-redefs [claude/knowledge       (constantly "K")
+                      claude/api-key?        (constantly true)
+                      claude/translate-soon! (fn [& _])
+                      claude/request         (fn [_]
+                                               (Thread/sleep 150)
+                                               {:response {:summary (assoc fresh :sport "cycling")}})]
+          (athlete/save! "# Athlete\nMain sport: cycling" nil)
+          (is (= :running (athlete/sport)))
+          (chat/await-summary!)
+          (is (= :cycling (athlete/sport))))
+        (with-redefs [claude/knowledge (constantly "K")
+                      claude/api-key?  (constantly true)
+                      claude/request   (fn [_] (throw (ex-info "no answer" {})))]
+          (athlete/save! "# Athlete\nMain sport: running" nil)
+          (chat/await-summary!)
+          (is (= "no answer" (get-in @chat/summary-job [:failed :error])))
+          (is (= :cycling (athlete/sport))))
+        (with-redefs [claude/api-key? (constantly false)
+                      claude/request  (fn [_] (throw (ex-info "asked without a key" {})))]
+          (athlete/save! "# Athlete\nLTHR 160" nil)
+          (chat/await-summary!)
+          (is (= "no answer" (get-in @chat/summary-job [:failed :error]))))))))
 
 (deftest upload-test
   (with-temp

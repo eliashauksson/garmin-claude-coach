@@ -75,3 +75,11 @@
     (doseq [sport ["running" "virtual_run" "ultra_run" "obstacle_run"]]
       (is (= "rTSS" (method sport)) (str sport " is scored from its pace")))
     (is (= "hrTSS" (method "hiking")) "a hike from heart rate")))
+
+(deftest trains-test
+  (testing "in the plan's checks a ride counts only without a motor, everything else as the session it fulfils"
+    (is (= [[true false] [true false] [false false] [false true] [false false]]
+           (for [s ["road_biking" "virtual_ride" "e_bike_fitness" "trail_running" "yoga"]]
+             [(sport/trains? :ride s) (sport/trains? :run s)])))
+    (is (sport/trains? :hike "hiking"))
+    (is (not (sport/trains? :run nil)))))

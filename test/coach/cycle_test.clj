@@ -299,7 +299,7 @@
 (deftest planner-evidence-test
   (with-redefs [claude/principles (constantly "principles")]
     (let [evidence (claude/doc-text claude/cycle-file)
-          system   #(:system (planner/claude-opts % {}))]
+          system   #(:system (planner/claude-opts :running % {}))]
       (is (seq evidence) "cycle-science.md is there")
       (is (str/includes? (system "{\"menstrual_cycle\":{}}") evidence)
           "a woman who tracks her cycle: the planner reads the cycle rules and the evidence")

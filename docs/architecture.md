@@ -53,7 +53,10 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   `CycleSource`/`get_menstrual_calendar_data`, parser `garmin-mcp/cycle-rows` guesses the undocumented shape), `sync!`, `overview` (Today card and Day page), `days` (calendar), `summary` (Trends, `/api/cycle/summary`: stats, history rows, `symptom-map` by cycle day, phase days, patterns; shown as tiles, a bar per cycle with the usual 21–35 band, a symptom heatmap and HRV/RHR by phase). Everything is
   off unless female + tracking on. Evidence says no phase-based periodization: the planner's `cycle-rules` (added to the system prompt only when the
   data has `menstrual_cycle`) adapt to logged symptoms and individual readiness, not to the phase alone
-- plan-rules: pure checks of a week against training-principles.md (warnings only)
+- main-sport: pure, the sports a plan can be made for (`sports`: running, cycling) and all that differs between them: offered
+  sessions, words of Claude's instructions (`fill`), field names, limits, texts. The athlete's one is `athlete/sport`; a request's
+  context names it when it isn't running (`in-context`, `of-request`), so a batch answer is checked for the sport it was asked for
+- plan-rules: pure checks of a week against training-principles.md (warnings only) and the session library (`sessions`)
 - season: date helpers + week position in the season · season-plan: Claude drafts every week to race day
 - plan: storage for weeks, proposals and accepted workouts · planner: Claude week proposals, adjustments, session structure
 - coach-chat: Ask the coach (`#/coach`, `POST /api/coach/chat`): answers from the planner's context + signals + notes; it never changes the plan, it only
@@ -61,7 +64,7 @@ later step could break are in [conventions.md](conventions.md); the decisions an
 - debrief: the coach's short note per workout (`activity_debriefs`; half-price batch after each sync via `jobs/notes-soon!`, instant on a click or
   `POST /api/activities/:id/debrief`); shown on the activity page and Today, its takeaway goes into the planner context as `:coach_note`
 - claude: every Claude call (`request`, half-price batches), API key, shared system prompt (`knowledge`/`principles`: training-principles.md
-  without `unsent-sections`, the sports the app can't plan yet, and athlete.md). The evidence behind the sport sections and the 5K rules, with
+  without `unsent-sections`, the sports the app can't plan yet and the main sports the athlete doesn't have, and athlete.md). The evidence behind the sport sections and the 5K rules, with
   sources, is in [research/sport-training.md](research/sport-training.md); the app doesn't read it
 - year-review: Claude's review of a year, on the athlete's click (table `year_reviews`, `POST /api/year/:year/review`):
   `context` is all Claude sees of the year and is stored with the text, so `shown` knows when the numbers have moved;
@@ -75,7 +78,8 @@ later step could break are in [conventions.md](conventions.md); the decisions an
 - ai-settings: line of models/effort/delivery per task (`tasks`, `defaults`) · costs: per-request Claude cost log, `prices`, `price-of`
   (a model without a price gets its predecessor's, marked as an estimate)
 - translate: translates Claude's texts once into all languages (translations table)
-- athlete: athlete.md read/save/backup · athlete-chat: editing athlete.md as a chat with Claude
+- athlete: athlete.md read/save/backup, `settings` and the main sport (`sport`) from its overview; the last known sport holds
+  while a changed text has no overview yet · athlete-chat: editing athlete.md as a chat with Claude
 - auth: Garmin login expiry countdown · backup: zip snapshots of DB + athlete docs
 - peaks: peak bagging, komoot-style. **The peaks are the summits of the Kirmse/de Ferranti world prominence dataset (2023, every
   summit ≥ 30 m prominence); we calculate no heights or prominences ourselves (only positions are refined, see Snapping).** The dataset is cut into 10° blocks (`make prominence-data`,
@@ -155,7 +159,7 @@ later step could break are in [conventions.md](conventions.md); the decisions an
 - views/peaks: the Peaks page (`#/peaks`, under More): stats, the download map (`square_map.cljs`: 1° squares, search), bagged peaks; the Map tab
   draws peaks like komoot: rounded triangles with a white outline (grey, bagged crimson), under the activity pins
 - cljc sport: pure, the sport family of a Garmin type key (`family`), the rides that count for power (`unassisted-ride?`,
-  no e-bikes) and the kind of planned session an activity fulfils (`session-kind`); every other namespace asks here
+  no e-bikes), the kind of planned session an activity fulfils (`session-kind`) and what counts in the plan's checks (`trains?`); every other namespace asks here
 - cljc track: pure, GPS tracks for the heatmap (split, simplify, encoded polyline); stored in `activity_metrics.track`;
   for the year in review the area most tracks start in (`busiest-area`) and coarser lines (`thin`)
 - cljc year-picture: pure, what is on the year in review's picture (`blocks`) and where (`layout`)
@@ -168,7 +172,7 @@ coros-mcp (HTTP, coros-auth) → sync/coros! → db: new rides only, each fetche
 api starts garmin-mcp via `requiring-resolve` in `run-job!`; the frontend requires coach.i18n and coach.workout from cljc.
 
 ## Where to look
-- Plan logic: planner.clj (prompt/context), claude.clj (requests, batches), plan_rules.clj, adapt.clj, readiness.clj, season_plan.clj, plan.clj; routes `/api/plan…` in api.clj
+- Plan logic: planner.clj (prompt/context), claude.clj (requests, batches), main_sport.clj, plan_rules.clj, adapt.clj, readiness.clj, season_plan.clj, plan.clj; routes `/api/plan…` in api.clj
 - UI: src/cljs/coach/views/*.cljs; shared bits in ui.cljs, charts.cljs
 - i18n: wrap text in `t` (or `tk` in data), then add the de/fr entries; i18n_test checks they exist
 - AI/cost settings: claude.clj (requests, key), models.clj (lines, the newest model), ai_settings.clj (`tasks`), costs.clj (`prices`), views/costs.cljs, views/settings.cljs

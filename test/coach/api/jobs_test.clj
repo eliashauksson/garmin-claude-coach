@@ -1,19 +1,19 @@
 (ns coach.api.jobs-test
   (:require [clojure.test :refer [deftest is testing]]
             [coach.api.jobs :as jobs]
+            [coach.athlete-chat :as athlete-chat]
             [coach.auth :as auth]
             [coach.backup :as backup]
             [coach.context :as context]
             [coach.coros-auth :as coros-auth]
+            [coach.costs :as costs]
             [coach.garmin-mcp :as garmin]
+            [coach.load-model :as load-model]
             [coach.paths :as paths]
-            [coach.sync :as sync]))
-
-(defn- until
-  "Waits up to 5 s for (f) to be true. Returns whether it was."
-  [f]
-  (loop [n 0]
-    (cond (f) true (< n 500) (do (Thread/sleep 10) (recur (inc n))) :else false)))
+            [coach.planner :as planner]
+            [coach.readiness-estimate :as readiness-estimate]
+            [coach.sync :as sync]
+            [coach.test-helpers :refer [until]]))
 
 (deftest one-job-at-a-time-per-athlete
   (let [dir      (.toFile (java.nio.file.Files/createTempDirectory
@@ -57,3 +57,20 @@
                  (until #(not (or (running? "anna") (running? "ben"))))
                  (doseq [a ["anna" "ben"]]
                    (context/with-athlete a #(reset! jobs/sync-state {:running false}))))))))
+
+(deftest planning-waits-for-the-main-sport
+  (let [steps (atom [])
+        after (atom nil)]
+    (with-redefs [auth/connected?              (constantly true)
+                  jobs/run-job!                (fn [_ _ _ after!] (reset! after after!))
+                  jobs/peaks-soon!             (constantly nil)
+                  jobs/notes-soon!             (constantly nil)
+                  readiness-estimate/refit!    (constantly nil)
+                  load-model/update!           (constantly nil)
+                  costs/credits-out            (constantly nil)
+                  costs/limit-reached          (constantly nil)
+                  athlete-chat/await-summary!  #(swap! steps conj :overview)
+                  planner/check!               (fn [_] (swap! steps conj :plan) {:proposed [7]})]
+      (jobs/run-sync! nil)
+      (is (= {:proposals [7]} (@after {})))
+      (is (= [:overview :plan] @steps)))))

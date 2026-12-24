@@ -3,6 +3,7 @@
   time per athlete, taking turns with the other athletes on a server. Their
   state (`sync-state`) is what /api/sync shows."
   (:require [clojure.data.json :as json]
+            [coach.athlete-chat :as athlete-chat]
             [coach.auth :as auth]
             [coach.backup :as backup]
             [coach.context :as context]
@@ -181,7 +182,8 @@
                 (cond
                   (costs/credits-out ds) (assoc result :plan_check_skipped "no Claude credits")
                   (costs/limit-reached ds) (assoc result :plan_check_skipped "Claude spending limit reached")
-                  :else (try (assoc result :proposals (:proposed (planner/check! ds)))
+                  :else (try (athlete-chat/await-summary!)
+                             (assoc result :proposals (:proposed (planner/check! ds)))
                              (catch Throwable e (assoc result :plan_check_error (ex-message e)))))))))
 
 (defn run-history!

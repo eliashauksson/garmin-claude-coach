@@ -6,6 +6,7 @@
             [clojure.java.io :as io]
             [clojure.string :as str]
             [coach.i18n :as i18n]
+            [coach.main-sport :as main-sport]
             [coach.paths :as paths])
   (:import (java.time Instant)))
 
@@ -39,22 +40,35 @@
     (let [d (.digest (java.security.MessageDigest/getInstance "SHA-256") (.getBytes s "UTF-8"))]
       (apply str (map #(format "%02x" %) (take 8 d))))))
 
-(defn summary
-  "The stored overview map ({:race :race_date :race_detail :athlete :stats
-  :focus}), if it was made for the current text."
+(defn- stored-summary
+  "The overview's file: {:hash :overview}, or nil. It can be one for an older text (`summary`)."
   []
-  (let [f (io/file (summary-file))
-        c (content)]
-    (when (and c (.exists f))
-      (let [{:keys [hash overview]} (json/read-str (slurp f) :key-fn keyword)]
-        (when (= hash (sha c)) overview)))))
+  (let [f (io/file (summary-file))]
+    (when (.exists f) (json/read-str (slurp f) :key-fn keyword))))
 
-(defn- save-summary! [text overview]
+(defn summary
+  "The stored overview map ({:race :race_date :race_detail :sport :athlete
+  :stats :focus}), if it was made for the current text."
+  []
+  (when-let [c (content)]
+    (let [{:keys [hash overview]} (stored-summary)]
+      (when (= hash (sha c)) overview))))
+
+(defn sport
+  "The athlete's main sport (a key of `main-sport/sports`). A new text has no overview until Claude has written one:
+  the sport of the one before holds until then."
+  []
+  (or (main-sport/parse (get-in (stored-summary) [:overview :sport])) :running))
+
+(defn- save-summary!
+  "Stores the `overview` for `text`. Without one the file stays: its hash no longer matches, so `summary` ignores it,
+  but `sport` still reads it. Without a text it goes."
+  [text overview]
   (let [f (io/file (summary-file))]
     (io/make-parents f)
-    (if (and text (map? overview) (seq overview))
-      (spit f (json/write-str {:hash (sha text) :overview overview}))
-      (.delete f))))
+    (cond
+      (nil? text) (.delete f)
+      (and (map? overview) (seq overview)) (spit f (json/write-str {:hash (sha text) :overview overview})))))
 
 ;; ---------------------------------------------------------------------------
 ;; Backups: <timestamp>__<action>.md, newest first
@@ -112,7 +126,7 @@
     (let [text (slurp f)]
       (backup! "restore")
       (spit (doc-file) (str (str/trim text) "\n"))
-      (save-summary! nil nil))))
+      (save-summary! (content) nil))))
 
 (defn save-summary-only! [overview] (save-summary! (content) overview))
 

@@ -33,9 +33,13 @@ namespace works is in [architecture.md](architecture.md).
   activity's name, an id or a track (`year_review_test`, `context-test`). A new section of the year's answer reaches Claude
   only once it is named there, and any change to it offers "Write again" for every stored review.
 - `training-principles.md` goes into every request, except the sections of `claude/unsent-sections`: sports the app has no
-  sessions and checks for yet. A step that adds a sport takes its heading off that list. A new rule for one of these sports
+  sessions and checks for yet (`unplanned-sections`), and those of the main sports the athlete doesn't have. A new rule for one of these sports
   ends with a grade ([A], [B], [C]) or "(d)", and an [A] or [B] has a finding with its source in `docs/research/sport-training.md`.
-- Personal values (thresholds, limits, race date, goal time) are read from the athlete document, never hard-coded.
+- What differs between main sports (offered sessions, words in the instructions, field names, limits, the texts of checks and
+  signals) is in `main-sport/sports`; the docstring of `coach.main-sport` lists what else a new sport needs. Requests and answers follow the
+  sport named in the request's context (`main-sport/of-request`), not the athlete's sport when a batch comes back. A
+  runner's requests name no sport.
+- Personal values (main sport, thresholds, limits, race date, goal time) are read from the athlete document, never hard-coded.
 
 ## Athletes and the API
 - One app serves several athletes. State that belongs to an athlete uses `context/per-athlete-atom`, never a plain

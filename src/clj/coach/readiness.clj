@@ -4,12 +4,12 @@
   a suggested change per workout. Nothing is applied without approval."
   (:require [clojure.string :as str]
             [coach.i18n :as i18n]
+            [coach.main-sport :as main-sport]
             [coach.plan-rules :as rules]))
 
-(defn- easier [session-id key?]
-  (cond key?                                         "EASY"
-        (#{"EASY" "EASY_ST" "HILL_SPRINT" "DOWNHILL"} session-id) "REC"
-        :else                                        session-id))
+(def ^:private easier
+  "Easy sessions and what they become when the body needs it easier still."
+  {"EASY" "REC" "EASY_ST" "REC" "HILL_SPRINT" "REC" "DOWNHILL" "REC" "RIDE" "RIDE_REC"})
 
 (defn check
   "`days` are wellness rows, oldest first, ending today (:hrv_avg :hrv_status
@@ -20,9 +20,9 @@
   a check without its threshold is skipped. `cycle` is the phase (keyword), or {:phase :cycles :hrv_delta :rhr_delta}
   with her own usual shift in it, when the athlete tracks their cycle: in the luteal phase HRV falls and
   resting HR rises a little (BMJ Open SEM 2021), so one of the two alone is noted as likely cycle-related and
-  changes nothing, unless three cycles show that her luteal phase usually doesn't shift her numbers."
-  ([days workouts settings] (check days workouts settings nil))
-  ([days workouts {:keys [hrv_low rhr_high]} cycle]
+  changes nothing, unless three cycles show that her luteal phase usually doesn't shift her numbers.
+  `sport` is the main sport (nil: running): a cyclist's rides are changed like runs, a runner's stay as they are."
+  [days workouts {:keys [hrv_low rhr_high]} & [cycle sport]]
   (let [t        (last days)
         hrv      (:hrv_avg t)
         rhr      (:rhr t)
@@ -39,7 +39,7 @@
                    hrv-bad   (conj (i18n/t "HRV {0} ms is below {1}" (Math/round (double hrv)) hrv_low))
                    rhr-bad   (conj (i18n/t "Resting HR {0} is {1} or higher" rhr rhr_high))
                    unbal     (conj (i18n/t "HRV unbalanced or low for 2 days: rest of the week as recovery, plan next week lower"))
-                   sleep-bad (conj (i18n/t "Short or poor sleep: move morning runs to the evening, or rest"))
+                   sleep-bad (conj (i18n/t (get-in (main-sport/of sport) [:texts :bad-sleep])))
                    ready-bad (conj (if (:readiness_estimated t)
                                      (i18n/t "Estimated training readiness {0} is below 30 (Garmin has no score this morning)"
                                              (:readiness t))
@@ -63,14 +63,14 @@
      :changes (vec
                (for [w workouts
                      :let [key? (rules/key-session? w)
-                           run? (rules/run? w)
+                           ours? (some #{(rules/kind w)} (main-sport/kinds sport))
                            to   (cond
-                                  (and rest? run?)                   "REST"
-                                  (and key? no-key?)                 "EASY"
-                                  (and hrv-bad run?)                 (easier (:session_id w) false)
+                                  (and rest? ours?)                  "REST"
+                                  (and key? no-key?)                 (if (= :ride (rules/kind w)) "RIDE" "EASY")
+                                  (and hrv-bad ours?)                (easier (:session_id w))
                                   :else nil)
-                           move (and sleep-bad run? (= "AM" (:slot w)) (not= to "REST"))]
+                           move (and sleep-bad ours? (= "AM" (:slot w)) (not= to "REST"))]
                      :when (or (and to (not= to (:session_id w))) move)]
                  (cond-> {:workout_id (:id w) :from (:session_id w)}
                    (and to (not= to (:session_id w))) (assoc :to to)
-                   move (assoc :slot "PM"))))})))
+                   move (assoc :slot "PM"))))}))

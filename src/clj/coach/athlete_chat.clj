@@ -7,6 +7,7 @@
             [coach.claude :as claude]
             [coach.context :as context]
             [coach.i18n :as i18n]
+            [coach.main-sport :as main-sport]
             [coach.translate :as translate]))
 
 (def system-intro
@@ -35,7 +36,7 @@ Output fields:
   file (new file or full rewrite) use a single edit with `old_text` \"\".
 - `summary`: when you propose edits, the overview of the whole athlete file as it will be after
   the edits (rules below); when you are asked for the overview, the overview of the file as it
-  is; otherwise leave every field empty (\"\" and []).
+  is; otherwise leave every field empty (\"\" and []; `sport` is then not used).
 
 The overview is a small card on the Plan page, read at a glance. Keep only what matters most,
 in short fragments, never sentences:
@@ -47,20 +48,25 @@ in short fragments, never sentences:
 - `race_legs`: the standard distances the goal race is made of, from
   \"5k\", \"10k\", \"half\" and \"marathon\" (e.g. [\"marathon\"]); [] when it is anything else
   (trail, ultra, triathlon...).
+- `sport`: \"cycling\" or \"running\", the sport the plan is made for: what the file names as the
+  athlete's main sport, else the sport of the goal race; \"running\" for anything else (triathlon,
+  hiking...) and when the file doesn't say. A second sport they also do doesn't count.
 - `athlete`: name and a few words (e.g. \"Alex, 34 · teacher\").
 - `stats`: the 3-4 numbers that shape training most, each a short `label` and a `value` with
   its unit (e.g. LTHR / 170 bpm, Easy zone / 133–145 bpm). No more than 4.
 - `settings`: numbers the dashboard's rule checks use, taken from the file; 0 when the file
-  doesn't give one. `easy_hr_max`: the aerobic threshold, top of Z2 (bpm, tested or provisional).
-  `steady_hr`: average HR above which an easy run counts as too hard (bpm; the AeT if no separate
+  doesn't give one. `easy_hr_max`, `steady_hr`, `aet_tested`, `lt_hr`, `run_increase_pct` and
+  `long_run_max_min` are those of the main sport (`sport`): for a cyclist the cycling values, never running ones.
+  `easy_hr_max`: the aerobic threshold, top of Z2 (bpm, tested or provisional).
+  `steady_hr`: average HR above which an easy run (cyclist: ride) counts as too hard (bpm; the AeT if no separate
   limit is given). `aet_tested`: 1 when the file says the aerobic threshold comes from the
-  athlete's own test (a drift test or a lab test; one that names no sport counts as
-  running); 0 when it is estimated, provisional, from Garmin, tested only in another sport or not
+  athlete's own test (a drift test or a lab test; one that names no sport counts as one in the
+  main sport); 0 when it is estimated, provisional, from Garmin, tested only in another sport or not
   given. `lt_hr`: lactate threshold HR (bpm). `hrv_low`: bottom of the athlete's normal
   overnight HRV range (ms). `rhr_high`: baseline resting HR + 5 (bpm). `quality_max`: hard
   sessions allowed per week if the file overrides the default of 2. `run_increase_pct`: the
-  largest weekly running-time increase the file allows (%; the highest value if it gives a
-  range or several). `long_run_max_min`: the cap on a single long run (minutes).
+  largest weekly running-time (cyclist: riding-time) increase the file allows (%; the highest value if it
+  gives a range or several). `long_run_max_min`: the cap on a single long run (cyclist: long ride) (minutes).
 - `focus`: the single most important point for the plan, at most about 8 words.
 ")
 
@@ -79,14 +85,15 @@ in short fragments, never sentences:
                         "required" ["old_text" "new_text"]
                         "properties" {"old_text" {"type" "string"} "new_text" {"type" "string"}}}}
     "summary" {"type" "object" "additionalProperties" false
-               "required" ["race" "race_date" "race_detail" "race_goal" "race_legs" "athlete" "stats" "focus"
-                           "settings"]
+               "required" ["race" "race_date" "race_detail" "race_goal" "race_legs" "sport" "athlete" "stats"
+                           "focus" "settings"]
                "properties" {"race" {"type" "string"}
                              "race_date" {"type" "string"}
                              "race_detail" {"type" "string"}
                              "race_goal" {"type" "string"}
                              "race_legs" {"type" "array"
                                           "items" {"type" "string" "enum" ["5k" "10k" "half" "marathon"]}}
+                             "sport" {"type" "string" "enum" (mapv name (keys main-sport/sports))}
                              "athlete" {"type" "string"}
                              "stats" {"type" "array"
                                       "items" {"type" "object" "additionalProperties" false
@@ -139,7 +146,7 @@ in short fragments, never sentences:
 
 (def summary-request
   "Write the overview of the current athlete.md (rules above) in `summary`, filling in every
-field the file gives (race, date, goal, athlete, stats, settings, focus). You are asked for the
+field the file gives (race, date, goal, sport, athlete, stats, settings, focus). You are asked for the
 overview, so `summary` must not be left empty even though nothing is edited: `reply` can be
 empty and `edits` must be [].")
 
@@ -168,9 +175,10 @@ empty and `edits` must be [].")
   []
   (let [doc  (athlete/content)
         hash (athlete/sha doc)
-        ;; also an overview from before the race legs or whether the AeT is tested were part of it
+        ;; also an overview from before the race legs, the sport or whether the AeT is tested were part of it
         need (and doc (let [s (athlete/summary)]
-                        (not (and (contains? s :race_legs) (contains? (:settings s) :aet_tested)))))
+                        (not (and (contains? s :race_legs) (contains? s :sport)
+                                  (contains? (:settings s) :aet_tested)))))
         [old _] (swap-vals! summary-job
                             #(if (and need (not (:running %)) (not= hash (get-in % [:failed :hash])))
                                (assoc % :running true)
@@ -184,3 +192,13 @@ empty and `edits` must be [].")
     (let [{:keys [running failed]} @summary-job]
       {:summarising   (boolean (and need (or running (not= hash (:hash failed)))))
        :summary_error (when (and need (= hash (:hash failed))) (:error failed))})))
+
+(defn await-summary!
+  "Before the app plans by itself (after a sync): has a missing overview written and waits for it, 90 s at most, so that
+  the plan is made for the main sport the document names now. When it fails, the last known sport holds."
+  []
+  (when (claude/api-key?)
+    (loop [n 0]
+      (when (and (:summarising (ensure-summary!)) (< n 900))
+        (Thread/sleep 100)
+        (recur (inc n))))))

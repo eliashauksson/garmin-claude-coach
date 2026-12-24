@@ -1,5 +1,5 @@
 (ns coach.test-helpers
-  "What several tests share: no file of the models in use, and the API's errors."
+  "What several tests share: no file of the models in use, the API's errors, and waiting for a background job."
   (:require [clojure.data.json :as json]
             [coach.models :as models]
             [coach.paths :as paths])
@@ -23,3 +23,9 @@
   (JsonValue/from (json/read-str (json/write-str {"type" "error" "error" {"type" error-type "message" msg}}))))
 
 (defn headers [] (.build (Headers/builder)))
+
+(defn until
+  "Waits up to 5 s for (f) to be true. Returns whether it was."
+  [f]
+  (loop [n 0]
+    (cond (f) true (< n 500) (do (Thread/sleep 10) (recur (inc n))) :else false)))

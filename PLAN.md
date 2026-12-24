@@ -43,6 +43,8 @@ Newest last. A decision that is replaced stays, with a note.
 | 2026-12-24 | Triathletes: the long run takes up to 50% of the running time, at most 90 minutes (sprint, Olympic) or 2 hours (half, full), or 30% once that is more. Swimming and cycling may grow by 20 minutes a week even where that is more than 10%, as long as the total grows by 10% at most; running stays at 10% | They run two or three times a week, so 30% would be under an hour; the limit of 10% over the longest run stays. Not chosen: 30% or 40%; the same allowance for running, where most injuries happen |
 | 2026-12-24 | Athletes who only swim: the longest swim takes up to 50% of the week, at most 90 minutes, or 35% once that is more | With two swims a week 35% can't be kept. Not chosen: no share at all |
 | 2026-12-24 | The rules for new sports stay out of Claude's requests until the app has their sessions and checks, and their evidence is public in `docs/research/` | Rules nobody can use would cost about 3 cents a plan |
+| 2026-12-24 | The main sport comes from the athlete document ("Main sport: cycling"), else from the goal race, else it is running; the Athlete page shows it, with no switch in Settings. One main sport at a time; the other sport stays extra training | All personal values come from the document. Two sports at once come with triathlon |
+| 2026-12-24 | For cyclists, rides on an e-bike don't count towards riding time or the longest ride, but tick off a planned ride. Two long rides in a row warn also when the goal takes several days | The motor does part of the work. Stage races can come later |
 
 ## Reasoning
 

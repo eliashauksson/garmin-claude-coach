@@ -298,3 +298,28 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - Plan changes while building: decisions 6 to 8 before the merge; small ones in the Execute notes
   - Fixes needed after merge (filled in later):
   - Not checked: a real plan for a real 5K goal; the new sports' rules in a plan, as nothing uses them yet.
+- S11 (plans for cyclists): approved 2026-12-24. 413 tests (393 before), passing with the stop hook. New behaviour for athletes whose main sport is
+  cycling; for runners the same requests, checks and signals. A new field in the athlete's overview; no change to config, the database or sync.
+  - **Asked** (user): cycling as the first of the new sports.
+  - **Built:** `coach.main-sport` (what differs between the sports), `athlete/sport`, eight ride sessions, `plan-rules` (`too-long`, `volume-warnings`),
+    `planner`, `season-plan`, `claude/unsent-sections` by sport, `readiness` and `adapt` for rides, `athlete-chat/await-summary!`, the sport on the Athlete
+    page, riding time and longest ride on a proposal. Plan: `docs/plans/s11-plan.md`.
+  - **Decided** (user): four points with the plan (`PLAN.md`): the sport from the document, one main sport, e-bikes, no stage races.
+  - **Trial** before the plan was approved: a week each for two made-up riders kept every limit (24 cents).
+  - **Written:** `README.md`, `docs/user-guide.html`, `docs/conventions.md`, `docs/architecture.md`, `PLAN.md`, `STATUS.md`. No picture in `docs/img/` changes.
+  - **By eye:** the user looked at the Plan and Athlete pages with a made-up cyclist on port 8090; Chromium in three languages, on a desktop and a phone,
+    without errors.
+  - **Checks:** lint and `make build` 0 warnings. `out/s11/same.sh`: 9060 outputs for a made-up runner the same as on `main`, and the request that adds
+    blocks to old sessions. 54 rules broken on purpose (`out/s11/break.clj`), each caught. Haiku read the sport from six made-up documents, all right; a
+    real season plan, week and adjustment by Opus for a made-up cyclist followed the rules (`out/s11/look/paid.clj`, 45 cents in all).
+  - **Reviews:** `/simplify` (719 changed lines of source): the sport stored once instead of twice, one rule for the sessions that are checked and eased.
+    `reviewer`, 5 findings, 4 fixed; `/code-review medium`, 3, 2 fixed, one the same as the reviewer's first: the automatic planning could run before the
+    overview named the new sport. Left: a change of sport during a batch (Known limits), last week's sessions in Monday's signals (Open questions). The
+    fixes were tested, not reviewed again.
+  - **Size:** `planner.clj` grew from 779 to 820 lines. `check-week` is down to 62 lines, `planner/context` about 68, `adapt/signals` 113 as before.
+  - Models: Opus 5.6; executor Opus 5.6/medium, reviewer Opus 5.6/high
+  - Time, estimated / actual: building 30 / 31 min; checks 40 / 25 min
+  - Review rounds before approval: 1
+  - Plan changes while building: small ones, in the Execute notes
+  - Fixes needed after merge (filled in later):
+  - Not checked: real rides; a plan by Opus after the last changes to a cyclist's instructions; the year review's request for a runner wasn't compared with `main`.

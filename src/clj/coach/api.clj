@@ -125,7 +125,7 @@
         days (cond-> (vec days)
                est (update (dec (count days)) assoc :readiness (:score est) :readiness_estimated true))
         ws   (filter #(= "planned" (:status %)) (plan/workouts ds t t))]
-    (assoc (readiness/check days ws (athlete/settings) (cycle-data/readiness-input ds t))
+    (assoc (readiness/check days ws (athlete/settings) (cycle-data/readiness-input ds t) (athlete/sport))
            :date t :workouts ws)))
 
 (defn plan-routes [ds]

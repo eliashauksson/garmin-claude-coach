@@ -10,6 +10,7 @@
             [coach.athlete :as athlete]
             [coach.claude :as claude]
             [coach.i18n :as i18n]
+            [coach.main-sport :as main-sport]
             [coach.plan :as plan]
             [coach.planner :as planner]
             [coach.season :as season]
@@ -45,25 +46,32 @@
                       {:type :no-race-date}))))
 
 (defn context [ds today race-date]
-  (let [start (season/monday today)
+  (let [main  (athlete/sport)
+        start (season/monday today)
         from  (season/add-days start -84)
         acts  (analysis/activities ds {:from from :to today})
         by-wk (group-by #(season/monday (:date %)) acts)
+        week  #(planner/week-summary main % (by-wk %))
         pmc   (last (analysis/pmc ds today today))
         r     #(some-> % Math/round)]
-    {:today          today
-     :race_date      race-date
-     :days_to_race   (season/days-between today race-date)
-     :weeks_to_plan  (mondays start race-date)
-     :load_today     {:ctl (r (:ctl pmc)) :atl (r (:atl pmc)) :tsb (r (:tsb pmc))}
-     :last_12_weeks  (vec (for [i (range 12 0 -1) :let [mo (season/add-days start (* -7 i))]]
-                            (planner/week-summary mo (by-wk mo))))
-     :this_week_so_far (planner/week-summary start (by-wk start))}))
+    (main-sport/in-context
+     {:today          today
+      :race_date      race-date
+      :days_to_race   (season/days-between today race-date)
+      :weeks_to_plan  (mondays start race-date)
+      :load_today     {:ctl (r (:ctl pmc)) :atl (r (:atl pmc)) :tsb (r (:tsb pmc))}
+      :last_12_weeks  (vec (for [i (range 12 0 -1)] (week (season/add-days start (* -7 i)))))
+      :this_week_so_far (week start)}
+     main)))
 
-(def system-intro
-  "You are the running coach for the athlete described in the two documents above: the general
+(defn system-intro
+  "The instructions for an athlete of main sport `main`."
+  [main]
+  (main-sport/fill
+   main
+  "You are the {coach} for the athlete described in the two documents above: the general
 training principles and athlete.md (the athlete's profile, goal and season plan). Refer to
-sections by their heading. Rules in athlete.md override the principles' (d) defaults.
+sections by their heading. Rules in athlete.md override the principles' (d) defaults.{sections}
 
 Draft the long-term plan: every week from the current week to race week, with its phase and a
 target weekly TSS. Weekly sessions are planned later, one week at a time, aiming at these targets.
@@ -71,22 +79,22 @@ target weekly TSS. Weekly sessions are planned later, one week at a time, aiming
 - Follow the Periodization and the athlete's season plan (athlete.md: Proposed macro): its phases,
   dates, peak, cutback and test weeks. If today's date or the athlete's current fitness no longer fits it,
   adapt it and say what you changed in `warnings`.
-- TSS is all recorded training as this dashboard computes it: hrTSS for runs and marches, plus gym
+- TSS is all recorded training as this dashboard computes it: {tss}
   sessions. Remember that Garmin-recorded load underestimates the athlete's real load (athlete.md: Constraints).
 - Start from what the athlete has actually done (`last_12_weeks`, `load_today`), not from the
   macro's numbers alone. Progress within Load & recovery: no week more than about +10% over the last
   normal week, a recovery week per the build:recovery rhythm, a taper per Periodization and
-  Running › By period.
+  {by-period}.
 - The last week is `Race week`; its target includes the race itself.
 - Return exactly one entry per Monday in `weeks_to_plan`, in order.
-- `focus`: a few words on the week's key work (e.g. \"Long run 18 km, hill repeats\").
+- `focus`: a few words on the week's key work (e.g. \"{focus}\").
 - `cutback`: true for cutback, absorb and test weeks with reduced load.
 - `summary`: 2-3 sentences on the season's shape.
 - `warnings`: only what the athlete must know (changes to the macro, risks, missing information), one line each.
 
 # Coaching documents
 
-")
+"))
 
 (def response-schema
   {"type" "object"
@@ -154,8 +162,9 @@ target weekly TSS. Weekly sessions are planned later, one week at a time, aiming
         (future
           (try
             (let [ctx  (context ds today race)
-                  opts {:knowledge (claude/principles)
-                        :system    system-intro
+                  main (main-sport/of-request ctx)
+                  opts {:knowledge (claude/principles main)
+                        :system    (system-intro main)
                         :messages  [[:user (str "Draft the season plan. The athlete's data as JSON:\n\n"
                                                 (json/write-str ctx))]]
                         :schema    response-schema

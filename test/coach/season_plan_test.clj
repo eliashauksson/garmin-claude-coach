@@ -1,10 +1,13 @@
 (ns coach.season-plan-test
   (:require [clojure.test :refer [deftest is testing]]
+            [coach.athlete :as athlete]
+            [coach.claude :as claude]
             [coach.db]
             [coach.plan]
             [coach.planner]
             [coach.season]
-            [coach.season-plan :as sp]))
+            [coach.season-plan :as sp]
+            [coach.test-helpers :as helpers]))
 
 (deftest mondays-test
   (testing "from the current week to race week, inclusive"
@@ -160,3 +163,26 @@
     (doseq [finish [proposal season]]
       (is (= "claude-opus-5-7" (finish {:model "claude-opus-5-7"})) "not the one the row was made with")
       (is (= "claude-opus-5-8" (finish {})) "unless the usage doesn't say"))))
+
+(deftest cyclist-draft-test
+  (let [file (java.io.File/createTempFile "coach-season" ".db")
+        ds   (coach.db/datasource (.getPath file))
+        now  (coach.season/today)
+        sent (promise)]
+    (coach.db/migrate! ds)
+    (coach.db/upsert-activities! ds [{:id 1 :date now :start_time_local (str now " 08:00:00") :sport "cycling"
+                                      :name "x" :moving_s 5400 :raw "{}" :fetched_at "x"}])
+    (with-redefs [athlete/sport   (constantly :cycling)
+                  athlete/content (constantly "# Kim Example")
+                  athlete/race    (constantly {:date (coach.season/add-days now 60)})
+                  claude/request  (fn [opts] (deliver sent opts) (throw (ex-info "stop" {})))]
+      (sp/draft! ds)
+      (let [{:keys [knowledge system messages]} (deref sent 10000 {})
+            data (second (first messages))]
+        (is (re-find #"(?m)^## CYCLING$" (str knowledge)))
+        (is (= (sp/system-intro :cycling) system))
+        (is (re-find #"\"main_sport\":\"cycling\"" (str data)))
+        (is (re-find #"\"ride_min\":90" (str data)))
+        ;; the failure is stored before the stand-ins go
+        (helpers/until #(not= "running" (:status (coach.plan/latest-season-plan ds))))))
+    (.delete file)))

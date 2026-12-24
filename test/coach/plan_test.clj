@@ -143,6 +143,95 @@
       (is (over? (after 60) 72 :week [(w "2026-11-24" "HIKE" 66)]))
       (is (over? (after 60) 72 :week [(w "2026-11-26" "EASY" 66)]) "a later one doesn't"))))
 
+(def ride-week ; 6 h of riding with one tempo ride, an easy run, strength, rest day Mon, long ride Sun
+  [(w "2026-11-24" "RIDE" 60) (w "2026-11-24" "GYM_UPPER" 45 "PM")
+   (w "2026-11-25" "RIDE_TEMPO" 75)
+   (w "2026-11-26" "EASY" 40)
+   (w "2026-11-27" "RIDE" 45)
+   (w "2026-11-29" "RIDE_LONG" 180)])
+
+(def ride-opts {:sport :cycling :phase "Base" :full-week? true :prev {:ride_min 330 :peak_min 330}
+                :runs [{:date "2026-11-15" :min 40}] :rides [{:date "2026-11-15" :min 165}]})
+
+(defn- check-rides [ws & [opts*]] (rules/check-week "2026-11-23" ws (merge ride-opts opts*)))
+
+(deftest cycling-week-test
+  (is (= [] (check-rides ride-week)))
+  (testing "riding time: +10%, the athlete's own limit, +20% back to a level held before"
+    (let [over? (fn [prev & [settings]]
+                  (boolean (has? (check-rides ride-week {:prev prev :settings settings}) "Riding time 360 min")))]
+      (is (not (over? {:ride_min 328 :peak_min 328})))
+      (is (over? {:ride_min 327 :peak_min 327}))
+      (is (not (over? {:ride_min 327 :peak_min 327} {:run_increase_pct 15})))
+      (is (not (over? {:ride_min 300 :peak_min 360})))
+      (is (over? {:ride_min 299 :peak_min 360}))
+      (is (over? {:ride_min 300 :peak_min 359}))
+      (is (not (has? (check-rides ride-week {:prev {:run_min 10 :ride_min 330}}) "time")) "running time isn't checked")
+      (is (= ["Riding time 360 min is more than +10% over last week's 327 min (Cycling: Progression)."]
+             (check-rides ride-week {:prev {:ride_min 327}})))))
+  (testing "the long ride: half of the endurance time up to 4 h, 35% once that is more"
+    (let [over? (fn [others long-min]
+                  (boolean (has? (check-rides [(w "2026-11-24" "HIKE" others) (w "2026-11-29" "RIDE_LONG" long-min)]
+                                              {:rides []})
+                                 "Cycling: Replaces in GENERAL")))]
+      (is (not (over? 180 180)) "50%")
+      (is (over? 179 181))
+      (is (not (over? 300 240)) "4 h")
+      (is (over? 300 241))
+      (is (not (over? 520 280)) "35% of 800 min")
+      (is (over? 519 281))))
+  (is (= ["Long ride 181 min is over the limit of 180 min: half of the week's 360 min endurance time but at most 4 h, or 35% if that is more (Cycling: Replaces in GENERAL)."]
+         (rules/check-week "2026-11-23" [(w "2026-11-24" "HIKE" 179) (w "2026-11-29" "RIDE_LONG" 181)]
+                           {:sport :cycling})))
+  (testing "the athlete's own cap"
+    (is (empty? (check-rides ride-week {:settings {:long_run_max_min 180}})))
+    (is (= ["Long ride 180 min is over your own cap of 170 min (Cycling: Replaces in GENERAL)."]
+           (check-rides ride-week {:settings {:long_run_max_min 170}}))))
+  (testing "a recovery ride alone is a rest day, an easy one isn't"
+    (is (= [] (check-rides (conj ride-week (w "2026-11-23" "RIDE_REC" 30) (w "2026-11-28" "RIDE_REC" 25)) {:prev nil})))
+    (is (= ["No rest day (Load & recovery: at least one a week; a recovery ride or run alone counts)."]
+           (check-rides (conj ride-week (w "2026-11-23" "RIDE" 30) (w "2026-11-28" "RIDE" 25)) {:prev nil}))))
+  (testing "hard and key rides: consecutive days, a hard ride before the threshold test, how many, ADS, Transition, gym"
+    (let [with (fn [& ws] (into ride-week ws))]
+      (is (has? (check-rides (with (w "2026-11-28" "RIDE_VO2" 60))) "consecutive"))
+      (is (has? (check-rides (with (w "2026-11-26" "RIDE_FTP_TEST" 60 "PM"))) "consecutive"))
+      (is (has? (check-rides (with (w "2026-11-26" "RIDE_AET_TEST" 80 "PM"))) "consecutive"))
+      (is (has? (check-rides (with (w "2026-11-27" "RIDE_THR" 60 "PM"))) "2 hard sessions; the limit is 1"))
+      (is (has? (check-rides ride-week {:settings {:aet_tested 1 :lt_hr 170 :easy_hr_max 140}}) "ADS"))
+      (is (has? (check-rides ride-week {:phase "Transition"}) "Transition"))
+      (is (has? (check-rides (with (w "2026-11-28" "GYM_LOWER" 50))) "less than 48 h before RIDE_LONG")))))
+
+(deftest ride-length-test
+  (let [day   #(season/add-days "2026-11-25" %)
+        over? (fn [rides mins & {:keys [session week race sport] :or {session "RIDE" sport :cycling}}]
+                (boolean (has? (rules/check-week "2026-11-23" (conj (vec week) (w "2026-11-25" session mins))
+                                                 {:sport sport :rides rides :race-date race})
+                               "The ride on 2026-11-25")))
+        after (fn [longest] [{:date (day -10) :min longest} {:date (day -5) :min 20}])]
+    (testing "20 min longer than the longest before, whatever its length"
+      (doseq [longest [40 200]]
+        (is (not (over? (after longest) (+ longest 20))))
+        (is (over? (after longest) (+ longest 21)))))
+    (is (has? (rules/check-week "2026-11-23" [(w "2026-11-25" "RIDE" 121)] {:sport :cycling :rides (after 100)})
+              "The ride on 2026-11-25 is 121 min, over the limit of 120 min: the longest ride of the 30 days before is 100 min (Cycling: Replaces in GENERAL)."))
+    (testing "the 30 days before the ride"
+      (is (not (over? [{:date (day -30) :min 100} {:date (day -5) :min 60}] 120)))
+      (is (over? [{:date (day -31) :min 100} {:date (day -5) :min 60}] 120)))
+    (testing "race day is exempt, a test isn't, and without a ride before there is no check"
+      (is (not (over? (after 100) 300 :session "RIDE_LONG_RP" :race "2026-11-25")))
+      (is (over? (after 60) 90 :session "RIDE_FTP_TEST"))
+      (is (not (over? [] 300))))
+    (testing "the week's own rides count, a run doesn't"
+      (is (not (over? (after 60) 95 :week [(w "2026-11-24" "RIDE" 80)])))
+      (is (over? (after 60) 95 :week [(w "2026-11-24" "EASY" 80)])))
+    (testing "a runner's rides aren't checked"
+      (is (not (over? (after 60) 300 :sport :running)))
+      (is (= [] (rules/check-week "2026-11-23" [(w "2026-11-25" "RIDE" 300)]
+                                  {:prev {:run_min 60 :ride_min 60} :rides (after 60)}))))
+    (testing "a cyclist's runs are checked as a runner's"
+      (is (has? (rules/check-week "2026-11-23" [(w "2026-11-25" "EASY" 67)] {:sport :cycling :runs (after 60)})
+                "The run on 2026-11-25 is 67 min, over the limit of 66 min")))))
+
 (deftest readiness-test
   (let [good {:hrv_avg 55 :hrv_status "BALANCED" :rhr 52 :sleep_s 27000 :sleep_score 80
               :readiness 70 :body_battery_high 80}
@@ -170,6 +259,33 @@
                                         [{:id 3 :session_id "HILL_SPRINT" :slot "PM"}] th)))))
     (testing "without the athlete's thresholds, HRV and RHR aren't checked"
       (is (= :ok (:level (readiness/check [good (assoc good :hrv_avg 40 :rhr 58)] plan {})))))))
+
+(deftest readiness-rides-test
+  (let [good    {:hrv_avg 55 :hrv_status "BALANCED" :rhr 52 :sleep_s 27000 :sleep_score 80 :readiness 70
+                 :body_battery_high 80}
+        th      {:hrv_low 46 :rhr_high 57}
+        changes (fn [sport today & ids]
+                  (map (juxt :from :to :slot)
+                       (:changes (readiness/check [good (merge good today)]
+                                                  (map-indexed (fn [i id] {:id i :session_id id :slot "AM"}) ids)
+                                                  th nil sport))))]
+    (testing "a cyclist, low HRV: a key ride becomes an easy one, an easy one recovery"
+      (is (= [["RIDE_THR" "RIDE" nil] ["RIDE_LONG" "RIDE" nil] ["RIDE_AET_TEST" "RIDE" nil] ["RIDE" "RIDE_REC" nil]]
+             (changes :cycling {:hrv_avg 40} "RIDE_THR" "RIDE_LONG" "RIDE_AET_TEST" "RIDE" "RIDE_REC" "HIKE"))))
+    (testing "high resting HR alone: only the key ride changes"
+      (is (= [["RIDE_VO2" "RIDE" nil]] (changes :cycling {:rhr 58} "RIDE_VO2" "RIDE"))))
+    (testing "both bad: rest"
+      (is (= [["RIDE_THR" "REST" nil] ["RIDE" "REST" nil]]
+             (changes :cycling {:hrv_avg 40 :rhr 58} "RIDE_THR" "RIDE"))))
+    (testing "bad sleep moves the morning ride, and the text isn't about runs"
+      (is (= [["RIDE" nil "PM"]] (changes :cycling {:sleep_s 18000} "RIDE")))
+      (is (= ["Short or poor sleep: move morning sessions to the evening, or rest"]
+             (:signals (readiness/check [good (assoc good :sleep_s 18000)] [] th nil :cycling)))))
+    (testing "a cyclist's runs as a runner's"
+      (is (= [["EASY" "REC" nil]] (changes :cycling {:hrv_avg 40} "EASY"))))
+    (testing "a runner's ride is left alone"
+      (doseq [bad [{:hrv_avg 40} {:hrv_avg 40 :rhr 58} {:sleep_s 18000}]]
+        (is (= [] (changes :running bad "RIDE")) (pr-str bad))))))
 
 (deftest cost-test
   (require 'coach.costs)

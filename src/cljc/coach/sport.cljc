@@ -35,3 +35,9 @@
       #"strength"       :strength
       #"hiking|walking" :hike
       nil)))
+
+(defn trains?
+  "Whether an activity counts towards the time and the longest session of `kind` (`plan-rules/sessions`) in the plan's
+  checks: like `session-kind`, but a ride only without a motor's help."
+  [kind sport]
+  (if (= :ride kind) (unassisted-ride? sport) (= kind (session-kind sport))))
