@@ -4,6 +4,11 @@ Read this first after a break. Codex updates it at the end of every step. Step n
 
 ## Current step
 
+S16 (merged 2026-12-25, unreleased) is absent from v1.27.0, tagged just beforehand. Triathletes and duathletes get weekly plans, adjustments and
+season plans across all their sports. The user chose two linked sessions per brick (ride then `BRICK` or `BRICK_RP`, same half-day, counted once)
+and deferred splitting multisport recordings. See `:parts` in `coach.main-sport`, `plan-rules/check-week`, `plan-rules/together` and `plan/with-done`.
+Other sports keep their planning and coach requests, plans and warnings.
+
 Installer Java (merged 2026-12-25). The push to `main` reaches new installations without a release. New installations failed when Adoptium took
 `api.adoptium.net` offline after a security incident on 2026-12-24. Both installers now download Temurin 21.0.13.1 (21.0.12.1 on Windows ARM)
 from Adoptium’s GitHub releases and refuse the archive unless its SHA-256 matches the installer’s checksum. Existing installations keep their Java.
@@ -51,7 +56,8 @@ sessions and checks of their own. The sport comes from the athlete document (`at
 `coach.main-sport`. For runners nothing changes.
 
 S10 (released as v1.26.0 on 2026-12-24): `training-principles.md` has rules for cycling, mountain sports, swimming and triathlon, and running starts
-at 5K. `claude/unplanned-sections` keeps triathlon out of every request until the app has its sessions and checks (swimming came with S15). The evidence is in `docs/research/sport-training.md`.
+at 5K. `claude/unsent-sections` filters sport rules by athlete. Everyone gets RUNNING. Interviews get all sections.
+The evidence is in `docs/research/sport-training.md`.
 
 S9 (released as v1.25.1 on 2026-12-24): two new rules for today's runners. Only a tested aerobic threshold can lead to ADS, until the test one
 hard session a week; no run more than 10% longer than the longest of the last 30 days. The rules are in `training-principles.md` (ADS;
@@ -113,6 +119,7 @@ Everything up to v1.23.1 was built before the workflow: see `git log` and the `v
 - S14: The first interview for new athletes. 487 tests. Approved 2026-12-24.
 - First week warning. 495 tests. Approved 2026-12-24.
 - Installer Java. 498 tests. Approved 2026-12-25.
+- S16. Triathlon and duathlon. 521 tests. Approved 2026-12-25.
 
 ## Not yet checked
 
@@ -133,6 +140,8 @@ The other athlete:
 
 Claude, after the release:
 
+- S16: Check a real triathlete’s or duathlete’s first weeks, recorded bricks and a race. Only fictional athletes tested.
+  Fixes after Codex’s second review passed tests without further review.
 - Check real weeks after a season plan starts midweek. The trial used stored running weeks only. Real rides, mountain weeks and swims remain untested.
 - S14: the interview of a real new athlete, above all right after the first sync and while the history loads. All was tried with made-up athletes only.
 - S14 had no Codex review, and the fixes made after its other two reviews and the swimming part were tested but not reviewed again.
@@ -152,8 +161,11 @@ Claude, after the release:
 
 ## Known limits
 
+- Single multisport recordings (bricks or races) count as Other, outside sport totals. Both brick sessions appear missed.
+- Bricks take that day’s first run after any ride, risking mismatches after bike commutes or skipped brick runs.
+- Most triathlon trials were small and mainly involved trained men. Duathlon evidence is scarce.
 - Swims count with their whole recorded time, so talking at the wall counts too unless the watch is paused. COROS includes pauses as well.
-- Wrist heart rate reads low in the water, so the load of swims comes out too low. Scoring by pace waits for more real swims.
+- Wrist heart rate reads low in the water, so the load of swims comes out too low, lowering triathlon totals. Scoring by pace waits for more real swims.
 - Most evidence behind the swimming rules comes from young, trained swimmers (`docs/research/sport-training.md`).
 - Swims can't be sent to a device: COROS takes no swim workouts, and Garmin needs the pool's length.
 - Recorded flat walks count as mountain time. Long breaks count unless the watch is paused. COROS includes pauses too.
@@ -188,7 +200,8 @@ The rules later steps depend on are in `docs/conventions.md`, grouped by area.
 1. The checks above, on the server's v1.26.1. Then the user approves, and `m1` is tagged.
 2. Release v1.27.0 (S12 to S15 and the first week warning fix) awaits the user’s approval. We tried the update from v1.26.1 and prepared
    `out/release-v1.27.0/notes.md`. Only the installation test failed during Adoptium’s outage. It now passes.
-3. Triathlon, the last of the new sports, needs a plan. Sending swims to Garmin is a small step of its own, after a session was sent once to a real account.
+3. All sports chosen 2026-12-23 have plans. Once a real sample exists, split multisport watch recordings in a small separate step.
+   Sending swims to Garmin is a small step of its own, after a session was sent once to a real account.
 4. A plan session (`claude`, Opus 5.6, effort high, plan mode) drafts the next milestone.
 
 `make offline` opens the project's own `data/`, which is empty; for a look at real pages use `out/s08/serve.sh 8192 $PWD new`.
@@ -205,6 +218,9 @@ plan for the file one of them left; `look/run.sh` clicks through the interview w
 and the prototype, `proto.patch`.
 `release-v1.27.0/` holds the notes, `upgrade.sh` (compares two versions on database copies) and `pages.mjs` (visits every page).
 `installer-java/` holds `trial.sh` (checks a made-up archive) and logs from both GitHub runs.
+`s16/` holds `trial.clj` (before approval), `real.clj` with `real.sh` (live requests for fictional athletes, results in `real/`),
+`same.sh` (compares two versions for a runner, cyclist, mountaineer and swimmer), `breaks.clj` (breaks each rule once),
+`all_tests.sh` (lint and all tests in two halves) and `pic/` (inspection database, server and pictures).
 
 ## Open questions
 
@@ -213,12 +229,12 @@ and the prototype, `proto.patch`.
 - `installers_test` reads both scripts, but `.claude/hooks/test-on-stop.sh` ignores `installer/` when deciding whether to rerun tests.
   Changes to the scripts alone get checked by `make test` and the release build. Should the hook watch that folder too?
 - An adjustment in the middle of a week judges the longest session against the days that are left, without the sessions already done. A warning can be
-  false or missing, in every sport (found in S15). Count the whole week?
+  false or missing, in every sport (found in S15). Triathlon and duathlon skip 35% and 50% shares. Count the whole week? Then remove `:rest-of-week?`.
 - Codex found a pre-S12 issue in `views/plan.cljs`. “Cancel edit” hides a proposed session’s form but retains edits. “Accept” saves them.
 - Codex found three rare gaps in mountain checks. Adjustments adding `MTN_ME` miss undecided hard or long sessions in the next
   three days. The six-week ascent peak excludes sessions without measured ascent. When recovery and preceding normal weeks tie
   on minutes, the recovery week supplies the ascent comparison.
-- `mountain-test/requests-test` uses the real date and could fail across midnight.
+- `mountain-test/requests-test`, like `triathlon-test/context-test`, uses the real date and could fail across midnight. `planner/context` reads the clock.
 - Snowshoeing (`snow_shoe_ws`) and `backcountry_snowboarding` don’t count as mountain activities.
 - Season plan instructions omit multi-day goals in race week.
 - In the dark theme the 3D map's buttons "Show all activities" and "Fullscreen" are white on white, so they look empty (found while retaking
@@ -231,7 +247,12 @@ and the prototype, `proto.patch`.
   weekly proposal is open: the planned run the proposal would replace still counts (`planner/finish-adjustment!`).
 - After more than 30 days without a run no planned run is checked for its length, as decided in S9; before, a long run was still compared with
   the last six weeks. Does the rule for returning after a break need a check of its own?
-- The weekly increase in running time isn't checked in adjustments (found in S9).
+- The weekly increase in training time isn't checked in adjustments (running found in S9). This affects every sport. Triathlon and duathlon also skip rest-day checks.
+- Codex’s S16 findings
+  - ADS checks miss `RACE_PACE` and `RIDE_LONG_RP` across sports despite possible blocks above Z2.
+  - Recorded CSS tests can raise the 30-day swim duration limit. Manual completion can’t.
+  - Cross-week moves alone skip the original week’s 35% recheck.
+  - `diff-badge` in `views/plan.cljs` labels replacements of sessions accepted from earlier proposals “new” (pre-S12).
 - Translations change names, though the prompt says they stay: a race's name (S7's trial) and a summit's ("Grosser
   Hinterer …" became "der Grosse Hintere …" in German). Tighten `translate/system-text`?
 - The costs page has no label for the tasks `debrief` and `coach_chat`: they show their ids in grey (found in S7).

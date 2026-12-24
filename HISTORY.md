@@ -544,3 +544,32 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - Plan changes while building: Windows checks the refusal message instead of the exit code. See [Execute notes](docs/plans/installer-java-plan.md#execute-notes).
   - Fixes needed after merge (filled in later):
   - Not checked: ARM installations and `shellcheck` (not installed).
+- S16 (plans for triathletes and duathletes). Approved and merged 2026-12-25, unreleased. 521 tests (498 before) passed.
+  No migration or sync changes. Six new overview settings. Expanded sport choices trigger one rewrite of old running overviews by Claude.
+  - **Asked** (user): Plan triathlon and duathlon next.
+  - **Built:** `:triathlon` and `:duathlon` use `:parts` in `coach.main-sport`. Added `BRICK` and `BRICK_RP`. `plan-rules/check-week` checks each sport and the whole week.
+    `plan/with-done` matches bricks by start time. `adapt/part-signals` evaluates each sport. Interview and athlete chat support both.
+  - **Decided** (user): Link two sessions per brick. Rejected one multisport workout. Split multisport recordings separately later.
+  - **Trial** before approval: Opus planned five fictional build weeks for 1.21 USD.
+  - **Written:** Codex wrote the plan, 27 interface texts then three warnings in English, German and French, `README.md`, `docs/user-guide.html`, `docs/img/README.md`,
+    `docs/conventions.md`, `docs/architecture.md`, `docs/research/sport-training.md` and these records. Claude's corrections: 1 (a French warning’s verb assumed a man).
+    Added `docs/img/plan-triathlete.png`.
+  - **By eye** (user): “Looks good” (fictional triathlete’s plan, brick on its day, Athlete page).
+  - **Checks:** Warning-free lint and `make build`. `out/s16/all_tests.sh` substituted for the stop hook (same lint and tests, parallel halves).
+    `out/s16/same.sh` matched `main` on 48,231 records for a fictional runner, cyclist, mountaineer and swimmer. Caught all 61 deliberate breaks.
+    Haiku correctly extracted sports and values from seven fictional documents. Live requests for fictional athletes drew no app warnings (specific week, race week,
+    adjustment and season plan about 1.83 USD, then 0.20 USD for a week after an unplanned week). Phone and desktop (three languages) showed no script errors or overflow.
+  - **Reviews:** Ran `/simplify` (over 500 changed source lines). `reviewer` found four minor issues. Fixed fatigue signals from hard bricks’ easy parts and
+    overlooked hard swims sharing a brick’s slot. Kept matching after bike commutes as planned (also found by `/code-review medium`) and duplicate gym warnings.
+    Codex (two rounds) confirmed the signal and alone found five more, all fixed. Moving rides across weeks stranded brick runs. The first fix counted
+    skipped rides. A warning called one sport’s minutes the higher of two weeks. Instructions omitted comparison weeks for unfinished or unplanned
+    weeks and contradicted AM/PM rules for bricks. Other findings predated S16 (see `STATUS.md`) or didn’t hold up (an easy run after a hard ride stays easy).
+    Final fixes unreviewed.
+  - **Size:** Already long (lines) `planner.clj` 979, `api.clj` 962, `analysis.clj` 627. Older definitions over 60 lines include
+    `adapt/signals` 84 (118 before `/simplify`), `athlete-chat/system-intro` 77, `planner/context` 75, `plan-rules/check-week` 70, `api/plan-routes` 68, `readiness/check` 66.
+  - Models: Opus 5.6/high, executor Opus 5.6/medium, reviewer Opus 5.6/high, Codex as writer and reviewer
+  - Time, estimated / actual: building 30 / about 25 min, checks 60 / about 35 min
+  - Review rounds before approval: 1
+  - Plan changes while building: See [Execute notes](docs/plans/s16-plan.md#execute-notes).
+  - Fixes needed after merge (filled in later):
+  - Not checked: Real triathletes and duathletes, recorded bricks, French texts by a native speaker.
