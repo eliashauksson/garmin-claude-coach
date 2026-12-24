@@ -118,7 +118,7 @@ TLS with the name `discord.com` reaches discord.com; with the right TLS name but
 7. **The plan** (Codex) must be a file of the export: `../step.diff` or another path outside stops the script.
 8. **Old results** (`reviewer`, `/code-review`) are deleted right after the arguments are checked, except with `--check`.
 Header comment to match. A test for each, seen to fail once.
-- Round 3 as built, beyond its wording: a renewed login is taken back only if nothing but its tokens and their date differ (else a review could swap the account), also
+- Round 3 as built, beyond its wording: a renewed login is taken back only if nothing but its tokens and their date differ (so a review can't swap the account field; the tokens themselves are not checked), also
   when the script is killed; encrypted TLS names (ECH) are refused, as the readable name can then be a pretext; repositories inside this one are left out of the export.
   A refused TLS name closes the connection, with the reason in `relay.log`.
 - Known and left: the relay reads the first TLS greeting only. OpenAI's own servers refuse another `Host` inside a right connection (403, tried).
@@ -135,4 +135,14 @@ Known and left:
   `codex login`. Codex takes no lock that the script could use.
 - The export is copied right after the diff's index is made. A file that changes in between and changes back before the end gives no warning; one that stays changed does.
 - The relay checks the name in a TLS greeting, not that the rest makes sense. A greeting with a flaw elsewhere, such as no ciphers, goes on to the host it names, which is one of OpenAI's.
+
+### Round 5: the `reviewer` on the whole branch (main session)
+Six findings, none that breaks a review. Fixed: the fence showed all of `/etc`, with the names of the user, the computer and perhaps servers. It now shows
+only `/etc/ssl`, `/etc/ld.so.cache` and `/etc/alternatives`, and the fence test stops on anything else. Three wordings corrected.
+
+Known and left:
+- A command in the fence can put useless tokens into the login; it is then taken back, and `codex login` is needed.
+- After `kill -9` the temporary folder with a copy of the login (readable by the user only) and the canary in `out/` stay behind.
+- A repository without a commit inside this one stops the script before Codex starts, as git can't add it.
+- A Codex that ignores the end after 10 minutes is killed 10 s later and reported as "failed with status 137".
 

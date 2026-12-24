@@ -29,7 +29,7 @@ Since 2026-12-23 a step runs in one session (`development-workflow.md`, section 
 subagent builds it and the `reviewer` subagent reviews it. The plan and execute sessions named in older entries are gone.
 
 Since 2026-12-24 OpenAI's Codex reviews beside them (`tools/codex-review.sh`; `development-workflow.md`, section 8, check 5), on trial for S9 and the
-next two reviewed steps. Then the user keeps or drops it, by the Reviews lines in `HISTORY.md`.
+next two reviewed steps after S11 (S10 and S11 had no Codex review). Then the user keeps or drops it, by the Reviews lines in `HISTORY.md`.
 
 ## Done
 

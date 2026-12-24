@@ -42,7 +42,7 @@ Small fixes skip 2 to 4 and the reviewer: Claude makes them directly, on a branc
 - in auto mode, rules that let the build and test commands run in this project without a prompt, so that checks can run in the background: in `~/.claude/settings.json`, `autoMode.allow`, for example `"Bash(ctest:*) in <project path>"` and `"Bash(cmake --build:*) in <project path>"`
 - the programs the workflow needs: `jq` for the hook, `gdbus` for `run_beside.py`, and the build tools
 - access to the models the workflow names. Fable is optional (section 6): without it, open-ended planning runs on Opus too.
-- for the Codex review (optional): Codex, installed with `npm install -g --prefix ~/.local @openai/codex` and signed in with `codex login`, and `bwrap`. Ubuntu 24.04 also needs the AppArmor profile `bwrap-userns-restrict` from the package `apparmor-profiles`. `tools/codex-review.sh --check <step> <plan>` tests the export and the fence without starting Codex; it doesn't check the login.
+- for the Codex review (optional): Codex, installed with `npm install -g --prefix ~/.local @openai/codex` and signed in with `codex login`, and `bwrap`. Ubuntu 24.04 also needs the AppArmor profile `bwrap-userns-restrict` from the package `apparmor-profiles`. `tools/codex-review.sh --check <step> <plan>` tests the export and the fence without starting Codex; it needs a login, but doesn't check that it still works.
 
 What must be adapted per project:
 

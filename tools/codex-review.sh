@@ -7,7 +7,8 @@
 # Codex sees a copy of the files git tracks (or would track) and step.diff, and
 # runs inside a fence made with bwrap. The project folder with its ignored files
 # (data/, shared/, out/) and the rest of the home folder don't exist in there.
-# Of ~/.codex it gets a temporary copy of the login (auth.json) and nothing else.
+# Of /etc it sees only certificates and what programs need to start: no user or
+# host names. Of ~/.codex it gets a temporary copy of the login (auth.json) and nothing else.
 # If Codex renews the login, the new one goes back to the real folder. There is no
 # network in there either, except through codex-review-relay.js, which connects
 # to OpenAI's hosts only: a running dashboard and other servers can't be reached.
@@ -180,7 +181,8 @@ fence() {
         --ro-bind /usr /usr \
         --symlink usr/bin /bin --symlink usr/sbin /sbin \
         --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
-        --ro-bind /etc /etc \
+        --ro-bind /etc/ssl /etc/ssl --ro-bind /etc/ld.so.cache /etc/ld.so.cache \
+        --ro-bind-try /etc/alternatives /etc/alternatives \
         --ro-bind "$work/net" /run/relay --ro-bind "$relay" /run/relay.js \
         --proc /proc --dev /dev \
         --tmpfs /tmp --tmpfs "$HOME" \
@@ -217,6 +219,12 @@ for path; do
 done
 codex_home=$(ls -A "$HOME/.codex")
 if [ "$codex_home" != auth.json ]; then echo "not only auth.json in ~/.codex:" $codex_home; bad=1; fi
+for path in /etc/*; do
+    case $path in
+        /etc/ssl | /etc/ld.so.cache | /etc/alternatives) ;;
+        *) echo "visible: $path"; bad=1 ;;
+    esac
+done
 if mktemp -p /review >/dev/null 2>&1; then echo "writable: /review"; bad=1; fi
 if ! head -c 1 /review/step.diff >/dev/null 2>&1; then echo "not readable: /review/step.diff"; bad=1; fi
 if (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null; then echo "reachable: a server on this computer"; bad=1; fi

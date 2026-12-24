@@ -615,6 +615,7 @@ test_fence_paths() {
     for folder in .config .local/share .ssh; do
         open_fence "~/$folder in the fence" "visible: $HOME/$folder" "$(also_mounted "$HOME/$folder")"
     done
+    open_fence "all of /etc in the fence" "visible: /etc/passwd" 's|--ro-bind /etc/ssl /etc/ssl.*|--ro-bind /etc /etc \\|; /ro-bind-try .etc.alternatives/d'
     open_fence "the real ~/.codex in the fence" "not only auth.json in ~/.codex: auth.json config.toml" \
         's|--bind "$work/codex"|--bind "$HOME/.codex"|'
     nothing_left
