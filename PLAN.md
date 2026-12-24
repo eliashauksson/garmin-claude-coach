@@ -60,6 +60,7 @@ Newest last. A decision that is replaced stays, with a note.
 | 2026-12-24 | The load of swims stays scored by heart rate, although it reads low in the water. | Scoring by pace against the CSS can be checked only once there are more real swims |
 | 2026-12-24 | Swimmers: weekly swim time grows by 10% at most, also after a break, and no swim is more than 15 minutes longer than the longest of the last 30 days. The limit of half a week applies only from three swims a week. The CSS test is exempt from the 15 minutes and from the week's share. | With one or two swims half of the week can't be kept. The test takes about an hour, mostly rest, and a beginner would be warned about the test the plan asks for |
 | 2026-12-24 | If this week was never planned, compare next week with the higher main-sport time of the last two full weeks. | A few days tell too little. On real running weeks, two weeks gave the fewest false warnings while still catching jumps after a break. The last full week alone warned too often. The best of four missed every rebound. |
+| 2026-12-25 | The user chose a fixed Java version per platform from Adoptium’s GitHub releases. Both installers check the download against an embedded checksum. | Users must know if the server supplies an altered file or none at all. This replaces taking the latest Java from Adoptium’s server unchecked. |
 
 ## Reasoning
 

@@ -4,6 +4,11 @@ Read this first after a break. Codex updates it at the end of every step. Step n
 
 ## Current step
 
+Installer Java (merged 2026-12-25). The push to `main` reaches new installations without a release. New installations failed when Adoptium took
+`api.adoptium.net` offline after a security incident on 2026-12-24. Both installers now download Temurin 21.0.13.1 (21.0.12.1 on Windows ARM)
+from Adoptium’s GitHub releases and refuse the archive unless its SHA-256 matches the installer’s checksum. Existing installations keep their Java.
+To change versions, see [Making a release](docs/development.md#making-a-release).
+
 First week warning (merged 2026-12-24, unreleased). If this week was never planned, next week’s proposal is checked against the higher main-sport time
 of the last two full weeks. For mountain athletes, use that week’s climbing too. This week counts only once its minutes exceed both totals. If neither full week
 had main-sport training, skip both comparisons. Other checks are unchanged. See `planner/unplanned-now?` and `planner/compared-week`.
@@ -107,8 +112,11 @@ Everything up to v1.23.1 was built before the workflow: see `git log` and the `v
 - S15: Plans for swimmers, with swims as sets in metres. 477 tests. Approved 2026-12-24.
 - S14: The first interview for new athletes. 487 tests. Approved 2026-12-24.
 - First week warning. 495 tests. Approved 2026-12-24.
+- Installer Java. 498 tests. Approved 2026-12-25.
 
 ## Not yet checked
+
+Installation on Linux and Windows ARM computers remains untested. The GitHub workflow runs on neither ARM platform.
 
 The user, on the phone (one sitting):
 
@@ -178,7 +186,8 @@ The rules later steps depend on are in `docs/conventions.md`, grouped by area.
 ## Next action
 
 1. The checks above, on the server's v1.26.1. Then the user approves, and `m1` is tagged.
-2. Release S12 to S15 and the first week warning fix when the user asks.
+2. Release v1.27.0 (S12 to S15 and the first week warning fix) awaits the user’s approval. We tried the update from v1.26.1 and prepared
+   `out/release-v1.27.0/notes.md`. Only the installation test failed during Adoptium’s outage. It now passes.
 3. Triathlon, the last of the new sports, needs a plan. Sending swims to Garmin is a small step of its own, after a session was sent once to a real account.
 4. A plan session (`claude`, Opus 5.6, effort high, plan mode) drafts the next milestone.
 
@@ -194,6 +203,8 @@ the other sports; `brk.clj` breaks each rule once in a copy; `pic/` has the data
 plan for the file one of them left; `look/run.sh` clicks through the interview with a stand-in for Claude, `look/` has the database and server of the look). What the clean-up deleted is listed in `out/deleted/`.
 `first-week/` holds `made.clj` (a made-up runner, all seven days), `real.py` (read-only comparison of yardsticks on stored real weeks), `break.clj`
 and the prototype, `proto.patch`.
+`release-v1.27.0/` holds the notes, `upgrade.sh` (compares two versions on database copies) and `pages.mjs` (visits every page).
+`installer-java/` holds `trial.sh` (checks a made-up archive) and logs from both GitHub runs.
 
 ## Open questions
 

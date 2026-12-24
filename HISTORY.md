@@ -521,3 +521,26 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - Plan changes while building: one planned gym session in the test data.
   - Fixes needed after merge (filled in later):
   - Not checked: Real first weeks, real rides, mountain weeks or swims, French texts by a native speaker.
+- Installer Java. Approved and merged 2026-12-25. All 498 tests (495 before) passed with the stop hook. The app, database and configuration stayed unchanged.
+  - **Asked** (user): The installation test failed. Secure the installers before v1.27.0.
+  - **Built:** Both scripts pin the Java version, filenames and checksums. `verify` in `install.sh` and `Verify` in `install.ps1` check SHA-256 before extraction.
+    Added `installers_test` and “An altered Java is refused” for Windows and Linux in `release.yml`.
+  - **Decided** (user): Approved the plan and branch push for GitHub tests.
+  - **Trial** before approval: The Java section of `install.sh` unpacked a small made-up archive but stopped on a wrong checksum, truncation or no working `sha256sum`.
+    Compared checksums with GitHub, nixpkgs, Scoop and Adoptium’s Dockerfile. Neither ARM file had an independent source. See [the table](docs/plans/installer-java-plan.md#the-files).
+  - **Written:** Codex wrote the plan, the release instructions in `docs/development.md`, the open questions and these records. Claude's corrections: 1.
+    README, user guide and pictures unchanged.
+  - **By eye** (user): Nothing new on screen in the app.
+  - **Checks:** Lint gave no warnings. Frontend unchanged, so skipped `make build`. Two six-minute GitHub runs, the second with review fixes.
+    On fresh Windows and Linux machines, installer copies with altered checksums refused Java. The originals installed Java and the app. Both smoke tests passed.
+    Caught all deliberate breaks (executor 11, two after review).
+  - **Reviews:** Skipped `/simplify` (`src` unchanged). `reviewer` had one minor finding. `/code-review medium` found no important issues. Codex reviewed twice.
+    Fixed tests that let a repeated version assignment and a second Java URL pass. Windows now reports files it cannot check and removes rejected downloads from the temp folder.
+    Left unchanged: Windows line endings break the new tests. The suite runs only on Linux.
+  - **Size:** `install.sh` 310 lines, `install.ps1` 196.
+  - Models: Opus 5.6/high, executor Opus 5.6/medium, reviewer Opus 5.6/high, Codex as writer and reviewer
+  - Time, estimated / actual: building 10 / about 10 min, checks 25 / about 20 min
+  - Review rounds before approval: 1
+  - Plan changes while building: Windows checks the refusal message instead of the exit code. See [Execute notes](docs/plans/installer-java-plan.md#execute-notes).
+  - Fixes needed after merge (filled in later):
+  - Not checked: ARM installations and `shellcheck` (not installed).
