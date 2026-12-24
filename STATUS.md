@@ -33,7 +33,7 @@ next two reviewed steps after S11 (S10 and S11 had no Codex review). Then the us
 
 On 2026-12-24 the user chose Codex to write all reader-facing text (`tools/codex-write.sh`, `development-workflow.md` section 5).
 Across two finished steps all twelve statements checked were right. Check word limits, omissions and unnecessary rewrites each time.
-Step plans and interface text remain untried.
+One made-up step plan kept every point. Interface text remains untried.
 
 ## Done
 
@@ -136,6 +136,8 @@ and `s06/` (made-up databases, Playwright 1.48 in `s06/pw/`) and `cycle-science/
 
 ## Open questions
 
+- `docs/server.md` says that only the Claude key is shared between athletes, but the peak data is too, as it says itself further down. It also doesn't say that
+  testing the Claude key still works once a spending limit is reached (found by Codex in the writer's trial). Correct both when a step touches the file?
 - When next week is planned before this one is over, its time is compared with this week's so far: "440 min is more than +10% over last week's
   170 min". Runners get it too, also in the weeks planned ahead (found in S11). Compare with the last full week, or count what is still planned?
 - On a Monday the signals know only this week's plan, so last week's hard session counts as unplanned and can become "RPE 9 on an easy/long run",

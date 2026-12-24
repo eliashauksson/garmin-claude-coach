@@ -92,7 +92,8 @@ A new project with no code yet starts with a session that writes `PLAN.md` (the 
 | `docs/images/` and its `README.md` | The README's pictures and exactly how to retake each (settings, camera, capture, output format) | Check 8 |
 | `README.md` | What the project does and how to use it, for a reader who knows nothing of the steps: features, usage, limits, roadmap | Check 8 |
 | `executor.md`, `reviewer.md` in `~/.claude/agents/` or `.claude/agents/` | The two subagents, with their model and effort (section 13) | Rarely |
-| `tools/codex-write.sh`, `tools/codex-writer.md`, `tools/codex-write-test.sh` | Document writer (section 5). Shares the review fence `tools/codex-fence.sh` | Rarely |
+| `tools/codex-write.sh`, `tools/codex-writer.md`, `tools/codex-write-test.sh` | Document writer (section 5) | Rarely |
+| `tools/codex-fence.sh`, `tools/codex-test-setup.sh` | The fence and the test setup that both Codex scripts need | Rarely |
 | `tools/codex-review.sh`, `tools/codex-review-relay.js` and their test `tools/codex-review-test.sh` | The Codex review: copies the files git knows, puts Codex behind a fence, tests the fence, runs the review (section 8, check 5) | Rarely |
 | `.claude/settings.json`, `.claude/hooks/test-on-stop.sh` | The default model and effort, and the hook that builds and tests before Claude stops | Rarely |
 | `out/` (gitignored) | Throwaway scripts, runs, pictures, worktrees and downloaded sources of plans and studies, and the diff given to the reviewer, one folder per step (`out/s12/`, `out/<topic>/`) | Any session; the user decides when it goes |
@@ -148,7 +149,7 @@ All of them start from a `main` that builds and passes its tests, run on a branc
 
 Codex writes all reader-facing text in its own style, including new documents, `docs/`, guides and workflow files. Claude handles program and model inputs, prompts, comments, docstrings, terminal replies and isolated version, date or count updates.
 
-In a task file under `out/<step>/codex/` list each file, its reader, its added-word limit and facts unavailable from code (decisions, results, times, open questions). OpenAI receives this task file. Exclude athlete names, health or training data, server addresses and logins.
+In a task file under `out/<step>/codex/` name the plan and list each file, its reader, its added-word limit and facts unavailable from code (decisions, results, times, open questions). OpenAI receives this task file. Exclude names of people, health or training data, server addresses and logins.
 
 `tools/codex-write.sh <step> <task-file> [<document>...]`
 
@@ -167,7 +168,7 @@ Claude checks coverage and word limits, verifies additions against code or task,
 3. The step's "Decide at the start" choices are made, one question at a time, each with Claude's recommendation.
 4. Claude tries the claim the plan depends on most, and is least sure of, with a throwaway script or program on real data, in `out/<step>/`. It is measured on what the user will see (the real map, the real view), not on a toy. The plan gives the result under Approach, "What was tried". If the trial needs a changed program, Claude builds it in a worktree of its own (`git worktree add --detach out/<step>/wt main`) and keeps the change as a patch (`out/<step>/<name>.patch`). It removes the worktree afterwards.
 5. A trial can show that the step should not be built as drafted. Then the user chooses how to go on (postpone, split, change the step), and Codex records that decision in place of a plan.
-6. Claude decides the content and drafts the plan (section 7), naming the documents to change. Codex rewrites it. Claude checks that nothing was lost, shows the user that version and waits. **It changes no code before the user approves.** After approval it creates the branch `step/sNN-name` from `main`, saves that version as `docs/plans/sNN-plan.md` and commits it there.
+6. Claude decides the content and drafts the plan (section 7), naming the documents to change. Codex rewrites it in `docs/plans/sNN-plan.md`, not committed yet, as it can't see `out/`. Claude checks that nothing was lost, shows the user that version and waits. **It changes no code before the user approves.** After approval it creates the branch `step/sNN-name` from `main`, commits that version there.
 
 The plan must stand on its own. The `executor` and the `reviewer` have not seen the conversation, so whatever was agreed in it and matters has to be in the file.
 
@@ -328,7 +329,7 @@ A buffer step ends every milestone. It runs like any other step, with a plan the
   - **Plan drift**: what was built, compared with `PLAN.md`'s decision log.
 - **Building**: the `executor` does the approved refactors (bit for bit: behaviour must not change). The main session checks the entries with the user, runs checks 1 to 8 with `/simplify` and `/code-review high`, and does the rest:
   - **Not yet checked**: every entry is checked (the user tries what must be seen, in as few sittings as possible), moved to Known limits with a reason, or deleted. None carries over unexamined. Report what closed and what remains.
-  - **Later fixes**: fills in "Fixes needed after merge" in `HISTORY.md` for every step since the last buffer step, from `git log` and the later entries: none, or which step fixed what.
+  - **Later fixes**: has Codex fill in "Fixes needed after merge" in `HISTORY.md` for every step since the last buffer step, from `git log` and the later entries: none, or which step fixed what.
   - Open questions lists what was left long on purpose.
 - At the end: the user reviews the whole milestone, `main` is tagged, and the next milestone is drafted (documents only, section 5).
 
@@ -428,7 +429,7 @@ These rules are for the main session. The `executor` and `reviewer` subagents fo
   - Decide and draft the plan, naming affected documents. Have Codex rewrite it. Check nothing was lost before showing the user.
   - The `executor` skips documents and uses simple interface text. Insert Codex’s answers in each language verbatim by key (omit document arguments).
   - After step approval Codex updates records from your facts and returns the commit message. In `HISTORY.md` “Written” include writer and number of statements you corrected.
-  - `tools/codex-write.sh s12 out/s12/codex/readme.md README.md`. Task files in `out/<step>/codex/` list files, readers, added-word limits per file, decisions, results, times and open points. OpenAI receives them. Exclude athlete names, health or training data, server addresses and logins.
+  - `tools/codex-write.sh s12 out/s12/codex/readme.md README.md`. Task files in `out/<step>/codex/` list the plan, files, readers, added-word limits per file, decisions, results, times and open points. OpenAI receives them. Exclude names of people, health or training data, server addresses and logins.
   - Read the patch. Check limits and completeness. Verify additions against code or task. Restore deletions unless obsolete or covered elsewhere. Undo unrelated edits. Correct facts minimally, never style. List larger problems for at most one rerun. If the writer stops or exhausts its quota, write the text yourself and say so. Never bypass the fence.
 - Claude runs on Opus 5.6. Suggest Fable only for vague, open-ended planning or a second opinion on a major architecture decision. Don't change the model in the middle of a session.
 - **Heavy jobs,** for the `executor` too: one at a time where possible, never more than <what the machine holds>.

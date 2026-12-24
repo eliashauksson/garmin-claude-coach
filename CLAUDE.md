@@ -16,7 +16,7 @@ Don't read unless needed: i18n_de.cljc, i18n_fr.cljc, resources/public/css/app.c
 
 ## How a step runs
 
-These rules are for the main session. The `executor` and `reviewer` subagents (`~/.claude/agents/`) follow their own files: if you are the `executor`, your plan is already approved, so build it and don't plan again, hand it on or commit.
+These rules are for the main session. The `executor` and `reviewer` subagents (`~/.claude/agents/`) follow their own files: if you are the `executor`, your plan is already approved, so build it and don't plan again, hand it on or commit. Leave documents to Codex and use simple interface text.
 
 - **Plan.** Anything that is not a small fix gets a written plan first; wait for the user's approval before changing code. Read the code the step changes, and put open choices to the user one at a time. Before approval, try the claim the plan depends on most, and is least sure of, with a throwaway script on real data (in gitignored `out/<step>/`), measured on what the athlete will see; the plan gives the result. Once approved, commit it as `docs/plans/sNN-plan.md` on the step branch. It must stand on its own: the subagents have not seen the conversation.
 - **Build.** Hand the approved plan to the `executor` subagent. If it stops because the plan doesn't fit, write what was found under the plan's "Execute notes", tell the user and get the changed plan approved. Don't improvise a new design.
@@ -24,10 +24,10 @@ These rules are for the main session. The `executor` and `reviewer` subagents (`
 - Don't pass a model or effort when starting the two; their files set both.
 - **Small fixes and documents:** do them directly, on a branch, without a plan, `executor` or `reviewer`. Codex still writes documents. Get approval first for milestone drafts and `PLAN.md` decisions.
 - **Writing.** Codex writes all reader-facing text in its own style. You write prompts, program or model inputs (`training-principles.md`, `cycle-science.md`), comments, docstrings, terminal replies and isolated version, date or count updates.
-  - Decide and draft the plan, naming affected documents. Have Codex rewrite it. Check nothing was lost before showing the user.
+  - Decide and draft the plan, naming affected documents. Have Codex rewrite it in `docs/plans/`, not committed. Check nothing was lost before showing the user.
   - The `executor` skips documents and uses simple interface text. Insert Codex’s English, German and French answers verbatim by key (omit document arguments).
   - After step approval Codex updates records from your facts and returns the commit message. In `HISTORY.md` “Written” include writer and number of statements you corrected.
-  - `tools/codex-write.sh s12 out/s12/codex/readme.md README.md`. Task files in `out/<step>/codex/` list files, readers, added-word limits per file, decisions, results, times and open points. OpenAI receives them. Exclude athlete names, health or training data, server addresses and logins.
+  - `tools/codex-write.sh s12 out/s12/codex/readme.md README.md`. Task files in `out/<step>/codex/` list the plan, files, readers, added-word limits per file, decisions, results, times and open points. OpenAI receives them. Exclude names of people, health or training data, server addresses and logins.
   - Read the patch. Check limits and completeness. Verify additions against code or task. Restore deletions unless obsolete or covered elsewhere. Undo unrelated edits. Correct facts minimally, never style. List larger problems for at most one rerun. If the writer stops or exhausts its quota, write the text yourself and say so. Never bypass the fence.
 - Claude runs on Opus 5.6. Suggest Fable only for vague, open-ended planning or a second opinion on a major architecture decision. Don't change the model in the middle of a session.
 - **Heavy jobs** (`make test`, `make build`, `make app`, browser runs), for the `executor` too: one at a time where possible, never more than two.

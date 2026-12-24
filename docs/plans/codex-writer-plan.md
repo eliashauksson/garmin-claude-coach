@@ -108,3 +108,15 @@ documents and one for the records, 2 to 5 minutes each, partly beside other chec
 - Step 5, the first real run: 2 min 44 s, all four files within their limits, every fact right. Claude corrected 7 rules: "anything that is not a small fix gets a
   plan" had become code only; small fixes skip the `reviewer` too; Claude writes a plan's Execute notes itself, as a run for each note would cost minutes; and four older
   statements outside the passages, which Codex had reported. Its change to the template of the user's global `CLAUDE.md` was undone (not included).
+
+### Fixes from the three reviews (main session)
+`/code-review` 1 finding, Codex 8, `reviewer` 8, two of them the same. All fixed, except a remaining gap in 2:
+1. **Writer's instructions.** They told Codex to leave out what isn't in the code, so a step plan would have lost its content. A plan is now named as the exception, and a
+   task names its plan. Tried with a made-up plan (1 min 2 s): every point kept, and a wrong statement about today's code found. Drafts are in `docs/plans/`, not committed.
+2. **Taking back.** Every new version is made ready beside its document, all are looked at a second time, and then each is moved into place. So an edit in the meantime, a
+   read-only document or a full disk stops it before the first change, and a hard link's other name keeps its text. Left: an edit within the last milliseconds.
+3. **Links** are looked for in each part of a path. A link whose target differed by a line break only had passed.
+4. **Task files** end in `.md` and not in `.answer.md`, so that no task deletes or shares another's files.
+5. **Login.** Runs of these scripts take turns when they save a renewed one.
+6. **Rules.** No names of people in a task, not only of athletes; `CLAUDE.md` tells the `executor` to leave documents alone; buffer steps and the file table; the two
+   statements in `docs/server.md` are in Open questions. The user's own `executor.md` is outside the repository and unchanged.

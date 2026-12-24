@@ -89,12 +89,17 @@ restore_login() {
         require("assert").deepStrictEqual(fixed(process.argv[1]), fixed(process.argv[2]))' \
         "$work/login" "$new" 2>/dev/null; then
         echo "$me: WARNING: Codex left a broken login or one of another account; the real one stays as it is." >&2
-    elif ! cmp -s "$work/login" "$login"; then
-        echo "$me: WARNING: Codex renewed its login, but the real one has changed too and stays as it is." >&2
     else
-        # mktemp makes it with mode 600; in the same folder, so that mv is atomic
-        temporary=$(mktemp "$login.XXXXXX") && cat "$new" >"$temporary" && mv -f "$temporary" "$login" ||
-            echo "$me: WARNING: could not save the login that Codex renewed. Run codex login if Codex asks for it." >&2
+        ( # One run at a time. Codex itself takes no lock.
+            flock 9
+            if ! cmp -s "$work/login" "$login"; then
+                echo "$me: WARNING: Codex renewed its login, but the real one has changed too and stays as it is." >&2
+                exit
+            fi
+            # mktemp makes it with mode 600; in the same folder, so that mv is atomic
+            temporary=$(mktemp "$login.XXXXXX") && cat "$new" >"$temporary" && mv -f "$temporary" "$login" ||
+                echo "$me: WARNING: could not save the login that Codex renewed. Run codex login if Codex asks for it." >&2
+        ) 9<"$(dirname "$login")"
     fi
 }
 

@@ -1,10 +1,11 @@
 You write the documents of this project. The code is finished and is not yours to change; you write what people read about it.
-/review is a copy of the project with the finished change in it, and /review/step.diff is that change. The plan is named below. Edit the
+/review is a copy of the project with the finished change in it, and /review/step.diff is that change. "This task" names the plan, if there is one. Edit the
 documents in place in /review, only the files that "This task" names. Create no other file. You can't run the tests or the program.
 
 Correct
 - Every statement must be true of the code in /review. Check each one there before you write it: names, numbers, when something happens
-  and when it doesn't. What only the task can know (approvals, test results, times, decisions) you take from the task as it is.
+  and when it doesn't. A step plan is different: it says what will be built, so the code doesn't have it yet. There, keep every point of
+  the draft, and check only what it says about the code as it is. What only the task can know (approvals, test results, times, decisions) you take from the task as it is.
 - If the task, the plan and the code disagree, or you can't confirm something, don't write it. Report it.
 
 Complete

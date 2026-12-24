@@ -12,6 +12,8 @@
 # Codex runs in the fence of tools/codex-fence.sh, which says what it can see and
 # reach there and what stays open. It writes in a copy. Of that only the named
 # documents are taken back, all or none, and only over the version it was given.
+# Commands in there can read Codex's login, so it could end up in a document:
+# read the patch before you commit.
 #
 # Results in out/<step>/codex/, named after the task file: readme.patch (all that
 # Codex changed, also what was not taken back), readme.answer.md, and readme.log
@@ -27,8 +29,17 @@ source "$tools/codex-fence.sh"
 
 # --- Arguments ---------------------------------------------------------------
 
+# Whether a part of <path> in <folder> is a link.
+has_link() { # has_link <folder> <path>
+    local path=$2
+    while [ "$path" != . ]; do
+        [ ! -L "$1/$path" ] || return 0
+        path=$(dirname "$path")
+    done
+    return 1
+}
 # Whether <path> is a place in this checkout that no link leads away from.
-is_plain_path() { [ "$(realpath -m -- "$checkout/$1")" = "$(realpath "$checkout")/$1" ]; }
+is_plain_path() { [ "$(realpath -m -- "$checkout/$1")" = "$(realpath "$checkout")/$1" ] && ! has_link "$checkout" "$1"; }
 
 check_document() { # check_document <path>
     local folder ignored=0
@@ -59,6 +70,8 @@ enter_checkout "$step"
 task=${2#"$checkout"/}
 shift 2
 if [ ! -f "$task" ] || ! grep -q '[^[:space:]]' "$task"; then die "the task file $task is missing or empty"; fi
+# So that no two tasks share results, and none is the answer of another.
+[[ $task == *.md && $task != *.answer.md ]] || die "the task file $task must end in .md, but not in .answer.md"
 name=$(basename "$task" .md)
 [[ $name =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || die "'$name' can't name the results: rename the task file"
 # codex-review.sh has its logs in the same folder.
@@ -134,7 +147,7 @@ count_words() { # count_words <document>
 # Why a document can't be taken back, or nothing if it can.
 document_problem() { # document_problem <document>
     local new=$work/b/$1
-    if [ "$(realpath -m -- "$new")" != "$(realpath "$work")/b/$1" ]; then
+    if has_link "$work/b" "$1"; then
         echo "Codex left a link in its path"
     elif [ ! -f "$new" ]; then
         echo "Codex left no such file"
@@ -146,6 +159,8 @@ document_problem() { # document_problem <document>
         echo "it has changed in the checkout since Codex got it"
     elif [ ! -e "$work/a/$1" ] && [ -e "$1" ]; then
         echo "it is new in the checkout since Codex started"
+    elif [ -e "$1" ] && [ ! -w "$1" ]; then
+        echo "it is read-only in the checkout"
     fi
 }
 
@@ -177,9 +192,27 @@ cat "$answer"
 # --- Take back ---------------------------------------------------------------
 
 [ -z "$problems" ] || die "nothing was taken back:$problems"
+# First every new version is put beside its document. Moving it there replaces the
+# file, so another name of the same file (a hard link) keeps its text.
+declare -A ready=()
+trap 'rm -f "${ready[@]}"; cleanup' EXIT
 for document in "${documents[@]}"; do
-    cmp -s "$work/b/$document" "$document" && continue
-    mkdir -p "$(dirname "$document")"
-    # cat: Codex decides on the text, not on the file's mode
-    cat "$work/b/$document" >"$document" || die "could not write $document. What Codex wrote is in $patch"
+    if [ -n "${ready[$document]:-}" ] || cmp -s "$work/b/$document" "$document"; then continue; fi
+    folder=$(dirname "$document")
+    mkdir -p "$folder" && ready[$document]=$(mktemp "$folder/.codex-write.XXXXXX") &&
+        cat "$work/b/$document" >"${ready[$document]}" || die "nothing was taken back: could not write in $folder"
+    # Codex decides on the text, not on the file's mode
+    if [ -e "$document" ]; then
+        chmod --reference="$document" "${ready[$document]}"
+    else
+        chmod "$(printf %o $((0666 & ~$(umask))))" "${ready[$document]}"
+    fi
+done
+# Again, as someone may have edited a document since the first look.
+for document in "${!ready[@]}"; do
+    problem=$(document_problem "$document")
+    [ -z "$problem" ] || die "nothing was taken back:"$'\n'"$document: $problem"
+done
+for document in "${!ready[@]}"; do
+    mv -fT "${ready[$document]}" "$document" || die "could not replace $document. What Codex wrote is in $patch"
 done

@@ -167,6 +167,8 @@ test_untrusted() {
         "rm -rf docs/linked; ln -s $HOME/.ssh docs/linked; true"
     refuses "a document behind a link inside the export" "Codex left a link" docs/linked/page.md \
         "rm -rf docs/linked; mkdir real; echo Text. >real/page.md; ln -s ../real docs/linked"
+    refuses "a link whose target differs by a line break only" "Codex left a link" README.md \
+        "mv README.md \$'README.md\\n'; ln -s \$'README.md\\n' README.md"
     refuses "an empty document" "Codex left it empty" README.md ": >README.md"
     refuses "a document of blank lines" "Codex left it empty" README.md "echo ' ' >README.md"
     refuses "a deleted document" "Codex left no such file" README.md "rm README.md"
@@ -178,6 +180,31 @@ test_untrusted() {
     run s1 "$task" docs/other.md README.md
     check "documents that Codex locked are taken back" [ "$status" -eq 0 -a "$(cat docs/other.md README.md)" = $'Better.\nBetter.' ]
     git checkout -q docs README.md
+
+    chmod 444 README.md
+    state=$(checkout_state)
+    refuses "a document that is read-only here" "it is read-only" README.md "chmod u+w README.md; echo Better. >README.md"
+    chmod 644 README.md
+
+    ln src/notes.md docs/second-name.md
+    codex_writes <<<"echo Better. >docs/second-name.md"
+    run s1 "$task" docs/second-name.md
+    check "a document with a second name is taken back" has_line docs/second-name.md "Better."
+    check "and the file's other name keeps its text" has_line src/notes.md "Rules."
+    rm docs/second-name.md
+
+    # Edited here between the first look and the writing: a copy of the script does it.
+    codex_writes <<<"echo 'Better.' >docs/other.md; echo Better. >README.md"
+    copy_tools "$root/edited"
+    sed -i 's|^# --- Take back.*|echo mine >>README.md|' "$root/edited/codex-write.sh"
+    target=$root/edited/codex-write.sh
+    run s1 "$task" docs/other.md README.md
+    target=$script
+    check "a document edited at the last moment stays" [ "$(cat README.md)" = $'First line.\nSecond line.\nmine' ]
+    check "and nothing is taken back" [ "$status" -ne 0 -a "$(cat docs/other.md)" = "Other." ]
+    check "and it is said" has "$root/output" "README.md: it has changed"
+    check "no unfinished file is left" [ -z "$(find . -name '.codex-write.*')" ]
+    git checkout -q README.md
 
     # Changed here while Codex was writing.
     changed_meanwhile() { # changed_meanwhile <what> <message> <document> <command>
@@ -259,6 +286,10 @@ test_arguments() {
     refused "the review's results have the name relay" s1 "$results/relay.md" README.md
     cp "$task" "$results/two words.md"
     refused "can't name the results" s1 "$results/two words.md" README.md
+    cp "$task" "$results/readme"
+    refused "must end in .md" s1 "$results/readme" README.md
+    cp "$task" "$results/other.answer.md"
+    refused "not in .answer.md" s1 "$results/other.answer.md" README.md
     check "nothing in the checkout has changed" [ "$(checkout_state)" = "$state" ]
     check "nor older results" [ "$(cat "$results"/readme.{patch,answer.md})" = $'mine\nmine' ]
     check "nor the task" has "$task" "Write about"
@@ -318,6 +349,7 @@ test_pair() {
     echo "The second task." >"$results/second.md"
     codex_writes <<'WRITE'
 if grep -q "The first task" /tmp/seen/prompt; then echo "By first." >README.md; else echo "By second." >docs/other.md; fi
+sed -i "s/renewed/renewed-$(grep -oE "first|second" /tmp/seen/prompt | tail -n 1)/" ~/.codex/auth.json
 WRITE
     echo "$renewed" >"$orders/new-login"
     echo wait >"$orders/mode"
@@ -336,7 +368,8 @@ WRITE
         check "with its own change" has_line "$results/$name.patch" "+By $name."
         check "and its answer" has_line "$results/$name.answer.md" "Finding one"
     done
-    check "the renewed login is taken back" has_line "$login" "$renewed"
+    check "one of the two renewed logins is taken back" grep -qxE "${renewed/renewed/renewed-(first|second)}" "$login"
+    check "the other gives a warning" [ "$(cat "$root/first" "$root/second" | grep -c "the real one has changed too")" = 1 ]
     nothing_left
 }
 
