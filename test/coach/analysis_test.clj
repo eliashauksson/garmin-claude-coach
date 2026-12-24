@@ -67,6 +67,14 @@
     (testing "volume from the start"
       (is (seq (analysis/volume ds "all" "2015-06-05"))))))
 
+(deftest training-secs-test
+  (let [hike {:sport "hiking" :moving_s 6000 :duration_s 9000}]
+    (is (= 9000 (analysis/training-secs :mountain hike)) "the whole time, short breaks included")
+    (is (= 6000 (analysis/training-secs :running hike) (analysis/training-secs :cycling hike)
+           (analysis/training-secs nil hike)))
+    (is (= 6000 (analysis/training-secs :mountain (assoc hike :sport "trail_running"))) "a run's moving time")
+    (is (= [6000 0] (map #(analysis/training-secs :mountain %) [(dissoc hike :duration_s) {:sport "hiking"}])))))
+
 (deftest eftp-test
   (let [ds    (temp-ds)
         today (str (java.time.LocalDate/now))

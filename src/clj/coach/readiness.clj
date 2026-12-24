@@ -9,7 +9,12 @@
 
 (def ^:private easier
   "Easy sessions and what they become when the body needs it easier still."
-  {"EASY" "REC" "EASY_ST" "REC" "HILL_SPRINT" "REC" "DOWNHILL" "REC" "RIDE" "RIDE_REC"})
+  {"EASY" "REC" "EASY_ST" "REC" "HILL_SPRINT" "REC" "DOWNHILL" "REC" "RIDE" "RIDE_REC"
+   "MTN_EASY" "MTN_REC" "MTN_PACK" "MTN_REC" "MTN_DOWN" "MTN_REC"})
+
+(def ^:private easy-session
+  "Kind of session -> what a key one becomes on a bad morning; a run by default."
+  {:ride "RIDE" :mountain "MTN_EASY"})
 
 (defn check
   "`days` are wellness rows, oldest first, ending today (:hrv_avg :hrv_status
@@ -21,7 +26,8 @@
   with her own usual shift in it, when the athlete tracks their cycle: in the luteal phase HRV falls and
   resting HR rises a little (BMJ Open SEM 2021), so one of the two alone is noted as likely cycle-related and
   changes nothing, unless three cycles show that her luteal phase usually doesn't shift her numbers.
-  `sport` is the main sport (nil: running): a cyclist's rides are changed like runs, a runner's stay as they are."
+  `sport` is the main sport (nil: running): the sessions of the main sport are changed like runs, a runner's rides
+  stay as they are. Bad sleep doesn't move a session that needs daylight."
   [days workouts {:keys [hrv_low rhr_high]} & [cycle sport]]
   (let [t        (last days)
         hrv      (:hrv_avg t)
@@ -66,10 +72,11 @@
                            ours? (some #{(rules/kind w)} (main-sport/kinds sport))
                            to   (cond
                                   (and rest? ours?)                  "REST"
-                                  (and key? no-key?)                 (if (= :ride (rules/kind w)) "RIDE" "EASY")
+                                  (and key? no-key?)                 (easy-session (rules/kind w) "EASY")
                                   (and hrv-bad ours?)                (easier (:session_id w))
                                   :else nil)
-                           move (and sleep-bad ours? (= "AM" (:slot w)) (not= to "REST"))]
+                           move (and sleep-bad ours? (= "AM" (:slot w)) (not= to "REST")
+                                     (not (rules/daylight? w)))]
                      :when (or (and to (not= to (:session_id w))) move)]
                  (cond-> {:workout_id (:id w) :from (:session_id w)}
                    (and to (not= to (:session_id w))) (assoc :to to)

@@ -1,5 +1,7 @@
 (ns coach.athlete-test
-  (:require [clojure.java.io :as io]
+  (:require [clojure.data.json :as json]
+            [clojure.java.io :as io]
+            [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
             [coach.athlete :as athlete]
             [coach.athlete-chat :as chat]
@@ -69,6 +71,9 @@
     (is (= :running (athlete/sport)))
     (athlete/save-summary-only! {:race "x" :sport "cycling"})
     (is (= :cycling (athlete/sport)))
+    (athlete/save-summary-only! {:race "x" :sport "mountain"})
+    (is (= :mountain (athlete/sport)))
+    (athlete/save-summary-only! {:race "x" :sport "cycling"})
     (testing "the last known sport holds until the new text has its overview"
       (athlete/save! "# Athlete\nLTHR 171" nil)
       (is (nil? (athlete/summary)))
@@ -89,6 +94,12 @@
       (athlete/save-summary-only! {:race "x" :sport "cycling"})
       (athlete/delete!)
       (is (= :running (athlete/sport))))))
+
+(deftest sports-of-the-overview-test
+  (is (= ["running" "cycling" "mountain"] (get-in chat/schema ["properties" "summary" "properties" "sport" "enum"])))
+  (doseq [s ["\"mountain\" is mountaineering, ski touring, skimo, trekking and" "trail running is \"running\""
+             "the first day of a goal over several days" "mountain: one mountain day"]]
+    (is (str/includes? chat/system-intro s) s)))
 
 (deftest ensure-summary-test
   (with-temp
@@ -120,7 +131,14 @@
           (athlete/save-summary-only! (dissoc fresh :sport))
           (is (= 4 (ensure!)))
           (is (= "running" (:sport (athlete/summary))))
-          (is (= 4 (ensure!)))))
+          (is (= 4 (ensure!))))
+        (testing "and one that says running from before a sport was added to the list, once; not a cyclist's"
+          (doseq [[sport requests] [["cycling" 4] ["running" 5]]]
+            (athlete/save-summary-only! (assoc fresh :sport sport))
+            (let [f (#'athlete/summary-file)]
+              (spit f (json/write-str (dissoc (json/read-str (slurp f)) "sports"))))
+            (is (= requests (ensure!)) sport)
+            (is (= requests (ensure!)) sport))))
       (testing "before the app plans by itself it waits for the sport of a changed document; a failure doesn't hold it up"
         (with-redefs [claude/knowledge       (constantly "K")
                       claude/api-key?        (constantly true)

@@ -29,29 +29,36 @@
 ;; Context (what the coach sees)
 
 (defn- r1 [x] (when x (/ (Math/round (* 10.0 x)) 10.0)))
-(defn- secs [acts] (reduce + 0 (map analysis/active-secs acts)))
-(defn- march? [a] (and (= :hike (sport/session-kind (:sport a)))
-                       (>= (or (:moving_s a) (:duration_s a) 0) 5400)))
+(defn- secs
+  "The time of `acts` in the plan of an athlete of main sport `main` (`analysis/training-secs`)."
+  [main acts]
+  (reduce + 0 (map #(analysis/training-secs main %) acts)))
+(defn- march? [main a] (and (= :hike (sport/session-kind (:sport a)))
+                            (>= (analysis/training-secs main a) 5400)))
 (defn- gym? [a] (= :strength (sport/session-kind (:sport a))))
 
 (defn- easy-pct
   "The share of `acts`' time with an average HR at or below the top of the athlete's Easy zone (athlete.md:
   Thresholds & zones); nil without that zone or without time."
-  [acts]
+  [main acts]
   (let [easy-max (:easy_hr_max (athlete/settings))
-        total    (secs acts)]
+        total    (secs main acts)]
     (when (and easy-max (pos? total))
-      (Math/round (* 100.0 (/ (secs (filter #(and (:avg_hr %) (<= (:avg_hr %) easy-max)) acts)) total))))))
+      (Math/round (* 100.0 (/ (secs main (filter #(and (:avg_hr %) (<= (:avg_hr %) easy-max)) acts)) total))))))
 
 (defn week-summary
   "Weekly metrics from recorded activities, for an athlete of main sport `main`: the runs, and for a cyclist the rides
-  too. Easy (`easy-pct`) = the main sport's."
+  too, for a mountain athlete the time, climbing and longest day of mountain activities and runs together. Easy
+  (`easy-pct`) = the main sport's. Climbing nobody measured is left out."
   [main monday acts]
-  (let [of-kind (fn [k] (filter #(sport/trains? k (:sport %)) acts))
+  (let [{:keys [volume-kinds climbing?]} (main-sport/of main)
+        of-kind (fn [k] (filter #(sport/trains? k (:sport %)) acts))
+        ours    (filter #(sport/trains-any? volume-kinds (:sport %)) acts)
         runs    (of-kind :run)
-        rides   (of-kind :ride)
-        longest (fn [as] (Math/round (/ (apply max 0 (map analysis/active-secs as)) 60.0)))
-        rt      (secs runs)]
+        longest (fn [as] (Math/round (/ (apply max 0 (map #(analysis/training-secs main %) as)) 60.0)))
+        climbs  (keep :elev_gain_m ours)
+        marches (filter #(march? main %) acts)
+        rt      (secs main runs)]
     (cond->
      {:monday       monday
       :run_km       (r1 (/ (reduce + 0 (keep :distance_m runs)) 1000.0))
@@ -59,15 +66,26 @@
       :run_min      (Math/round (/ rt 60.0))
       :longest_min  (longest runs)
       :runs         (count runs)
-      :easy_pct     (easy-pct (of-kind (:kind (main-sport/of main))))
+      :easy_pct     (easy-pct main ours)
       :longest_km   (r1 (/ (apply max 0 (keep :distance_m runs)) 1000.0))
-      :marches      (count (filter march? acts))
-      :march_hours  (r1 (/ (secs (filter march? acts)) 3600.0))
+      :marches      (count marches)
+      :march_hours  (r1 (/ (secs main marches) 3600.0))
       :gym_sessions (count (filter gym? acts))
       :tss          (Math/round (double (reduce + 0 (keep :tss acts))))}
-      (= :cycling main) (assoc :ride_min (Math/round (/ (secs rides) 60.0))
-                               :rides (count rides)
-                               :longest_ride_min (longest rides)))))
+      (= :cycling main) (assoc :ride_min (Math/round (/ (secs main ours) 60.0))
+                               :rides (count ours)
+                               :longest_ride_min (longest ours))
+      (= :mountain main) (assoc :mountain_min (Math/round (/ (secs main ours) 60.0))
+                                :mountain_sessions (count (of-kind :mountain))
+                                :longest_day_min (longest ours))
+      (and climbing? (or (empty? ours) (seq climbs)))
+      (assoc :ascent_m (Math/round (double (reduce + 0 climbs)))))))
+
+(defn session-fields
+  "`fields` of a planned session, for a request of an athlete of main sport `main`: with its climbing metres where they
+  are planned."
+  [main fields]
+  (cond-> fields (:climbing? (main-sport/of main)) (conj :ascent_m)))
 
 (defn proposed-week
   "Sessions still awaiting review in the latest proposal for the week of `monday`."
@@ -75,61 +93,87 @@
   (let [p (plan/latest-proposal ds monday)]
     (when (= "open" (:status p))
       (not-empty (vec (for [i (:items p) :when (= "pending" (:decision i))]
-                        (select-keys i [:date :slot :session_id :title :distance_km :duration_min])))))))
+                        (select-keys i [:date :slot :session_id :title :distance_km :duration_min :ascent_m])))))))
 
 (defn- done-lengths
-  "The sessions of kind `k` (:run, :ride) done that a week starting `monday` is checked against
-  (coach.plan-rules/check-week), as [{:date :min}]: the recorded ones (with their exact :secs), without e-bikes,
-  and with their planned time those marked done by hand without a recording."
+  "The sessions of kind `k` (:run, :ride, :mountain) done that a week starting `monday` is checked against
+  (coach.plan-rules/check-week), as [{:date :min}]: the recorded ones (with their :id, exact :secs and :ascent_m),
+  without e-bikes, and with their planned time and climbing those marked done by hand without a recording. Where the
+  watch measured no climbing (a stair machine), that of the session it ticked off counts."
   [ds k monday]
-  (let [from (season/add-days monday -30)
-        to   (plan/today)]
+  (let [from    (season/add-days monday -30)
+        to      (plan/today)
+        done    (filter #(= "done" (:status %)) (plan/workouts ds from to))
+        planned (into {} (map (juxt :activity_id :ascent_m)) done)]
     (concat (for [a     (analysis/activities ds {:from from :to to})
-                  :let  [mins (Math/round (/ (analysis/active-secs a) 60.0))]
+                  :let  [secs (analysis/training-secs k a)
+                         mins (Math/round (/ secs 60.0))]
                   :when (and (sport/trains? k (:sport a)) (pos? mins))]
-              {:date (:date a) :min mins :secs (analysis/active-secs a)})
-            (->> (plan/workouts ds from to)
-                 (filter #(and (= "done" (:status %)) (nil? (:activity_id %))))
+              {:id (:id a) :date (:date a) :min mins :secs secs :ascent_m (or (:elev_gain_m a) (planned (:id a)))})
+            (->> done
+                 (remove :activity_id)
                  (map #(assoc % :status "planned"))
                  (rules/lengths k)))))
 
 (defn- pending-sessions
   "The undecided sessions of the open proposal for the week of `monday` that can still take place: from today on, and
   those of kind `k` of today without the first ones, as many as `done` (`done-lengths`) has today beyond the accepted
-  sessions that are done."
+  sessions that are done (a mountain session done as a run is one of the runs). On a day without a mountain activity the
+  runs that no session took, not even an undecided one, stand in for mountain sessions, as in `plan/with-done`."
   [ds k monday done]
   (let [today  (plan/today)
-        now?   #(and (= today (:date %)) (= k (rules/kind %)))
+        now?   (fn [k] #(and (= today (:date %)) (= k (rules/kind %))))
         ws     (remove #(neg? (compare (:date %) today)) (proposed-week ds monday))
-        extra  (- (count (filter #(= today (:date %)) done))
-                  (count (filter #(and (now? %) (= "done" (:status %))) (plan/workouts ds today today))))]
-    (concat (drop extra (filter now? ws))
-            (remove now? ws))))
+        spare  (fn [k done]
+                 (let [ids (set (keep :id done))]
+                   (- (count (filter #(= today (:date %)) done))
+                      (count (filter #(and (= "done" (:status %)) (or ((now? k) %) (ids (:activity_id %))))
+                                     (plan/workouts ds today today))))))
+        extra  (if (and (= :mountain k) (some (now? k) ws) (not-any? #(= today (:date %)) done))
+                 (- (spare :run (done-lengths ds :run monday)) (count (filter (now? :run) ws)))
+                 (spare k done))]
+    (concat (drop extra (filter (now? k) ws))
+            (remove (now? k) ws))))
+
+(defn- sessions-to-come
+  "The sessions planned from today on in the weeks before `monday`, for those of kind `k` (`done`: `done-lengths`). A
+  week with an open proposal counts with its pending sessions and those already accepted from it, otherwise with its
+  planned ones."
+  [ds k monday done]
+  (mapcat (fn [m]
+            (let [planned (filter #(= "planned" (:status %)) (plan/workouts ds m (season/add-days m 6)))
+                  pending (seq (pending-sessions ds k m done))]
+              (if pending
+                (let [id (:id (plan/latest-proposal ds m))]
+                  (concat pending (filter #(= id (:proposal_id %)) planned)))
+                planned)))
+          (take-while #(neg? (compare % monday)) (iterate #(season/add-days % 7) (season/monday (plan/today))))))
 
 (defn lengths-before
   "`done-lengths` plus the sessions of kind `k` planned from today on in the weeks before `monday`, so weeks planned
-  ahead can't add up. A week with an open proposal counts with its pending sessions and those already accepted from it,
-  otherwise with its planned ones."
+  ahead can't add up."
   [ds k monday]
   (let [done (done-lengths ds k monday)]
-    (into (vec done)
-          (mapcat (fn [m]
-                    (let [planned (filter #(= "planned" (:status %)) (plan/workouts ds m (season/add-days m 6)))
-                          pending (seq (pending-sessions ds k m done))]
-                      (rules/lengths
-                       k
-                       (if pending
-                         (let [id (:id (plan/latest-proposal ds m))]
-                           (concat pending (filter #(= id (:proposal_id %)) planned)))
-                         planned)))))
-          (take-while #(neg? (compare % monday)) (iterate #(season/add-days % 7) (season/monday (plan/today)))))))
+    (into (vec done) (rules/lengths k (sessions-to-come ds k monday done)))))
+
+(defn- done-loaded
+  "The loaded sessions (`rules/loaded`) of the plan from `from` to `to` that are done. What was recorded doesn't say
+  that a pack was heavy."
+  [ds from to]
+  (rules/loaded (filter #(= "done" (:status %)) (plan/workouts ds from to))))
+
+(defn loaded-before
+  "The loaded sessions of the week before `monday`, done or still to come, and those already done in its own week."
+  [ds monday]
+  (concat (done-loaded ds (season/add-days monday -7) (season/add-days monday 6))
+          (rules/loaded (sessions-to-come ds :mountain monday (done-lengths ds :mountain monday)))))
 
 (defn context
   "Everything the planner needs for the week starting `monday`."
   [ds monday]
   (let [today   (str (LocalDate/now))
         main    (athlete/sport)
-        {:keys [longest-before] k :kind} (main-sport/of main)
+        {:keys [kind longest-before volume-kinds climbing?]} (main-sport/of main)
         cycle   (cycle-data/planner-context ds today monday (season/add-days monday 6))
         from    (season/add-days monday -42)
         acts    (analysis/activities ds {:from from :to today})
@@ -141,9 +185,13 @@
         strength (analysis/exercises ds (map :id (filter gym? acts)))
         body    (analysis/body ds today)
         acclim  (analysis/acclimation ds today)
-        lengths (lengths-before ds k monday)
+        lengths (into {} (for [k volume-kinds] [k (lengths-before ds k monday)]))
         ;; as the last day of the week sees it, so the limit holds on every day; else what its first day sees
-        longest (some #(rules/longest-before lengths %) [(season/add-days monday 6) monday])]
+        longest-of (fn [kinds]
+                     (some #(rules/longest-before (mapcat lengths kinds) %) [(season/add-days monday 6) monday]))
+        longest (longest-of volume-kinds)
+        run     (when (and (volume-kinds :run) (not= :run kind)) (longest-of [:run]))
+        fields  #(session-fields main %)]
     (cond->
      {:today            today
      :target_week      (plan/week-info ds monday)
@@ -152,8 +200,10 @@
                                (merge
                                 {:date (:date a) :sport (:sport a) :name (:name a)
                                  :km (r1 (some-> (:distance_m a) (/ 1000.0)))
-                                 :minutes (Math/round (/ (analysis/active-secs a) 60.0))
+                                 :minutes (Math/round (/ (analysis/training-secs main a) 60.0))
                                  :avg_hr (some-> (:avg_hr a) Math/round) :tss (some-> (:tss a) Math/round)}
+                                (when-let [up (and climbing? (:elev_gain_m a))]
+                                  {:ascent_m (Math/round (double up))})
                                 ;; how it went, in the athlete's words (coach.analysis/save-feedback!)
                                 (when-let [r (analysis/effective-rpe a)] {:rpe (Math/round (double r))})
                                 (when (pos? (or (:pain a) 0)) {:pain true :pain_location (:pain_location a)})
@@ -181,15 +231,18 @@
                          (when-let [v (:lthr th)]
                            {:bpm (Math/round (double v)) :source (or (:lthr_source th) "garmin")}))
      :season_plan_target (plan/season-target ds monday)
-     :proposed_previous_week (proposed-week ds (season/add-days monday -7))
+     :proposed_previous_week
+     (some->> (proposed-week ds (season/add-days monday -7))
+              (mapv #(select-keys % (fields [:date :slot :session_id :title :distance_km :duration_min]))))
      :planned_previous_and_target_weeks
      (vec (for [w (plan/workouts ds (season/add-days monday -7) (season/add-days monday 6))]
-            (select-keys w [:date :slot :session_id :title :distance_km :duration_min :status])))}
+            (select-keys w (fields [:date :slot :session_id :title :distance_km :duration_min :status]))))}
       ;; only for a female athlete who turned cycle tracking on (coach.cycle-data)
       cycle (assoc :menstrual_cycle cycle)
-      ;; only where there is data: weigh-ins, runs (or rides) of the last 30 days, heat or altitude acclimation
+      ;; only where there is data: weigh-ins, sessions of the last 30 days, heat or altitude acclimation
       body   (assoc :body body)
       longest (assoc longest-before longest)
+      run     (assoc :longest_run_last_30_days_min run)
       acclim (assoc :acclimation acclim)
       true   (main-sport/in-context main))))
 
@@ -252,8 +305,7 @@ When you plan {an-aet-test}, say in its `reason` that its result belongs in athl
 AeT counts as untested. Skip it when one is already planned, proposed or done in the previous or target week.
 
 Plan load in time per zone: give every session its duration; {volume}{sections}
-Use these session IDs ({strides}sessions not listed - e.g. a
-ski tour - are never planned):
+Use these session IDs ({strides}{unlisted}):
 " (rules/session-guide main) "
 
 Return only sessions (rest days have no entry). Dates must fall inside the target week. Two
@@ -301,60 +353,80 @@ distance_km 0 when distance doesn't apply. Keep the text short - the athlete rea
 
 (defn with-block-time
   "A session's duration_min from its blocks, when it has some: the rule
-  checks then see the time actually planned."
+  checks then see the time actually planned. Its climbing is never below 0 (metres down aren't planned)."
   [w]
   (let [s (workout/total-s (:blocks w))]
-    (cond-> w (pos? s) (assoc :duration_min (Math/round (/ s 60.0))))))
+    (cond-> w
+      (pos? s)      (assoc :duration_min (Math/round (/ s 60.0)))
+      (:ascent_m w) (update :ascent_m max 0))))
+
+(defn- session-properties
+  "The fields of a session in an answer, for the JSON schemas; `session-entries` checks the same ones."
+  [main]
+  (cond-> {"date" {"type" "string" "format" "date"}
+           "slot" {"type" "string" "enum" ["AM" "PM"]}
+           "session_id" {"type" "string" "enum" (rules/session-ids main)}
+           "title" {"type" "string"}
+           "duration_min" {"type" "integer"}
+           "distance_km" {"type" "number"}
+           "intensity" {"type" "string"}
+           "description" {"type" "string"}
+           "reason" {"type" "string"}
+           "goal" {"type" "string"}
+           "blocks" blocks-schema}
+    (:climbing? (main-sport/of main)) (assoc "ascent_m" {"type" "integer"})))
 
 (defn response-schema
   "The answer's JSON schema for an athlete of main sport `main`."
   [main]
-  (let [{:keys [total longest]} (main-sport/of main)]
+  (let [{:keys [total longest climbing?]} (main-sport/of main)
+        required #(cond-> % climbing? (conj "ascent_m"))]
     {"type" "object"
      "additionalProperties" false
      "required" ["summary" "targets" "workouts" "warnings"]
      "properties"
      {"summary"  {"type" "string"}
       "targets"  {"type" "object" "additionalProperties" false
-                  "required" [total longest "quality"]
-                  "properties" (array-map total {"type" "integer"}
-                                          longest {"type" "string"}
-                                          "quality" {"type" "string"})}
+                  "required" (required [total longest "quality"])
+                  "properties" (cond-> (array-map total {"type" "integer"}
+                                                  longest {"type" "string"}
+                                                  "quality" {"type" "string"})
+                                 climbing? (assoc "ascent_m" {"type" "integer"}))}
       "warnings" {"type" "array" "items" {"type" "string"}}
       "workouts" {"type" "array"
                   "items" {"type" "object" "additionalProperties" false
-                           "required" ["date" "slot" "session_id" "title" "duration_min" "distance_km"
-                                       "intensity" "description" "reason" "goal" "blocks"]
-                           "properties" {"date" {"type" "string" "format" "date"}
-                                         "slot" {"type" "string" "enum" ["AM" "PM"]}
-                                         "session_id" {"type" "string" "enum" (rules/session-ids main)}
-                                         "title" {"type" "string"}
-                                         "duration_min" {"type" "integer"}
-                                         "distance_km" {"type" "number"}
-                                         "intensity" {"type" "string"}
-                                         "description" {"type" "string"}
-                                         "reason" {"type" "string"}
-                                         "goal" {"type" "string"}
-                                         "blocks" blocks-schema}}}}}))
+                           "required" (required ["date" "slot" "session_id" "title" "duration_min" "distance_km"
+                                                 "intensity" "description" "reason" "goal" "blocks"])
+                           "properties" (session-properties main)}}}}))
+
+(defn- ascent-field
+  "The answer's climbing metres, only for a sport that plans them."
+  [main]
+  (when (:climbing? (main-sport/of main)) [[:ascent_m int?]]))
+
+(defn- session-entries
+  "The fields of a session in an answer, for the checks of it."
+  [main]
+  (into [[:date [:re #"^\d{4}-\d{2}-\d{2}$"]]
+         [:slot [:enum "AM" "PM"]]
+         [:session_id (into [:enum] (rules/session-ids main))]
+         [:title :string]
+         [:duration_min int?]
+         [:distance_km number?]
+         [:intensity :string]
+         [:description :string]
+         [:reason :string]
+         [:goal :string]
+         [:blocks Blocks]]
+        (ascent-field main)))
 
 (defn- Response [main]
   (let [{:keys [total longest]} (main-sport/of main)]
     [:map
      [:summary :string]
-     [:targets [:map [(keyword total) int?] [(keyword longest) :string] [:quality :string]]]
+     [:targets (into [:map [(keyword total) int?] [(keyword longest) :string] [:quality :string]] (ascent-field main))]
      [:warnings [:vector :string]]
-     [:workouts [:vector [:map
-                          [:date [:re #"^\d{4}-\d{2}-\d{2}$"]]
-                          [:slot [:enum "AM" "PM"]]
-                          [:session_id (into [:enum] (rules/session-ids main))]
-                          [:title :string]
-                          [:duration_min int?]
-                          [:distance_km number?]
-                          [:intensity :string]
-                          [:description :string]
-                          [:reason :string]
-                          [:goal :string]
-                          [:blocks Blocks]]]]]))
+     [:workouts [:vector (into [:map] (session-entries main))]]]))
 
 (defn user-message [ctx]
   (str "Propose the sessions for the target week. Here is the athlete's current data as JSON:\n\n"
@@ -416,8 +488,8 @@ Menstrual cycle (heading \"Menstrual cycle\"): the data has `menstrual_cycle` be
 (defn validate
   "Schema check plus the hard-rule checks. Returns the response with
   sessions outside the week dropped, and all warnings. `before` are the
-  sessions before the week's (`rules/before-week`), with the main sport the
-  request was made for, and :normal-week, the Monday of the last normal week
+  sessions before the week's (`rules/before-week`, :loaded the loaded ones),
+  with the main sport the request was made for, and :normal-week, the Monday of the last normal week
   after a recovery week (`season/week-before-recovery`): the week's time is
   compared with that one's, as recovery weeks are lighter on purpose."
   [monday response ctx {:keys [sport normal-week] :as before}]
@@ -429,10 +501,15 @@ Menstrual cycle (heading \"Menstrual cycle\"): the data has `menstrual_cycle` be
         weeks  (:last_6_weeks ctx)
         total  (keyword (:total (main-sport/of sport)))
         last-week (rules/week-before-min before monday)
-        normal (if normal-week (rules/week-before-min before (season/add-days normal-week 7)) 0)
-        prev   {total (max last-week normal)
-                :before-recovery? (> normal last-week)
-                :peak_min (apply max 0 (keep total weeks))}]
+        after-normal (some-> normal-week (season/add-days 7))
+        normal (if after-normal (rules/week-before-min before after-normal) 0)
+        recovered? (> normal last-week)
+        prev   (cond-> {total (max last-week normal)
+                        :before-recovery? recovered?
+                        :peak_min (apply max 0 (keep total weeks))}
+                 (:climbing? (main-sport/of sport))
+                 (assoc :ascent_m (rules/week-before-ascent before (if recovered? after-normal monday))
+                        :peak_ascent (apply max 0 (keep :ascent_m weeks))))]
     {:response (assoc response :workouts ws)
      :warnings (rules/check-week monday ws (merge (rule-opts (:target_week ctx)) before
                                                   {:prev prev :full-week? true}))}))
@@ -446,7 +523,10 @@ Menstrual cycle (heading \"Menstrual cycle\"): the data has `menstrual_cycle` be
 (defn- finish-week!
   "Checks and stores the answer, for the sport its request was made for."
   [ds id monday ctx response usage]
-  (let [before (assoc (rules/before-week (main-sport/of-request ctx) #(lengths-before ds % monday))
+  (let [main   (main-sport/of-request ctx)
+        before (assoc (rules/before-week main #(lengths-before ds % monday))
+                      ;; others are offered no loaded session
+                      :loaded (when (= :mountain main) (loaded-before ds monday))
                       :normal-week (season/week-before-recovery monday (plan/current-season ds)))
         {:keys [response warnings]} (validate monday response ctx before)]
     (plan/finish-proposal! ds id {:context ctx :response response :warnings warnings :usage usage})
@@ -519,19 +599,6 @@ Menstrual cycle (heading \"Menstrual cycle\"): the data has `menstrual_cycle` be
 ;; ---------------------------------------------------------------------------
 ;; Adapting the plan between weekly proposals
 
-(defn- change-fields [main]
-  {"date" {"type" "string" "format" "date"}
-   "slot" {"type" "string" "enum" ["AM" "PM"]}
-   "session_id" {"type" "string" "enum" (rules/session-ids main)}
-   "title" {"type" "string"}
-   "duration_min" {"type" "integer"}
-   "distance_km" {"type" "number"}
-   "intensity" {"type" "string"}
-   "description" {"type" "string"}
-   "reason" {"type" "string"}
-   "goal" {"type" "string"}
-   "blocks" blocks-schema})
-
 (defn adjust-schema
   "The answer's JSON schema for an athlete of main sport `main`."
   [main]
@@ -543,24 +610,16 @@ Menstrual cycle (heading \"Menstrual cycle\"): the data has `menstrual_cycle` be
     "warnings" {"type" "array" "items" {"type" "string"}}
     "changes"  {"type" "array"
                 "items" {"type" "object" "additionalProperties" false
-                         "required" (into ["op" "workout_id"] (sort (keys (change-fields main))))
+                         "required" (into ["op" "workout_id"] (sort (keys (session-properties main))))
                          "properties" (merge {"op" {"type" "string" "enum" ["change" "remove" "add"]}
                                               "workout_id" {"type" "integer"}}
-                                             (change-fields main))}}}})
+                                             (session-properties main))}}}})
 
 (defn- Adjustment [main]
   [:map
    [:summary :string]
    [:warnings [:vector :string]]
-   [:changes [:vector [:map
-                       [:op [:enum "change" "remove" "add"]]
-                       [:workout_id int?]
-                       [:date [:re #"^\d{4}-\d{2}-\d{2}$"]]
-                       [:slot [:enum "AM" "PM"]]
-                       [:session_id (into [:enum] (rules/session-ids main))]
-                       [:title :string] [:duration_min int?] [:distance_km number?]
-                       [:intensity :string] [:description :string] [:reason :string]
-                       [:goal :string] [:blocks Blocks]]]]])
+   [:changes [:vector (into [:map [:op [:enum "change" "remove" "add"]] [:workout_id int?]] (session-entries main))]]])
 
 (defn adapt-inputs
   "What coach.adapt/signals needs, from the database."
@@ -601,7 +660,8 @@ Menstrual cycle (heading \"Menstrual cycle\"): the data has `menstrual_cycle` be
 (defn validate-adjustment
   "Schema check; drops changes that target unknown or finished sessions or
   fall outside the scope; rule-checks every affected week. A week without a
-  change of its own only gets the length warnings the changes cause.
+  change of its own only gets the length and loaded-session warnings the
+  changes cause.
   `info-of` gives a week's season position (coach.plan/week-info) from its
   Monday, `before` (`rules/before-week`) are the sessions outside the plan in
   scope: done or still proposed."
@@ -620,10 +680,13 @@ Menstrual cycle (heading \"Menstrual cycle\"): the data has `menstrual_cycle` be
         week     (fn [m sessions] (filter #(= m (monday %)) sessions))
         earlier  (fn [m sessions] (rules/add-lengths before (filter #(neg? (compare (:date %) m)) sessions)))
         check    (fn [m] (rules/check-week m (week m after) (merge (rule-opts (info-of m)) (earlier m after))))
-        too-long (fn [m sessions] (rules/too-long (week m sessions) (earlier m sessions) (:race_date (info-of m))))
         caused   (fn [m]
-                   (let [old (set (map (juxt :kind :date :min) (too-long m current)))]
-                     (map rules/length-warning (remove (comp old (juxt :kind :date :min)) (too-long m after)))))]
+                   (let [found    (fn [rule sessions]
+                                    (rule (week m sessions) (earlier m sessions) (:race_date (info-of m))))
+                         new-ones (fn [rule id]
+                                    (remove (comp (set (map id (found rule current))) id) (found rule after)))]
+                     (concat (map rules/length-warning (new-ones rules/too-long (juxt :kind :date :min)))
+                             (map rules/loaded-warning (new-ones rules/too-soon-loaded (juxt :date :session_id))))))]
     {:response (assoc response :changes changes)
      :warnings (vec (distinct (concat (mapcat check weeks)
                                       (when (seq changes)
@@ -634,12 +697,12 @@ Menstrual cycle (heading \"Menstrual cycle\"): the data has `menstrual_cycle` be
   [ds id sent scope-end ctx response usage]
   (let [today  (last (sort [sent (plan/today)]))
         monday (season/monday sent)
-        before (rules/before-week
-                (main-sport/of-request ctx)
-                (fn [k]
-                  (let [done (done-lengths ds k monday)]
-                    (concat done (rules/lengths k (mapcat #(pending-sessions ds k % done)
-                                                          [monday (season/add-days monday 7)]))))))
+        done    (memoize #(done-lengths ds % monday))
+        pending (memoize (fn [k] (mapcat #(pending-sessions ds k % (done k)) [monday (season/add-days monday 7)])))
+        before (assoc (rules/before-week (main-sport/of-request ctx) #(concat (done %) (rules/lengths % (pending %))))
+                      ;; what is done today is in the plan's own sessions
+                      :loaded (concat (done-loaded ds (season/add-days monday -7) (season/add-days today -1))
+                                      (rules/loaded (pending :mountain))))
         {:keys [response warnings]} (validate-adjustment today scope-end response (plan/workouts ds today scope-end)
                                                          #(plan/week-info ds %) before)]
     (plan/finish-proposal! ds id {:context ctx :response response :warnings warnings :usage usage})
@@ -665,12 +728,12 @@ Menstrual cycle (heading \"Menstrual cycle\"): the data has `menstrual_cycle` be
     (future
       (try
         (let [in-scope (plan/workouts ds today scope-end)
+              fields   (session-fields (athlete/sport) [:id :date :slot :session_id :title :duration_min :distance_km
+                                                        :intensity :status])
               ctx      (assoc (context ds monday)
                               :signals (mapv #(select-keys % [:id :severity :message :principle]) signals)
                               :athlete_note note
-                              :plan_in_scope (mapv #(select-keys % [:id :date :slot :session_id :title :duration_min
-                                                                     :distance_km :intensity :status])
-                                                   in-scope)
+                              :plan_in_scope (mapv #(select-keys % fields) in-scope)
                               :recent_feedback
                               (vec (for [a (analysis/activities ds {:from (season/add-days today -14) :to today})
                                          :when (or (:rpe a) (:garmin_rpe a) (pos? (or (:pain a) 0)) (:note a))]

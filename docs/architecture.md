@@ -53,12 +53,14 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   `CycleSource`/`get_menstrual_calendar_data`, parser `garmin-mcp/cycle-rows` guesses the undocumented shape), `sync!`, `overview` (Today card and Day page), `days` (calendar), `summary` (Trends, `/api/cycle/summary`: stats, history rows, `symptom-map` by cycle day, phase days, patterns; shown as tiles, a bar per cycle with the usual 21–35 band, a symptom heatmap and HRV/RHR by phase). Everything is
   off unless female + tracking on. Evidence says no phase-based periodization: the planner's `cycle-rules` (added to the system prompt only when the
   data has `menstrual_cycle`) adapt to logged symptoms and individual readiness, not to the phase alone
-- main-sport: pure, the sports a plan can be made for (`sports`: running, cycling) and all that differs between them: offered
-  sessions, words of Claude's instructions (`fill`), field names, limits, texts. The athlete's one is `athlete/sport`; a request's
-  context names it when it isn't running (`in-context`, `of-request`), so a batch answer is checked for the sport it was asked for
+- main-sport: pure, `sports` defines running, cycling and mountain plans. Each entry sets the available sessions,
+  Claude's instructions (`fill`), field names, limits and texts. Only `:mountain` sets `:climbing?` to plan and check
+  ascent. The athlete's main sport comes from `athlete/sport`. Requests name it unless it's running (`in-context`).
+  Batch answers are checked against the sport of the original request (`of-request`)
 - plan-rules: pure checks of a week against training-principles.md (warnings only) and the session library (`sessions`)
 - season: date helpers + week position in the season · season-plan: Claude drafts every week to race day
-- plan: storage for weeks, proposals and accepted workouts · planner: Claude week proposals, adjustments, session structure
+- plan: storage for weeks, proposals and accepted workouts. Both `proposal_items` and `planned_workouts` store planned
+  ascent in metres in `ascent_m` · planner: Claude week proposals, adjustments, session structure
 - coach-chat: Ask the coach (`#/coach`, `POST /api/coach/chat`): answers from the planner's context + signals + notes; it never changes the plan, it only
   returns an `adjust_note` the athlete can send to the normal adjustment (review/accept on the Plan page)
 - debrief: the coach's short note per workout (`activity_debriefs`; half-price batch after each sync via `jobs/notes-soon!`, instant on a click or
@@ -159,7 +161,8 @@ later step could break are in [conventions.md](conventions.md); the decisions an
 - views/peaks: the Peaks page (`#/peaks`, under More): stats, the download map (`square_map.cljs`: 1° squares, search), bagged peaks; the Map tab
   draws peaks like komoot: rounded triangles with a white outline (grey, bagged crimson), under the activity pins
 - cljc sport: pure, the sport family of a Garmin type key (`family`), the rides that count for power (`unassisted-ride?`,
-  no e-bikes), the kind of planned session an activity fulfils (`session-kind`) and what counts in the plan's checks (`trains?`); every other namespace asks here
+  no e-bikes), session matching (`fulfils?` uses `session-kind` for non-mountain sessions) and what counts in the plan's
+  checks (`trains?`). Every other namespace asks here
 - cljc track: pure, GPS tracks for the heatmap (split, simplify, encoded polyline); stored in `activity_metrics.track`;
   for the year in review the area most tracks start in (`busiest-area`) and coarser lines (`thin`)
 - cljc year-picture: pure, what is on the year in review's picture (`blocks`) and where (`layout`)

@@ -77,7 +77,7 @@ How to write:
     {:today    (season/today)
      :activity (cond-> {:date date :sport (:sport a) :name (:name a)
                         :km (r1 (some-> (:distance_m a) (/ 1000.0)))
-                        :minutes (r0 (/ (analysis/active-secs a) 60.0))
+                        :minutes (r0 (/ (analysis/training-secs (athlete/sport) a) 60.0))
                         :avg_hr (r0 (:avg_hr a)) :max_hr (r0 (:max_hr a)) :elevation_m (r0 (:elev_gain_m a))
                         :tss (r0 (:tss a)) :intensity_factor (r1 (:intensity a))}
                  (:garmin_load a) (assoc :garmin_load (r0 (:garmin_load a))))

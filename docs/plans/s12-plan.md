@@ -157,3 +157,30 @@ weekly time checks.
 - Run `/code-review high` for the database change.
 
 **Time.** Allow about 45 minutes to build and about 45 for checks, picture and reviews. S11 took 31 and 25 respectively without a new field.
+
+## Execute notes
+
+Small choices the plan left open, made while building:
+
+- **Weekly time, climbing and the longest day** include runs; `mountain_sessions` counts mountain activities only. A week with a known 0 m of climbing
+  is a base like any other, an unknown one skips the climbing check.
+- **A run stands in** for a mountain session only on a day without a mountain recording, and planned runs take theirs first.
+- **The athlete's own cap** holds for every mountain session, not only long ones, but not for the goal's days.
+- **Goal days:** for 14 days from the first day of the goal on (`plan-rules/goal-days`), mountain sessions count in neither the week's time and
+  climbing nor its rest day, length, loaded
+  and consecutive-day checks. The rest day and the weekly numbers were added after the build: a goal over several days would have warned otherwise.
+  Without the 14 days, which the user chose after the reviews, the checks stayed off until the next season plan.
+- **Adjustments** also warn when a loaded session comes too close to one in a week they don't touch.
+- **Flags** in `plan-rules/sessions`: `:loaded?`, `:daylight?` (long and back-to-back days stay in the morning after a bad night) and
+  `:three-easy-after?` (`MTN_ME`).
+- **Drift and efficiency** are watched on runs only: hikes and tours have no pace or power to compare.
+- **The coach's note** on an activity uses the total time too, but doesn't get the planned climbing.
+- **"Ascent (m)"** can be edited only on a session that has climbing.
+- **After the reviews:** a mountain session is ticked off by the activity closest to its planned time, not by the first of the day. Garmin's
+  `rucking` and `floor_climbing` count. An overview that says "running" and was made before the mountain option is written once more. The three
+  easy days and the 7 days between loaded sessions also look at loaded sessions already done this week, and at undecided loaded ones. Climbing the watch
+  didn't measure counts as planned; if that is unknown too, the week isn't compared (a recorded run without it counts as flat). The calendar and the day page show the total time as well.
+- **Wording:** Codex's texts say "Ascent" where the plan says climbing. Two of the 31 were changed: "Loaded hike" keeps its short name, and the
+  longest-day warning says "the longest", as planned days count too. The missing rest day keeps the translations the other sports have.
+- **After the build** the code was simplified: one list of a session's fields for weeks and adjustments, the longest-before check reads
+  `:volume-kinds`, goal days are filtered once in `check-week`, and lookups are no longer repeated.

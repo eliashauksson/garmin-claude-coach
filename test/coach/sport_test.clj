@@ -59,6 +59,66 @@
                             [{:id 1 :date "2026-11-02" :sport sport}] "2026-11-02"))))
           sport))))
 
+(deftest mountain-session-test
+  (testing "what a mountain athlete's planned session is ticked off by, and what counts in their time"
+    (doseq [[type-key mountain?] [["hiking" true] ["rucking" true] ["floor_climbing" true] ["casual_walking" true]
+                                  ["walking" true] ["mountaineering" true]
+                                  ["stair_climbing" true] ["backcountry_skiing" true]
+                                  ["backcountry_skiing_snowboarding_ws" true] ["Hiking" true]
+                                  ["resort_skiing" false] ["resort_snowboarding" false]
+                                  ["resort_skiing_snowboarding_ws" false]
+                                  ["cross_country_skiing" false] ["skate_skiing_ws" false] ["rock_climbing" false]
+                                  ["indoor_climbing" false] ["bouldering" false] ["trail_running" false]
+                                  ["cycling" false] [nil false]]]
+      (is (= mountain? (sport/fulfils? :mountain type-key) (sport/trains? :mountain type-key)) (str type-key)))))
+
+(defn- day
+  "[status, activity] of each of the `sessions` [[slot id] ...] of a day with `activities` [type-key ...]."
+  [sessions activities & [status]]
+  (->> (plan/with-done (for [[slot id] sessions]
+                         {:id id :date "2026-11-02" :slot slot :session_id id :status (or status "planned")})
+         (map-indexed (fn [i s] {:id i :date "2026-11-02" :sport s}) activities)
+         "2026-11-03")
+       (map (juxt :session_id :status :activity_id))))
+
+(deftest run-for-a-mountain-session-test
+  (testing "a treadmill or hill run stands in on a day without a mountain activity"
+    (is (= [["MTN_EASY" "done" 0]] (day [["AM" "MTN_EASY"]] ["treadmill_running"]))))
+  (testing "not on a day with one"
+    (is (= [["MTN_EASY" "done" 1]] (day [["AM" "MTN_EASY"]] ["running" "hiking"])))
+    (is (= [["MTN_EASY" "done" 1] ["MTN_LONG" "missed" nil]]
+           (day [["AM" "MTN_EASY"] ["PM" "MTN_LONG"]] ["running" "hiking"]))))
+  (testing "a planned run comes first, also when it is the later session"
+    (is (= [["MTN_EASY" "missed" nil] ["EASY" "done" 0]] (day [["AM" "MTN_EASY"] ["PM" "EASY"]] ["running"])))
+    (is (= [["MTN_EASY" "done" 1] ["EASY" "done" 0]] (day [["AM" "MTN_EASY"] ["PM" "EASY"]] ["running" "running"]))))
+  (testing "nothing else stands in, and nothing fills a skipped session"
+    (is (= [["MTN_EASY" "missed" nil]] (day [["AM" "MTN_EASY"]] ["cycling" "resort_skiing"])))
+    (is (= [["MTN_EASY" "skipped" nil]] (day [["AM" "MTN_EASY"]] ["running"] "skipped"))))
+  (testing "a runner's hike as before: no tour, no climb, no run"
+    (is (= [["HIKE" "missed" nil]] (day [["AM" "HIKE"]] ["mountaineering" "backcountry_skiing" "running"])))
+    (is (= [["HIKE" "done" 0]] (day [["AM" "HIKE"]] ["hiking"])))))
+
+(deftest closest-mountain-activity-test
+  (let [done (fn [sessions activities]
+               (->> (plan/with-done (for [[slot id mins] sessions]
+                                      {:date "2026-11-02" :slot slot :session_id id :status "planned"
+                                       :duration_min mins})
+                      (for [[id sport mins moving] activities]
+                        {:id id :date "2026-11-02" :sport sport :duration_s (* 60 mins)
+                         :moving_s (* 60 (or moving mins))})
+                      "2026-11-03")
+                    (map (juxt :session_id :activity_id :deviation))))]
+    (testing "a short walk doesn't take the place of the tour, whichever comes first; the whole time counts"
+      (doseq [acts [[[:walk "walking" 15] [:tour "mountaineering" 360 15]]
+                    [[:tour "mountaineering" 360 15] [:walk "walking" 15]]]]
+        (is (= [["MTN_LONG" :tour nil]] (done [["AM" "MTN_LONG" 360]] acts)))
+        (is (= [["MTN_REC" :walk nil] ["MTN_LONG" :tour nil]]
+               (done [["AM" "MTN_REC" 16] ["PM" "MTN_LONG" 360]] acts)))))
+    (testing "without a planned time, and for a runner's hike: the first"
+      (doseq [id ["MTN_LONG" "HIKE"]]
+        (is (= [[id :tour]] (map #(take 2 %) (done [["AM" id (if (= "HIKE" id) 15 0)]]
+                                                   [[:tour "hiking" 360] [:walk "walking" 15]]))) id)))))
+
 (deftest load-from-power-test
   (let [n      1200
         stream {:t (vec (range n)) :hr (vec (repeat n 140)) :power (vec (repeat n 200))}

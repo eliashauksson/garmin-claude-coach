@@ -36,8 +36,26 @@
       #"hiking|walking" :hike
       nil)))
 
+(defn- mountain?
+  "On foot or on touring skis in the mountains: hiking (also with a pack, Garmin's \"rucking\"), walking,
+  mountaineering, stairs (\"stair_climbing\", \"floor_climbing\") and ski tours, not resort or cross-country skiing, and
+  not climbing."
+  [sport]
+  (boolean (re-find #"hiking|rucking|walking|mountaineering|stair|floor_climb|backcountry_ski" (str/lower-case (str sport)))))
+
+(defn fulfils?
+  "Whether an activity can tick off a planned session of `kind` (`plan-rules/sessions`): its `session-kind`, and for a
+  mountain athlete's sessions (:mountain) any mountain activity. When a run may stand in for one: `plan/with-done`."
+  [kind sport]
+  (if (= :mountain kind) (mountain? sport) (= kind (session-kind sport))))
+
 (defn trains?
   "Whether an activity counts towards the time and the longest session of `kind` (`plan-rules/sessions`) in the plan's
-  checks: like `session-kind`, but a ride only without a motor's help."
+  checks: like `fulfils?`, but a ride only without a motor's help."
   [kind sport]
-  (if (= :ride kind) (unassisted-ride? sport) (= kind (session-kind sport))))
+  (if (= :ride kind) (unassisted-ride? sport) (fulfils? kind sport)))
+
+(defn trains-any?
+  "`trains?` for any of `kinds`, such as a main sport's :volume-kinds (`main-sport/sports`)."
+  [kinds sport]
+  (boolean (some #(trains? % sport) kinds)))

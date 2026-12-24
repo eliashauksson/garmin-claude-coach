@@ -9,10 +9,6 @@
 
 (defn url [id] (str "/api/plan/workouts/" id))
 
-(defn- amount [{:keys [duration_min distance_km]}]
-  (str/join " · " (remove nil? [(when (and duration_min (pos? duration_min)) (str duration_min " min"))
-                                (when (and distance_km (pos? distance_km)) (str distance_km " km"))])))
-
 (defn- status-pill [{:keys [status activity_id deviation]}]
   (case status
     "done"      (if activity_id
@@ -126,7 +122,7 @@
         [:div.workout-head {:replicant/key "head" :class (str "st-" (ui/session-status w))}
          [:div (plan/session-chip (:session_id w))]
          [:h1 (:title w)]
-         [:div.sub (str/join " · " (remove str/blank? [(ui/date-long (:date w)) (:slot w) (amount w)]))]
+         [:div.sub (str/join " · " (remove str/blank? [(ui/date-long (:date w)) (:slot w) (plan/amount w)]))]
          (let [p (status-pill w) sp (send-panel w (get-in ui [:send (:id w)]))]
            (when (or p sp) [:div.pills {:style {:margin-top "8px"}} p sp]))]
         [:div.row {:replicant/key "body"}

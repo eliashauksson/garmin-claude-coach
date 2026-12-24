@@ -3,6 +3,7 @@
   workouts the athlete accepted. Plans live only here; nothing goes to Garmin."
   (:require [clojure.data.json :as json]
             [clojure.string :as str]
+            [coach.analysis :as analysis]
             [coach.db :as db]
             [coach.i18n :as i18n]
             [coach.plan-rules :as rules]
@@ -54,7 +55,8 @@
   :hard (an easy session ridden at tempo effort) or :easy (a hard one that wasn't), else nil."
   [w a]
   (let [plan-s (* 60 (or (:duration_min w) 0))
-        act-s  (or (:moving_s a) (:duration_s a))
+        act-s  (when (or (:moving_s a) (:duration_s a))
+                 (analysis/training-secs (rules/kind w) a))
         ratio  (when (and (pos? plan-s) (number? act-s)) (/ act-s plan-s))
         sess   (get rules/sessions (:session_id w))
         i      (:intensity a)]
@@ -64,26 +66,39 @@
       (and (:easy? sess) (number? i) (> i 0.85)) :hard
       (and (:hard? sess) (number? i) (< i 0.7)) :easy)))
 
+(defn- closest
+  "Of the activities `as` that match planned session `w` the one it is ticked off by: the first, for a mountain session
+  the one closest to its planned time, so that a short walk doesn't take the place of the tour."
+  [w as]
+  (let [plan-s (* 60 (or (:duration_min w) 0))]
+    (if (and (= :mountain (rules/kind w)) (pos? plan-s))
+      (first (sort-by #(abs (- plan-s (analysis/training-secs :mountain %))) as))
+      (first as))))
+
 (defn with-done
   "Status as seen by the athlete: a planned workout is done when an activity
   of the same kind exists that day (each activity matches one workout), and
   missed when its day has passed without one. A workout marked done by hand
-  stays done."
+  stays done. On a day without a mountain activity a run that no planned run
+  took (a treadmill, a hill nearby) stands in for a mountain session."
   [workouts activities today]
-  (let [pool (atom (group-by (juxt :date #(sport/session-kind (:sport %))) activities))]
-    (mapv (fn [w]
-            (let [k [(:date w) (get-in rules/sessions [(:session_id w) :kind])]
-                  a (first (@pool k))]
-              (cond
-                (and a (#{"planned" "done"} (:status w)))
-                (do (swap! pool update k rest)
-                    (assoc w :status "done" :activity_id (:id a) :deviation (deviation w a)))
-
-                (and (= "planned" (:status w)) (neg? (compare (:date w) today)))
-                (assoc w :status "missed")
-
-                :else w)))
-          (sort-by (juxt :date :slot) workouts))))
+  (let [left     (atom (group-by :date activities))
+        mountain-days (into #{} (comp (filter #(sport/fulfils? :mountain (:sport %))) (map :date)) activities)
+        take-one (fn [{:keys [date] :as w} k]
+                   (let [a (when (#{"planned" "done"} (:status w))
+                             (closest w (filter #(sport/fulfils? k (:sport %)) (@left date))))]
+                     (if a
+                       (do (swap! left update date (partial remove #(identical? a %)))
+                           (assoc w :status "done" :activity_id (:id a) :deviation (deviation w a)))
+                       w)))]
+    (->> (sort-by (juxt :date :slot) workouts)
+         (mapv #(take-one % (rules/kind %)))
+         (mapv #(if (and (= :mountain (rules/kind %)) (not (:activity_id %)) (not (mountain-days (:date %))))
+                  (take-one % :run)
+                  %))
+         (mapv #(if (and (= "planned" (:status %)) (neg? (compare (:date %) today)))
+                  (assoc % :status "missed")
+                  %)))))
 
 (defn parse-blocks
   "A stored row with its JSON blocks (coach.workout) as data."
@@ -126,13 +141,14 @@
 (def statuses #{"planned" "skipped" "done" "cancelled"})
 
 (def workout-cols [:date :slot :session_id :title :duration_min :distance_km :intensity :description :reason
-                   :goal :blocks])
+                   :goal :blocks :ascent_m])
 
 (defn add-workout! [ds w & [proposal-id]]
   (let [w (encode-blocks w)]
     (:id (exec! ds (into ["INSERT INTO planned_workouts (date, slot, session_id, title, duration_min, distance_km,
-                             intensity, description, reason, goal, blocks, proposal_id, created_at, updated_at)
-                           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id"]
+                             intensity, description, reason, goal, blocks, ascent_m, proposal_id, created_at,
+                             updated_at)
+                           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id"]
                          (concat (map w workout-cols) [proposal-id (now) (now)]))))))
 
 (defn set-structure!
@@ -217,8 +233,8 @@
     (doseq [[i w] (map-indexed vector (or (:changes response) (:workouts response)))]
       (jdbc/execute! tx (into ["INSERT INTO proposal_items
                                   (proposal_id, idx, date, slot, session_id, title, duration_min, distance_km,
-                                   intensity, description, reason, goal, blocks, op, target_id)
-                                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"]
+                                   intensity, description, reason, goal, blocks, ascent_m, op, target_id)
+                                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"]
                               (concat [id i] (map (encode-blocks w) workout-cols)
                                       [(or (:op w) "add") (when (pos? (or (:workout_id w) 0)) (:workout_id w))])))))))
 

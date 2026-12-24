@@ -42,16 +42,20 @@ and every summit you've ever stood on. It runs on your own machine.
 
 - **Season plan to race day.** Claude lays out base, specific, taper and race week with weekly
   load targets, cutback weeks and test weeks, and explains why.
-- **For runners and cyclists.** The coach plans for your main sport, with the sessions, rules and checks that fit it.
-  Say *"Main sport: cycling"* in your athlete information; without that, your goal race decides.
+- **For runners, cyclists and mountain athletes.** The coach plans for your main sport, with sessions,
+  rules and checks to match. In your athlete information, say *"Main sport: cycling"* or
+  *"Main sport: mountaineering"*. Ski touring (including skimo), trekking and hiking count as
+  mountain sports. Trail running counts as running. If you omit your main sport, your goal decides.
+  A mountain plan counts the full recorded time for hikes and ski tours, including short breaks.
+  For runs, it uses your moving time.
 - **Always two weeks ahead.** Every Monday the coach plans a new week from your training so far.
   Workouts come with heart-rate, pace or power targets and a block structure.
 - **It adapts.** Poor sleep, a niggle, a missed session, *"sick since yesterday"*: the coach
   signals when the plan should change and proposes a re-plan. You accept or reject it.
 - **Guard rails in code.** Every week is checked against
   [training principles](training-principles.md): load and recovery, intensity distribution,
-  hard-session spacing, long-run and long-ride progression, heavy leg days before key sessions. Anything off
-  shows up as a warning next to the plan.
+  hard-session spacing, long-run and long-ride progression, weekly ascent for mountain athletes and heavy leg days
+  before key sessions. Anything off shows up as a warning next to the plan.
 - **Send to device.** One button puts a planned workout on your Garmin watch or COROS schedule,
   steps and targets included.
 - **Cost you can see.** Every Claude request is logged with tokens and cost. Background work
@@ -65,6 +69,12 @@ Here’s week 6 of a cyclist’s 28-week plan for Sample Granfondo.
 
 <img src="docs/img/plan-cyclist.png" alt="Leg day at the gym and two endurance rides are done. A tempo ride, a recovery
 ride, a 200-minute long ride and a short easy run remain. Rides show heart-rate and wattage targets (made-up data)">
+
+Week 6 of a mountaineer’s 27-week plan for the Sample Traverse.
+
+<img src="docs/img/plan-mountain.png" alt="An easy hike (80 min, 600 m ascent) and an easy run are done. Still ahead
+are heavy legs in the gym, a hill hike with a 7 kg pack, a recovery walk and a long mountain day
+(255 min, 1050 m ascent) (made-up data)">
 
 ### 💚 Know if you're ready, every morning
 

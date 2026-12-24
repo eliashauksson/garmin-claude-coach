@@ -42,9 +42,12 @@
   (let [fam (ui/planned-family session-id)]
     [:span.chip {:class (name (:id fam))} (ui/sport-icon fam 13) (session-names session-id session-id)]))
 
-(defn- amount [{:keys [duration_min distance_km]}]
+(defn amount
+  "How much a planned session is: minutes, kilometres and climbing, those it has."
+  [{:keys [duration_min distance_km] :as w}]
   (str/join " · " (remove nil? [(when (and duration_min (pos? duration_min)) (str duration_min " min"))
-                                (when (and distance_km (pos? distance_km)) (str distance_km " km"))])))
+                                (when (and distance_km (pos? distance_km)) (str distance_km " km"))
+                                (ui/climbing w)])))
 
 ;; ---------------------------------------------------------------------------
 ;; Planned sessions
@@ -96,12 +99,16 @@
      [:label (t "Minutes") " "
       [:input {:type "number" :min 0 :value (v :duration_min) :on {:input [(set :duration_min)]}}]]
      [:label "km "
-      [:input {:type "number" :min 0 :step 0.5 :value (v :distance_km) :on {:input [(set :distance_km)]}}]]]))
+      [:input {:type "number" :min 0 :step 0.5 :value (v :distance_km) :on {:input [(set :distance_km)]}}]]
+     (when (ui/climbing item)
+       [:label (t "Ascent (m)") " "
+        [:input {:type "number" :min 0 :step 10 :value (v :ascent_m) :on {:input [(set :ascent_m)]}}]])]))
 
 (defn- clean-edits [edits]
   (cond-> edits
     (:duration_min edits) (update :duration_min #(js/parseInt %))
-    (:distance_km edits)  (update :distance_km #(js/parseFloat %))))
+    (:distance_km edits)  (update :distance_km #(js/parseFloat %))
+    (:ascent_m edits)     (update :ascent_m #(js/parseInt %))))
 
 (defn- item-row [{:keys [id]} item existing ui-state monday]
   (let [{:keys [idx date slot session_id title intensity description reason decision]} item
@@ -165,11 +172,13 @@
          [:div.sub (t "Triggered by: {0}" (str/join " · " (keep :message (:signals p))))])
        [:div (:summary response)]
        (when-let [tg (:targets response)]
-         ;; a cyclist's proposal has riding time, an old one kilometres
-         (ui/pills (ui/pill (cond (:ride_min tg) (t "Target {0} min riding" (:ride_min tg))
+         ;; each main sport has fields of its own (coach.main-sport), an old proposal kilometres
+         (ui/pills (ui/pill (cond (:mountain_min tg) (t "Target {0} min on foot and skis" (:mountain_min tg))
+                                  (:ride_min tg) (t "Target {0} min riding" (:ride_min tg))
                                   (:run_min tg)  (t "Target {0} min running" (:run_min tg))
                                   :else          (t "Target {0} km running" (:run_km tg))))
-                   (ui/pill (t "Longest: {0}" (or (:longest_ride tg) (:longest_run tg))))
+                   (ui/pill (t "Longest: {0}" (or (:longest_day tg) (:longest_ride tg) (:longest_run tg))))
+                   (when (:ascent_m tg) (ui/pill (t "Ascent: {0} m" (:ascent_m tg))))
                    (ui/pill (t "Quality: {0}" (:quality tg)))))
        (let [all (concat (:warnings response) warnings)]
          (when (seq all)
