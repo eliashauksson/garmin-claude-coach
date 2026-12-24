@@ -76,7 +76,10 @@ restore_login() {
         const fixed = (file) => {
             const { last_refresh, tokens, ...login } = JSON.parse(require("fs").readFileSync(file, "utf8"));
             const { id_token, access_token, refresh_token, ...account } = tokens;
-            const present = [id_token, access_token, refresh_token].map((token) => typeof token === "string" && token !== "");
+            const present = [id_token, access_token, refresh_token].map((token) => {
+                if (token !== undefined && (typeof token !== "string" || token === "")) throw new Error("broken token");
+                return token !== undefined;
+            });
             return { login, account, present };
         };
         require("assert").deepStrictEqual(fixed(process.argv[1]), fixed(process.argv[2]))' \
@@ -177,11 +180,11 @@ cp "$work/codex/auth.json" "$work/login"
 # Run a command in the fence. The test below and the review both use it.
 relay_port=3128 # inside the fence, which has its own 127.0.0.1
 fence() {
-    bwrap --unshare-pid --unshare-ipc --unshare-net --die-with-parent --new-session \
+    bwrap --unshare-pid --unshare-ipc --unshare-net --unshare-uts --hostname fence --die-with-parent --new-session \
         --ro-bind /usr /usr \
         --symlink usr/bin /bin --symlink usr/sbin /sbin \
         --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
-        --ro-bind /etc/ssl /etc/ssl --ro-bind /etc/ld.so.cache /etc/ld.so.cache \
+        --ro-bind /etc/ssl/certs /etc/ssl/certs --ro-bind /etc/ld.so.cache /etc/ld.so.cache \
         --ro-bind-try /etc/alternatives /etc/alternatives \
         --ro-bind "$work/net" /run/relay --ro-bind "$relay" /run/relay.js \
         --proc /proc --dev /dev \
@@ -219,9 +222,10 @@ for path; do
 done
 codex_home=$(ls -A "$HOME/.codex")
 if [ "$codex_home" != auth.json ]; then echo "not only auth.json in ~/.codex:" $codex_home; bad=1; fi
-for path in /etc/*; do
+if [ "$(uname -n)" != fence ]; then echo "visible: the name of this computer"; bad=1; fi
+for path in /etc/* /etc/ssl/*; do
     case $path in
-        /etc/ssl | /etc/ld.so.cache | /etc/alternatives) ;;
+        /etc/ssl | /etc/ssl/certs | /etc/ld.so.cache | /etc/alternatives) ;;
         *) echo "visible: $path"; bad=1 ;;
     esac
 done

@@ -286,15 +286,14 @@ They are in `CLAUDE.md` (template in section 13), because every session loads it
 **Order, and what runs side by side.** The checks are numbered for the summary, not as a queue. Only a few depend on each other:
 
 1. **The look**, if the step changes what the program shows. The tests that cover the change pass first.
-2. **`/simplify`**, if it runs. It changes code, so the reviews and the final builds wait for it. Meanwhile Claude drafts the documents and the README (checks 7 and 8), which its small changes rarely touch.
+2. **`/simplify`**, if it runs. It changes code, so the reviews and the final builds wait for it. Meanwhile Claude drafts the documents and the README (checks 7 and 8), which its small changes rarely touch. Then the pictures (check 8), if what they show changed: the reviews see them too.
 3. **Once the code is final for review** (after `/simplify`, or at once if it is skipped), start together:
    - the `reviewer`, with the plan and a diff written now, not before `/simplify` (check 5)
    - `/code-review` (check 5)
    - Codex, as a background command (check 5)
    - the other presets' builds and tests, as background commands, each in its own build folder
    - the "done when" commands, and the second definitions by hand (check 2)
-   - size (check 6) and rules that exist twice (check 3): Claude, or a subagent, reads the diff
-   - the pictures (check 8), if what they show changed.
+   - size (check 6) and rules that exist twice (check 3): Claude, or a subagent, reads the diff.
 4. **After the fixes from the reviews:** the stop hook again; Codex once more if the fixes change behaviour; the other presets and the hand checks again where the fixes touch what they run; then the summary.
 
 Never at the same time: `/simplify` or any other edit and a review (a review must see the code that is merged); the `executor` and anything else that edits code (they overwrite each other); timings and anything else, since a build beside them makes their numbers wrong; more heavy jobs than the machine holds (one where possible, if a test run already uses all cores).

@@ -317,11 +317,12 @@ test_login() {
         check "and gives a warning" has "$root/output" "one of another account"
     done
 
-    for other in '{"tokens": {"account_id": "mine"}}' "${renewed/renewed/}" "${renewed/\"renewed\"/null}"; do
+    for other in '{"tokens": {"account_id": "mine"}}' "${renewed/renewed/}" "${renewed/\"renewed\"/null}" \
+        "${renewed/\"renewed\"/\"renewed\", \"refresh_token\": false}"; do
         echo "$first" >"$login"
         echo "$other" >"$orders/new-login"
         run s1 "$plan"
-        check "a login without its token is not taken back: $other" has_line "$login" "$first"
+        check "a login with a missing or broken token is not taken back: $other" has_line "$login" "$first"
         check "and gives a warning" has "$root/output" "broken login"
     done
 
@@ -615,7 +616,9 @@ test_fence_paths() {
     for folder in .config .local/share .ssh; do
         open_fence "~/$folder in the fence" "visible: $HOME/$folder" "$(also_mounted "$HOME/$folder")"
     done
-    open_fence "all of /etc in the fence" "visible: /etc/passwd" 's|--ro-bind /etc/ssl /etc/ssl.*|--ro-bind /etc /etc \\|; /ro-bind-try .etc.alternatives/d'
+    open_fence "all of /etc in the fence" "visible: /etc/passwd" 's|--ro-bind /etc/ssl/certs /etc/ssl/certs.*|--ro-bind /etc /etc \\|; /ro-bind-try .etc.alternatives/d'
+    open_fence "all of /etc/ssl in the fence" "visible: /etc/ssl/private" 's|--ro-bind /etc/ssl/certs /etc/ssl/certs|--ro-bind /etc/ssl /etc/ssl|'
+    open_fence "the computer's name in the fence" "visible: the name of this computer" 's|--unshare-uts --hostname fence ||'
     open_fence "the real ~/.codex in the fence" "not only auth.json in ~/.codex: auth.json config.toml" \
         's|--bind "$work/codex"|--bind "$HOME/.codex"|'
     nothing_left

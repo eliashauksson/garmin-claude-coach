@@ -138,11 +138,15 @@ Known and left:
 
 ### Round 5: the `reviewer` on the whole branch (main session)
 Six findings, none that breaks a review. Fixed: the fence showed all of `/etc`, with the names of the user, the computer and perhaps servers. It now shows
-only `/etc/ssl`, `/etc/ld.so.cache` and `/etc/alternatives`, and the fence test stops on anything else. Three wordings corrected.
+only `/etc/ssl/certs`, `/etc/ld.so.cache` and `/etc/alternatives`, and the fence test stops on anything else. Three wordings corrected.
+
+Codex on the same branch, five findings. Fixed: at first all of `/etc/ssl` was mounted, which can hold private keys; the computer's name showed through
+`uname -n`; a token that is no text passed the login check; the workflow had pictures retaken during the reviews. Not reviewed again.
 
 Known and left:
 - A command in the fence can put useless tokens into the login; it is then taken back, and `codex login` is needed.
 - After `kill -9` the temporary folder with a copy of the login (readable by the user only) and the canary in `out/` stay behind.
 - A repository without a commit inside this one stops the script before Codex starts, as git can't add it.
+- With a sparse checkout the script stops before Codex starts, as files are missing.
 - A Codex that ignores the end after 10 minutes is killed 10 s later and reported as "failed with status 137".
 
