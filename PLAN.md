@@ -45,6 +45,7 @@ Newest last. A decision that is replaced stays, with a note.
 | 2026-12-24 | The rules for new sports stay out of Claude's requests until the app has their sessions and checks, and their evidence is public in `docs/research/` | Rules nobody can use would cost about 3 cents a plan |
 | 2026-12-24 | The main sport comes from the athlete document ("Main sport: cycling"), else from the goal race, else it is running; the Athlete page shows it, with no switch in Settings. One main sport at a time; the other sport stays extra training | All personal values come from the document. Two sports at once come with triathlon |
 | 2026-12-24 | For cyclists, rides on an e-bike don't count towards riding time or the longest ride, but tick off a planned ride. Two long rides in a row warn also when the goal takes several days | The motor does part of the work. Stage races can come later |
+| 2026-12-24 | OpenAI's Codex reviews every reviewed step beside the `reviewer` and `/code-review`, on trial for S9 and the next two such steps. Claude starts it, checks the findings and makes the fixes without asking; the approval before the merge stays | Planner, builder and reviewers were one model. On S9 Codex found two problems the other reviews had missed. It runs behind a fence of its own, as its permission settings fail open. Not chosen: Codex as builder |
 
 ## Reasoning
 

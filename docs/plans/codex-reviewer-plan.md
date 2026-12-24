@@ -79,3 +79,42 @@ Fixing the two S9 findings (the user decides), Codex writing texts (a later step
 **Time:** about 10 to 15 minutes in all, mostly tests and reviews.
 
 ## Execute notes
+- Found by the `executor` and confirmed: the fence as planned hides files but shares the computer's network, so a running dashboard and the user's
+  own server could be reached from inside. That breaks the goal. Closed by round 2, before any real review; tried with made-up files (`out/codex-reviewer/net/`):
+  Codex answers normally, and only `chatgpt.com` was needed.
+- The export and the diff come from one temporary git index, so they can't disagree. `timeout` runs inside the fence. Only an npm-installed Codex is accepted.
+
+### Round 2: no network but OpenAI (`executor`)
+- The fence gets `--unshare-net`, so nothing is reachable directly. `/run/systemd/resolve` is no longer mounted, as no names are looked up inside.
+- `tools/codex-review-relay.js` (node, no packages), in two roles. Outside the fence it listens on a unix socket in the script's temporary folder and accepts
+  only `CONNECT` to `chatgpt.com:443`, `api.openai.com:443` and `auth.openai.com:443`, exact match; everything else gets 403. It logs each target as allowed or
+  refused. Inside the fence it listens on 127.0.0.1, passes connections to that socket, starts the command and returns its exit status. `HTTPS_PROXY` and
+  `https_proxy` point to it. The socket's folder and the relay file are mounted read-only.
+- The script starts the outer relay, waits for its socket, stops if it doesn't come, and ends it in the trap on every exit.
+- The fence test before every review also checks, inside the fence: a listener the script opens on the computer's 127.0.0.1 for this test can't be reached directly,
+  and the relay refuses it. If either works, Codex is not started.
+- The test script gets the same for the relay: the three hosts are the only ones allowed (a similar name such as `chatgpt.com.example.org`, another port and a plain
+  request are refused), checked without network; with the computer's network shared on purpose, or a relay that allows everything, the script stops.
+- Header comment, `--check` and the relay's log (`out/<step>/codex/relay.log`) to match. What stays open: commands Codex runs can read `~/.codex`, but can
+  send it nowhere except OpenAI.
+- Round 2 as built: if the relay dies, Codex ends at its next connection. `relay.log` holds only what Codex asked for. node must be in `/usr/bin`. A script ended with
+  `kill -9` leaves its relay running, still limited to the three hosts (known, not handled).
+
+### Round 3: fixes from the three reviews (`executor`)
+Inside the approved plan: they close gaps in "nothing private can reach OpenAI" and in the checks. Tried first: over a connection to `chatgpt.com:443`,
+TLS with the name `discord.com` reaches discord.com; with the right TLS name but another `Host` inside, the answer is 403.
+1. **A Codex home of its own** (`reviewer`, `/code-review`). The fence no longer gets the real `~/.codex`, which also holds databases, memories and shell snapshots,
+   and where a changed `config.toml` or skill would outlive the review. It gets a temporary folder with only a copy of `auth.json`, mounted writable as `~/.codex`.
+   (Mounting the one file doesn't work: Codex saves its login by renaming, which fails with "Resource busy".) After Codex has ended, also after a failed
+   run, a changed `auth.json` goes back into the real folder, atomically and with mode 600, if it is a valid JSON object and the real one hasn't changed in
+   the meantime. No `auth.json`: stop with "run codex login". The fence test checks that `auth.json` is the only entry of `~/.codex` in there.
+2. **The relay checks the TLS name** (`reviewer`). After its 200 it reads the first TLS record (ClientHello, at most 16 KB plus header, also when it arrives in
+   pieces, within 10 s) and connects through only if its server name (SNI) is exactly the host of the `CONNECT`. No TLS, no name, another name or a broken
+   record: refused, logged, and nothing reaches the other side.
+3. **Reviewer instructions** (Codex): a project's `reviewer.md` is read from the checked export, not from the checkout, so a link can't bring in an ignored file.
+4. **`/review` writable?** (Codex): the test uses a new name (`mktemp`), not a fixed one that a folder could have.
+5. **Working-tree contents** (Codex): the export copies the files themselves, listed from the temporary index, so git's line-ending conversions don't apply.
+6. **`step.diff` in the repository** (Codex): if the export already has something of that name, stop.
+7. **The plan** (Codex) must be a file of the export: `../step.diff` or another path outside stops the script.
+8. **Old results** (`reviewer`, `/code-review`) are deleted right after the arguments are checked, except with `--check`.
+Header comment to match. A test for each, seen to fail once.
