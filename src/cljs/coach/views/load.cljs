@@ -44,8 +44,8 @@
      [:b (t name)] " · " (t sub) (ui/info "form-state")]))
 
 (defn- forecast-card
-  "The last 4 weeks and, dashed, the plan's load to race day: fitness and form
-  as the season plan would leave them."
+  "The last 4 weeks and, dashed, the plan's load to race day (without one to the
+  end of the block): fitness and form as the season plan would leave them."
   [pmc {:keys [forecast race_date]}]
   (when (seq forecast)
     (let [past   (vec (take-last 28 pmc))
@@ -54,9 +54,9 @@
           by-day (into {} (map (juxt :date identity)) rows)
           series (fn [k] (mapv (juxt :date k) forecast))
           from   (fn [k] (into (if anchor [[(:date anchor) (get anchor k)]] []) (series k)))
-          race   (or (by-day race_date) (last forecast))]
+          end    (or (by-day race_date) (last forecast))]
       (ui/chart-card
-       {:title (t "Form on the way to race day") :info "form-state"
+       {:title (if race_date (t "Form on the way to race day") (t "Form if you follow the plan")) :info "form-state"
         :legend-items [{:label (t "Fitness (CTL)") :color "--blue"} {:label (t "Form (TSB)") :color "--amber"}]
         :chart (c/echart
                 {:key "forecast" :class "h220"
@@ -84,9 +84,12 @@
                                                                        :opacity 0.5 :width 1}
                                                            :data (cond-> [{:yAxis 0}]
                                                                    race_date (conj {:xAxis race_date}))}))]}))})
-        :footer [:div.sub (when race
-                            (t "Race day: fitness {0}, form {1} if you train the plan as written."
-                               (:ctl race) (:tsb race)))]}))))
+        :footer [:div.sub (when end
+                            (if race_date
+                              (t "Race day: fitness {0}, form {1} if you train the plan as written."
+                                 (:ctl end) (:tsb end))
+                              (t "If you follow the plan, you'll end the block at fitness {0}, form {1}."
+                                 (:ctl end) (:tsb end))))]}))))
 
 (defn urls
   "Load and volume for the range chosen in the route (?range=, default 180 days)."

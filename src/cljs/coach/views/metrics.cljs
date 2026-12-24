@@ -153,7 +153,7 @@
                ["> 8" (tk "Too fast: the app calls it overloaded.")]]
       :see ["ctl"]}
      {:id "form-state" :name (tk "Training state") :src :app
-      :what (tk "Your form in one word, with a forecast of fitness and form up to race day.")
+      :what (tk "Your form in one word, plus a fitness and form forecast until race day or the end of your 12-week block.")
       :how (tk "From today's form (TSB) and ramp rate. The forecast spreads each season-plan week's TSS over its remaining days. In race week, half of it counts as the race itself.")
       :read (tk "Building is normal in a training block, and Fresh is what you want on race day. The dashed lines show where the plan takes you.")
       :levels [[(tk "Overloaded") (tk "Form below −30 or fitness rising by more than 8 a week. Ease off.")]

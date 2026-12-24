@@ -28,9 +28,9 @@
     (ui/sport-chip sport)))
 
 (defn- overview
-  "Race countdown as the hero figure, the key numbers as stat tiles, the focus line.
+  "Race countdown (or that they train without a date) as the hero figure, the key numbers as stat tiles, the focus line.
   The summary's own texts are written by Claude (in the language set when it was made)."
-  [{:keys [race race_date race_detail sport athlete stats focus]}]
+  [{:keys [race race_date ongoing race_detail sport athlete stats focus]}]
   (let [days (days-until race_date)]
     [:div.athlete-overview
      [:div.ao-top
@@ -38,7 +38,8 @@
        [:div.ao-eyebrow (str/join " · " (remove str/blank? [race (ui/date-long race_date)]))]
        (cond
          (and days (pos? days)) [:div.big.md days [:small (if (= 1 days) (t "day to go") (t "days to go"))]]
-         (= 0 days)             [:div.big.md (t "Race day")])
+         (= 0 days)             [:div.big.md (t "Race day")]
+         (and ongoing (nil? days)) [:div.big.md (t "Ongoing training")])
        (when-not (str/blank? race_detail) [:div.sub race_detail])]
       (when (seq stats)
         [:div.ao-stats

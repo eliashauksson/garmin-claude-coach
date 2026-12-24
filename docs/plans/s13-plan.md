@@ -105,4 +105,16 @@ because they would enter every athlete's requests.
 
 ## Execute notes
 
-(empty)
+- **Change approved by the user on 2026-12-24.** Step 3 sent the remaining weeks of the current block with every ongoing draft. A redraft in week 3,
+  after an injury for example, would have changed almost nothing. `current_block` is now sent only in the last three weeks of a block
+  (`season/block-ending?`), when the next one is due. Before that a redraft plans 12 new weeks from the current one, like a redraft before a race.
+- `block_ending` is false once the athlete file has a race date, as the click would then draft a plan to that race (decisions 4 and 5).
+- “Plan the next 12 weeks” takes the place of “Redraft season plan” while a block is ending. It starts without the confirmation.
+- Trends keeps Garmin's race predictions for an ongoing athlete, if the watch gives any, under the heading “Race predictions”.
+- `/api/overview` gives `ongoing` inside `race`, which Trends needs.
+- Four more texts named race day for everyone: the empty season card, the error for missing weeks, the help on form and the season plan's description
+  in the AI settings. They now hold for ongoing athletes too.
+- Codex wrote the interface texts, then ran out of quota. Claude wrote the documents (step 8).
+- After the reviews: the next block is offered only while the athlete information says `ongoing`, so not while its overview is being rewritten. The weeks left
+  of a block are put back as they were planned when the draft is stored (`season-plan/keep-block`), as the instruction alone can't promise it. The overview's instructions leave out a race that is
+  over, and `athlete-chat/summary-request` names `ongoing`: before, one overview in two missed it for a file that says so. Afterwards 28 of 28 were right (seven made-up files, four times each).

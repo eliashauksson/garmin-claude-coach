@@ -4,6 +4,7 @@
             [clojure.test :refer [deftest is testing]]
             [coach.api :as api]
             [coach.api.jobs :as jobs]
+            [coach.athlete :as athlete]
             [coach.auth :as auth]
             [coach.backup :as backup]
             [coach.claude :as claude]
@@ -12,6 +13,7 @@
             [coach.models :as models]
             [coach.paths :as paths]
             [coach.plan]
+            [coach.season :as season]
             [coach.sync.sources :as sources]
             [coach.token :as token]
             [coach.year-review :as year-review]))
@@ -126,6 +128,23 @@
         (is (= [1 "Base"]
                ((juxt :week
                       :phase) (first (:weeks (second (get-json app "/api/plan" "from=2026-11-02&to=2026-11-08")))))))))
+    (testing "a block without a race: the offer of the next one in its last three weeks"
+      (let [m     (season/monday (season/today))
+            shown (fn [weeks-ago]
+                    (let [start (season/add-days m (* -7 weeks-ago))
+                          sid   (coach.plan/create-season-plan! ds nil start "test")]
+                      (coach.plan/finish-season-plan!
+                       ds sid {:response {:summary "s" :warnings []
+                                          :weeks (vec (for [i (range 12)]
+                                                        {:monday (season/add-days start (* 7 i)) :phase "Base" :tss 100
+                                                         :cutback false :focus "f"}))}})
+                      (let [[_ plan]   (get-json app "/api/plan")
+                            [_ season] (get-json app "/api/plan/season")]
+                        [(:block_ending plan) (:block_ending season) (:ongoing season)])))]
+        (with-redefs [athlete/race (constantly {:date nil :ongoing true})]
+          (is (= [false false true] (shown 8)))
+          (is (= [true true true] (shown 9)))
+          (is (nil? (:race_date (second (get-json app "/api/forecast"))))))))
     (testing "a run on that day marks the planned run done"
       (db/upsert-activities! ds [{:id 9 :date "2026-11-02" :start_time_local "2026-11-02T06:00:00"
                                   :sport "running" :name "Run" :raw {}}])

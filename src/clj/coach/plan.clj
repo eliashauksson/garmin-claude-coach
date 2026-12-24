@@ -24,10 +24,11 @@
 (declare latest-season-plan)
 
 (defn current-season
-  "The current season plan as {:race_date :weeks}, or nil."
+  "The current season plan as {:race_date :weeks}, or nil. One without a race date has :ongoing true."
   [ds]
-  (when-let [p (latest-season-plan ds "ready")]
-    {:race_date (:race_date p) :weeks (get-in p [:response :weeks])}))
+  (when-let [{:keys [race_date] :as p} (latest-season-plan ds "ready")]
+    (cond-> {:race_date race_date :weeks (get-in p [:response :weeks])}
+      (nil? race_date) (assoc :ongoing true))))
 
 (defn week-info
   "Season position of the week containing `date` (coach.season/week-info)."
@@ -321,8 +322,9 @@
     (jdbc/execute! ds ["UPDATE plan_proposals SET status = 'closed', updated_at = ? WHERE id = ?" (now) proposal-id])))
 
 ;; ---------------------------------------------------------------------------
-;; Season plans (the long-term plan to race day; coach.season-plan drafts them)
+;; Season plans (the long-term plan to race day, or a block of weeks without one; coach.season-plan drafts them)
 ;;
+;; The race_date column is NOT NULL: a plan without a race day stores "", read as nil.
 ;; status: running -> ready (the current plan, at most one) or failed.
 ;; A ready plan replaced by a redraft, deleted or swapped out by a restore
 ;; becomes archived: a backup. The newest `keep-season-backups` are kept.
@@ -330,13 +332,13 @@
 (def keep-season-backups 3)
 
 (def ^:private season-cols
-  "id, race_date, start_monday, status, model, response, warnings, error, usage,
+  "id, nullif(race_date, '') AS race_date, start_monday, status, model, response, warnings, error, usage,
    created_at, updated_at, archived_at, archived_reason, delivery")
 
 (defn create-season-plan! [ds race-date start-monday model & [delivery]]
   (:id (exec! ds ["INSERT INTO season_plans (race_date, start_monday, status, model, delivery, created_at, updated_at)
                    VALUES (?, ?, 'running', ?, ?, ?, ?) RETURNING id"
-                  race-date start-monday model delivery (now) (now)])))
+                  (or race-date "") start-monday model delivery (now) (now)])))
 
 (defn fail-season-plan! [ds id error]
   (jdbc/execute! ds ["UPDATE season_plans SET status = 'failed', error = ?, updated_at = ? WHERE id = ?"

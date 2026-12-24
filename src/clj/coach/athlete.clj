@@ -47,7 +47,7 @@
     (when (.exists f) (json/read-str (slurp f) :key-fn keyword))))
 
 (defn summary
-  "The stored overview map ({:race :race_date :race_detail :sport :athlete
+  "The stored overview map ({:race :race_date :ongoing :race_detail :sport :athlete
   :stats :focus}), if it was made for the current text."
   []
   (when-let [c (content)]
@@ -171,12 +171,15 @@
 (def race-legs #{"5k" "10k" "half" "marathon"})
 
 (defn race
-  "The goal race from the summary: {:name :date :goal_s :legs}; :date nil
-  when not set, :goal_s nil without a goal time, :legs [] unless the race is
+  "The goal race from the summary: {:name :date :ongoing :goal_s :legs}; :date nil
+  when not set, :ongoing true when the athlete trains without a date (never
+  with one), :goal_s nil without a goal time, :legs [] unless the race is
   made of standard road distances (see coach.athlete-chat)."
   []
-  (let [{:keys [race race_date race_goal race_legs]} (summary)]
-    {:name   (not-empty race)
-     :date   (when (and race_date (re-matches #"\d{4}-\d{2}-\d{2}" race_date)) race_date)
-     :goal_s (clock->s race_goal)
-     :legs   (vec (filter race-legs race_legs))}))
+  (let [{:keys [race race_date ongoing race_goal race_legs]} (summary)
+        date (when (and race_date (re-matches #"\d{4}-\d{2}-\d{2}" race_date)) race_date)]
+    {:name    (not-empty race)
+     :date    date
+     :ongoing (and (nil? date) (true? ongoing))
+     :goal_s  (clock->s race_goal)
+     :legs    (vec (filter race-legs race_legs))}))

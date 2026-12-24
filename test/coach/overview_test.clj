@@ -112,6 +112,8 @@
       (is (= 1225 (:margin_s r)))
       (is (= ["10k" "half" "marathon"] (:legs r)) "shortest first, as the goal bar draws them"))
     (is (= 161 (:days_to_race r)))
+    (is (not (contains? r :ongoing)))
+    (is (true? (:ongoing (o/race {:name nil :date nil :ongoing true :legs []} now [] today))))
     (testing "over the goal: a negative margin"
       (is (= -575 (:margin_s (o/race (assoc goal :goal_s 23400) now [] today)))))
     (testing "no goal time or legs: no total, no margin"

@@ -31,11 +31,15 @@
 (defn view [{:keys [data errors route] :as s}]
   (let [[ov-url load-url volume-url power-url forecast-url cycle-url cycle-days-url] (urls route)
         d (get data ov-url)
+        ongoing?     (:ongoing (:race d)) ; trains without a race date: no goal race
+        predictions? (ui/has? d :race_predictions)
+        race?        (or (not ongoing?) predictions?)
         cyc (get data cycle-url)
         cyc-days (when (:enabled cyc) (:days (get data cycle-days-url)))]
     [:div {:style {:display "contents"}}
      [:div.page-head [:div.title [:h1 (t "Trends")]]]
      (jump-bar (:enabled cyc) (cond-> #{}
+                                (not race?) (conj "tr-race")
                                 (and d (not (recovery/shown? d))) (conj "tr-recovery")
                                 (and d (not (fitness/shown? d))) (conj "tr-fitness")))
      (when-let [e (get errors ov-url)] [:div.error (t "Could not load: {0}" e)])
@@ -43,10 +47,13 @@
       (load/section s [load-url volume-url forecast-url])]
      (when d
        (list
-        [:div.section-head {:replicant/key "race-head" :id "tr-race"} [:h2.section-title (t "Goal race")]]
-        [:div.race {:replicant/key "race"}
-         (race/race-hero (:race d))
-         (when (ui/has? d :race_predictions) (race/prediction-cards (:race d)))]
+        (when race?
+          [:div.section-head {:replicant/key "race-head" :id "tr-race"}
+           [:h2.section-title (if ongoing? (t "Race predictions") (t "Goal race"))]])
+        (when race?
+          [:div.race {:replicant/key "race"}
+           (when-not ongoing? (race/race-hero (:race d)))
+           (when predictions? (race/prediction-cards (:race d)))])
         (when (recovery/shown? d) (recovery/recovery d cyc-days))
         (training/training d)))
      [:div {:replicant/key "power" :style {:display "contents"}}

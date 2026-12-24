@@ -420,3 +420,30 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - Plan changes while building: 14-day exemption. Rest in Execute notes.
   - Fixes needed after merge (filled in later):
   - Not checked: A real mountain athlete's weeks or `MTN_DOWN`, `MTN_REC` and `MTN_LT_TEST` in real requests.
+- S13 (training without a race day): approved and merged 2026-12-24, unreleased. 458 tests (448 before) passed with the stop hook.
+  Athletes without a race date get a season plan of 12 weeks and are offered the next one before it ends. No migration, config or sync changes: the column
+  `season_plans.race_date` holds "" for such a plan.
+  - **Asked** (user): Better onboarding for new athletes, as a chat with Claude. Its first question is what they train for, and the app could plan only
+    towards a race, so this step came first. The chat itself is S14, planned but not approved.
+  - **Built:** `ongoing` in the athlete's overview, `season-plan/target!`, `next-block?` and `keep-block`, `season/block-ending?`, a forecast to the end of the block, the
+    offer on Today and Plan › Season, and pages that no longer speak of a race day to athletes without one.
+  - **Decided** (user): Real ongoing plans, the next block only on a click, and free redrafts before a block's last three weeks (`PLAN.md`).
+  - **Trial** before approval: Three made-up new athletes interviewed by Claude, a plan to a race, two blocks (0.69 USD, with those for S14).
+  - **Written:** Codex wrote both step plans and 14 interface texts in three languages. Claude corrected two texts and brought the plans in line with S12, merged meanwhile.
+    Then Codex's quota ran out: Claude wrote `README.md`, `docs/user-guide.html`, `docs/architecture.md`, `docs/conventions.md`, `docs/img/README.md`, `PLAN.md` and
+    these records. Added `docs/img/plan-ongoing.png`.
+  - **By eye** (user): "Looks right" (made-up cyclist in week 10 of 12, Season and Today, port 8090), with provisional texts. Chromium, three languages, desktop and
+    phone, no errors. The final texts were seen by Claude on the README picture only.
+  - **Checks:** Lint and `make build` gave zero warnings. `out/s13/same.sh` matched `main` on 27,210 records for a made-up runner, cyclist and mountaineer with a race.
+    Caught all deliberate breaks (executor 28, one after correcting its test; later changes 3). Opus planned a valid block and week each for a made-up cyclist and hiker, and the next
+    block with the weeks left unchanged (0.60 USD). Haiku read seven made-up files right, 28 of 28, after two fixes.
+  - **Reviews:** `/simplify` skipped (416 changed source lines). `reviewer` and `/code-review high`: four findings held up and were fixed, three of them found by both: an offer
+    whose click could only fail, weeks kept only by instruction, a past race that blocked ongoing training, and `ongoing` missing in the overview request. The fixes were tested but not reviewed again.
+    Codex didn't review: its quota was used up, and the user chose to merge without waiting.
+  - **Size:** `planner.clj` 894 lines, `api.clj` 958, `analysis.clj` 610, `api/plan-routes` 69; all were long already.
+  - Models: Opus 5.6/high, executor Opus 5.6/medium, reviewer Opus 5.6/high, Codex as writer
+  - Time, estimated / actual: building 25 min, checks 40 min / not measured, with an interruption while building
+  - Review rounds before approval: 1
+  - Plan changes while building: free redrafts early in a block. Rest in Execute notes.
+  - Fixes needed after merge (filled in later):
+  - Not checked: A real athlete's block. The French texts by a native speaker.

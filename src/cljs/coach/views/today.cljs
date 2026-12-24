@@ -15,6 +15,7 @@
             [coach.views.debrief :as debrief]
             [coach.views.feedback :as feedback]
             [coach.views.load :as load]
+            [coach.views.season :as season]
             [coach.views.status :as status]
             [coach.views.year :as year]))
 
@@ -151,6 +152,7 @@
        (list
         (when (or (:score (:readiness d)) (ui/has? d :readiness)) (takeaway d))
         (week/today-card (get data check-url) plan today)
+        (when (:block_ending plan) (season/today-card))
         (year/today-card today)
         (when-let [c (:cycle d)] (cycle/card c today))
         [:div.morning {:replicant/key "morning"}

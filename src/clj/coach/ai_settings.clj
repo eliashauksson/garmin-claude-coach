@@ -34,7 +34,7 @@
   costly or rare work sets up everything after it; simple, frequent work
   goes to cheaper models."
   [{:id "season_plan"     :label (tk "Season plans")     :line "opus" :effort "high"
-    :about (tk "The whole season to race day. Rare, long answer.")
+    :about (tk "Plans to race day, or 12 weeks without a date. Rare, long reply.")
     :why   (tk "The hardest reasoning, and every week builds on it; it runs a few times a season.")}
    {:id "week_plan"       :label (tk "Week plans")       :line "opus" :effort "medium"
     :about (tk "One week of sessions, checked against the rules.")

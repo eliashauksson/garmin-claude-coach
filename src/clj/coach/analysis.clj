@@ -410,11 +410,12 @@
   (m/form-state (last (pmc ds today today))))
 
 (defn forecast
-  "The PMC from tomorrow to race day if the season plan (coach.plan/current-season)
-  is trained as planned, or nil without a plan or after the race."
-  [ds today {:keys [race_date weeks]}]
-  (when (and race_date (seq weeks))
-    (m/forecast (daily-tss-by-date ds) weeks today race_date)))
+  "The PMC from tomorrow to race day (to the last Sunday of a plan without a race) if the season
+  plan (coach.plan/current-season) is trained as planned, or nil without a plan or after its end."
+  [ds today {:keys [race_date weeks] :as season}]
+  (when (seq weeks)
+    (m/forecast (daily-tss-by-date ds) weeks today
+                (or race_date (season/add-days (season/last-monday season) 6)) race_date)))
 
 (defn volume
   "Weekly volume for [from, to]; `from` \"all\" means from the first activity."

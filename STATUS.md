@@ -4,6 +4,12 @@ Read this first after a break. Codex updates it at the end of every step. Step n
 
 ## Current step
 
+S13 (merged 2026-12-24, unreleased): an athlete without a race, or without a date yet, gets a season plan too, a block of 12 weeks without taper
+or race week (`season-plan/target!`, `ongoing` in the athlete's overview). In its last three weeks Today and Plan › Season offer the next 12 weeks. They
+start only on the athlete's click and keep the weeks that are left; an earlier redraft may change all of them. For athletes with a race date
+requests, plans and warnings are the same as before. After the update Claude rewrites an overview without a race date once, as it lacks `ongoing`.
+S13 is meant to be released together with S14, the first interview for new athletes, if the user decides to build that.
+
 S12 (merged 2026-12-24, unreleased) adds weeks, adjustments and season plans for mountaineering, ski touring, trekking and hiking.
 See MOUNTAIN SPORTS in `training-principles.md`, `coach.main-sport` and `plan-rules/check-week`. The user chose to count runs
 with mountain activities, keep rides extra, include short breaks on hikes and tours, and plan and check ascent while keeping
@@ -83,6 +89,7 @@ Everything up to v1.23.1 was built before the workflow: see `git log` and the `v
   the content and checks the facts. The app is unchanged. The user approved the step and its merge on 2026-12-24.
 - Wrong warnings: corrected weekly comparisons and Monday signals. 421 tests. Approved 2026-12-24.
 - S12: Mountain plans with ascent and goal days. 448 tests. Approved 2026-12-24.
+- S13: Training without a race day in blocks of 12 weeks. 458 tests. Approved 2026-12-24.
 
 ## Not yet checked
 
@@ -101,6 +108,7 @@ The other athlete:
 
 Claude, after the release:
 
+- S13: a real athlete's first block, a week inside it and the next block. All were tried with made-up athletes only.
 - S12: Inspect a real mountain athlete’s first weeks. Check `MTN_DOWN`, `MTN_REC` and `MTN_LT_TEST` in real requests.
 - The time and memory of peak matching in a sync with a new activity on the server: none was new in the first sync.
 - Cycling: the limits on real rides (the stored copy has almost none), and a week by Opus with the last changes to a cyclist's instructions.
@@ -144,15 +152,19 @@ The rules later steps depend on are in `docs/conventions.md`, grouped by area.
 ## Next action
 
 1. The checks above, on the server's v1.26.1. Then the user approves, and `m1` is tagged.
-2. Plan swimming next, then triathlon.
-3. A plan session (`claude`, Opus 5.6, effort high, plan mode) drafts the next milestone.
+2. S14, the first interview for new athletes in the chat: the user decides whether to build it. The plan is drafted and not committed (`docs/plans/s14-plan.md`);
+   its trials are `out/s13/trial.clj` and `trial2.clj`.
+3. S15, plans for swimmers, is under way on `step/s15-swimming`, started from `main` before S13. Its plan says what to do now that S13 is merged first. Then triathlon.
+4. A plan session (`claude`, Opus 5.6, effort high, plan mode) drafts the next milestone.
 
 `make offline` opens the project's own `data/`, which is empty; for a look at real pages use `out/s08/serve.sh 8192 $PWD new`.
 `out/` holds `s08/` (`checks.mjs` drives every page in Chromium and Firefox, `same_api.py` compares the API of two versions,
 `check_year.py` the year against the raw tables, `break.sh` breaks each rule once in copies, `pics.mjs` and `compose.mjs`
 make `docs/img/year.jpg`), `pictures/` (the other pictures of `docs/img/`: `all.sh`, `serve.sh`, `shots.mjs`, `shrink.sh`),
 `speed/` (`serve.sh` starts a version on a trial copy without logins, sync or downloads), `s07/`
-and `s06/` (made-up databases, Playwright 1.48 in `s06/pw/`) and `cycle-science/` (the notes of cycle-science.md).
+and `s06/` (made-up databases, Playwright 1.48 in `s06/pw/`), `cycle-science/` (the notes of cycle-science.md) and `s13/` (`athletes.clj`: a cyclist and a hiker
+without a race; `real.clj`, `next.clj` and `overview.clj` send real requests; `same.sh` runs `same.clj` on an exported copy of the code, for comparing two versions for athletes with
+a race; `look/` has the database, server and pictures of the look). What the clean-up deleted is listed in `out/deleted/`.
 
 ## Open questions
 
@@ -218,3 +230,6 @@ and `s06/` (made-up databases, Playwright 1.48 in `s06/pw/`) and `cycle-science/
   `plan-rules/key-session?` does?
 - Codex (Wrong warnings) found `plan/with-done` can swap effort ratings between same-day sessions of one sport. The query leaves recordings
   unordered. Sort by start time?
+- A season plan that starts in the middle of a week makes a false warning likely: next week's proposal is compared with a week that had no planned sessions
+  yet ("250 min is more than +10% over last week's 68 min"). Found in S13, the same for plans to a race. Most new athletes would see it in their first week.
+  Skip the check until a whole week was planned or trained?

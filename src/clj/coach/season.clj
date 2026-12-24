@@ -25,11 +25,23 @@
     (when (recovery? (first before))
       (first (remove recovery? before)))))
 
+(defn last-monday
+  "The Monday of a season plan's last week: race week, or the end of a block without a race. Nil without a plan."
+  [{:keys [race_date weeks]}]
+  (if race_date (monday race_date) (:monday (last weeks))))
+
+(defn block-ending?
+  "Whether the week containing `date` is one of the last three of an ongoing season plan (without a race), or after it:
+  time to plan the next block."
+  [date {:keys [ongoing] :as season}]
+  (let [end (when ongoing (last-monday season))]
+    (boolean (and end (<= 0 (compare (monday date) (add-days end -14)))))))
+
 (defn week-info
   "Position of the week containing `date` in a season plan
-  {:race_date \"YYYY-MM-DD\" :weeks [{:monday :phase :tss} ...]}, or only its
-  dates when there is no plan."
-  [date {:keys [race_date weeks]}]
+  {:race_date \"YYYY-MM-DD\" :weeks [{:monday :phase :tss} ...]} (:ongoing true
+  in place of the race date without one), or only its dates when there is no plan."
+  [date {:keys [race_date ongoing weeks]}]
   (let [m     (monday date)
         weeks (vec weeks)
         idx   (first (keep-indexed #(when (= m (:monday %2)) %1) weeks))
@@ -43,4 +55,6 @@
       w         (assoc :week (inc idx) :weeks_total (count weeks) :phase (:phase w) :tss_target (:tss w)
                        :phase_week (inc (- idx from)) :phase_weeks (inc (- to from)))
       (and (seq weeks) (nil? w))
-      (assoc :phase (if (neg? (compare m (:monday (first weeks)))) "Before the plan" "After the race")))))
+      (assoc :phase (cond (neg? (compare m (:monday (first weeks)))) "Before the plan"
+                          ongoing "After the block"
+                          :else   "After the race")))))

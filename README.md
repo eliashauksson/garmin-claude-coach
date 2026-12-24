@@ -5,7 +5,7 @@
 # Garmin Coach
 
 **A self-hosted training dashboard for your Garmin data, with Claude as your coach.**<br>
-TrainingPeaks-style metrics, a season plan to race day, a 3D heatmap of everywhere you've been,
+TrainingPeaks-style metrics, a season plan with or without a race, a 3D heatmap of everywhere you've been,
 and every summit you've ever stood on. It runs on your own machine.
 
 [![Latest release](https://img.shields.io/github/v/release/eliashauksson/garmin-claude-coach?style=flat-square&color=2577d9)](https://github.com/eliashauksson/garmin-claude-coach/releases/latest)
@@ -42,6 +42,9 @@ and every summit you've ever stood on. It runs on your own machine.
 
 - **Season plan to race day.** Claude lays out base, specific, taper and race week with weekly
   load targets, cutback weeks and test weeks, and explains why.
+- **No race? No problem.** Say in your athlete information that you train without a race date, or
+  until one is set. Claude then plans 12 weeks at a time and offers the next 12 three weeks before
+  they end. They start only when you click.
 - **For runners, cyclists and mountain athletes.** The coach plans for your main sport, with sessions,
   rules and checks to match. In your athlete information, say *"Main sport: cycling"* or
   *"Main sport: mountaineering"*. Ski touring (including skimo), trekking and hiking count as
@@ -76,6 +79,11 @@ Week 6 of a mountaineer’s 27-week plan for the Sample Traverse.
 are heavy legs in the gym, a hill hike with a 7 kg pack, a recovery walk and a long mountain day
 (255 min, 1050 m ascent) (made-up data)">
 
+Week 10 of 12 for a gravel cyclist without a race.
+
+<img src="docs/img/plan-ongoing.png" alt="Season plan without a race: 12 bars of weekly TSS, lighter every fourth week, a line
+of the training done and the button Plan the next 12 weeks (made-up data)">
+
 ### 💚 Know if you're ready, every morning
 
 - Training readiness, sleep, overnight HRV, resting heart rate and Body Battery on one page, each
@@ -89,7 +97,7 @@ are heavy legs in the gym, a hill hike with a 7 kg pack, a recovery walk and a l
 
 <img src="docs/img/trends.png" alt="Trends: fitness (CTL), fatigue (ATL) and form (TSB) over 180 days (made-up data)">
 
-- **Fitness, fatigue and form** (CTL / ATL / TSB), ramp rate and a form forecast to race day.
+- **Fitness, fatigue and form** (CTL / ATL / TSB), ramp rate and a form forecast to the end of your plan.
 - **TSS, NP and IF** for every activity: power where you have it, heart rate or pace where you don't.
 - **Power curve, eFTP and cycling VO₂ max** from your rides.
 - **Training load the Garmin way.** A peak-EPOC model fitted to Garmin's own numbers, so rides
