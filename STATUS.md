@@ -61,6 +61,8 @@ Everything up to v1.23.1 was built before the workflow: see `git log` and the `v
   2026-12-24.
 - S11: plans for cyclists: the main sport from the athlete document, eight new ride sessions, checks and signals for rides. 413 tests. Approved
   2026-12-24.
+- Codex reviewer: OpenAI's Codex reviews a step beside the other two reviews, behind a fence (`tools/codex-review.sh`). The app is unchanged. Approved
+  2026-12-24.
 
 ## Not yet checked
 
