@@ -94,4 +94,6 @@ Break each test deliberately once.
 
 ## Execute notes
 
-(empty)
+- Step 4 fails "unless the installer exits with an error". `install.ps1` never did: its last `catch` prints "The installation stopped: …" and the
+  exit code stays 0. That was left as it is, because the script also runs through `irm | iex` and in the app's own update.
+  The Windows step requires the message about the wrong Java and no `runtime\jre` instead. The Linux step also checks the exit code.

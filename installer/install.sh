@@ -46,9 +46,21 @@ for tool in curl tar; do
   command -v "$tool" >/dev/null || fail "'$tool' is missing. Install it (e.g. sudo apt install $tool) and run this again."
 done
 
+# The Java this installer was tested with, and the checksum of each file. To
+# change it, update the version, both file names and both checksums, and the
+# same in install.ps1. Take the checksums from the GitHub release
+# (adoptium/temurin21-binaries) and compare them with a source outside
+# Adoptium, such as nixpkgs, before they go in here.
+JAVA_VERSION="21.0.13.1+2"
 case "$(uname -m)" in
-  x86_64|amd64)  JAVA_ARCH=x64;     UV_ARCH=x86_64 ;;
-  aarch64|arm64) JAVA_ARCH=aarch64; UV_ARCH=aarch64 ;;
+  x86_64|amd64)
+    UV_ARCH=x86_64
+    JAVA_FILE="OpenJDK21U-jre_x64_linux_hotspot_21.0.13.1_2.tar.gz"
+    JAVA_SHA256="18f44fab9065217f3ba61d0eef8a7b5f3c3713aa7293001b0d4ac10ede3850f0" ;;
+  aarch64|arm64)
+    UV_ARCH=aarch64
+    JAVA_FILE="OpenJDK21U-jre_aarch64_linux_hotspot_21.0.13.1_2.tar.gz"
+    JAVA_SHA256="52bc58323d9266538a6361a3cf8365fc1186dd9510d7f33f623681c4aabb7e72" ;;
   *) fail "this computer's processor ($(uname -m)) isn't supported." ;;
 esac
 
@@ -70,6 +82,12 @@ download() { # url target
   curl -fL --retry 3 --progress-bar -o "$2" "$1" || fail "couldn't download $1. Check the internet connection."
 }
 
+verify() { # file sha256 name: stops unless the file is the expected one, also when that can't be checked
+  local sum
+  sum="$(sha256sum < "$1" | cut -d' ' -f1)" || sum=""
+  [ "$sum" = "$2" ] || fail "the downloaded $3 isn't the file this installer expects, so it wasn't used. Try again later."
+}
+
 bold "Installing Garmin Coach into $DIR"
 mkdir -p "$DIR/app" "$DIR/runtime"
 
@@ -78,7 +96,8 @@ if [ -x "$DIR/runtime/jre/bin/java" ]; then
   echo "Java: already there."
 else
   bold "1/4  Downloading Java (about 50 MB)…"
-  download "https://api.adoptium.net/v3/binary/latest/21/ga/linux/$JAVA_ARCH/jre/hotspot/normal/eclipse" "$TMP/jre.tar.gz"
+  download "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-${JAVA_VERSION/+/%2B}/$JAVA_FILE" "$TMP/jre.tar.gz"
+  verify "$TMP/jre.tar.gz" "$JAVA_SHA256" "Java"
   mkdir -p "$TMP/jre"
   tar -xzf "$TMP/jre.tar.gz" -C "$TMP/jre" --strip-components=1
   rm -rf "$DIR/runtime/jre"

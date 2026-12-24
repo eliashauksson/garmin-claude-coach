@@ -68,6 +68,58 @@ jobs:
           name: garmin-coach-jar
           path: target
 
+      # A copy of the installer with the last digit of each checksum changed has
+      # to stop at the check. It is outside the repository, so it can't find the
+      # jar there, and it installs into an empty folder. install.ps1 reports
+      # errors in its output only, not with an exit code.
+      - name: An altered Java is refused (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $work = Join-Path $env:RUNNER_TEMP 'altered-java'
+          New-Item -ItemType Directory -Path "$work\installer", "$work\app" | Out-Null
+          $original = [IO.File]::ReadAllText("$PWD\installer\install.ps1")
+          $altered = [regex]::Replace($original, '\b([0-9a-f]{63})([0-9a-f])\b', {
+            param($m)
+            $m.Groups[1].Value + $(if ($m.Groups[2].Value -eq '0') { '1' } else { '0' })
+          })
+          $before = @([regex]::Matches($original, '\b[0-9a-f]{64}\b') | ForEach-Object { $_.Value })
+          $after  = @([regex]::Matches($altered, '\b[0-9a-f]{64}\b') | ForEach-Object { $_.Value })
+          if ($before.Count -eq 0 -or $after.Count -ne $before.Count) { Write-Host 'No checksums to change.'; exit 1 }
+          foreach ($sum in $after) {
+            if ($before -contains $sum) { Write-Host 'A checksum was not changed.'; exit 1 }
+          }
+          [IO.File]::WriteAllText("$work\installer\install.ps1", $altered)
+          $env:GARMIN_COACH_DIR = "$work\app"
+          $output = (& "$work\installer\install.ps1" *>&1 | ForEach-Object { "$_" }) -join "`n"
+          Write-Host $output
+          if (-not $output.Contains("The installation stopped: The downloaded Java isn't the file this installer expects")) {
+            Write-Host 'The installer did not stop at the checksum.'; exit 1
+          }
+          if (Test-Path "$work\app\runtime\jre") { Write-Host 'The altered Java was installed.'; exit 1 }
+
+      - name: An altered Java is refused (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          work="$RUNNER_TEMP/altered-java"
+          mkdir -p "$work/installer" "$work/app"
+          sed -E -e 's/\b([0-9a-f]{63})0\b/\11/' -e t -e 's/\b([0-9a-f]{63})[1-9a-f]\b/\10/' \
+            installer/install.sh > "$work/installer/install.sh"
+          grep -oE '\b[0-9a-f]{64}\b' installer/install.sh | sort > "$work/before"
+          grep -oE '\b[0-9a-f]{64}\b' "$work/installer/install.sh" | sort > "$work/after"
+          if [ ! -s "$work/before" ] || [ "$(wc -l < "$work/before")" != "$(wc -l < "$work/after")" ]; then
+            echo "No checksums to change."; exit 1
+          fi
+          if [ -n "$(comm -12 "$work/before" "$work/after")" ]; then echo "A checksum was not changed."; exit 1; fi
+          if GARMIN_COACH_DIR="$work/app" bash "$work/installer/install.sh" > "$work/output" 2>&1; then
+            cat "$work/output"; echo "The installer did not stop."; exit 1
+          fi
+          cat "$work/output"
+          if ! grep -qF "The installation stopped: the downloaded Java isn't the file this installer expects" "$work/output"; then
+            echo "The installer did not stop at the checksum."; exit 1
+          fi
+          if [ -e "$work/app/runtime/jre" ]; then echo "The altered Java was installed."; exit 1; fi
+
       # Windows PowerShell 5.1, the one every Windows has. From the repository
       # the installer takes target/garmin-coach.jar instead of the release.
       - name: Install (Windows)
