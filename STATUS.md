@@ -9,13 +9,17 @@ What is left is under Next action. Since S6 the newer `development-workflow.md` 
 is approved, every new test seen to fail once, the user's look first, `/simplify` before `/code-review`, the advisor off,
 trials and browser runs in the gitignored `out/<step>/`.
 
+S11 (merged 2026-12-24, not released): an athlete whose main sport is cycling gets weekly plans, adjustments and a season plan for cycling, with ride
+sessions and checks of their own. The sport comes from the athlete document (`athlete/sport`); what differs between running and cycling is in
+`coach.main-sport`. For runners nothing changes.
+
 S10 (merged 2026-12-24, not released): `training-principles.md` has rules for cycling, mountain sports, swimming and triathlon, and running starts
-at 5K. Only the 5K rules are used: `claude/unsent-sections` keeps the other sports out of every request until the app has their sessions and
+at 5K. `claude/unplanned-sections` keeps mountain sports, swimming and triathlon out of every request until the app has their sessions and
 checks. The evidence is in `docs/research/sport-training.md`.
 
 S9 (released as v1.25.1 on 2026-12-24, which the server runs): two new rules for today's runners. Only a tested aerobic threshold can lead to ADS, until the test one
 hard session a week; no run more than 10% longer than the longest of the last 30 days. The rules are in `training-principles.md` (ADS;
-RUNNING, Progression), the checks in `plan-rules/check-week`, what counts as a run before in `planner/runs-before`.
+RUNNING, Progression), the checks in `plan-rules/check-week`, what counts as a run before in `planner/lengths-before`.
 
 Newest models (released as v1.25.0 on 2026-12-23): once a day the app looks for a newer Claude model in each line, tests it and
 switches by itself (`coach.models`). The rules are in `docs/conventions.md` (Claude), the details in the Execute notes and fixes
@@ -52,6 +56,8 @@ Everything up to v1.23.1 was built before the workflow: see `git log` and the `v
   391 tests. Approved 2026-12-24.
 - S10: the rules for cycling, mountain sports, swimming and triathlon (text only, not sent to Claude yet), and for 5K. 393 tests. Approved
   2026-12-24.
+- S11: plans for cyclists: the main sport from the athlete document, eight new ride sessions, checks and signals for rides. 413 tests. Approved
+  2026-12-24.
 
 ## Not yet checked
 
@@ -71,6 +77,7 @@ The other athlete:
 Claude, after the release:
 
 - The time and memory of peak matching in a sync with a new activity on the server: none was new in the first sync.
+- Cycling: the limits on real rides (the stored copy has almost none), and a week by Opus with the last changes to a cyclist's instructions.
 - Newest models: a real switch, the first time Anthropic releases a newer model. Until then it was seen only in tests and on
   made-up data. The first daily check on the server left no error in its log.
 - Newest models: coach's notes and athlete chat at medium effort and the athlete summary at high, on real answers. They were
@@ -80,6 +87,9 @@ Claude, after the release:
 
 ## Known limits
 
+- Rides without a power meter are scored with the one threshold heart rate the app knows (Garmin's comes from running), so a cyclist's load can come out
+  a little low.
+- When the main sport changes while a batch request is on its way, its week is checked with the new sport's thresholds.
 - Peaks: an elevation tile that fails to decode fails its whole square on every retry.
 - A Garmin login lasts about 180 days, an estimate: Garmin does not say when it ends.
 - Speed: the first `/api/peaks/squares` after the app starts takes about 1.2 s on the server; only the Peaks page's
@@ -104,8 +114,8 @@ The rules later steps depend on are in `docs/conventions.md`, grouped by area.
 ## Next action
 
 1. The checks above, on the server's v1.25.1. Then the user approves, and `m1` is tagged.
-2. The release of S10 (only the 5K rules take effect), with the user's OK. Then a plan for the first new sport, cycling: its sessions, its plan
-   checks and the choice of sport; it takes "## CYCLING" off `claude/unsent-sections`.
+2. The release of S10 and S11 (the 5K rules, and plans for cyclists), with the user's OK. After the update every athlete's overview is written once
+   more, as it has a new field. Then a small step for the first two open questions, and a plan for the next new sport.
 3. A plan session (`claude`, Opus 5.6, effort high, plan mode) drafts the next milestone.
 
 `make offline` opens the project's own `data/`, which is empty; for a look at real pages use `out/s08/serve.sh 8192 $PWD new`.
@@ -116,6 +126,10 @@ and `s06/` (made-up databases, Playwright 1.48 in `s06/pw/`) and `cycle-science/
 
 ## Open questions
 
+- When next week is planned before this one is over, its time is compared with this week's so far: "440 min is more than +10% over last week's
+  170 min". Runners get it too, also in the weeks planned ahead (found in S11). Compare with the last full week, or count what is still planned?
+- On a Monday the signals know only this week's plan, so last week's hard session counts as unplanned and can become "RPE 9 on an easy/long run",
+  which starts an adjustment. Runs and rides (found in S11). Give `planner/adapt-inputs` the plan of the last 14 days?
 - The check of hard sessions knows less than the rules text (found in S9): "no hard sessions" in `athlete.md` (0) can't be told from "not
   given"; a line there that treats an untested athlete as ADS gives no warning, Claude only reads it; and an adjustment doesn't count a hard
   session done earlier in the week. A setting for the first two, and the whole week for the third?

@@ -185,8 +185,8 @@
   [sport]
   (family-by-id (sport/family sport)))
 
-;; Session library names (training-principles.md: Running › Sessions; athlete.md: Overrides & specifics)
-;; (same IDs as coach.plan-rules/sessions)
+;; Session library names (training-principles.md: Running › Sessions, Cycling › Sessions; athlete.md: Overrides &
+;; specifics); the IDs are those of coach.plan-rules/sessions (main_sport_test)
 (def session-names-en
   {"REC" (tk "Recovery run") "EASY" (tk "Easy run") "EASY_ST" (tk "Easy + strides")
    "HILL_SPRINT" (tk "Easy + hill sprints")
@@ -196,6 +196,9 @@
    "HILL_REP" (tk "Hill repeats")
    "RACE_SIM" (tk "Race simulation") "AET_TEST" (tk "AeT drift test") "LT_TEST" (tk "LT test")
    "HIKE" (tk "Hike") "RIDE" (tk "Ride")
+   "RIDE_REC" (tk "Recovery ride") "RIDE_LONG" (tk "Long ride") "RIDE_LONG_RP" (tk "Long ride, race pace")
+   "RIDE_TEMPO" (tk "Tempo ride") "RIDE_THR" (tk "Threshold ride") "RIDE_VO2" (tk "VO2max ride")
+   "RIDE_AET_TEST" (tk "AeT drift test, ride") "RIDE_FTP_TEST" (tk "FTP test")
    "GYM_LOWER" (tk "Gym: lower body") "GYM_UPPER" (tk "Gym: upper body") "GYM_MAINT" (tk "Gym: maintenance")
    "REST" (tk "Rest")})
 
@@ -418,13 +421,13 @@
     [:span.chip {:class (name (:id f))} (sport-icon f 13) (sport-label sport)]))
 
 (defn planned-family
-  "The sport family of a planned session: GYM… strength, HIKE, RIDE, else a run."
+  "The sport family of a planned session: GYM… strength, HIKE, RIDE… bike, else a run."
   [session-id]
   (let [id (str session-id)]
-    (family-by-id (cond (re-find #"^GYM" id) :strength
-                        (= "HIKE" id)        :hike
-                        (= "RIDE" id)        :bike
-                        :else                :run))))
+    (family-by-id (cond (re-find #"^GYM" id)  :strength
+                        (= "HIKE" id)         :hike
+                        (re-find #"^RIDE" id) :bike
+                        :else                 :run))))
 
 (def deviation-labels
   {"long"  (tk "Longer than planned")

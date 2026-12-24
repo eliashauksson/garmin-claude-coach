@@ -38,7 +38,7 @@
   (concat [race_detail athlete focus] (mapcat (juxt :label :value) stats)))
 
 (defn response-texts [{:keys [summary targets warnings weeks]}]
-  (concat [summary] (vals (select-keys targets [:longest_run :quality])) warnings (map :focus weeks)))
+  (concat [summary] (vals (select-keys targets [:longest_run :longest_ride :quality])) warnings (map :focus weeks)))
 
 (defn- workout-texts [w]
   (let [blocks (:blocks (plan/parse-blocks w))]

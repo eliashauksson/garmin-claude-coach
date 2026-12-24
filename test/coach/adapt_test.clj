@@ -58,6 +58,52 @@
                                                        (run (+ 10 i) (str "2027-01-0" (+ 5 i)) 40 :ef 1.30)))))]
       (is (= [:info false] ((juxt :severity :trigger?) (by s :fitter)))))))
 
+(defn- ride [id date mins & {:as m}] (merge (run id date mins) {:sport "road_biking"} m))
+
+(deftest cycling-signals-test
+  (let [calm    (assoc calm :sport :cycling)
+        signals (fn [m] (adapt/signals (merge calm m)))
+        message (fn [m id] (:message (by (signals m) id)))]
+    (testing "easy rides too hard"
+      (is (= "1 easy ride this week averaged above 150 bpm (that's steady, not easy)"
+             (message {:acts [(ride 1 "2027-01-11" 100 :avg_hr 158)]} :easy-too-hard)))
+      (is (= "3 easy rides this week averaged above 150 bpm (that's steady, not easy)"
+             (message {:acts (for [i [1 2 3]] (ride i (str "2027-01-1" i) 60 :avg_hr 155))} :easy-too-hard))))
+    (testing "a ride without a plan is long from 150 min on"
+      (is (nil? (message {:acts [(ride 1 "2027-01-11" 149 :decoupling 11.0)]} :long-drift)))
+      (is (= "Long ride on 2027-01-11 drifted 11.0% in the second half: don't lengthen the next long ride"
+             (message {:acts [(ride 1 "2027-01-11" 150 :decoupling 11.0)]} :long-drift)))
+      (is (nil? (message {:acts [(ride 1 "2027-01-11" 150 :avg_hr 158)]} :easy-too-hard)) "and then not an easy one"))
+    (testing "the next long ride is compared by time"
+      (let [trigger? (fn [mins]
+                       (:trigger? (by (signals {:acts [(ride 7 "2027-01-09" 180 :decoupling 11.0 :distance_m 70000)]
+                                                :workouts [{:id 1 :date "2027-01-16" :session_id "RIDE_LONG"
+                                                            :status "planned" :duration_min mins :distance_km 0}]})
+                                      :long-drift)))]
+        (is (= [false false true] (map trigger? [180 190 191])) "with 10 min to spare: stops aren't recorded")))
+    (testing "effort"
+      (is (= "RPE 9 on an easy/long ride (2027-01-13): fatigue signal"
+             (message {:acts [(ride 3 "2027-01-13" 60 :rpe 9)]} :rpe-high)))
+      (is (some? (message {:acts [(ride 1 "2027-01-11" 60 :rpe 3) (ride 2 "2027-01-13" 60 :rpe 2)]
+                           :workouts [{:id 1 :date "2027-01-11" :session_id "RIDE_THR" :status "done" :activity_id 1}
+                                      {:id 2 :date "2027-01-13" :session_id "RIDE_VO2" :status "done" :activity_id 2}]}
+                          :too-easy))))
+    (testing "missed riding minutes; a missed run isn't among them"
+      (let [ws [{:id 1 :date "2027-01-11" :session_id "RIDE" :status "missed" :duration_min 60}
+                {:id 2 :date "2027-01-12" :session_id "EASY" :status "missed" :duration_min 40}
+                {:id 3 :date "2027-01-16" :session_id "RIDE_LONG" :status "planned" :duration_min 120}]]
+        (is (= "60 of 180 planned riding minutes missed this week (> 30%): don't raise volume next week"
+               (message {:workouts ws} :missed-volume)))))
+    (testing "better efficiency"
+      (is (= "Efficiency on easy rides is up 8% vs the 3 weeks before: power targets may need recalibrating"
+             (message {:acts [(ride 1 "2026-12-05" 60 :ef 1.2) (ride 2 "2027-01-06" 60 :ef 1.3)]} :fitter))))
+    (testing "runs and e-bike rides say nothing about a cyclist"
+      (doseq [act [(run 1 "2027-01-13" 60 :avg_hr 170 :rpe 9) (ride 1 "2027-01-13" 200 :sport "e_bike_fitness" :rpe 9
+                                                                   :decoupling 12.0)]]
+        (is (= [] (signals {:acts [act]})))))
+    (testing "and a runner's rides nothing about a runner"
+      (is (= [] (signals {:sport :running :acts [(ride 1 "2027-01-13" 200 :avg_hr 170 :rpe 9 :decoupling 12.0)]}))))))
+
 (defn- temp-ds []
   (let [f (java.io.File/createTempFile "coach-adapt" ".db")]
     (.deleteOnExit f)
@@ -130,7 +176,7 @@
                                        (ch "remove" 99 "2027-01-15" "EASY")  ; unknown id: dropped
                                        (ch "add" 0 "2027-01-12" "EASY")      ; before today: dropped
                                        (ch "add" 0 "2027-01-18" "EASY")]}    ; ok
-                            in-scope (constantly {}) [])]
+                            in-scope (constantly {}) {})]
     (is (= [["change" 1] ["add" 0]] (map (juxt :op :workout_id) (:changes response))))))
 
 (deftest adjustment-run-length-test
@@ -142,7 +188,7 @@
         warnings (fn [& changes]
                    (:warnings (planner/validate-adjustment
                                today "2027-01-24" {:summary "s" :warnings [] :changes (vec changes)}
-                               in-scope (constantly {}) [{:date "2027-01-14" :min 60}])))]
+                               in-scope (constantly {}) {:runs [{:date "2027-01-14" :min 60}]})))]
     (testing "against the recorded runs; what a done session had planned doesn't count"
       (is (= [] (warnings (ch "change" 2 "2027-01-15" 66))))
       (is (re-find #"2027-01-15 is 67 min, over the limit of 66 min" (str (warnings (ch "change" 2 "2027-01-15" 67))))))
@@ -161,11 +207,33 @@
                                          {:summary "s" :warnings []
                                           :changes [(assoc base-w :op op :workout_id 1 :date "2027-01-15"
                                                            :session_id "EASY" :duration_min mins)]}
-                                         in-scope (constantly {}) [{:date "2027-01-13" :min 60}]))))]
+                                         in-scope (constantly {}) {:runs [{:date "2027-01-13" :min 60}]}))))]
       (is (= 1 (count (warnings "remove" 66))))
       (is (re-find #"2027-01-20 is 72 min, over the limit of 66 min" (str (vec (warnings "remove" 66)))))
       (is (= [] (warnings "change" 66)) "one that was over before isn't the change's doing")
       (is (= [] (warnings "change" 75)) "nor when the change only moves its limit"))))
+
+(deftest adjustment-cycling-test
+  (let [in-scope [{:id 1 :date "2027-01-15" :slot "AM" :session_id "RIDE" :status "planned" :duration_min 120}
+                  {:id 2 :date "2027-01-20" :slot "AM" :session_id "RIDE" :status "planned" :duration_min 140}]
+        adjust   (fn [sport & changes]
+                   (planner/validate-adjustment
+                    today "2027-01-24" {:summary "s" :warnings [] :changes (vec changes)}
+                    in-scope (constantly {}) {:sport sport :rides [{:date "2027-01-13" :min 110}]}))
+        ch       (fn [op id mins & [session]]
+                   (assoc base-w :op op :workout_id id :date "2027-01-15" :session_id (or session "RIDE")
+                          :duration_min mins))]
+    (testing "rides against the rides before, next week's unchanged one too"
+      (is (= [] (:warnings (adjust :cycling (ch "change" 1 130)))))
+      (is (= ["The ride on 2027-01-15 is 131 min, over the limit of 130 min: the longest ride of the 30 days before is 110 min (Cycling: Replaces in GENERAL)."]
+             (:warnings (adjust :cycling (ch "change" 1 131)))))
+      (is (re-find #"2027-01-20 is 140 min, over the limit of 130"
+                   (str (:warnings (adjust :cycling (ch "remove" 1 120))))))
+      (is (= [] (:warnings (adjust :running (ch "change" 1 200)))) "a runner's aren't checked"))
+    (testing "the answer may use the sessions its request offered, no others"
+      (is (some? (adjust :cycling (ch "change" 1 60 "RIDE_THR"))))
+      (is (thrown? Exception (adjust :cycling (ch "change" 1 60 "THR"))))
+      (is (thrown? Exception (adjust :running (ch "change" 1 60 "RIDE_THR")))))))
 
 (deftest breathing-signal-test
   (let [night (fn [date resp spo2] {:date date :resp_sleep resp :resp_limit 13.0 :spo2_avg spo2 :spo2_floor 93.0})

@@ -10,6 +10,7 @@
             [coach.costs :as costs]
             [coach.db :as db]
             [coach.i18n :as i18n :refer [t]]
+            [coach.main-sport :as main-sport]
             [coach.models :as models]
             [coach.paths :as paths]
             [coach.translate :as translate]
@@ -45,10 +46,16 @@
     (slurp (if (.exists f) f (or (io/resource file)
                                  (throw (ex-info (str file " is missing") {:file file})))))))
 
-(def unsent-sections
+(def unplanned-sections
   "Sections of `general-file` left out of every request, by their heading: rules for sports the app has no sessions
-  and plan checks for yet. A step that adds a sport takes its heading off this list."
-  #{"## CYCLING" "## MOUNTAIN SPORTS" "## SWIMMING" "## TRIATHLON / DUATHLON"})
+  and plan checks for yet. A step that adds a sport moves its heading to its entry in `main-sport/sports`."
+  #{"## MOUNTAIN SPORTS" "## SWIMMING" "## TRIATHLON / DUATHLON"})
+
+(defn unsent-sections
+  "The sections left out for an athlete of main sport `sport`: `unplanned-sections` and those of the other main
+  sports. RUNNING isn't one of these, everyone gets it."
+  [sport]
+  (into unplanned-sections (keep :section) (vals (dissoc main-sport/sports sport))))
 
 (defn without-sections
   "The Markdown `text` without the `## ` sections whose whole heading line is in `headings`, each from its heading to
@@ -58,25 +65,30 @@
        (remove #(contains? headings (first (str/split-lines %))))
        str/join))
 
-(defn- general-text [] (without-sections (doc-text general-file) unsent-sections))
+(defn- general-text [sport] (without-sections (doc-text general-file) (unsent-sections sport)))
 
 (defn knowledge
   "The first system block of every Claude request: the general principles and
-  athlete.md, the same text for every task. Task instructions come after it.
+  athlete.md, the same text for every task (`sport`, the athlete's main sport,
+  decides which sports' rules are in it). Task instructions come after it.
   It is cached (request :cache?) only where another request of the same task
   is likely within the cache's 5 minutes: the cache is per model and per
   output schema (measured: a different schema misses, a different effort
   hits), and an unread cache write costs 25% more than plain input."
-  [doc]
-  (str "# General training principles (read-only)\n\n" (general-text)
-       "\n\n# Current athlete.md\n\n" (or doc "(no athlete.md yet)")))
+  ([doc] (knowledge doc (athlete/sport)))
+  ([doc sport]
+   (str "# General training principles (read-only)\n\n" (general-text sport)
+        "\n\n# Current athlete.md\n\n" (or doc "(no athlete.md yet)"))))
 
 (defn principles
   "knowledge for the planning tasks, which need athlete.md."
-  []
-  (knowledge (or (athlete/content)
-                 (throw (ex-info (t "No athlete information yet. Add it on the Plan page first.")
-                                 {:type :no-athlete})))))
+  ([] (principles (athlete/sport)))
+  ([sport]
+   (knowledge (or (athlete/content)
+                  (throw (ex-info (t "No athlete information yet. Add it on the Plan page first.")
+                                  {:type :no-athlete})))
+              sport)))
+
 (def key-file (str (System/getProperty "user.home") "/.config/coach/anthropic-key"))
 
 (def ^:dynamic *key-file* key-file)

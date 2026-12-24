@@ -102,3 +102,34 @@ stage races; checks of a runner's rides.
 **Time:** building about 30 minutes, checks and reviews 40.
 
 ## Execute notes
+
+Small choices the plan left open, made while building:
+
+- **Where the sport's things live:** a new pure namespace, `coach.main-sport`: one entry per sport with its sessions, the words of the
+  prompts, the field names, limits and texts. The long prompts are one text with `{placeholders}`.
+- **The sport of a request** is its context's `main_sport`, left out for a runner, so their request doesn't change and a batch sent before this
+  step counts as running.
+- **The last known sport** is that of the overview in `athlete-summary.json`, which now stays there when the text changes (its hash no longer
+  matches, so nothing else reads it). Restoring a deleted document starts from running until its new overview is there: deleting forgets the sport.
+- **`RIDE`** keeps its label "Easy ride" in the prompt (the trial had "Endurance ride (Z1-Z2)"): the runner's list must stay the same.
+- **Race day** is exempt from the +20 min check only, as the plan says. The share and cap checks look at a long ride on race day too, as they do for a run.
+- **No rest day** has its own text for a cyclist (a recovery ride counts too). The ADS warning still names strides and hill sprints, as in GENERAL.
+- **Several checks for a cyclist's runs:** only the single-run check; the request doesn't give Claude the longest run of the 30 days.
+- **Signals** (`adapt`) leave e-bike rides out as well, except pain, which counts from any activity.
+- **The Athlete page** shows the sport as the chip activities have, next to the focus line.
+- **A session of the other sport** still planned after a change of sport stays; an adjustment can remove it or change it to an offered one.
+
+After the build (main session): the paid checks and the user's look (2026-12-24, "pages look right"), then `/simplify`: the sport stored once instead of
+twice, one rule for the sessions that are checked and eased (`main-sport/kinds`), a sum written three times, one helper for waiting in tests.
+
+Fixes after the reviews (`reviewer` 5 findings, `/code-review medium` 3, one of them the same):
+
+- Before the app plans by itself after a sync, it waits for a missing overview (`athlete-chat/await-summary!`), so a new main sport counts; when
+  Claude fails, the last known sport holds.
+- A cyclist's hard rides are steered by power or heart rate, not by pace, also in the structure guide.
+- Garmin finds a threshold heart rate only in runs, so a cyclist's estimate would never end: a tested one in `athlete.md` ends the FTP tests.
+- The next long ride counts as longer from 10 min over the recorded time (d), as stops aren't recorded.
+- Not changed: a batch answer that comes back after a change of sport is checked with the new sport's thresholds. That week is for the sport the
+  athlete has left, and its warnings no longer matter. Last week's sessions count as unplanned in Monday's signals, for runs too, as before this
+  step: an open question.
+- No picture in `docs/img/` shows the athlete overview or a cyclist's plan.

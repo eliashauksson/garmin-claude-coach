@@ -6,14 +6,21 @@
             [coach.analysis :as analysis]
             [coach.cycle :as cycle]
             [coach.i18n :refer [t]]
+            [coach.main-sport :as main-sport]
             [coach.metrics :as m]
             [coach.plan-rules :as rules]
             [coach.season :as season]
             [coach.sport :as sport]))
 
-(def drift-max "Long-run HR drift (decoupling, %) above which the next long run shouldn't grow (Monitoring)." 8)
+(def drift-max "HR drift of a long session (decoupling, %) above which the next one shouldn't grow (Monitoring)." 8)
 
-(defn- run? [a] (= :run (sport/session-kind (:sport a))))
+(defn- longer?
+  "Whether planned session `w` is longer than activity `a`: a run by distance, a ride by time. A ride is recorded
+  without its stops, so only more than 10 min count (d)."
+  [w a]
+  (if (= :ride (rules/kind w))
+    (> (* 60 (or (:duration_min w) 0)) (+ 600 (analysis/active-secs a)))
+    (> (or (:distance_km w) 0) (/ (or (:distance_m a) 0) 1000.0))))
 
 ;; Menstrual cycle (planner/cycle-rules): symptoms soften a hard day; irregular cycles are a flag, not a diagnosis.
 (defn- cycle-signals [today monday {:keys [log flags]} workouts]
@@ -44,27 +51,31 @@
           :wellness (last 3 days, oldest first) :workouts (this + next week,
           with status) :tsb :phase (season plan, or nil)
           :settings (the athlete's thresholds: :steady_hr :rhr_high, athlete.md: Baselines; a
-          signal without its threshold is skipped)
+          signal without its threshold is skipped) :sport (the main sport, nil: running; easy, long and hard
+          sessions and missed minutes are those of this sport)
           :cycle {:log (the last days' cycle log rows) :flags (coach.cycle/flags)}, only when cycle tracking is on}"
-  [{:keys [today acts wellness workouts tsb settings cycle]}]
-  (let [monday    (season/monday today)
+  [{:keys [today acts wellness workouts tsb settings cycle] main :sport}]
+  (let [{:keys [long-from-min texts] k :kind} (main-sport/of main)
+        long-s    (* 60 long-from-min)
+        ours?     #(sport/trains? k (:sport %))
+        monday    (season/monday today)
         week-acts (filter #(<= (compare monday (:date %)) 0) acts)
         planned-by-act (into {} (keep #(when (:activity_id %) [(:activity_id %) %])) workouts)
         session-of #(:session_id (planned-by-act (:id %)))
-        easy-run?  #(and (run? %) (or (some-> (session-of %) rules/sessions :easy?)
-                                      (and (nil? (session-of %)) (< (analysis/active-secs %) (* 75 60)))))
-        long-run?  #(and (run? %)
-                         (or (some-> (session-of %) rules/sessions :long?) (>= (analysis/active-secs %) (* 75 60))))
+        easy?      #(and (ours? %) (or (some-> (session-of %) rules/sessions :easy?)
+                                       (and (nil? (session-of %)) (< (analysis/active-secs %) long-s))))
+        long?      #(and (ours? %)
+                         (or (some-> (session-of %) rules/sessions :long?) (>= (analysis/active-secs %) long-s)))
         recent     (filter #(>= (compare (:date %) (season/add-days today -7)) 0) acts)
         steady-hr  (:steady_hr settings)
-        too-hard   (filter #(and steady-hr (easy-run? %) (:avg_hr %) (> (:avg_hr %) steady-hr)) week-acts)
-        last-long  (last (filter long-run? recent))
-        upcoming-long (filter #(and (= "planned" (:status %)) (rules/long? %)
+        too-hard   (filter #(and steady-hr (easy? %) (:avg_hr %) (> (:avg_hr %) steady-hr)) week-acts)
+        last-long  (last (filter long? recent))
+        upcoming-long (filter #(and (= "planned" (:status %)) (rules/long? %) (= k (rules/kind %))
                                     (>= (compare (:date %) today) 0))
                               workouts)
-        high-rpe   (filter #(and (or (easy-run? %) (long-run? %))
+        high-rpe   (filter #(and (or (easy? %) (long? %))
                                  (some-> (analysis/effective-rpe %) (>= 8))) recent)
-        low-rpe-keys (take-last 2 (filter #(and (run? %) (some-> (session-of %) rules/sessions :hard?)
+        low-rpe-keys (take-last 2 (filter #(and (ours? %) (some-> (session-of %) rules/sessions :hard?)
                                                 (some-> (analysis/effective-rpe %) (<= 3)))
                                           (filter #(>= (compare (:date %) (season/add-days today -14)) 0) acts)))
         pain       (filter #(and (pos? (or (:pain %) 0)) (>= (compare (:date %) (season/add-days today -3)) 0)) acts)
@@ -80,10 +91,10 @@
         spo2-low     (nights-over :spo2_avg :spo2_floor <=)
         this-week  (filter #(<= (compare monday (:date %)) 0 (compare (season/add-days monday 6) (:date %))) workouts)
         missed     (filter #(= "missed" (:status %)) this-week)
-        run-min    (fn [ws] (reduce + 0 (keep #(when (rules/run? %) (:duration_min %)) ws)))
-        week-min   (run-min this-week)
-        missed-min (run-min missed)
-        ef-of      (fn [from to] (m/mean (keep #(when (and (easy-run? %) (<= (compare from (:date %)) 0)
+        planned-min (fn [ws] (rules/minutes (filter #(= k (rules/kind %)) ws)))
+        week-min   (planned-min this-week)
+        missed-min (planned-min missed)
+        ef-of      (fn [from to] (m/mean (keep #(when (and (easy? %) (<= (compare from (:date %)) 0)
                                                     (neg? (compare (:date %) to)))
                                                  (:ef %))
                                              acts)))
@@ -96,19 +107,17 @@
           :severity (if (>= (count too-hard) 3) :warn :info) :trigger? (>= (count too-hard) 3)
           :principle "Monitoring"
           :message (if (= 1 (count too-hard))
-                     (t "1 easy run this week averaged above {0} bpm (that's steady, not easy)" steady-hr)
-                     (t "{0} easy runs this week averaged above {1} bpm (that's steady, not easy)" (count too-hard)
-                        steady-hr))}])
+                     (t (:too-hard-1 texts) steady-hr)
+                     (t (:too-hard texts) (count too-hard) steady-hr))}])
       (when (and last-long (:decoupling last-long) (> (:decoupling last-long) drift-max))
         [{:key (str "drift:" (:id last-long)) :id :long-drift :severity :warn
-          :trigger? (boolean (some #(> (or (:distance_km %) 0) (/ (or (:distance_m last-long) 0) 1000.0))
-                                   upcoming-long))
+          :trigger? (boolean (some #(longer? % last-long) upcoming-long))
           :principle "Monitoring"
-          :message (t "Long run on {0} drifted {1}% in the second half: don't lengthen the next long run"
+          :message (t (:drift texts)
                       (:date last-long) (format "%.1f" (double (:decoupling last-long))))}])
       (for [a high-rpe]
         {:key (str "rpe-high:" (:id a)) :id :rpe-high :severity :warn :trigger? true :principle "Monitoring"
-         :message (t "RPE {0} on an easy/long run ({1}): fatigue signal"
+         :message (t (:high-rpe texts)
                      (Math/round (double (analysis/effective-rpe a))) (:date a))})
       (when (= 2 (count low-rpe-keys))
         [{:key (str "rpe-low:" (clojure.string/join "," (map :id low-rpe-keys))) :id :too-easy :severity :info
@@ -139,12 +148,10 @@
                      (:title w) (:session_id w) (:date w))})
       (when (and (pos? week-min) (> missed-min (* 0.3 week-min)))
         [{:key (str "missed-vol:" monday) :id :missed-volume :severity :warn :trigger? true :principle "Monitoring"
-          :message (t "{0} of {1} planned running minutes missed this week (> 30%): don't raise volume next week"
-                      (long missed-min) (long week-min))}])
+          :message (t (:missed texts) (long missed-min) (long week-min))}])
       (when (and ef-now ef-before (> ef-now (* 1.05 ef-before)))
         [{:key (str "ef-up:" monday) :id :fitter :severity :info :trigger? false :principle "Zones"
-          :message (t "Efficiency on easy runs is up {0}% vs the 3 weeks before: paces may need recalibrating"
-                      (format "%.0f" (* 100 (- (/ ef-now ef-before) 1))))}])
+          :message (t (:fitter texts) (format "%.0f" (* 100 (- (/ ef-now ef-before) 1))))}])
       (cycle-signals today monday cycle workouts)
       (when (and tsb (< tsb -30))
         [{:key (str "tsb:" today) :id :deep-fatigue :severity :info :trigger? false :principle "trend"

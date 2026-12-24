@@ -165,9 +165,11 @@
          [:div.sub (t "Triggered by: {0}" (str/join " · " (keep :message (:signals p))))])
        [:div (:summary response)]
        (when-let [tg (:targets response)]
-         (ui/pills (ui/pill (if (:run_min tg) (t "Target {0} min running" (:run_min tg))
-                              (t "Target {0} km running" (:run_km tg))))
-                   (ui/pill (t "Longest: {0}" (:longest_run tg)))
+         ;; a cyclist's proposal has riding time, an old one kilometres
+         (ui/pills (ui/pill (cond (:ride_min tg) (t "Target {0} min riding" (:ride_min tg))
+                                  (:run_min tg)  (t "Target {0} min running" (:run_min tg))
+                                  :else          (t "Target {0} km running" (:run_km tg))))
+                   (ui/pill (t "Longest: {0}" (or (:longest_ride tg) (:longest_run tg))))
                    (ui/pill (t "Quality: {0}" (:quality tg)))))
        (let [all (concat (:warnings response) warnings)]
          (when (seq all)

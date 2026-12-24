@@ -42,13 +42,15 @@ and every summit you've ever stood on. It runs on your own machine.
 
 - **Season plan to race day.** Claude lays out base, specific, taper and race week with weekly
   load targets, cutback weeks and test weeks, and explains why.
+- **For runners and cyclists.** The coach plans for your main sport, with the sessions, rules and checks that fit it.
+  Say *"Main sport: cycling"* in your athlete information; without that, your goal race decides.
 - **Always two weeks ahead.** Every Monday the coach plans a new week from your training so far.
   Workouts come with heart-rate, pace or power targets and a block structure.
 - **It adapts.** Poor sleep, a niggle, a missed session, *"sick since yesterday"*: the coach
   signals when the plan should change and proposes a re-plan. You accept or reject it.
 - **Guard rails in code.** Every week is checked against
   [training principles](training-principles.md): load and recovery, intensity distribution,
-  hard-session spacing, long-run progression, heavy leg days before key sessions. Anything off
+  hard-session spacing, long-run and long-ride progression, heavy leg days before key sessions. Anything off
   shows up as a warning next to the plan.
 - **Send to device.** One button puts a planned workout on your Garmin watch or COROS schedule,
   steps and targets included.

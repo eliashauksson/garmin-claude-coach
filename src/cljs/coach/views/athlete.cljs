@@ -23,7 +23,7 @@
 (defn- overview
   "Race countdown as the hero figure, the key numbers as stat tiles, the focus line.
   The summary's own texts are written by Claude (in the language set when it was made)."
-  [{:keys [race race_date race_detail athlete stats focus]}]
+  [{:keys [race race_date race_detail sport athlete stats focus]}]
   (let [days (days-until race_date)]
     [:div.athlete-overview
      [:div.ao-top
@@ -39,9 +39,11 @@
            [:div.ao-stat {:replicant/key label}
             [:div.stat-label label]
             [:div.stat-value value]])])]
-     (when (or (not (str/blank? focus)) (not (str/blank? athlete)))
+     (when-not (every? str/blank? [focus sport athlete])
        [:div.ao-foot
         (when-not (str/blank? focus) [:span.ao-focus [:b (t "Focus")] focus])
+        ;; what the coach plans for; an overview from before it had the sport shows none until it is written anew
+        (when-not (str/blank? sport) (ui/sport-chip sport))
         (when-not (str/blank? athlete) [:span.sub athlete])])]))
 
 (defn- summary-block [{:keys [exists summary summarising summary_error]} busy?]

@@ -129,3 +129,9 @@
                             (json/write-str ["A year on the bike." "Your fitness rose."])])
     (is (= ["A year on the bike." "Your fitness rose." "Sleep a little more."] (tr/current-texts ds))
         "an earlier text counts, whatever became of a later request")))
+
+(deftest target-texts-test
+  (doseq [k [:longest_run :longest_ride]]
+    (is (= ["Sum up" "2 h on Sunday" "one hard" "w"]
+           (tr/response-texts {:summary "Sum up" :targets {:run_min 1 k "2 h on Sunday" :quality "one hard"}
+                               :warnings ["w"]})))))
