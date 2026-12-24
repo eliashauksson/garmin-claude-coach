@@ -349,6 +349,15 @@
   [a]
   (or (:moving_s a) (:duration_s a) 0))
 
+(defn training-secs
+  "The time of activity `a` that is compared with the plan. For `sport` :mountain (the main sport, or the kind of a
+  session) a mountain activity counts with its whole recorded time, short breaks included: watches miss slow climbs in
+  the moving time. Everything else counts with its moving time (`active-secs`)."
+  [sport a]
+  (if (and (= :mountain sport) (sport/trains? :mountain (:sport a)))
+    (or (:duration_s a) (:moving_s a) 0)
+    (active-secs a)))
+
 (defn activities
   "Activities with metrics, newest first. Filters: :sport :from :to."
   [ds {:keys [sport from to limit]}]

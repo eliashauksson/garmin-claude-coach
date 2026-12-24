@@ -20,6 +20,13 @@
   (when (re-matches #"\d{4}-\d{2}-\d{2}" (str iso))
     (js/Math.round (/ (- (ui/parse-date iso) (ui/parse-date (ui/iso-today))) 86400000))))
 
+(defn- main-sport-chip
+  "The main sport as the chip activities have. \"mountain\" is no activity type, so it has its own."
+  [sport]
+  (if (= "mountain" sport)
+    [:span.chip.hike (ui/sport-icon (ui/family-by-id :hike) 13) (t "Mountain sports")]
+    (ui/sport-chip sport)))
+
 (defn- overview
   "Race countdown as the hero figure, the key numbers as stat tiles, the focus line.
   The summary's own texts are written by Claude (in the language set when it was made)."
@@ -43,7 +50,7 @@
        [:div.ao-foot
         (when-not (str/blank? focus) [:span.ao-focus [:b (t "Focus")] focus])
         ;; what the coach plans for; an overview from before it had the sport shows none until it is written anew
-        (when-not (str/blank? sport) (ui/sport-chip sport))
+        (when-not (str/blank? sport) (main-sport-chip sport))
         (when-not (str/blank? athlete) [:span.sub athlete])])]))
 
 (defn- summary-block [{:keys [exists summary summarising summary_error]} busy?]

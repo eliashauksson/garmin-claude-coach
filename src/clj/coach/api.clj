@@ -128,6 +128,12 @@
     (assoc (readiness/check days ws (athlete/settings) (cycle-data/readiness-input ds t) (athlete/sport))
            :date t :workouts ws)))
 
+(defn- with-training-time
+  "`acts` for a mountain athlete with :training_s, the time that counts in the plan (`analysis/training-secs`), so the
+  pages show the same time as the plan. Others see moving time as ever."
+  [acts]
+  (cond->> acts (= :mountain (athlete/sport)) (mapv #(assoc % :training_s (analysis/training-secs :mountain %)))))
+
 (defn plan-routes [ds]
   ["/plan"
    ["" {:get (fn [{:keys [query-params]}]
@@ -325,7 +331,8 @@
   [["/day/:date"   {:get (guarded
                           (fn [{:keys [path-params]}]
                             (let [date (iso-date! (:date path-params))]
-                              (ok-tr ds (cond-> (assoc (analysis/day-summary ds date)
+                              (ok-tr ds (cond-> (assoc (-> (analysis/day-summary ds date)
+                                                             (update :activities with-training-time))
                                                  :season (plan/week-info ds date)
                                                  :planned (plan/workouts ds date date)
                                                  ;; the app's own score when Garmin has none
@@ -406,8 +413,9 @@
   [ds]
   [["/activities"  {:get (fn [{:keys [query-params]}]
                            (let [{:strs [sport from to]} query-params]
-                             (ok (analysis/activities ds {:sport sport :from from :to to
-                                                          :limit (activities-limit query-params)}))))}]
+                             (ok (with-training-time
+                                  (analysis/activities ds {:sport sport :from from :to to
+                                                           :limit (activities-limit query-params)})))))}]
    ;; every GPS track, for the Map tab's heatmap
    ["/heatmap"     {:get (fn [_] (ok (analysis/heatmap ds)))}]
    ;; Ask the coach: answers from the athlete's data; a plan change is only offered (adjust_note)

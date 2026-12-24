@@ -1,7 +1,6 @@
 (ns coach.main-sport-test
-  "What a runner and a cyclist are offered, asked and told (coach.main-sport)."
-  (:require [clojure.set :as set]
-            [clojure.string :as str]
+  "What a runner, a cyclist and a mountain athlete are offered, asked and told (coach.main-sport)."
+  (:require [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
             [coach.main-sport :as main-sport]
             [coach.plan-rules :as rules]
@@ -16,18 +15,22 @@
   ["EASY" "GYM_LOWER" "GYM_MAINT" "GYM_UPPER" "HIKE" "REC" "RIDE" "RIDE_AET_TEST" "RIDE_FTP_TEST" "RIDE_LONG"
    "RIDE_LONG_RP" "RIDE_REC" "RIDE_TEMPO" "RIDE_THR" "RIDE_VO2"])
 
+(def mountain-ids
+  ["EASY" "EASY_ST" "GYM_LOWER" "GYM_MAINT" "GYM_UPPER" "HILL_SPRINT" "MTN_AET_TEST" "MTN_B2B" "MTN_DOWN" "MTN_EASY"
+   "MTN_LONG" "MTN_LT_TEST" "MTN_ME" "MTN_PACK" "MTN_REC" "MTN_THR" "MTN_VO2" "REC" "RIDE"])
+
 (defn- enum-of [schema list-key]
   (get-in schema ["properties" list-key "items" "properties" "session_id" "enum"]))
 
 (deftest offered-sessions-test
-  (doseq [[sport ids] {:running runner-ids :cycling cyclist-ids}]
+  (doseq [[sport ids] {:running runner-ids :cycling cyclist-ids :mountain mountain-ids}]
     (testing (name sport)
       (is (= ids (rules/session-ids sport)))
       (is (= ids (enum-of (planner/response-schema sport) "workouts")
              (enum-of (planner/adjust-schema sport) "changes")))
       (is (= ids (map second (re-seq #"(?m)^- ([A-Z0-9_]+): " (planner/system-intro sport)))))))
   (testing "the lists hold known sessions only, and every session is on one"
-    (is (= (set (keys rules/sessions)) (set/union (set runner-ids) (set cyclist-ids))))))
+    (is (= (set (keys rules/sessions)) (into #{} cat [runner-ids cyclist-ids mountain-ids])))))
 
 (deftest sessions-have-names
   (let [names (second (re-find #"(?s)\(def session-names-en\s+\{(.*?)\}\)" (slurp "src/cljs/coach/ui.cljs")))
@@ -55,12 +58,43 @@
       (is (not (str/includes? week "CYCLING")))
       (is (not (str/includes? week "RIDE_"))))))
 
+(deftest mountain-instructions-test
+  (let [week (planner/system-intro :mountain) season (season-plan/system-intro :mountain)]
+    (doseq [s ["mountain sports coach" "`longest_day_last_30_days_min`" "`longest_run_last_30_days_min`" "`MTN_LT_TEST`"
+               "`MTN_AET_TEST`" "targets.mountain_min" "targets.ascent_m" "with its short breaks"
+               "Raise only one of them per week" "kg in `intensity`" "gives a tested LTHR"]]
+      (is (str/includes? week s) s))
+    (is (str/includes? season "Mountain sports › By period"))
+    (doseq [text [week season] s ["Never name a route, a summit or snow conditions" "MOUNTAIN SPORTS and its matching"
+                                  "conditions override the plan"]]
+      (is (str/includes? text s) s))
+    (doseq [text [week season] s ["running coach" "run_min" "`longest_run`" "`LT_TEST`" "`AET_TEST`"
+                                   "ski tour - are never"
+                                  "Running › By period"]]
+      (is (not (str/includes? text s)) s))
+    (doseq [sport [:running :cycling] s ["ascent_m" "MTN_" "mountain_min" "MOUNTAIN SPORTS"]]
+      (is (not (str/includes? (planner/system-intro sport) s)) (str sport s)))
+    (is (str/includes? (planner/system-intro :running) "sessions not listed - e.g. a\nski tour - are never planned"))))
+
+(deftest climbing-in-the-answer-test
+  (let [asks (fn [sport]
+               (let [week (planner/response-schema sport)]
+                 (for [node [(get-in week ["properties" "targets"]) (get-in week ["properties" "workouts" "items"])
+                             (get-in (planner/adjust-schema sport) ["properties" "changes" "items"])]]
+                   [(boolean (some #{"ascent_m"} (get node "required"))) (get-in node ["properties" "ascent_m"])])))]
+    (is (= (repeat 3 [true {"type" "integer"}]) (asks :mountain)))
+    (is (= (repeat 3 [false nil]) (asks :running) (asks :cycling)))))
+
 (deftest entries-test
   (testing "every sport has the same words and texts"
     (is (apply = (map (comp set keys :prompt) (vals main-sport/sports))))
-    (is (apply = (map (comp set keys :texts) (vals main-sport/sports)))))
+    (is (apply = (map #(conj (set (keys (:texts %))) :share) (vals main-sport/sports))))
+    (doseq [{:keys [long-limit texts]} (vals main-sport/sports)]
+      (is (= (some? long-limit) (contains? texts :share)) "a text for the share of the week where there is a limit")))
   (testing "names"
-    (is (= [:cycling :running nil nil] (map main-sport/parse ["cycling" "running" "triathlon" nil])))
-    (is (= [:cycling :running] (map main-sport/of-request [(main-sport/in-context {} :cycling)
+    (is (= [:cycling :running :mountain nil nil]
+           (map main-sport/parse ["cycling" "running" "mountain" "triathlon" nil])))
+    (is (= [:mountain :cycling :running] (map main-sport/of-request [(main-sport/in-context {} :mountain)
+                                                                     (main-sport/in-context {} :cycling)
                                                            (main-sport/in-context {} :running)])))
     (is (= {:a 1} (main-sport/in-context {:a 1} :running)) "a runner's request names no sport")))

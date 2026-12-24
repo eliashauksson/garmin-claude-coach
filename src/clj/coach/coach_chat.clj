@@ -5,6 +5,7 @@
   (:require [clojure.data.json :as json]
             [clojure.string :as str]
             [coach.adapt :as adapt]
+            [coach.athlete :as athlete]
             [coach.claude :as claude]
             [coach.debrief :as debrief]
             [coach.plan :as plan]
@@ -48,11 +49,13 @@ Output fields: `reply` (your answer) and `adjust_note`.")
   the app's signals and the newest coach's notes."
   [ds]
   (let [today  (season/today)
-        monday (season/monday today)]
+        monday (season/monday today)
+        fields (planner/session-fields (athlete/sport) [:date :slot :session_id :title :duration_min :distance_km
+                                                        :intensity :status])]
     (-> (planner/context ds monday)
         (dissoc :proposed_previous_week)
         (assoc :plan_next_two_weeks
-               (mapv #(select-keys % [:date :slot :session_id :title :duration_min :distance_km :intensity :status])
+               (mapv #(select-keys % fields)
                      (plan/workouts ds today (season/add-days monday 13)))
                :signals (mapv #(select-keys % [:severity :message :principle])
                               (adapt/signals (planner/adapt-inputs ds today)))

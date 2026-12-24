@@ -27,7 +27,8 @@
   (is (= #{"## CYCLING" "## MOUNTAIN SPORTS" "## SWIMMING" "## TRIATHLON / DUATHLON"}
          (claude/unsent-sections :running)))
   (is (= #{"## MOUNTAIN SPORTS" "## SWIMMING" "## TRIATHLON / DUATHLON"} (claude/unsent-sections :cycling)))
-  (doseq [[sport own] {:running [] :cycling ["## CYCLING"]}]
+  (is (= #{"## CYCLING" "## SWIMMING" "## TRIATHLON / DUATHLON"} (claude/unsent-sections :mountain)))
+  (doseq [[sport own] {:running [] :cycling ["## CYCLING"] :mountain ["## MOUNTAIN SPORTS"]}]
     (testing (name sport)
       (let [lines    (str/split-lines (claude/doc-text claude/general-file))
             headings (claude/unsent-sections sport)
@@ -49,8 +50,15 @@
           (is (str/includes? sent "5K: weekly VO2max"))
           (is (str/ends-with? sent "# Current athlete.md\n\nMY ATHLETE")))))))
 
+(deftest mountain-knowledge-test
+  (let [sent (set (str/split-lines (claude/knowledge "x" :mountain)))]
+    (testing "the rules of all three mountain sports, with the climbing limit the checks follow, and the runner's"
+      (doseq [h ["### MOUNTAINEERING" "### SKI TOURING / SKIMO" "### TREKKING" "## RUNNING" "### TRAIL / MOUNTAIN"]]
+        (is (contains? sent h) h))
+      (is (some #(str/includes? % "≤+20%, at least +300 m allowed; when time rises >5%, ≤+5%, at least +100 m") sent)))))
+
 (deftest knowledge-follows-the-athlete
-  (doseq [sport [:running :cycling]]
+  (doseq [sport [:running :cycling :mountain]]
     (with-redefs [athlete/sport   (constantly sport)
                   athlete/content (constantly "MY ATHLETE")]
       (is (= (claude/knowledge "MY ATHLETE" sport) (claude/knowledge "MY ATHLETE") (claude/principles))))))

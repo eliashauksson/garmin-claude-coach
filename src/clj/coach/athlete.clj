@@ -41,7 +41,7 @@
       (apply str (map #(format "%02x" %) (take 8 d))))))
 
 (defn- stored-summary
-  "The overview's file: {:hash :overview}, or nil. It can be one for an older text (`summary`)."
+  "The overview's file: {:hash :overview :sports}, or nil. It can be one for an older text (`summary`)."
   []
   (let [f (io/file (summary-file))]
     (when (.exists f) (json/read-str (slurp f) :key-fn keyword))))
@@ -60,15 +60,25 @@
   []
   (or (main-sport/parse (get-in (stored-summary) [:overview :sport])) :running))
 
+(defn- all-sports [] (mapv name (keys main-sport/sports)))
+
+(defn sport-choice-current?
+  "Whether the stored overview could choose its sport among all of today's. An older one may say running only because
+  the athlete's sport wasn't on the list yet."
+  []
+  (let [{:keys [overview sports]} (stored-summary)]
+    (or (not= "running" (:sport overview)) (= (all-sports) sports))))
+
 (defn- save-summary!
-  "Stores the `overview` for `text`. Without one the file stays: its hash no longer matches, so `summary` ignores it,
-  but `sport` still reads it. Without a text it goes."
+  "Stores the `overview` for `text`, with the sports it could choose from. Without one the file stays: its hash no
+  longer matches, so `summary` ignores it, but `sport` still reads it. Without a text it goes."
   [text overview]
   (let [f (io/file (summary-file))]
     (io/make-parents f)
     (cond
       (nil? text) (.delete f)
-      (and (map? overview) (seq overview)) (spit f (json/write-str {:hash (sha text) :overview overview})))))
+      (and (map? overview) (seq overview)) (spit f (json/write-str {:hash (sha text) :overview overview
+                                                                   :sports (all-sports)})))))
 
 ;; ---------------------------------------------------------------------------
 ;; Backups: <timestamp>__<action>.md, newest first

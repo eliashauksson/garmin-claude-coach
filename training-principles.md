@@ -218,6 +218,7 @@ Structure: shared rules + matching subsection. TRAIL / MOUNTAIN rules also hold 
 
 ### Replaces in GENERAL
 - Weekly increase: besides ≤10% time, raise only one per week: time, vert, pack or terrain. [C]
+- Weekly time = mountain sessions (whole recorded time, short breaks included) + runs (moving time). Vert (D+) per week: ≤+20%, at least +300 m allowed; when time rises >5%, ≤+5%, at least +100 m allowed, unless time and vert are both back at levels held in the last 6 wk (then +20%). (d)
 - ME: 1×/wk, not 1–2. Uphill ME with weight is also a loaded (pack) session: it counts for the limits of both. [C]
 - Long session: no fixed share of the week; growth per TRAIL / MOUNTAIN, easy day after. [C]
 - Rest day and easy day after a long day: the multi-day goal itself is exempt. In training back-to-backs only Z1–Z2, easy days after. [C]

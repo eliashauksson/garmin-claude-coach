@@ -112,6 +112,16 @@
       (is (seq (:courseDescription c)))))
   (is (= "20261125" (dw/coros-date "2026-11-25"))))
 
+(deftest mountain-is-sent-like-a-hike-test
+  (let [hike {:title "Hill" :kind :hike :duration_min 90
+              :blocks [{:label "Up" :repeat 1
+                        :steps [{:kind "steady" :duration_s 5400 :target "hr" :from "110" :to "135" :note ""}]}]}
+        up   (assoc hike :kind :mountain)]
+    (is (= (dw/garmin-workout hike) (dw/garmin-workout up)))
+    (is (= "walking" (get-in (dw/garmin-workout up) [:sportType :sportTypeKey])))
+    (is (= (dw/coros-course hike "x") (dw/coros-course up "x")))
+    (is (nil? (dw/sendable {:status "planned" :date "2026-11-25" :kind :mountain} :coros "2026-11-22")))))
+
 (deftest sendable-test
   (let [w {:status "planned" :date "2026-11-25" :kind :run}]
     (is (nil? (dw/sendable w :garmin "2026-11-22")))

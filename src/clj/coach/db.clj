@@ -439,6 +439,9 @@
    ["planned_workouts" "coros_id_in_plan" "TEXT"]
    ["planned_workouts" "coros_date" "TEXT"]
    ["planned_workouts" "coros_sent_at" "TEXT"]
+   ;; planned climbing in metres, only in a mountain athlete's plan (`main-sport/sports`, :climbing?)
+   ["planned_workouts" "ascent_m" "INTEGER"]
+   ["proposal_items" "ascent_m" "INTEGER"]
    ["proposal_items" "goal" "TEXT"]
    ["proposal_items" "blocks" "TEXT"]
    ;; the heatmap's track: encoded polyline segments (coach.track), "[]" without GPS

@@ -17,6 +17,7 @@
             [coach.context :as context]
             [coach.db :as db]
             [coach.i18n :as i18n]
+            [coach.main-sport :as main-sport]
             [coach.plan :as plan]
             [coach.season :as season]
             [next.jdbc :as jdbc]))
@@ -37,8 +38,13 @@
 (defn overview-texts [{:keys [race_detail athlete focus stats]}]
   (concat [race_detail athlete focus] (mapcat (juxt :label :value) stats)))
 
+(def ^:private target-texts
+  "The `targets` of a week that are words: the longest session, under each main sport's name for it, and the quality."
+  (conj (mapv (comp keyword :longest) (vals main-sport/sports)) :quality))
+
 (defn response-texts [{:keys [summary targets warnings weeks]}]
-  (concat [summary] (vals (select-keys targets [:longest_run :longest_ride :quality])) warnings (map :focus weeks)))
+  (concat [summary] (vals (select-keys targets target-texts)) warnings
+          (map :focus weeks)))
 
 (defn- workout-texts [w]
   (let [blocks (:blocks (plan/parse-blocks w))]

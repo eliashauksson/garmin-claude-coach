@@ -4,6 +4,12 @@ Read this first after a break. Codex updates it at the end of every step. Step n
 
 ## Current step
 
+S12 (merged 2026-12-24, unreleased) adds weeks, adjustments and season plans for mountaineering, ski touring, trekking and hiking.
+See MOUNTAIN SPORTS in `training-principles.md`, `coach.main-sport` and `plan-rules/check-week`. The user chose to count runs
+with mountain activities, keep rides extra, include short breaks on hikes and tours, and plan and check ascent while keeping
+pack weight as text. After review, the user chose to resume mountain checks 14 days after the goal starts.
+Claude rewrites each pre-S12 runner overview once after the update because it may now identify a mountain sport.
+
 S8, the buffer step that ends M1 (year in review): built, checked, merged and released as v1.24.0 (2026-12-22). M1 is approved after the checks on the phone.
 What is left is under Next action. Since S6 the newer `development-workflow.md` holds (2026-12-21): a trial before a plan
 is approved, every new test seen to fail once, the user's look first, `/simplify` before `/code-review`, the advisor off,
@@ -19,7 +25,7 @@ sessions and checks of their own. The sport comes from the athlete document (`at
 `coach.main-sport`. For runners nothing changes.
 
 S10 (released as v1.26.0 on 2026-12-24): `training-principles.md` has rules for cycling, mountain sports, swimming and triathlon, and running starts
-at 5K. `claude/unplanned-sections` keeps mountain sports, swimming and triathlon out of every request until the app has their sessions and
+at 5K. `claude/unplanned-sections` keeps swimming and triathlon out of every request until the app has their sessions and
 checks. The evidence is in `docs/research/sport-training.md`.
 
 S9 (released as v1.25.1 on 2026-12-24): two new rules for today's runners. Only a tested aerobic threshold can lead to ADS, until the test one
@@ -76,6 +82,7 @@ Everything up to v1.23.1 was built before the workflow: see `git log` and the `v
 - Codex writer: Codex writes reader-facing text in its own style, including step plans and interface text (`tools/codex-write.sh`). Claude decides
   the content and checks the facts. The app is unchanged. The user approved the step and its merge on 2026-12-24.
 - Wrong warnings: corrected weekly comparisons and Monday signals. 421 tests. Approved 2026-12-24.
+- S12: Mountain plans with ascent and goal days. 448 tests. Approved 2026-12-24.
 
 ## Not yet checked
 
@@ -94,6 +101,7 @@ The other athlete:
 
 Claude, after the release:
 
+- S12: Inspect a real mountain athlete’s first weeks. Check `MTN_DOWN`, `MTN_REC` and `MTN_LT_TEST` in real requests.
 - The time and memory of peak matching in a sync with a new activity on the server: none was new in the first sync.
 - Cycling: the limits on real rides (the stored copy has almost none), and a week by Opus with the last changes to a cyclist's instructions.
 - Newest models: a real switch, the first time Anthropic releases a newer model. Until then it was seen only in tests and on
@@ -106,6 +114,9 @@ Claude, after the release:
 
 ## Known limits
 
+- Recorded flat walks count as mountain time. Long breaks count unless the watch is paused. COROS includes pauses too.
+  Recorded runs without measured or planned ascent count as flat. Mountaineering and trekking rules rely on coaching practice
+  without training trials.
 - Rides without a power meter are scored with the one threshold heart rate the app knows (Garmin's comes from running), so a cyclist's load can come out
   a little low.
 - When the main sport changes while a batch request is on its way, its week is checked with the new sport's thresholds.
@@ -133,7 +144,7 @@ The rules later steps depend on are in `docs/conventions.md`, grouped by area.
 ## Next action
 
 1. The checks above, on the server's v1.26.1. Then the user approves, and `m1` is tagged.
-2. Plan the next new sport.
+2. Plan swimming next, then triathlon.
 3. A plan session (`claude`, Opus 5.6, effort high, plan mode) drafts the next milestone.
 
 `make offline` opens the project's own `data/`, which is empty; for a look at real pages use `out/s08/serve.sh 8192 $PWD new`.
@@ -145,6 +156,13 @@ and `s06/` (made-up databases, Playwright 1.48 in `s06/pw/`) and `cycle-science/
 
 ## Open questions
 
+- Codex found a pre-S12 issue in `views/plan.cljs`. “Cancel edit” hides a proposed session’s form but retains edits. “Accept” saves them.
+- Codex found three rare gaps in mountain checks. Adjustments adding `MTN_ME` miss undecided hard or long sessions in the next
+  three days. The six-week ascent peak excludes sessions without measured ascent. When recovery and preceding normal weeks tie
+  on minutes, the recovery week supplies the ascent comparison.
+- `mountain-test/requests-test` uses the real date and could fail across midnight.
+- Snowshoeing (`snow_shoe_ws`) and `backcountry_snowboarding` don’t count as mountain activities.
+- Season plan instructions omit multi-day goals in race week.
 - In the dark theme the 3D map's buttons "Show all activities" and "Fullscreen" are white on white, so they look empty (found while retaking
   the pictures). They take the browser's button colour; the 2D map's have their own. Set a dark colour in `app.css`?
 - The check of hard sessions knows less than the rules text (found in S9): "no hard sessions" in `athlete.md` (0) can't be told from "not
@@ -181,8 +199,8 @@ and `s06/` (made-up databases, Playwright 1.48 in `s06/pw/`) and `cycle-science/
   up, on a laptop): `busiest-area` and `year/bbox` are the places to look.
 - Garmin's names for the changes in a triathlon ("bikeToRunTransition") contain "run" or "bike", so `coach.sport` counts them
   as one, also for a planned session. None is in the trial copy (found in S8). Leave them out once one shows up?
-- Source files over 600 lines, left as they are: `heat.cljs` (1394), `peaks.clj` (1219), `api.clj` (948), `app.cljs`, `planner.clj`,
-  `db.clj`, `garmin_mcp.clj`. Functions over 60 lines that are more than a table: `adapt/signals`, `heat/map-2d`, `load/section`,
+- Source files over 600 lines, left as they are: `heat.cljs` (1394), `peaks.clj` (1219), `api.clj` (956), `app.cljs`, `planner.clj`,
+  `db.clj`, `analysis.clj`, `garmin_mcp.clj`. Functions over 60 lines that are more than a table: `adapt/signals`, `heat/map-2d`, `load/section`,
   `costs/settings-card`, `activity/view`, `plan-rules/check-week`, `readiness/check`, `metrics/activity-metrics`, `planner/context`.
   Of the routes, `plan-routes` (67). The map comes first: it has no unit tests.
 - No test reaches 177 of the backend's functions (197 before S8; 79.7 % of lines run, 77.6 % before). Most are in

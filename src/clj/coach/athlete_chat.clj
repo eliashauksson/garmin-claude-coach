@@ -41,32 +41,36 @@ Output fields:
 The overview is a small card on the Plan page, read at a glance. Keep only what matters most,
 in short fragments, never sentences:
 - `race`: the goal race name only (e.g. \"City Marathon\").
-- `race_date`: its date as YYYY-MM-DD, or \"\" if there is none.
+- `race_date`: its date as YYYY-MM-DD (the first day of a goal over several days), or \"\" if there is none.
 - `race_detail`: what the race is, a few words (e.g. \"Marathon · 42.2 km\").
 - `race_goal`: the goal finish time as H:MM:SS (e.g. \"3:30:00\"; for several races on one day,
   their total), or \"\" if the file gives none.
 - `race_legs`: the standard distances the goal race is made of, from
   \"5k\", \"10k\", \"half\" and \"marathon\" (e.g. [\"marathon\"]); [] when it is anything else
   (trail, ultra, triathlon...).
-- `sport`: \"cycling\" or \"running\", the sport the plan is made for: what the file names as the
-  athlete's main sport, else the sport of the goal race; \"running\" for anything else (triathlon,
-  hiking...) and when the file doesn't say. A second sport they also do doesn't count.
+- `sport`: \"cycling\", \"mountain\" or \"running\", the sport the plan is made for: what the file names as the
+  athlete's main sport, else the sport of the goal. \"mountain\" is mountaineering, ski touring, skimo, trekking and
+  hiking; trail running is \"running\", and so is anything else (triathlon...) and when the file doesn't say.
+  A second sport they also do doesn't count.
 - `athlete`: name and a few words (e.g. \"Alex, 34 · teacher\").
 - `stats`: the 3-4 numbers that shape training most, each a short `label` and a `value` with
   its unit (e.g. LTHR / 170 bpm, Easy zone / 133–145 bpm). No more than 4.
 - `settings`: numbers the dashboard's rule checks use, taken from the file; 0 when the file
   doesn't give one. `easy_hr_max`, `steady_hr`, `aet_tested`, `lt_hr`, `run_increase_pct` and
-  `long_run_max_min` are those of the main sport (`sport`): for a cyclist the cycling values, never running ones.
+  `long_run_max_min` are those of the main sport (`sport`): for a cyclist the cycling values, never running ones;
+  for \"mountain\" the values on foot or on skis, running included.
   `easy_hr_max`: the aerobic threshold, top of Z2 (bpm, tested or provisional).
-  `steady_hr`: average HR above which an easy run (cyclist: ride) counts as too hard (bpm; the AeT if no separate
-  limit is given). `aet_tested`: 1 when the file says the aerobic threshold comes from the
+  `steady_hr`: average HR above which an easy run (cyclist: ride; mountain: hike or tour) counts as too
+  hard (bpm; the AeT if no separate limit is given). `aet_tested`: 1 when the file says the aerobic
+  threshold comes from the
   athlete's own test (a drift test or a lab test; one that names no sport counts as one in the
   main sport); 0 when it is estimated, provisional, from Garmin, tested only in another sport or not
   given. `lt_hr`: lactate threshold HR (bpm). `hrv_low`: bottom of the athlete's normal
   overnight HRV range (ms). `rhr_high`: baseline resting HR + 5 (bpm). `quality_max`: hard
   sessions allowed per week if the file overrides the default of 2. `run_increase_pct`: the
-  largest weekly running-time (cyclist: riding-time) increase the file allows (%; the highest value if it
-  gives a range or several). `long_run_max_min`: the cap on a single long run (cyclist: long ride) (minutes).
+  largest weekly running-time (cyclist: riding-time; mountain: time on foot and skis) increase the
+  file allows (%; the highest value if it gives a range or several). `long_run_max_min`: the cap on a single long run
+  (cyclist: long ride; mountain: one mountain day) (minutes).
 - `focus`: the single most important point for the plan, at most about 8 words.
 ")
 
@@ -175,10 +179,12 @@ empty and `edits` must be [].")
   []
   (let [doc  (athlete/content)
         hash (athlete/sha doc)
-        ;; also an overview from before the race legs, the sport or whether the AeT is tested were part of it
+        ;; also an overview from before the race legs, the sport or whether the AeT is tested were part of it,
+        ;; or from before the list of sports grew
         need (and doc (let [s (athlete/summary)]
                         (not (and (contains? s :race_legs) (contains? s :sport)
-                                  (contains? (:settings s) :aet_tested)))))
+                                  (contains? (:settings s) :aet_tested)
+                                  (athlete/sport-choice-current?)))))
         [old _] (swap-vals! summary-job
                             #(if (and need (not (:running %)) (not= hash (get-in % [:failed :hash])))
                                (assoc % :running true)
