@@ -55,6 +55,10 @@ Newest last. A decision that is replaced stays, with a note.
 | 2026-12-24 | Athletes without a race, or without a date yet, get real ongoing plans: blocks of 12 weeks without taper or race week. | The app could plan only towards a race. Not chosen: agreeing on a made-up target day; requiring a race |
 | 2026-12-24 | The next block starts only when the athlete clicks, offered from three weeks before the end. The weeks left stay as they are. | No cost nobody asked for, and the plan never changes by itself. Not chosen: an automatic draft to review; adding a week every Monday |
 | 2026-12-24 | A redraft earlier in a block may change all of its weeks. | After an injury, for example, the old weeks no longer fit |
+| 2026-12-24 | A swim counts with its whole recorded time, rests at the wall included. | As for hikes and tours; it is what the watch shows and what the swimmer plans for. Not chosen: moving time only |
+| 2026-12-24 | Swims are not sent to devices yet. | COROS takes no swim workouts, Garmin needs the pool's length, and sending was never tried with a real account. A small step of its own later |
+| 2026-12-24 | The load of swims stays scored by heart rate, although it reads low in the water. | Scoring by pace against the CSS can be checked only once there are more real swims |
+| 2026-12-24 | Swimmers: weekly swim time grows by 10% at most, also after a break, and no swim is more than 15 minutes longer than the longest of the last 30 days. The limit of half a week applies only from three swims a week. The CSS test is exempt from the 15 minutes and from the week's share. | With one or two swims half of the week can't be kept. The test takes about an hour, mostly rest, and a beginner would be warned about the test the plan asks for |
 
 ## Reasoning
 

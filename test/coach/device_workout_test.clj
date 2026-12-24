@@ -122,6 +122,10 @@
     (is (= (dw/coros-course hike "x") (dw/coros-course up "x")))
     (is (nil? (dw/sendable {:status "planned" :date "2026-11-25" :kind :mountain} :coros "2026-11-22")))))
 
+(deftest swims-are-not-sent-test
+  (doseq [service [:garmin :coros]]
+    (is (= :unsupported (dw/sendable {:status "planned" :date "2026-11-25" :kind :swim} service "2026-11-22")))))
+
 (deftest sendable-test
   (let [w {:status "planned" :date "2026-11-25" :kind :run}]
     (is (nil? (dw/sendable w :garmin "2026-11-22")))

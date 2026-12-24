@@ -4,6 +4,13 @@ Read this first after a break. Codex updates it at the end of every step. Step n
 
 ## Current step
 
+S15 (merged 2026-12-24, unreleased): an athlete whose main sport is swimming gets weekly plans, adjustments and a season plan. Swims are written as sets with
+metres, pace per 100 m and rests at the wall. The paces follow the critical swim speed (CSS), whose test takes the place of the AeT test. See SWIMMING in
+`training-principles.md`, `:swimming` in `coach.main-sport` and `plan-rules/check-week`. The user chose to count a swim's whole recorded time, not to send
+swims to devices yet, and to keep scoring their load by heart rate. After the reviews the CSS test was exempted from the 15-minute limit and the week's share.
+Everyone's recorded swims now show metres and pace per 100 m. Requests, plans and warnings of the other sports are the same as before.
+S14 is built from a `main` without S15: it has to offer swimming as a main sport.
+
 S13 (merged 2026-12-24, unreleased): an athlete without a race, or without a date yet, gets a season plan too, a block of 12 weeks without taper
 or race week (`season-plan/target!`, `ongoing` in the athlete's overview). In its last three weeks Today and Plan › Season offer the next 12 weeks. They
 start only on the athlete's click and keep the weeks that are left; an earlier redraft may change all of them. For athletes with a race date
@@ -31,8 +38,7 @@ sessions and checks of their own. The sport comes from the athlete document (`at
 `coach.main-sport`. For runners nothing changes.
 
 S10 (released as v1.26.0 on 2026-12-24): `training-principles.md` has rules for cycling, mountain sports, swimming and triathlon, and running starts
-at 5K. `claude/unplanned-sections` keeps swimming and triathlon out of every request until the app has their sessions and
-checks. The evidence is in `docs/research/sport-training.md`.
+at 5K. `claude/unplanned-sections` keeps triathlon out of every request until the app has its sessions and checks (swimming came with S15). The evidence is in `docs/research/sport-training.md`.
 
 S9 (released as v1.25.1 on 2026-12-24): two new rules for today's runners. Only a tested aerobic threshold can lead to ADS, until the test one
 hard session a week; no run more than 10% longer than the longest of the last 30 days. The rules are in `training-principles.md` (ADS;
@@ -90,6 +96,7 @@ Everything up to v1.23.1 was built before the workflow: see `git log` and the `v
 - Wrong warnings: corrected weekly comparisons and Monday signals. 421 tests. Approved 2026-12-24.
 - S12: Mountain plans with ascent and goal days. 448 tests. Approved 2026-12-24.
 - S13: Training without a race day in blocks of 12 weeks. 458 tests. Approved 2026-12-24.
+- S15: Plans for swimmers, with swims as sets in metres. 477 tests. Approved 2026-12-24.
 
 ## Not yet checked
 
@@ -108,6 +115,8 @@ The other athlete:
 
 Claude, after the release:
 
+- S15: a real swimmer's first weeks, and a recorded open-water swim with GPS. All was tried with made-up swimmers only.
+- S15 had no Codex review, and the fixes made after its other two reviews were tested but not reviewed again.
 - S13: a real athlete's first block, a week inside it and the next block. All were tried with made-up athletes only.
 - S12: Inspect a real mountain athlete’s first weeks. Check `MTN_DOWN`, `MTN_REC` and `MTN_LT_TEST` in real requests.
 - The time and memory of peak matching in a sync with a new activity on the server: none was new in the first sync.
@@ -122,6 +131,10 @@ Claude, after the release:
 
 ## Known limits
 
+- Swims count with their whole recorded time, so talking at the wall counts too unless the watch is paused. COROS includes pauses as well.
+- Wrist heart rate reads low in the water, so the load of swims comes out too low. Scoring by pace waits for more real swims.
+- Most evidence behind the swimming rules comes from young, trained swimmers (`docs/research/sport-training.md`).
+- Swims can't be sent to a device: COROS takes no swim workouts, and Garmin needs the pool's length.
 - Recorded flat walks count as mountain time. Long breaks count unless the watch is paused. COROS includes pauses too.
   Recorded runs without measured or planned ascent count as flat. Mountaineering and trekking rules rely on coaching practice
   without training trials.
@@ -154,7 +167,7 @@ The rules later steps depend on are in `docs/conventions.md`, grouped by area.
 1. The checks above, on the server's v1.26.1. Then the user approves, and `m1` is tagged.
 2. S14, the first interview for new athletes in the chat: the user decides whether to build it. The plan is drafted and not committed (`docs/plans/s14-plan.md`);
    its trials are `out/s13/trial.clj` and `trial2.clj`.
-3. S15, plans for swimmers, is under way on `step/s15-swimming`, started from `main` before S13. Its plan says what to do now that S13 is merged first. Then triathlon.
+3. Triathlon, the last of the new sports, needs a plan. Sending swims to Garmin is a small step of its own, after a session was sent once to a real account.
 4. A plan session (`claude`, Opus 5.6, effort high, plan mode) drafts the next milestone.
 
 `make offline` opens the project's own `data/`, which is empty; for a look at real pages use `out/s08/serve.sh 8192 $PWD new`.
@@ -164,10 +177,13 @@ make `docs/img/year.jpg`), `pictures/` (the other pictures of `docs/img/`: `all.
 `speed/` (`serve.sh` starts a version on a trial copy without logins, sync or downloads), `s07/`
 and `s06/` (made-up databases, Playwright 1.48 in `s06/pw/`), `cycle-science/` (the notes of cycle-science.md) and `s13/` (`athletes.clj`: a cyclist and a hiker
 without a race; `real.clj`, `next.clj` and `overview.clj` send real requests; `same.sh` runs `same.clj` on an exported copy of the code, for comparing two versions for athletes with
-a race; `look/` has the database, server and pictures of the look). What the clean-up deleted is listed in `out/deleted/`.
+a race; `look/` has the database, server and pictures of the look), `s15/` (`trial.clj`, `real.clj` and `adjust.clj` send real requests for made-up swimmers; `same.sh` compares two versions for
+the other sports; `brk.clj` breaks each rule once in a copy; `pic/` has the database, server and pictures of the look). What the clean-up deleted is listed in `out/deleted/`.
 
 ## Open questions
 
+- An adjustment in the middle of a week judges the longest session against the days that are left, without the sessions already done. A warning can be
+  false or missing, in every sport (found in S15). Count the whole week?
 - Codex found a pre-S12 issue in `views/plan.cljs`. “Cancel edit” hides a proposed session’s form but retains edits. “Accept” saves them.
 - Codex found three rare gaps in mountain checks. Adjustments adding `MTN_ME` miss undecided hard or long sessions in the next
   three days. The six-week ascent peak excludes sessions without measured ascent. When recovery and preceding normal weeks tie

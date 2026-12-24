@@ -129,10 +129,11 @@
            :date t :workouts ws)))
 
 (defn- with-training-time
-  "`acts` for a mountain athlete with :training_s, the time that counts in the plan (`analysis/training-secs`), so the
-  pages show the same time as the plan. Others see moving time as ever."
+  "`acts` for a mountain athlete or a swimmer with :training_s, the time that counts in the plan
+  (`analysis/training-secs`), so the pages show the same time as the plan. Others see moving time as ever."
   [acts]
-  (cond->> acts (= :mountain (athlete/sport)) (mapv #(assoc % :training_s (analysis/training-secs :mountain %)))))
+  (let [main (athlete/sport)]
+    (cond->> acts (analysis/whole-time-kind main) (mapv #(assoc % :training_s (analysis/training-secs main %))))))
 
 (defn plan-routes [ds]
   ["/plan"

@@ -53,9 +53,9 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   `CycleSource`/`get_menstrual_calendar_data`, parser `garmin-mcp/cycle-rows` guesses the undocumented shape), `sync!`, `overview` (Today card and Day page), `days` (calendar), `summary` (Trends, `/api/cycle/summary`: stats, history rows, `symptom-map` by cycle day, phase days, patterns; shown as tiles, a bar per cycle with the usual 21–35 band, a symptom heatmap and HRV/RHR by phase). Everything is
   off unless female + tracking on. Evidence says no phase-based periodization: the planner's `cycle-rules` (added to the system prompt only when the
   data has `menstrual_cycle`) adapt to logged symptoms and individual readiness, not to the phase alone
-- main-sport: pure, `sports` defines running, cycling and mountain plans. Each entry sets the available sessions,
+- main-sport: pure, `sports` defines running, cycling, mountain and swimming plans. Each entry sets the available sessions,
   Claude's instructions (`fill`), field names, limits and texts. Only `:mountain` sets `:climbing?` to plan and check
-  ascent. The athlete's main sport comes from `athlete/sport`. Requests name it unless it's running (`in-context`).
+  ascent, only `:swimming` sets `:sets?`: steps with metres (`distance_m`) and paces per 100 m (`swim_pace`). The athlete's main sport comes from `athlete/sport`. Requests name it unless it's running (`in-context`).
   Batch answers are checked against the sport of the original request (`of-request`)
 - plan-rules: pure checks of a week against training-principles.md (warnings only) and the session library (`sessions`)
 - season: date helpers + week position in the season, and when a block without a race ends (`block-ending?`)
@@ -169,7 +169,8 @@ later step could break are in [conventions.md](conventions.md); the decisions an
 - cljc track: pure, GPS tracks for the heatmap (split, simplify, encoded polyline); stored in `activity_metrics.track`;
   for the year in review the area most tracks start in (`busiest-area`) and coarser lines (`thin`)
 - cljc year-picture: pure, what is on the year in review's picture (`blocks`) and where (`layout`)
-- cljc workout: pure, a planned session's blocks (steps with hr/pace/power targets): expand, total time, compare with an activity stream
+- cljc workout: pure, a planned session's blocks (steps with hr/pace/power targets, in a swim metres and swim paces): expand, total time and
+  metres, compare with an activity stream (never a swim, `swim?`)
 
 ## Data flow
 garmin-mcp (via mcp, implements source/DataSource) → sync → db → analysis/metrics → overview, readiness, adapt, plan-rules

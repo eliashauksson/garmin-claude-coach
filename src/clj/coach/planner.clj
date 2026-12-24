@@ -48,7 +48,8 @@
 
 (defn week-summary
   "Weekly metrics from recorded activities, for an athlete of main sport `main`: the runs, and for a cyclist the rides
-  too, for a mountain athlete the time, climbing and longest day of mountain activities and runs together. Easy
+  too, for a mountain athlete the time, climbing and longest day of mountain activities and runs together, for a swimmer
+  the swims, whose time includes the rests at the wall. Easy
   (`easy-pct`) = the main sport's. Climbing nobody measured is left out."
   [main monday acts]
   (let [{:keys [volume-kinds climbing?]} (main-sport/of main)
@@ -58,6 +59,7 @@
         longest (fn [as] (Math/round (/ (apply max 0 (map #(analysis/training-secs main %) as)) 60.0)))
         climbs  (keep :elev_gain_m ours)
         marches (filter #(march? main %) acts)
+        mins    (Math/round (/ (secs main ours) 60.0))
         rt      (secs main runs)]
     (cond->
      {:monday       monday
@@ -72,12 +74,16 @@
       :march_hours  (r1 (/ (secs main marches) 3600.0))
       :gym_sessions (count (filter gym? acts))
       :tss          (Math/round (double (reduce + 0 (keep :tss acts))))}
-      (= :cycling main) (assoc :ride_min (Math/round (/ (secs main ours) 60.0))
+      (= :cycling main) (assoc :ride_min mins
                                :rides (count ours)
                                :longest_ride_min (longest ours))
-      (= :mountain main) (assoc :mountain_min (Math/round (/ (secs main ours) 60.0))
+      (= :mountain main) (assoc :mountain_min mins
                                 :mountain_sessions (count (of-kind :mountain))
                                 :longest_day_min (longest ours))
+      (= :swimming main) (assoc :swim_min mins
+                                :swims (count ours)
+                                :swim_km (r1 (/ (reduce + 0 (keep :distance_m ours)) 1000.0))
+                                :longest_swim_min (longest ours))
       (and climbing? (or (empty? ours) (seq climbs)))
       (assoc :ascent_m (Math/round (double (reduce + 0 climbs)))))))
 
@@ -96,7 +102,7 @@
                         (select-keys i [:date :slot :session_id :title :distance_km :duration_min :ascent_m])))))))
 
 (defn- done-lengths
-  "The sessions of kind `k` (:run, :ride, :mountain) done that a week starting `monday` is checked against
+  "The sessions of kind `k` (:run, :ride, :mountain, :swim) done that a week starting `monday` is checked against
   (coach.plan-rules/check-week), as [{:date :min}]: the recorded ones (with their :id, exact :secs and :ascent_m),
   without e-bikes, and with their planned time and climbing those marked done by hand without a recording. Where the
   watch measured no climbing (a stair machine), that of the session it ticked off counts."
@@ -168,6 +174,14 @@
   (concat (done-loaded ds (season/add-days monday -7) (season/add-days monday 6))
           (rules/loaded (sessions-to-come ds :mountain monday (done-lengths ds :mountain monday)))))
 
+(defn- last-css-test
+  "The day of the last CSS test done in the 8 weeks before `today`, after which it is due again; or nil. Its result is
+  in athlete.md only once the athlete writes it there."
+  [ds today]
+  (->> (plan/workouts ds (season/add-days today -56) today)
+       (filter #(and (= "SWIM_CSS_TEST" (:session_id %)) (= "done" (:status %))))
+       (map :date) sort last))
+
 (defn context
   "Everything the planner needs for the week starting `monday`."
   [ds monday]
@@ -191,6 +205,7 @@
                      (some #(rules/longest-before (mapcat lengths kinds) %) [(season/add-days monday 6) monday]))
         longest (longest-of volume-kinds)
         run     (when (and (volume-kinds :run) (not= :run kind)) (longest-of [:run]))
+        css     (when (= :swimming main) (last-css-test ds today))
         fields  #(session-fields main %)]
     (cond->
      {:today            today
@@ -204,6 +219,7 @@
                                  :avg_hr (some-> (:avg_hr a) Math/round) :tss (some-> (:tss a) Math/round)}
                                 (when-let [up (and climbing? (:elev_gain_m a))]
                                   {:ascent_m (Math/round (double up))})
+                                (when-let [pace (analysis/swim-pace main a)] {:pace_100m pace})
                                 ;; how it went, in the athlete's words (coach.analysis/save-feedback!)
                                 (when-let [r (analysis/effective-rpe a)] {:rpe (Math/round (double r))})
                                 (when (pos? (or (:pain a) 0)) {:pain true :pain_location (:pain_location a)})
@@ -243,6 +259,7 @@
       body   (assoc :body body)
       longest (assoc longest-before longest)
       run     (assoc :longest_run_last_30_days_min run)
+      css     (assoc :last_css_test css)
       acclim (assoc :acclimation acclim)
       true   (main-sport/in-context main))))
 
@@ -257,12 +274,7 @@
   recorded activity is compared with. A block has a `label` (a few words), `repeat` (1, or the
   number of repetitions) and `steps`, each with `kind` (warmup, steady, work, recovery,
   cooldown), `duration_s`, `target`, `from`, `to` and a short `note` (\"\" when nothing to add).
-  The steps' durations times their repeats add up to `duration_min`. Choose each step's target
-  by what matters in it: `hr` when the point is staying in a zone (easy and long running,
-  warm-ups, recoveries), {hard-targets}, `open` when no number applies
-  (strides, hill sprints by feel, gym, hikes). Use the athlete's zones and thresholds.
-  `from`/`to` hold the range: bpm or watts as numbers in a string (\"135\"), pace as min/km
-  \"m:ss\" (\"4:20\"); one value to hold goes in both; both \"\" for open. Gym sessions
+  The steps' durations times their repeats add up to `duration_min`. {targets} Gym sessions
   may have no blocks.")
 
 (defn system-intro
@@ -295,14 +307,7 @@ athlete hasn't reviewed yet; treat them as planned.
 {longest-before}
 `cycling_power`, when present, is from rides with a power meter (FTP estimated or from Garmin):
 give ride intensities in watts as well.
-`lthr` is the lactate threshold HR the zones and scores use; its `source` is `garmin` or
-`estimate` (Garmin has none, so it is guessed from the athlete's hardest efforts). While it is an
-estimate, put one {lt-test} into this week or the next (after an easy or rest day, only when
-readiness is fine and the hard rules allow intensity) and say in its `reason` that the LTHR is only
-an estimate and {lt-result}. Skip it when {an-lt-test} is already planned or proposed in
-the previous or target week{lt-known}.
-When you plan {an-aet-test}, say in its `reason` that its result belongs in athlete.md: until it is there, the
-AeT counts as untested. Skip it when one is already planned, proposed or done in the previous or target week.
+{tests}
 
 Plan load in time per zone: give every session its duration; {volume}{sections}
 Use these session IDs ({strides}{unlisted}):
@@ -323,41 +328,58 @@ distance_km 0 when distance doesn't apply. Keep the text short - the athlete rea
 
 ")))
 
-(def step-schema
-  {"type" "object" "additionalProperties" false
-   "required" ["kind" "duration_s" "target" "from" "to" "note"]
-   "properties" {"kind" {"type" "string" "enum" workout/kinds}
-                 "duration_s" {"type" "integer"}
-                 "target" {"type" "string" "enum" workout/target-types}
-                 "from" {"type" "string"}
-                 "to" {"type" "string"}
-                 "note" {"type" "string"}}})
+(defn- sets? [main] (:sets? (main-sport/of main)))
 
-(def blocks-schema
+(defn- target-types [main] (if (sets? main) workout/swim-target-types workout/target-types))
+
+(defn- step-schema [main]
+  (cond-> {"type" "object" "additionalProperties" false
+           "required" ["kind" "duration_s" "target" "from" "to" "note"]
+           "properties" {"kind" {"type" "string" "enum" workout/kinds}
+                         "duration_s" {"type" "integer"}
+                         "target" {"type" "string" "enum" (target-types main)}
+                         "from" {"type" "string"}
+                         "to" {"type" "string"}
+                         "note" {"type" "string"}}}
+    (sets? main) (-> (update "required" conj "distance_m")
+                     (assoc-in ["properties" "distance_m"] {"type" "integer"}))))
+
+(defn- blocks-schema
+  "A session's blocks in an answer, for an athlete of main sport `main`; `Blocks` checks the same."
+  [main]
   {"type" "array"
    "items" {"type" "object" "additionalProperties" false
             "required" ["label" "repeat" "steps"]
             "properties" {"label" {"type" "string"}
                           "repeat" {"type" "integer"}
-                          "steps" {"type" "array" "items" step-schema}}}})
+                          "steps" {"type" "array" "items" (step-schema main)}}}})
 
-(def Blocks
+(defn- Blocks [main]
   [:vector [:map
             [:label :string]
             [:repeat int?]
-            [:steps [:vector [:map
-                              [:kind (into [:enum] workout/kinds)]
-                              [:duration_s int?]
-                              [:target (into [:enum] workout/target-types)]
-                              [:from :string] [:to :string] [:note :string]]]]]])
+            [:steps [:vector (cond-> [:map
+                                      [:kind (into [:enum] workout/kinds)]
+                                      [:duration_s int?]
+                                      [:target (into [:enum] (target-types main))]
+                                      [:from :string] [:to :string] [:note :string]]
+                               (sets? main) (conj [:distance_m int?]))]]]])
 
 (defn with-block-time
   "A session's duration_min from its blocks, when it has some: the rule
-  checks then see the time actually planned. Its climbing is never below 0 (metres down aren't planned)."
+  checks then see the time actually planned. A swim's distance_km too, from the
+  metres of its steps; in any other session steps have none, or it would be shown
+  as a swim. Its climbing is never below 0 (metres down aren't planned)."
   [w]
-  (let [s (workout/total-s (:blocks w))]
+  (let [swim? (= :swim (rules/kind w))
+        s     (workout/total-s (:blocks w))
+        m     (if swim? (workout/total-m (:blocks w)) 0)
+        dry   (fn [step] (cond-> step (:distance_m step) (assoc :distance_m 0)))]
     (cond-> w
+      (and (not swim?) (seq (:blocks w)))
+      (update :blocks (partial mapv #(update % :steps (partial mapv dry))))
       (pos? s)      (assoc :duration_min (Math/round (/ s 60.0)))
+      (pos? m)      (assoc :distance_km (/ m 1000.0))
       (:ascent_m w) (update :ascent_m max 0))))
 
 (defn- session-properties
@@ -373,7 +395,7 @@ distance_km 0 when distance doesn't apply. Keep the text short - the athlete rea
            "description" {"type" "string"}
            "reason" {"type" "string"}
            "goal" {"type" "string"}
-           "blocks" blocks-schema}
+           "blocks" (blocks-schema main)}
     (:climbing? (main-sport/of main)) (assoc "ascent_m" {"type" "integer"})))
 
 (defn response-schema
@@ -417,7 +439,7 @@ distance_km 0 when distance doesn't apply. Keep the text short - the athlete rea
          [:description :string]
          [:reason :string]
          [:goal :string]
-         [:blocks Blocks]]
+         [:blocks (Blocks main)]]
         (ascent-field main)))
 
 (defn- Response [main]
@@ -753,7 +775,7 @@ Menstrual cycle (heading \"Menstrual cycle\"): the data has `menstrual_cycle` be
 ;; ---------------------------------------------------------------------------
 ;; Structure for sessions planned before sessions had blocks (once)
 
-(def structure-schema
+(defn- structure-schema [main]
   {"type" "object"
    "additionalProperties" false
    "required" ["workouts"]
@@ -763,10 +785,10 @@ Menstrual cycle (heading \"Menstrual cycle\"): the data has `menstrual_cycle` be
                          "required" ["workout_id" "goal" "blocks"]
                          "properties" {"workout_id" {"type" "integer"}
                                        "goal" {"type" "string"}
-                                       "blocks" blocks-schema}}}}})
+                                       "blocks" (blocks-schema main)}}}}})
 
-(def Structure
-  [:map [:workouts [:vector [:map [:workout_id int?] [:goal :string] [:blocks Blocks]]]]])
+(defn- Structure [main]
+  [:map [:workouts [:vector [:map [:workout_id int?] [:goal :string] [:blocks (Blocks main)]]]]])
 
 (defn structure-message [main sessions]
   (str "These sessions are already in the athlete's plan, accepted with only a one-line description. "
@@ -792,9 +814,10 @@ Menstrual cycle (heading \"Menstrual cycle\"): the data has `menstrual_cycle` be
             sessions (mapv #(select-keys % [:id :date :session_id :title :duration_min
                                             :distance_km :intensity :description :reason])
                            ws)
-            {:keys [response]} (claude/request (claude-opts main (structure-message main sessions) structure-schema
+            {:keys [response]} (claude/request (claude-opts main (structure-message main sessions)
+                                                            (structure-schema main)
                                                             {:task :structure :ref "structure"}))]
-        (when-let [err (m/explain Structure response)]
+        (when-let [err (m/explain (Structure main) response)]
           (throw (ex-info (str "Invalid structure from the model: " (pr-str (me/humanize err))) {:response response})))
         (let [ids (set (map :id ws))
               n   (count (for [{:keys [workout_id goal blocks]} (:workouts response)

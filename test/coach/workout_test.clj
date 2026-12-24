@@ -54,6 +54,32 @@
     (testing "a step past the activity's end has no actual"
       (is (nil? (:actual (last res)))))))
 
+(def swim-blocks
+  [{:label "Warm-up" :repeat 1
+    :steps [{:kind "warmup" :duration_s 480 :distance_m 400 :target "open" :from "" :to "" :note "RPE 2"}]}
+   {:label "Main set" :repeat 8
+    :steps [{:kind "work" :duration_s 222 :distance_m 200 :target "swim_pace" :from "1:49" :to "1:53" :note ""}
+            {:kind "recovery" :duration_s 30 :distance_m 0 :target "open" :from "" :to "" :note ""}]}
+   {:label "Cool-down" :repeat 0
+    :steps [{:kind "cooldown" :duration_s 240 :distance_m 200 :target "hr" :from "110" :to "120" :note ""}]}])
+
+(deftest swim-test
+  (testing "metres add up across the repeats; other sessions have none"
+    (is (= 2200 (w/total-m swim-blocks)))
+    (is (= 0 (w/total-m threshold-blocks) (w/total-m []) (w/total-m nil))))
+  (testing "a pace per 100 m: either order, 2 s around a single value"
+    (is (= 105.0 (w/parse-value "swim_pace" "1:45")))
+    (is (= [109.0 113.0] (w/bounds {:target "swim_pace" :from "1:53" :to "1:49"})))
+    (is (= [103.0 107.0] (w/bounds {:target "swim_pace" :from "1:45" :to "1:45"})))
+    (is (nil? (w/bounds {:target "swim_pace" :from "" :to ""}))))
+  (testing "no chart, no actual value and no verdict for a swim's pace, also with a speed in the recording"
+    (is (= ["hr"] (w/targets swim-blocks)))
+    (let [n    (w/total-s swim-blocks)
+          segs (w/compare-segments (w/expand swim-blocks)
+                                   {:t (vec (range n)) :speed (vec (repeat n 1.5)) :hr (vec (repeat n 115))})]
+      (is (= 8 (count (filter #(= "swim_pace" (:target %)) segs))))
+      (is (= [["hr" :in]] (keep #(when (or (:verdict %) (:actual %)) [(:target %) (:verdict %)]) segs))))))
+
 (defn- temp-ds []
   (let [f (java.io.File/createTempFile "coach-workout" ".db")]
     (.deleteOnExit f)

@@ -98,6 +98,20 @@
 
 (defn kmh [mps] (when (num? mps) (fixed (* mps 3.6) 1)))
 
+(defn swim-pace
+  "m/s -> m:ss per 100 m."
+  [mps]
+  (when (and (num? mps) (> mps 0.1))
+    (hms (/ 100 mps))))
+
+(defn metres [x] (when (num? x) (str (js/Math.round x) " m")))
+
+(defn distance
+  "An activity's distance: \"2500 m\" for a swim, else \"12.3 km\"; nil without one."
+  [sport m]
+  (when (and m (pos? m))
+    (if (= "swim" (sport/family sport)) (metres m) (str (km m) " km"))))
+
 (def month-names [(tk "Jan") (tk "Feb") (tk "Mar") (tk "Apr") (tk "May") (tk "Jun") (tk "Jul") (tk "Aug") (tk "Sep")
                   (tk "Oct") (tk "Nov") (tk "Dec")])
 (def weekday-names [(tk "Sun") (tk "Mon") (tk "Tue") (tk "Wed") (tk "Thu") (tk "Fri") (tk "Sat")])
@@ -150,8 +164,8 @@
   (add-days iso (- (mod (+ (.getDay (parse-date iso)) 6) 7))))
 
 (defn active-secs
-  "An activity's moving time in seconds (its duration when unknown); for a mountain athlete the time that counts in the
-  plan (:training_s from the server, coach.analysis/training-secs)."
+  "An activity's moving time in seconds (its duration when unknown); for a mountain athlete and a swimmer the
+  time that counts in the plan (:training_s from the server, coach.analysis/training-secs)."
   [a]
   (or (:training_s a) (:moving_s a) (:duration_s a)))
 
@@ -186,7 +200,7 @@
   [sport]
   (family-by-id (sport/family sport)))
 
-;; Session library names (training-principles.md: Running, Cycling and Mountain sports › Sessions; athlete.md:
+;; Session library names (training-principles.md: Running, Cycling, Mountain sports and Swimming › Sessions; athlete.md:
 ;; Overrides & specifics); the IDs are those of coach.plan-rules/sessions (main_sport_test)
 (def session-names-en
   {"REC" (tk "Recovery run") "EASY" (tk "Easy run") "EASY_ST" (tk "Easy + strides")
@@ -204,6 +218,8 @@
    "MTN_B2B" (tk "Second mountain day") "MTN_PACK" (tk "Loaded hike") "MTN_DOWN" (tk "Downhill conditioning")
    "MTN_ME" (tk "Weighted uphill") "MTN_THR" (tk "Uphill threshold") "MTN_VO2" (tk "Uphill VO2max")
    "MTN_AET_TEST" (tk "Uphill AeT drift test") "MTN_LT_TEST" (tk "Uphill LT test")
+   "SWIM_REC" (tk "Technique or recovery swim") "SWIM_EASY" (tk "Aerobic swim") "SWIM_LONG" (tk "Long swim")
+   "SWIM_THR" (tk "Threshold swim") "SWIM_VO2" (tk "VO2max swim") "SWIM_CSS_TEST" (tk "CSS test")
    "GYM_LOWER" (tk "Gym: lower body") "GYM_UPPER" (tk "Gym: upper body") "GYM_MAINT" (tk "Gym: maintenance")
    "REST" (tk "Rest")})
 
@@ -426,13 +442,24 @@
     [:span.chip {:class (name (:id f))} (sport-icon f 13) (sport-label sport)]))
 
 (defn planned-family
-  "The sport family of a planned session: GYM… strength, HIKE and MTN… hike, RIDE… bike, else a run."
+  "The sport family of a planned session: GYM… strength, HIKE and MTN… hike, RIDE… bike, SWIM… swim, else a run."
   [session-id]
   (let [id (str session-id)]
     (family-by-id (cond (re-find #"^GYM" id)       :strength
                         (re-find #"^HIKE|^MTN" id) :hike
                         (re-find #"^RIDE" id)      :bike
+                        (re-find #"^SWIM" id)      :swim
                         :else                      :run))))
+
+(defn planned-swim? [session-id] (= :swim (:id (planned-family session-id))))
+
+(defn planned-distance
+  "A planned session's distance: \"2200 m\" for a swim, else \"12 km\"; nil without one."
+  [{:keys [session_id distance_km]}]
+  (when (and distance_km (pos? distance_km))
+    (if (planned-swim? session_id)
+      (metres (* 1000 distance_km))
+      (str distance_km " km"))))
 
 (defn climbing
   "A planned session's climbing metres (\"1050 m ↑\"), nil without any."
@@ -462,20 +489,20 @@
    (kind-line (family sport))
    [:div.session-name name]
    [:div.session-big (hms (active-secs a))]
-   (when (and distance_m (pos? distance_m)) [:div.session-meta (str (km distance_m) " km")])
+   (when-let [d (distance sport distance_m)] [:div.session-meta d])
    (when tss [:div.session-meta (str (js/Math.round tss) " " (or tss_method "TSS"))])
    (when dev [:div.session-dev (t (deviation-labels dev))])])
 
 (defn planned-card
   "A planned session as a card: blue while planned, red once missed."
-  [{:keys [id session_id title slot duration_min distance_km status] :as w} & [{:keys [class]}]]
+  [{:keys [id session_id title slot duration_min status] :as w} & [{:keys [class]}]]
   [:a.session.planned {:replicant/key (str "p" id) :href (str "#/workouts/" id)
                        :class (remove nil? [status class])
                        :title (str slot " · " title)}
    (kind-line (planned-family session_id))
    [:div.session-name (session-names session_id session_id)]
    (when (pos? duration_min) [:div.session-big (hms (* 60 duration_min))])
-   (when (pos? distance_km) [:div.session-meta (str distance_km " km")])
+   (when-let [d (planned-distance w)] [:div.session-meta d])
    (when-let [up (climbing w)] [:div.session-meta up])
    [:div.session-meta slot]
    (when (= "missed" status) [:div.session-miss (t "missed")])])

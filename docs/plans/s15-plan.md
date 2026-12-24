@@ -196,6 +196,26 @@ Wall conversations count unless paused. COROS counts pauses too. HR understates 
 
 ## Execute notes
 
-- **Started before S13 and S14 (user, 2026-12-24).** The step is built on `main` at 9430ba4, without either of them. Leave out the interview point of
-  step 1 (“Once S14 merges …”): S14 has to offer swimming itself, or S15 adds it if S14 is merged first. Whichever of S13 and S15 is merged second
-  takes in the other's changes in `planner`, `season-plan`, `athlete`, `athlete-chat` and the dictionaries, and runs all checks again.
+- **Started before S13 and S14 (user, 2026-12-24).** The step is built on `main` at 9430ba4, without either of them. Leave out the interview
+  point of step 1 (“Once S14 merges …”): S14 has to offer swimming itself, or S15 adds it if S14 is merged first. Whichever of S13 and S15 is
+  merged second takes in the other's changes in `planner`, `season-plan`, `athlete`, `athlete-chat` and the dictionaries, and runs all checks
+  again.
+- **S13 was merged during the build.** The branch was rebased onto it (`main` at 4c9d640) without a conflict, before the clean-up and the
+  reviews. S14 is still open, so the interview point stays out and S14 has to offer swimming.
+
+Small choices the plan left open, made while building:
+
+- **Keys of a sport's entry** (`main-sport/sports`): `:sets?` (steps in metres), `:no-ads?`, `:strict-growth?` (no 20% back to a
+  level already held) and `:cap-every?`. `:long-limit` also gets the number of sessions.
+- **A swim's `intensity`** gives pace or RPE, never a heart rate. The shared text asks for “the zone with its HR range”.
+- **Planned against actual:** the table is left out on a recorded swim. Every “Actual” in it would be empty.
+- **Race day:** a goal swim over the 90 min or 35% limit gets that warning, as a runner's long run on race day does. The +15 min check leaves
+  race day out.
+- **Runs of a swimmer** get no drift or efficiency signal: only the main sport's activities are watched.
+- **Kilometres stay** on the map popup, the feedback card, “Last activity”, the activity table and the year in review, as the plan says.
+- **CSS test:** with the stricter wording Claude put the test into the planned week (one real request). The season plan, asked at the same
+  moment, put it two weeks later.
+- **Interface texts:** Codex had used up its quota, so Claude wrote them in all three languages.
+- **After the reviews:** the CSS test, an hour with a long rest, is exempt from the +15 min and the week's share, not from the athlete's own
+  cap: a beginner would have been warned about the test the plan asks for. `last_css_test` tells Claude when one was done, so it asks for a
+  missing result and plans no second test. A swim without a moving time gets no `pace_100m`, and steps outside swims never have metres.
