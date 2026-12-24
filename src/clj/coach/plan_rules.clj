@@ -289,7 +289,7 @@
         most      (when long-limit (long-limit endurance (count ours)))
         ;; back up to a level already held: +20%; above it the athlete's limit, else 10% (d)
         cap       (if (and (not strict-growth?) (<= mins (or (:peak_min prev) 0))) 20 (or run_increase_pct 10))]
-    [(when (and base (pos? base) (> mins (* (+ 1 (/ cap 100.0)) base)))
+    [(when (and base (pos? base) (> (* 100 mins) (* (+ 100 cap) base))) ; whole numbers: 1.15 x 100 < 115 in floats
        (t ((compared-with prev) texts) mins cap (long base)))
      (climbing-warning (reduce + 0 (keep :ascent_m ours)) mins (or base 0) prev)
      (when (and long_run_max_min (> longest long_run_max_min))
