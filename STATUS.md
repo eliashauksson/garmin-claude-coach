@@ -1,6 +1,6 @@
 # Status
 
-Read this first after a break. Claude updates it at the end of every step. Step numbers refer to the entries in `HISTORY.md`, the full record of each step.
+Read this first after a break. Codex updates it at the end of every step. Step numbers refer to the entries in `HISTORY.md`, the full record of each step.
 
 ## Current step
 
@@ -30,6 +30,10 @@ subagent builds it and the `reviewer` subagent reviews it. The plan and execute 
 
 Since 2026-12-24 OpenAI's Codex reviews beside them (`tools/codex-review.sh`; `development-workflow.md`, section 8, check 5), on trial for S9 and the
 next two reviewed steps after S11 (S10 and S11 had no Codex review). Then the user keeps or drops it, by the Reviews lines in `HISTORY.md`.
+
+On 2026-12-24 the user chose Codex to write all reader-facing text (`tools/codex-write.sh`, `development-workflow.md` section 5).
+Across two finished steps all twelve statements checked were right. Check word limits, omissions and unnecessary rewrites each time.
+One made-up step plan kept every point. Interface text remains untried.
 
 ## Done
 
@@ -63,6 +67,8 @@ Everything up to v1.23.1 was built before the workflow: see `git log` and the `v
   2026-12-24.
 - Codex reviewer: OpenAI's Codex reviews a step beside the other two reviews, behind a fence (`tools/codex-review.sh`). The app is unchanged. Approved
   2026-12-24.
+- Codex writer: Codex writes reader-facing text in its own style, including step plans and interface text (`tools/codex-write.sh`). Claude decides
+  the content and checks the facts. The app is unchanged. The user approved the step and its merge on 2026-12-24.
 
 ## Not yet checked
 
@@ -132,6 +138,8 @@ and `s06/` (made-up databases, Playwright 1.48 in `s06/pw/`) and `cycle-science/
 
 ## Open questions
 
+- `docs/server.md` says that only the Claude key is shared between athletes, but the peak data is too, as it says itself further down. It also doesn't say that
+  testing the Claude key still works once a spending limit is reached (found by Codex in the writer's trial). Correct both when a step touches the file?
 - When next week is planned before this one is over, its time is compared with this week's so far: "440 min is more than +10% over last week's
   170 min". Runners get it too, also in the weeks planned ahead (found in S11). Compare with the last full week, or count what is still planned?
 - On a Monday the signals know only this week's plan, so last week's hard session counts as unplanned and can become "RPE 9 on an easy/long run",

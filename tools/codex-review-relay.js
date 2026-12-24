@@ -1,4 +1,4 @@
-// The only way out of the fence of tools/codex-review.sh: a relay to OpenAI.
+// The only way out of the fence of tools/codex-fence.sh: a relay to OpenAI.
 //
 //   node codex-review-relay.js out <socket> <log>
 //     Outside the fence. Listens on a unix socket, connects to the hosts below
@@ -9,7 +9,7 @@
 //     Inside. Listens on 127.0.0.1:<port>, passes connections to the socket,
 //     runs the command and exits with its status.
 //
-// Tests: tools/codex-review-test.sh
+// Tests: tools/codex-review-test.sh and tools/codex-write-test.sh
 "use strict";
 const fs = require("fs");
 const http = require("http");

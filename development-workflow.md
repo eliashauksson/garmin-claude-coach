@@ -1,19 +1,19 @@
 # Development workflow
 
-How a project is built with Claude Code in small, reviewed steps. Claude writes the code and the user reviews it. Each step is planned and approved first, then built by one subagent and reviewed by another that sees only the plan and the change. This file is the whole workflow. Places to adapt are written `<like this>`.
+How a project is built with Claude Code in small, reviewed steps. Claude writes the code, Codex writes the documents and the user reviews it. Each step is planned and approved first, then built by one subagent and reviewed by another that sees only the plan and the change. This file is the whole workflow. Places to adapt are written `<like this>`.
 
 **The workflow on one page**
 
 1. The project is split into milestones, and the next milestone into steps of one to two hours of review each (section 4).
-2. For each step the main session reads the records and the code, tries the plan's riskiest claim on real data, settles the open choices with the user one at a time, and writes a plan (sections 5 and 7).
+2. For each step the main session reads the records and the code, tries the plan's riskiest claim on real data, settles the open choices with the user one at a time, and drafts a plan for Codex to rewrite (sections 5 and 7).
 3. **The user approves the plan.** Nothing is built before that. The approved plan is committed as a file.
 4. The `executor` subagent builds the approved plan, with tests, and stops if the plan does not fit the code.
 5. The user looks at anything visible, as early as possible.
-6. Claude cleans up, then gives the `reviewer` subagent and OpenAI's Codex only the plan and the full diff, fixes those findings that hold up and belong to the step, shows the user all of them and runs the other checks (section 8).
-7. **The user reviews and approves the step.** Only then does Claude write the records, commit, merge and push (sections 5 and 10).
+6. Claude cleans up and checks the documents Codex writes, then gives the `reviewer` subagent and OpenAI's Codex only the plan and the full diff, fixes those findings that hold up and belong to the step, shows the user all of them and runs the other checks (section 8).
+7. **The user reviews and approves the step.** Codex then writes the records and commit message. Claude checks them, commits, merges and pushes (sections 5 and 10).
 8. A buffer step ends every milestone: no new features, everything unchecked gets checked (section 9).
 
-Small fixes skip 2 to 4 and the reviewer: Claude makes them directly, on a branch, and the user still approves before the merge.
+Small fixes and documents skip 2 to 4 and the reviewer. Claude handles them directly with Codex as writer, on a branch, and the user still approves before the merge.
 
 ## 1. Setting it up in a new project
 
@@ -42,7 +42,7 @@ Small fixes skip 2 to 4 and the reviewer: Claude makes them directly, on a branc
 - in auto mode, rules that let the build and test commands run in this project without a prompt, so that checks can run in the background: in `~/.claude/settings.json`, `autoMode.allow`, for example `"Bash(ctest:*) in <project path>"` and `"Bash(cmake --build:*) in <project path>"`
 - the programs the workflow needs: `jq` for the hook, `gdbus` for `run_beside.py`, and the build tools
 - access to the models the workflow names. Fable is optional (section 6): without it, open-ended planning runs on Opus too.
-- for the Codex review (optional): Codex, installed with `npm install -g --prefix ~/.local @openai/codex` and signed in with `codex login`, and `bwrap`. Ubuntu 24.04 also needs the AppArmor profile `bwrap-userns-restrict` from the package `apparmor-profiles`. `tools/codex-review.sh --check <step> <plan>` tests the export and the fence without starting Codex; it needs a login, but doesn't check that it still works.
+- for Codex, which reviews and writes the documents (without it Claude writes them): the files `tools/codex-*` of this project, Codex, installed with `npm install -g --prefix ~/.local @openai/codex` and signed in with `codex login`, and `bwrap`. Ubuntu 24.04 also needs the AppArmor profile `bwrap-userns-restrict` from the package `apparmor-profiles`. `tools/codex-review.sh --check <step> <plan>` tests the export and the fence without starting Codex; it needs a login, but doesn't check that it still works.
 
 What must be adapted per project:
 
@@ -55,11 +55,11 @@ What must be adapted per project:
 - whether the program opens a window (the early look, `run_beside.py`)
 - the remote, and whether `main` is pushed to it.
 
-A new project with no code yet starts with a session that writes `PLAN.md` (the architecture, the decisions and the milestones), then one that writes `IMPLEMENTATION.md` (the first milestones split into steps, starting with a Step 0 for one-time setup). Both are documents only, so the main session writes them itself (section 5, "Which way a piece of work goes"). The first is open-ended planning, so it is a good place for Fable (section 6).
+A new project with no code yet starts with a session that writes `PLAN.md` (the architecture, the decisions and the milestones), then one that writes `IMPLEMENTATION.md` (the first milestones split into steps, starting with a Step 0 for one-time setup). Both are documents only, so the main session handles them itself, with Codex as writer (section 5, "Which way a piece of work goes"). The first is open-ended planning, so it is a good place for Fable (section 6).
 
 ## 2. Principles
 
-- **Claude writes, the user reviews.** Nothing is merged into `main` until all tests pass and the user has approved the review.
+- **Claude and Codex write, the user reviews.** Nothing is merged into `main` until all tests pass and the user has approved the review.
 - **One step, one branch, one review.** `main` always builds and passes.
 - **Plan, then build.** Anything that is not a small fix gets a written plan, and the user approves it before any code changes. The `executor` builds from the plan file without planning again.
 - **Fresh eyes review.** The `reviewer` gets the plan and the full diff and nothing else: not the conversation, and not what Claude thinks of the change. It cannot edit. Codex, a model of another company, gets the same, because planner, builder and `reviewer` are one model and can share a blind spot.
@@ -78,20 +78,22 @@ A new project with no code yet starts with a session that writes `PLAN.md` (the 
 
 | File | Holds | Who changes it |
 |---|---|---|
-| `PLAN.md` | The decided architecture: a decision log at the top (authoritative), the reasoning below, the milestones and their checks, the risks | The main session, when the user makes a decision |
-| `IMPLEMENTATION.md` | Every near milestone split into steps of one session each (format in section 4), later milestones in outline, and a table of how each milestone is confirmed | The main session, when a milestone is drafted |
-| `STATUS.md` | Where the project stands. Read first after a break (section 10) | Claude, at the end of every step |
-| `HISTORY.md` | The full record of every step, added at the end (section 10). Never rewritten, except for the "Fixes needed after merge" lines | Claude, when a step is approved; buffer steps fill in later fixes |
+| `PLAN.md` | The decided architecture: a decision log at the top (authoritative), the reasoning below, the milestones and their checks, the risks | Codex, when the user makes a decision |
+| `IMPLEMENTATION.md` | Every near milestone split into steps of one session each (format in section 4), later milestones in outline, and a table of how each milestone is confirmed | Codex, when a milestone is drafted |
+| `STATUS.md` | Where the project stands. Read first after a break (section 10) | Codex, at the end of every step |
+| `HISTORY.md` | The full record of every step, added at the end (section 10). Never rewritten, except for the "Fixes needed after merge" lines | Codex, when a step is approved; buffer steps fill in later fixes |
 | `CLAUDE.md` | The rules every session must follow: how a step runs, checks before review, buffer steps. Loaded automatically, so kept under about 60 lines | Rarely, on a branch of its own |
 | `development-workflow.md` | This file: how steps run, models, the plan file, records, templates | Rarely, together with `CLAUDE.md` |
 | `docs/conventions.md` | Rules later steps depend on, grouped by area so that a session reads only the groups its step touches | Check 7; tidied in buffer steps |
-| `docs/plans/sNN-plan.md` | The plan of one step, handed to the `executor` and later to the `reviewer` (template in section 7) | The main session, before approval; "Execute notes" while the step is built |
+| `docs/plans/sNN-plan.md` | The plan of one step, handed to the `executor` and later to the `reviewer` (template in section 7) | Claude drafts, Codex rewrites before approval; Claude adds "Execute notes" while the step is built |
 | `docs/models/<process>.md` | A model card per process or algorithm: purpose, the exact steps, parameters and units, limits, how it is checked | Check 7, when the process changes |
 | `docs/studies/<name>.md` | Measurements that a decision rests on: resolution and time-step studies, comparisons with real data, tuned values | The step that measures |
-| `docs/research/<topic>.md` | What the literature says on a question, written from saved notes and sources, with what it means for the project | The session that researches |
+| `docs/research/<topic>.md` | What the literature says on a question, written from saved notes and sources, with what it means for the project | Codex during research |
 | `docs/images/` and its `README.md` | The README's pictures and exactly how to retake each (settings, camera, capture, output format) | Check 8 |
 | `README.md` | What the project does and how to use it, for a reader who knows nothing of the steps: features, usage, limits, roadmap | Check 8 |
 | `executor.md`, `reviewer.md` in `~/.claude/agents/` or `.claude/agents/` | The two subagents, with their model and effort (section 13) | Rarely |
+| `tools/codex-write.sh`, `tools/codex-writer.md`, `tools/codex-write-test.sh` | Document writer (section 5) | Rarely |
+| `tools/codex-fence.sh`, `tools/codex-test-setup.sh` | The fence and the test setup that both Codex scripts need | Rarely |
 | `tools/codex-review.sh`, `tools/codex-review-relay.js` and their test `tools/codex-review-test.sh` | The Codex review: copies the files git knows, puts Codex behind a fence, tests the fence, runs the review (section 8, check 5) | Rarely |
 | `.claude/settings.json`, `.claude/hooks/test-on-stop.sh` | The default model and effort, and the hook that builds and tests before Claude stops | Rarely |
 | `out/` (gitignored) | Throwaway scripts, runs, pictures, worktrees and downloaded sources of plans and studies, and the diff given to the reviewer, one folder per step (`out/s12/`, `out/<topic>/`) | Any session; the user decides when it goes |
@@ -130,40 +132,57 @@ A milestone draft holds: what the user sees today and why it falls short; the mi
 
 ## 5. How every step runs
 
-One session on Opus takes a step from plan to merge. The **main session** plans, talks to the user, runs the checks and keeps the records. The **`executor`** builds. The **`reviewer`** and **Codex** review.
+One session on Opus takes a step from plan to merge. The **main session** plans, talks to the user, runs the checks and checks the records. The **`executor`** builds. The **`reviewer`** and **Codex** review.
 
 **Which way a piece of work goes**
 
 | Work | How |
 |---|---|
-| A small fix, a rename, the README, other documents | Directly by the main session: no plan, `executor` or `reviewer` |
+| A small fix, a rename, the README, other documents | Directly on a branch. Codex writes documents. No plan, `executor` or `reviewer` |
 | A numbered step, or anything else that is not trivial | The whole process below |
-| A milestone draft or a `PLAN.md` decision | Discussed and approved like a plan, but the main session writes the documents itself, as no code changes |
+| A milestone draft or a `PLAN.md` decision | Discussed and approved like a plan, then written by Codex. No code changes |
 | A buffer step | The whole process, with the additions of section 9 |
 
-All of them start from a `main` that builds and passes its tests, run on a branch of their own (`step/...`, `fix/...`, `docs/...`, `chore/...`, `plan/...`) and end with the user's review. If a small fix turns out not to be small, Claude stops and writes a plan.
+All of them start from a `main` that builds and passes its tests, run on a branch of their own (`step/...`, `fix/...`, `docs/...`, `chore/...`, `plan/...`) and end with the user's review. If a small fix turns out not to be small, Claude stops and starts planning.
+
+**Writing with Codex**
+
+Codex writes all reader-facing text in its own style, including new documents, `docs/`, guides and workflow files. Claude handles program and model inputs, prompts, comments, docstrings, terminal replies and isolated version, date or count updates.
+
+In a task file under `out/<step>/codex/` name the plan and list each file, its reader, its added-word limit and facts unavailable from code (decisions, results, times, open questions). OpenAI receives this task file. Exclude names of people, health or training data, server addresses and logins.
+
+`tools/codex-write.sh <step> <task-file> [<document>...]`
+
+```bash
+tools/codex-write.sh s12 out/s12/codex/readme.md README.md docs/user-guide.html
+tools/codex-write.sh s12 out/s12/codex/texts.md
+```
+
+Only named documents return from the fenced copy. Read `out/s12/codex/readme.patch` independently of the answer. Never apply it wholesale. It includes discarded edits too. Omit documents for interface text. Claude checks and inserts Codex’s answer verbatim by key in every language (here English, German and French).
+
+Claude checks coverage and word limits, verifies additions against code or task, restores deleted facts unless obsolete or preserved elsewhere and undoes unrelated edits. Correct facts minimally. Leave style alone. For larger problems list them for one rerun and recheck. On script failure or exhausted quota Claude writes and says so. Never bypass the fence.
 
 **Plan**
 1. Start `claude` in the project and say which step to do: "do S12".
 2. Claude reads `STATUS.md`, the step in `IMPLEMENTATION.md`, the groups of `docs/conventions.md` it touches and the code it changes. Its first message names the conventions it touches: frozen definitions, rules that exist twice, config keys, file format versions, second definitions.
 3. The step's "Decide at the start" choices are made, one question at a time, each with Claude's recommendation.
 4. Claude tries the claim the plan depends on most, and is least sure of, with a throwaway script or program on real data, in `out/<step>/`. It is measured on what the user will see (the real map, the real view), not on a toy. The plan gives the result under Approach, "What was tried". If the trial needs a changed program, Claude builds it in a worktree of its own (`git worktree add --detach out/<step>/wt main`) and keeps the change as a patch (`out/<step>/<name>.patch`). It removes the worktree afterwards.
-5. A trial can show that the step should not be built as drafted. Then the user chooses how to go on (postpone, split, change the step), and Claude writes that decision into the documents instead of a plan.
-6. Claude shows the user the plan, in the form of section 7, and waits. **It changes no code before the user approves.** After approval it creates the branch `step/sNN-name` from `main`, writes the plan to `docs/plans/sNN-plan.md` and commits it there.
+5. A trial can show that the step should not be built as drafted. Then the user chooses how to go on (postpone, split, change the step), and Codex records that decision in place of a plan.
+6. Claude decides the content and drafts the plan (section 7), naming the documents to change. Codex rewrites it in `docs/plans/sNN-plan.md`, not committed yet, as it can't see `out/`. Claude checks that nothing was lost, shows the user that version and waits. **It changes no code before the user approves.** After approval it creates the branch `step/sNN-name` from `main`, commits that version there.
 
 The plan must stand on its own. The `executor` and the `reviewer` have not seen the conversation, so whatever was agreed in it and matters has to be in the file.
 
 **Build**
 1. Claude checks that the branch builds and all tests pass, then starts the `executor` with the path of the plan and the name of the branch. It does not pass a model or an effort, as the agent's file sets both.
-2. The `executor` works through the plan in order, writes the code and the tests, and runs the tests. It adds nothing the plan does not ask for, does not commit, and reports the steps done, the files changed, the test results and every deviation. It cannot ask the user anything, so an open question in the plan comes back as a stop.
-3. While it works, the main session does not edit the same files. It can draft documents. The stop hook of section 13 waits until the `executor` is done, so it does not test half-written code.
+2. The `executor` works through the plan in order, writes the code and the tests, and runs the tests. It leaves documents to Codex and uses simple interface text until the final wording arrives. It adds nothing the plan does not ask for, does not commit, and reports the steps done, the files changed, the test results and every deviation. It cannot ask the user anything, so an open question in the plan comes back as a stop.
+3. While it works, the main session does not edit the same files. It can prepare writing tasks. The stop hook of section 13 waits until the `executor` is done, so it does not test half-written code.
 4. Claude reads the report and `git status`, and writes deviations into the plan's "Execute notes". It does not take "done" on trust: the checks of section 8 run the tests again.
 
-**If the plan proves wrong** (a test can't pass as planned, a file turns out different, a number is off), the `executor` stops and reports instead of improvising. Claude writes what was found under "Execute notes", commits the work so far on the step branch and tells the user. It then adds a second round to the plan, which says what of the existing work stays. The user approves that round like the first, and the `executor` goes on from there.
+**If the plan proves wrong** (a test can't pass as planned, a file turns out different, a number is off), the `executor` stops and reports instead of improvising. Claude writes what was found under "Execute notes", commits the work so far on the step branch and tells the user. Claude drafts and Codex rewrites a second round of the plan, which says what of the existing work stays. The user approves that round like the first, and the `executor` goes on from there.
 
 **Look, clean up, review**
 1. If there is something to see (a window, a picture), Claude asks the user for a look as soon as the change works and the tests that cover it pass. It names what to open and what to look for. Pictures to judge or versions to choose between go on one look page (`CLAUDE.md`, section 13).
-2. `/simplify` runs if the step is large enough (section 8, check 4).
+2. `/simplify` runs if the step is large enough (section 8, check 4). Finish checks 7 and 8 before reviews.
 3. Claude writes the full diff to a file, new files included, and gives the `reviewer` the paths of the plan and of that diff, and nothing else:
 
    ```bash
@@ -181,7 +200,7 @@ The plan must stand on its own. The `executor` and the `reviewer` have not seen 
 - Claude summarises the change and says what most deserves close reading, and what was not checked and why.
 - The user reads the diff (`git diff main`), runs the program, asks questions and requests changes. Each round of changes is one more "review round" in the record.
 - When the user approves, Claude does all of this without asking again:
-  1. updates `STATUS.md` and adds the step's full record to the end of `HISTORY.md` (section 10)
+  1. has Codex update `STATUS.md` and add the step's full record to the end of `HISTORY.md` (section 10), then checks the records and commit message
   2. commits on the step branch
   3. merges into `main` with a merge commit (`git merge --no-ff`, message "Merge <step>: <what it did>")
   4. pushes `main` to `<the remote>`, plus the new tag if the step ends a milestone. Step branches stay local.
@@ -190,7 +209,7 @@ The plan must stand on its own. The `executor` and the `reviewer` have not seen 
 
 **If a step doesn't finish:** the step branch stays unmerged, and `STATUS.md` on that branch says where it stopped. `main` always builds and passes.
 
-**If planning pauses** (research done, trials not run): Claude commits what exists on the `plan/...` branch and writes a "Next action" in `STATUS.md` that a fresh session can continue from alone. It says what is done, which documents to read first, which scripts, patches, worktrees and runs exist in `out/` and how they were made, what each remaining trial runs and measures, what counts as success, and the order of what is left.
+**If planning pauses** (research done, trials not run): Claude commits what exists on the `plan/...` branch and has Codex write a "Next action" in `STATUS.md` that a fresh session can continue from alone. It says what is done, which documents to read first, which scripts, patches, worktrees and runs exist in `out/` and how they were made, what each remaining trial runs and measures, what counts as success, and the order of what is left.
 
 **After a break:** ask Claude "what's the next step?". Claude reads `STATUS.md` (Current step, Next action) and `git log`, lists the branches not merged into `main` (a planned step has its plan file on one) and the worktrees, and says where the next step stands: to be planned, approved and ready to build, or waiting for review.
 
@@ -200,21 +219,22 @@ The plan must stand on its own. The `executor` and the `reviewer` have not seen 
 
 | Work | Who | Model | Effort |
 |---|---|---|---|
-| Planning, decisions with the user, checks, records, small fixes | Main session | Opus 5.6 | the saved level |
+| Planning, decisions with the user, checks, small fixes | Main session | Opus 5.6 | the saved level |
 | Building an approved plan | `executor` | Opus 5.6 | `medium`, set in its file |
 | Reviewing the change against the plan | `reviewer` | Opus 5.6 | `high`, set in its file |
+| Documents and interface text | Codex, `tools/codex-write.sh` | Codex default | `medium` |
 | A second review of the change against the plan (on trial) | Codex, `tools/codex-review.sh` | OpenAI's newest default | `high`, set in the script |
 | Vague, open-ended planning; a second opinion on a major architecture decision | A session of its own | Fable, if the user agrees | the saved level |
 
-- **Everything but the Codex review runs on Opus 5.6.** Claude suggests Fable only for the two cases in the last row, says why, and the user decides. An ordinary step is not one of them.
+- **Claude runs on Opus 5.6.** Claude suggests Fable only for the two cases in the last row, says why, and the user decides. An ordinary step is not one of them.
 - **Don't pass a model or an effort** when starting the `executor` or the `reviewer`. Their files set both, so a change is made in one place.
 - **Building needs less effort than planning,** because the plan has already settled the design. If the `executor` often stops or deviates, look at the plans before raising its effort.
 - **Never `max` effort:** it overthinks and uses up the limit.
 - **Effort is saved per model,** so set it once: `/model opus`, then `/effort <level>`. Press `s` in the `/effort` slider to change it for one session only, without changing the saved level.
 - **One model per session.** Don't switch with `/model` in the middle of a session: the next reply rereads the whole history without the cache. Work for another model goes through the plan file into a new session.
 - **Usage limits.** Everything shares one pool, and Fable uses it up faster than Opus. Check `/usage` after each session until the pattern is known. Codex counts against the ChatGPT plan instead.
-- **Other subagents** do broad reading and research (papers, other projects' methods) in parallel. They save their notes to `out/<topic>/notes/` and the texts they read to `out/<topic>/sources/`. The main session writes the research document from those, and the record says if the sources were not read again by the main session or a human.
-- **Checks run side by side** (section 8, "Order"): long builds and test runs as background commands, reviews by subagents, while Claude goes on with the next check or the documents.
+- **Other subagents** do broad reading and research (papers, other projects' methods) in parallel. They save their notes to `out/<topic>/notes/` and the texts they read to `out/<topic>/sources/`. Codex writes the research document using Claude’s account of these materials, and the record says if the sources were not read again by the main session or a human.
+- **Checks run side by side** (section 8, "Order"): long builds and test runs as background commands, reviews by subagents, while Claude goes on with the next check. Writing took 2 to 5 minutes per run in trials. Allow 5 to 10 extra minutes per step.
 
 ## 7. The plan file
 
@@ -245,7 +265,7 @@ The claim the plan depends on most, the throwaway script or patch that tried it 
 What else was considered, and why it was dropped.
 
 ## Steps
-In the order they are built, each small enough to test on its own. File by file: what is added or changed. New functions with their signature and purpose.
+In the order they are built, each small enough to test on its own. File by file: what is added or changed. New functions with their signature and purpose. Name the documents Codex will change.
 
 ## Correctness
 <In a numerical project, "Numerics":> units, what is conserved, stability, what must stay bit for bit the same, what the second definitions must reach.
@@ -286,8 +306,8 @@ They are in `CLAUDE.md` (template in section 13), because every session loads it
 **Order, and what runs side by side.** The checks are numbered for the summary, not as a queue. Only a few depend on each other:
 
 1. **The look**, if the step changes what the program shows. The tests that cover the change pass first.
-2. **`/simplify`**, if it runs. It changes code, so the reviews and the final builds wait for it. Meanwhile Claude drafts the documents and the README (checks 7 and 8), which its small changes rarely touch. Then the pictures (check 8), if what they show changed: the reviews see them too.
-3. **Once the code is final for review** (after `/simplify`, or at once if it is skipped), start together:
+2. **`/simplify`**, if it runs. It changes code, so the reviews and the final builds wait for it. Meanwhile prepare writing tasks. Small changes here rarely affect the documents. Finish the interface text. Once code is final, Codex writes the documents and README (checks 7 and 8). Claude checks the patch. Then the pictures (check 8), if what they show changed: the reviews see them too.
+3. **Once code and documents are ready for review**, start together:
    - the `reviewer`, with the plan and a diff written now, not before `/simplify` (check 5)
    - `/code-review` (check 5)
    - Codex, as a background command (check 5)
@@ -309,11 +329,13 @@ A buffer step ends every milestone. It runs like any other step, with a plan the
   - **Plan drift**: what was built, compared with `PLAN.md`'s decision log.
 - **Building**: the `executor` does the approved refactors (bit for bit: behaviour must not change). The main session checks the entries with the user, runs checks 1 to 8 with `/simplify` and `/code-review high`, and does the rest:
   - **Not yet checked**: every entry is checked (the user tries what must be seen, in as few sittings as possible), moved to Known limits with a reason, or deleted. None carries over unexamined. Report what closed and what remains.
-  - **Later fixes**: fills in "Fixes needed after merge" in `HISTORY.md` for every step since the last buffer step, from `git log` and the later entries: none, or which step fixed what.
+  - **Later fixes**: has Codex fill in "Fixes needed after merge" in `HISTORY.md` for every step since the last buffer step, from `git log` and the later entries: none, or which step fixed what.
   - Open questions lists what was left long on purpose.
 - At the end: the user reviews the whole milestone, `main` is tagged, and the next milestone is drafted (documents only, section 5).
 
 ## 10. Records
+
+Codex edits records from Claude’s facts and returns the commit message in the same run.
 
 **`STATUS.md`** is read first after a break. Its sections:
 
@@ -333,7 +355,7 @@ A buffer step ends every milestone. It runs like any other step, with a plan the
   - **Built:** what exists now, and where.
   - **Decided** (user, <date>): the choices made, with the values, and the options that were not chosen.
   - **Measured** / **Found:** numbers and surprises, with the command, script or document they come from.
-  - **Written:** the documents changed, on which branch.
+  - **Written:** documents changed, branch, who wrote them and how many statements Claude corrected.
   - **By eye** (user, <date>): what the user looked at, and what they found.
   - **Checks:** the presets that passed, the programs started (smoke, shading, timings), the rules broken on purpose and whether each was caught, outputs before and after a refactor or `/simplify`; what was run beyond the tests.
   - **Reviews:** `reviewer`, <n> findings, <how many held up and were fixed>. `/code-review <level>`, <n> findings, <how many fixed and what was left>. Codex (<model>), <n> findings, <how many held up, and how many of those only Codex found; or why it didn't run>. `/simplify` <ran or skipped, and why>. <Whether the changes made after the review were reviewed again.>
@@ -346,7 +368,7 @@ A buffer step ends every milestone. It runs like any other step, with a plan the
   - Not checked: what, and why.
 ```
 
-Claude reads the main session's effort with `echo $CLAUDE_EFFORT` when it writes the plan; the subagents' efforts are in their files. The estimated time comes from the plan.
+Claude reads the main session's effort with `echo $CLAUDE_EFFORT` when it drafts the plan; the subagents' efforts are in their files. The estimated time comes from the plan.
 
 The model and time lines make steps comparable: fewer review rounds, fewer plan changes and fewer later fixes show whether the split between planner, `executor` and `reviewer` pays off.
 
@@ -378,7 +400,7 @@ These are for projects whose results are numerical or visual. Use what fits.
 These were corrections or requests from the user. Claude saves each as a feedback memory in the new project:
 
 - **One question at a time.** Put a single question in each message or AskUserQuestion call, even when several decisions are pending.
-- **Claude writes, the user reviews.** Two approvals: the plan, before any code changes, and the finished step, before it is merged into `main`. Changes outside numbered steps still go through a branch and approval.
+- **Claude and Codex write, the user reviews.** Two approvals: the plan, before any code changes, and the finished step, before it is merged into `main`. Changes outside numbered steps still go through a branch and approval.
 - **The user confirms visual results**, since Claude can't see the window. Ask for the look early (section 5).
 - **Windows open beside the terminal.** Start everything that opens a window (smoke tests, screenshots, frame timings) with `python3 tools/python/run_beside.py <program> ...`, so it appears on the terminal's workspace and not where the user is working.
 - **Retake pictures in the same step.** When a change alters what a picture in `docs/images/` shows, retake it before the review. Don't leave it "to be retaken with the user". `docs/images/README.md` says how. A temporary patch that loads a saved state, sets the views, saves the pictures and exits lets Claude retake them alone. It is kept in `out/`, built in a worktree, and never merged.
@@ -402,8 +424,14 @@ These rules are for the main session. The `executor` and `reviewer` subagents fo
 - **Build.** Hand the approved plan to the `executor` subagent. If it stops because the plan doesn't fit, write what was found under the plan's "Execute notes", tell the user and get the changed plan approved. Don't improvise a new design.
 - **Review.** Give the `reviewer` subagent only the plan and the full diff, new files included (`development-workflow.md`, section 5, has the command). Codex reviews beside it (check 5). Show the user the findings of all reviews in one list.
 - Don't pass a model or effort when starting the two; their files set both.
-- **Small fixes and documents:** do them directly, on a branch, without this process. Milestone drafts and `PLAN.md` decisions are approved first, then written by the main session.
-- Everything runs on Opus 5.6. Suggest Fable only for vague, open-ended planning or a second opinion on a major architecture decision. Don't change the model in the middle of a session.
+- **Small fixes and documents:** do them directly, on a branch, without a plan, `executor` or `reviewer`. Codex still writes documents. Get approval first for milestone drafts and `PLAN.md` decisions.
+- **Writing.** Codex writes all reader-facing text in its own style. You write prompts, program or model inputs, comments, docstrings, terminal replies and isolated version, date or count updates.
+  - Decide and draft the plan, naming affected documents. Have Codex rewrite it. Check nothing was lost before showing the user.
+  - The `executor` skips documents and uses simple interface text. Insert Codex’s answers in each language verbatim by key (omit document arguments).
+  - After step approval Codex updates records from your facts and returns the commit message. In `HISTORY.md` “Written” include writer and number of statements you corrected.
+  - `tools/codex-write.sh s12 out/s12/codex/readme.md README.md`. Task files in `out/<step>/codex/` list the plan, files, readers, added-word limits per file, decisions, results, times and open points. OpenAI receives them. Exclude names of people, health or training data, server addresses and logins.
+  - Read the patch. Check limits and completeness. Verify additions against code or task. Restore deletions unless obsolete or covered elsewhere. Undo unrelated edits. Correct facts minimally, never style. List larger problems for at most one rerun. If the writer stops or exhausts its quota, write the text yourself and say so. Never bypass the fence.
+- Claude runs on Opus 5.6. Suggest Fable only for vague, open-ended planning or a second opinion on a major architecture decision. Don't change the model in the middle of a session.
 - **Heavy jobs,** for the `executor` too: one at a time where possible, never more than <what the machine holds>.
 - **Approval of a finished step** covers its records, commit, merge and push to `<the remote>`. Don't ask again for each.
 - **Reports.** Start with the result and what it means for the user, then what they need to decide. Use plain, full sentences, explain a term or step number the first time, and leave out side details that change nothing for them; those go into the records. Where figures are compared or change over time, show a chart, and keep a table for exact values.
@@ -435,7 +463,7 @@ In the summary, checks that passed or don't apply share one line; one that faile
 7. **Docs.** A new rule later steps rely on goes into `docs/conventions.md`, or a header comment it points to. For a changed rule, update all older statements (`STATUS.md`, `docs/`, comments; not `HISTORY.md`). <A new config key goes into every file in `configs/`.> Update the model card if a process changed.
 8. **README.** Update `README.md` (Features, usage, limits, Roadmap) for every new feature or user-visible change (command, option, key, control, config section, install requirement, limit). Whenever what a picture in `docs/images/` shows changes, retake it in the same step, before the review (`docs/images/README.md`).
 
-**Order.** Run the checks side by side where they don't depend on each other (`development-workflow.md`, section 8). `/simplify` comes first and never alongside a review; draft the docs while it runs. Then start the three reviews, the other presets (in the background), the "done when" commands and the hand checks together. Timings run alone.
+**Order.** Run the checks side by side where they don't depend on each other (`development-workflow.md`, section 8). `/simplify` comes first and never alongside a review. Once code is final, have Codex write the documents. Check the patch. Then start the three reviews, the other presets (in the background), the "done when" commands and the hand checks together. Timings run alone.
 
 Then say what most deserves close reading, and what wasn't checked and why.
 
@@ -447,7 +475,7 @@ Then say what most deserves close reading, and what wasn't checked and why.
 - **Rules that exist twice.** Can a copy go, or a test check that they match?
 - **Conventions.** Remove stale entries, merge overlaps, shorten test-enforced ones to a pointer to the test.
 - **Plan.** Compare what was built with `PLAN.md`'s decision log and raise drift.
-- **Later fixes.** Fill in "Fixes needed after merge" in `HISTORY.md` for every step since the last buffer step, from `git log` and the later entries: none, or which step fixed what.
+- **Later fixes.** Have Codex fill in "Fixes needed after merge" in `HISTORY.md` for every step since the last buffer step, from `git log` and the later entries: none, or which step fixed what.
 
 ## As the project grows
 
@@ -461,7 +489,7 @@ Then say what most deserves close reading, and what wasn't checked and why.
 ```markdown
 # Status
 
-Read this first after a break. Claude updates it at the end of every step. Step numbers refer to the entries in `HISTORY.md`, the full record of each step.
+Read this first after a break. Codex updates it at the end of every step. Step numbers refer to the entries in `HISTORY.md`, the full record of each step.
 
 ## Current step
 
@@ -494,6 +522,7 @@ The full record of every step, oldest first. `STATUS.md` says where the project 
 - S1 (<name>): approved <date>. <N> tests, passing in <preset>. <Whether behaviour, config or file formats changed.>
   - **Built:** what exists now, and where.
   - **Decided** (user, <date>): the choices made, with the values, and the options that were not chosen.
+  - **Written:** documents changed, branch, writer and number of statements Claude corrected.
   - **Checks:** the presets that passed, the programs started, the rules broken on purpose and whether each was caught.
   - **Reviews:** `reviewer`, <n> findings, <how many fixed>. `/code-review <level>`, <n> findings, <how many fixed>. Codex (<model>), <n> findings, <how many held up, how many only Codex found>. `/simplify` <ran or skipped, and why>. <Whether the changes after the review were reviewed again.>
   - **Size:** long functions and files, with reasons.
@@ -535,6 +564,7 @@ effort: medium
 You implement a plan the user has already approved. The task message gives the plan or its path.
 
 - Read the whole plan and the code it touches before you change anything.
+- Leave documents to Codex. Use simple interface text for Claude to replace with Codex’s wording.
 - Work through the steps in order. Build only what the plan asks for.
 - Run the tests the plan or the project names, after each step where that is practical and always at the end.
 - Keep slow commands short without dropping any: run independent ones together where the machine can take it, and
