@@ -1,7 +1,8 @@
 (ns coach.athlete-chat
   "Editing athlete.md as a conversation with Claude. Claude answers and,
   once the change is clear, proposes edits; nothing is saved until the
-  athlete applies them (coach.athlete/save!)."
+  athlete applies them (coach.athlete/save!). An athlete without a file is
+  interviewed instead (coach.interview)."
   (:require [clojure.string :as str]
             [coach.athlete :as athlete]
             [coach.claude :as claude]
@@ -26,8 +27,6 @@ How to work:
   in Thresholds & zones), update those too and say so.
 - Edits proposed earlier in this chat are applied only if the file above shows them; a new
   proposal replaces the previous one, so always edit from the file as it is now.
-- If there is no athlete.md yet, help the athlete create one: ask for their profile, goal race
-  and date, circumstances and availability, then propose the whole file in the same structure.
 
 Output fields:
 - `reply`: your message to the athlete. When you propose edits, say briefly what changes.
@@ -138,24 +137,31 @@ in short fragments, never sentences:
   [overview]
   (some-> overview (update :stats #(vec (take 4 %)))))
 
-(defn chat
-  "One turn. `messages` is [{:role \"user\"|\"assistant\" :text ...}], ending
-  with the athlete's message. Returns {:reply :proposal {:content :edits :summary} :usage}."
-  [messages]
-  (let [doc (athlete/content)
-        {:keys [response usage]}
-        (claude/request {:knowledge (claude/knowledge doc)
-                          :system   system-intro
-                          ;; the next turn of the chat reads it
-                          :cache?   true
-                          :messages (for [{:keys [role text]} messages] [(keyword role) text])
-                          :schema   schema
-                          :task     :athlete_chat})
-        {:keys [reply edits summary]} response]
+(defn request-messages [messages]
+  (for [{:keys [role text]} messages] [(keyword role) text]))
+
+(defn turn
+  "What the page gets for Claude's answer (from `claude/request`) about `doc`: {:reply :proposal {:content :edits
+  :summary} :usage}."
+  [doc {:keys [response usage]}]
+  (let [{:keys [reply edits summary]} response]
     {:reply    reply
      :proposal (when (seq edits)
                  {:content (apply-edits doc edits) :edits edits :summary (tidy summary)})
      :usage    usage}))
+
+(defn chat
+  "One turn. `messages` is [{:role \"user\"|\"assistant\" :text ...}], ending
+  with the athlete's message. Returns the `turn`."
+  [messages]
+  (let [doc (athlete/content)]
+    (turn doc (claude/request {:knowledge (claude/knowledge doc)
+                               :system    system-intro
+                               ;; the next turn of the chat reads it
+                               :cache?    true
+                               :messages  (request-messages messages)
+                               :schema    schema
+                               :task      :athlete_chat}))))
 
 (def summary-request
   "Write the overview of the current athlete.md (rules above) in `summary`, filling in every

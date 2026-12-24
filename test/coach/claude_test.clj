@@ -28,6 +28,7 @@
          (claude/unsent-sections :running)))
   (is (= #{"## MOUNTAIN SPORTS" "## SWIMMING" "## TRIATHLON / DUATHLON"} (claude/unsent-sections :cycling)))
   (is (= #{"## CYCLING" "## SWIMMING" "## TRIATHLON / DUATHLON"} (claude/unsent-sections :mountain)))
+  (is (= claude/unplanned-sections (claude/unsent-sections :any)) "a sport not known yet")
   (is (= #{"## CYCLING" "## MOUNTAIN SPORTS" "## TRIATHLON / DUATHLON"} (claude/unsent-sections :swimming)))
   (doseq [[sport own] {:running [] :cycling ["## CYCLING"] :mountain ["## MOUNTAIN SPORTS"]
                        :swimming ["## SWIMMING"]}]

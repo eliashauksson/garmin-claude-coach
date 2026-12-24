@@ -38,11 +38,18 @@ and every summit you've ever stood on. It runs on your own machine.
 
 ### 🤖 An AI coach that plans your season
 
+<img src="docs/img/onboarding.png" alt="The first interview: the coach asks what a new runner trains for, their age and experience,
+then how much time they have, with answers to tap (made-up data)">
+
+- **It starts with a conversation.** The coach asks about your goal, experience, time, preferences and
+  injuries, about five answers in all. It already knows what your watch recorded. Then it writes your athlete
+  file for you to check. Nothing is saved until you use it.
+
 <img src="docs/img/plan-season.png" alt="The season plan: 23 weeks of weekly TSS bars from base to taper and race week (made-up data)">
 
 - **Season plan to race day.** Claude lays out base, specific, taper and race week with weekly
   load targets, cutback weeks and test weeks, and explains why.
-- **No race? No problem.** Say in your athlete information that you train without a race date, or
+- **No race? No problem.** Tell the coach that you train without a race date, or
   until one is set. Claude then plans 12 weeks at a time and offers the next 12 three weeks before
   they end. They start only when you click.
 - **For runners, cyclists, swimmers and mountain athletes.** The coach plans for your main sport, with
@@ -186,7 +193,7 @@ Then follow the **Getting started** checklist on the dashboard:
 1. Log in to Garmin (Settings › General) and let the first sync run.
 2. Paste a [Claude API key](https://platform.claude.com/), which you need for the coach.
 3. Load your full history.
-4. Tell the coach about yourself (More › Athlete), then create the season plan (Plan › Season).
+4. Answer the coach's questions about yourself (More › Athlete), then create the season plan.
 
 New to all this? The [step-by-step user guide](https://eliashauksson.github.io/garmin-claude-coach/user-guide.html) covers installing, costs and
 backups. Day-to-day use, file locations and fixes for common problems are in
@@ -212,7 +219,7 @@ The guide also covers more athletes on one server.
 | Goes out | Why |
 |---|---|
 | Garmin Connect / COROS | reading your data, and writing a workout only when you press *Send to device* |
-| Claude API | the coach: training summaries, your athlete document and plans; for a year's review, when you ask for one, the year's numbers and the names of the summits you reached. Once a day also a look at the list of Claude models and, when there is a new one or the API rejects one, a made-up test request: no personal data |
+| Claude API | the coach: training summaries, what you write in a chat, your athlete document and plans; for a year's review, when you ask for one, the year's numbers and the names of the summits you reached. Once a day also a look at the list of Claude models and, when there is a new one or the API rejects one, a made-up test request: no personal data |
 | Map tile servers | the map area you look at |
 | GitHub, Overpass, Nominatim | the peak dataset blocks, summit names and place search |
 | GitHub, by the installed app only | whether there is a newer version |

@@ -53,9 +53,12 @@
 
 (defn unsent-sections
   "The sections left out for an athlete of main sport `sport`: `unplanned-sections` and those of the other main
-  sports. RUNNING isn't one of these, everyone gets it."
+  sports. RUNNING isn't one of these, everyone gets it. `:any` is an athlete whose sport isn't known yet
+  (`coach.interview`): the sections of every main sport are sent."
   [sport]
-  (into unplanned-sections (keep :section) (vals (dissoc main-sport/sports sport))))
+  (if (= :any sport)
+    unplanned-sections
+    (into unplanned-sections (keep :section) (vals (dissoc main-sport/sports sport)))))
 
 (defn without-sections
   "The Markdown `text` without the `## ` sections whose whole heading line is in `headings`, each from its heading to

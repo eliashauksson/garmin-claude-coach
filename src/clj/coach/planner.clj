@@ -174,6 +174,22 @@
   (concat (done-loaded ds (season/add-days monday -7) (season/add-days monday 6))
           (rules/loaded (sessions-to-come ds :mountain monday (done-lengths ds :mountain monday)))))
 
+(defn known-power
+  "The cycling power Claude gets, only what is known; nil when no ride has power."
+  [ds today]
+  (when-let [p (analysis/cycling-power ds today)]
+    (not-empty (into {} (remove (comp nil? val))
+                     {:ftp_w (some-> (:ftp p) Math/round) :ftp_source (:ftp_source p)
+                      :w_per_kg (:wkg p) :vo2max_estimate (:vo2max_est p)}))))
+
+(defn known-lthr
+  "The threshold heart rate Claude gets, with its source; nil when unknown."
+  [ds today]
+  (let [rows (db/thresholds ds)
+        th   (analysis/thresholds-at rows today (analysis/estimated-lthr ds rows today))]
+    (when-let [v (:lthr th)]
+      {:bpm (Math/round (double v)) :source (or (:lthr_source th) "garmin")})))
+
 (defn- last-css-test
   "The day of the last CSS test done in the 8 weeks before `today`, after which it is due again; or nil. Its result is
   in athlete.md only once the athlete writes it there."
@@ -238,14 +254,8 @@
                                           (into {} (remove (comp nil? val))
                                                 (select-keys w [:resp_sleep :spo2_avg])))))
      :load_today       (select-keys pmc [:ctl :atl :tsb])
-     :cycling_power    (when-let [p (analysis/cycling-power ds today)]
-                         (not-empty (into {} (remove (comp nil? val))
-                                          {:ftp_w (some-> (:ftp p) Math/round) :ftp_source (:ftp_source p)
-                                           :w_per_kg (:wkg p) :vo2max_estimate (:vo2max_est p)})))
-     :lthr             (let [th (analysis/thresholds-at (db/thresholds ds) today
-                                                        (analysis/estimated-lthr ds (db/thresholds ds) today))]
-                         (when-let [v (:lthr th)]
-                           {:bpm (Math/round (double v)) :source (or (:lthr_source th) "garmin")}))
+     :cycling_power    (known-power ds today)
+     :lthr             (known-lthr ds today)
      :season_plan_target (plan/season-target ds monday)
      :proposed_previous_week
      (some->> (proposed-week ds (season/add-days monday -7))

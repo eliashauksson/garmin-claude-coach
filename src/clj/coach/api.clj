@@ -24,6 +24,7 @@
             [coach.db :as db]
             [coach.debrief :as debrief]
             [coach.i18n :as i18n]
+            [coach.interview :as interview]
             [coach.models :as models]
             [coach.overview :as overview]
             [coach.paths :as paths]
@@ -217,7 +218,10 @@
         :delete (guarded (fn [_] (athlete/delete!) (ok (athlete/status))))}]
    ["/chat"    {:post (guarded (fn [req]
                                  (claude/api-key)
-                                 (try (ok (athlete-chat/chat (:messages (body req))))
+                                 (try (ok (let [{:keys [messages draft]} (body req)]
+                                            (if (athlete/content)
+                                              (athlete-chat/chat messages)
+                                              (interview/chat ds messages draft))))
                                       (catch clojure.lang.ExceptionInfo e (throw e))
                                       (catch Exception e
                                         (json-response 502

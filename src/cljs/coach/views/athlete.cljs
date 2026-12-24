@@ -4,7 +4,8 @@
   a file, and delete / restore with backups."
   (:require [clojure.string :as str]
             [coach.i18n :refer [t tk]]
-            [coach.ui :as ui]))
+            [coach.ui :as ui]
+            [coach.views.interview :as interview]))
 
 (def url "/api/athlete")
 
@@ -54,9 +55,8 @@
         (when-not (str/blank? sport) (main-sport-chip sport))
         (when-not (str/blank? athlete) [:span.sub athlete])])]))
 
-(defn- summary-block [{:keys [exists summary summarising summary_error]} busy?]
+(defn- summary-block [{:keys [summary summarising summary_error]} busy?]
   (cond
-    (not exists) [:div.empty (t "No athlete information yet; the coach can't plan without it. Add it in a chat with Claude, or upload a file you already have (Markdown or plain text).")]
     (map? summary) (overview summary)
     (or summarising busy?) [:div.athlete-chat [:div.typing [:span.spinner] (t "Claude is writing a summary…")]]
     :else [:div.plan-footer
@@ -93,7 +93,9 @@
      (for [{:keys [id at action]} backups]
        [:div.plan-footer {:replicant/key id}
         [:span (str (when-text at) " · " (t (action-label action action)))]
-        [:button.pill {:on {:click [[:api "POST" (str url "/restore") {:id id}]]}} (t "Restore")]])
+        ;; an open chat is about another text, an interview about none
+        [:button.pill {:on {:click [[:api "POST" (str url "/restore") {:id id}] [:set-ui :athlete nil]]}}
+         (t "Restore")]])
      [:div.sub (t "Restoring backs up the current version first. The newest 3 backups are kept.")]]))
 
 (defn- upload-button []
@@ -136,32 +138,38 @@
       [:button.btn-ink {:disabled (or (not changed?) (str/blank? text))
                         :on {:click [[:api "PUT" url {:content text}] [:set-ui :athlete nil]]}}
        (t "Save")]
-      [:button.pill {:on {:click [[:set-ui :athlete nil]]}} (t "Cancel")]
+      ;; only the editor: the interview may be under way
+      [:button.pill {:on {:click [[:set-in-ui :athlete :editor nil]]}} (t "Cancel")]
       [:span.sub (str (t "{0} lines · {1} characters." (ui/thousands (count (str/split-lines (or text ""))))
                          (ui/thousands (count (or text ""))))
                       " "
                       (when exists? (str (t "The current version is backed up.") " "))
                       (t "Claude then writes the summary."))]]]))
 
-(defn card [athlete ui-state]
-  (let [{:keys [chat editor confirm-delete? summarising? upload]} ui-state
-        open? (or (some? chat) (some? editor))]
+(defn card
+  "`sync` is the polled /api/sync state: what a new install still needs (:setup)."
+  [{:keys [exists] :as athlete} ui-state sync]
+  (let [{:keys [chat editor confirm-delete? summarising? upload ready?]} ui-state
+        open? (or (and exists (some? chat)) (some? editor))]
     (ui/card {}
              (ui/label-row {:icon :heart :accent "--blue" :tint "--tint-blue" :soft? true :label (t "Athlete")
                             :right (when-not open?
                                      [:span.plan-actions
-                                      [:button.btn-ink {:on {:click [[:set-in-ui :athlete :chat {:messages []}]]}}
-                                       (if (:exists athlete) (t "Edit with Claude") (t "Add with Claude"))]
+                                      ;; without a file the interview is open already
+                                      (when exists
+                                        [:button.btn-ink {:on {:click [[:set-in-ui :athlete :chat {:messages []}]]}}
+                                         (t "Edit with Claude")])
                                       [:button.pill {:on {:click [[:set-in-ui :athlete :editor
                                                                    {:text (:content athlete)
                                                                     :original (:content athlete)}]]}}
-                                       (if (:exists athlete) (t "Edit file") (t "Write file"))]
+                                       (if exists (t "Edit file") (t "Write file"))]
                                       (upload-button)
-                                      (when (:exists athlete)
+                                      (when exists
                                         [:button.pill {:on {:click [[:set-in-ui :athlete :confirm-delete? true]]}}
                                          (t "Delete")])])})
-             (summary-block athlete summarising?)
-             (when upload (upload-block upload (:exists athlete)))
+             (when exists (summary-block athlete summarising?))
+             (when (and exists ready? (not open?)) (interview/ready-block ui-state sync))
+             (when upload (upload-block upload exists))
              (when confirm-delete?
                [:div.banner.critical
                 [:span.icon "!"]
@@ -171,13 +179,15 @@
                  [:div.plan-footer
                   [:button.btn-ink {:on {:click [[:api "DELETE" url nil] [:set-ui :athlete nil]]}} (t "Yes, delete")]
                   [:button.pill {:on {:click [[:set-in-ui :athlete :confirm-delete? false]]}} (t "Cancel")]]]])
-             (when chat (chat-block chat))
-             (when editor (editor-block editor (:exists athlete)))
+             (cond
+               exists                    (when chat (chat-block chat))
+               (not (or editor upload)) (interview/block chat sync))
+             (when editor (editor-block editor exists))
              (backups-block athlete))))
 
-(defn view [{:keys [data errors] ui-state :ui}]
+(defn view [{:keys [data errors sync] ui-state :ui}]
   (let [a (get data url)]
     [:div {:style {:display "contents"}}
      [:div.page-head [:div.title (ui/back-link) [:h1 (t "Athlete")]]]
      (when-let [e (get errors url)] [:div.error (t "Could not load: {0}" e)])
-     (when a (card a (:athlete ui-state)))]))
+     (when a (card a (:athlete ui-state) sync))]))

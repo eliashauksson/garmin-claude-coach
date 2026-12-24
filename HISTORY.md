@@ -474,3 +474,28 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - Plan changes while building: the CSS test's exemption. Rest in Execute notes.
   - Fixes needed after merge (filled in later):
   - Not checked: A real swimmer's weeks, a recorded open-water swim. The French texts by a native speaker.
+- S14 (the first interview): approved and merged 2026-12-24, after S15 and unreleased. 487 tests (477 before) passed with the stop hook.
+  A new athlete answers the coach's questions, about five, and gets the athlete file to check. No migration, config or sync changes, and no new route.
+  - **Asked** (user): Better onboarding: a chat with Claude that starts with the most important questions, what they train for, experience, available time and preferences.
+  - **Built:** `coach.interview` (instructions, `recorded`, `chat`), `coach.first-question`, `views/interview`. `POST /api/athlete/chat` is the interview while there is no athlete file.
+    The page keeps the proposal and sends it back as a draft; the server saves nothing. `claude/unsent-sections` has `:any` for an athlete whose sport isn't known yet.
+  - **Decided** (user): The questions and their order, that S14 is built after S13, and to go on without Codex after first waiting for its quota.
+  - **Trial** before approval: with S13. Three made-up athletes, each with a file after five answers.
+  - **Written:** Codex wrote the step plan. Then its quota ran out: Claude updated the plan and wrote the interface texts in three languages, `README.md` (also its Privacy table),
+    `docs/user-guide.html`, `docs/architecture.md`, `docs/conventions.md`, `docs/img/README.md` and these records. Added `docs/img/onboarding.png`.
+  - **By eye** (user): "Looks right" (made-up runner without a file, port 8090, provisional texts, four answers to tap instead of today's five).
+  - **Checks:** Lint and `make build` gave zero warnings. `out/s13/same.sh` matched `main` with S15 on 27,210 records for a made-up runner, cyclist and mountaineer. A test holds the chat
+    of an athlete with a file to its old request. Caught all deliberate breaks (executor 33, later 5). Playwright clicked through the interview against a stand-in for Claude, 16 checks.
+    Live interviews with five made-up athletes (English, German, French; a race, a climb, a lake crossing, a race without a date, no race), two of them again after the fixes: every file complete, every season plan
+    valid, someone with chest tightness sent to a doctor first. Three season plans needed a second request: two didn't finish in time, one lost its connection (about 2.10 USD together, 0.60 estimated).
+  - **Reviews:** `/simplify` skipped: 494 changed source lines before the reviews, 524 with the fixes and swimming. `reviewer` and `/code-review medium`: four findings held up and were fixed, all found by both: loads
+    not worked out yet sent as 0 while the history loads, no warning about a season plan in that time, a proposal that outlived a restored backup, and an interview without the principles of cycling and mountain sports.
+    Two problems the executor noticed were fixed before: old COROS rides that made weeks without Garmin data look like a break, and late answers that opened a closed chat again.
+    The fixes and the swimming part were tested but not reviewed again. Codex didn't review.
+  - **Size:** `planner.clj`, `api.clj`, `app.cljs` (823 lines) grew a little; all were long already. No new function is over 60 lines.
+  - Models: Opus 5.6/high, executor Opus 5.6/medium, reviewer Opus 5.6/high, Codex as writer of the plan
+  - Time, estimated / actual: building 25 / about 17 min, checks 40 min / not measured, with waits for Codex
+  - Review rounds before approval: 1
+  - Plan changes while building: only loaded weeks in `recorded`, swimming. Rest in Execute notes.
+  - Fixes needed after merge (filled in later):
+  - Not checked: A real new athlete. The French texts by a native speaker.
