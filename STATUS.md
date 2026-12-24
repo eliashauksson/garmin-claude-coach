@@ -9,6 +9,11 @@ What is left is under Next action. Since S6 the newer `development-workflow.md` 
 is approved, every new test seen to fail once, the user's look first, `/simplify` before `/code-review`, the advisor off,
 trials and browser runs in the gitignored `out/<step>/`.
 
+Wrong warnings (merged 2026-12-24, unreleased). For runners and cyclists, the weekly check counts completed and remaining planned minutes in the
+preceding week. After a marked recovery week it uses the higher total from that week and the last non-recovery week within four weeks. With 42 days of
+plan history, Monday's signals recognize last week's hard sessions. Planned hard sessions no longer trigger the high-effort warning for easy
+or long sessions, regardless of length.
+
 S11 (released as v1.26.0 on 2026-12-24, which the server runs): an athlete whose main sport is cycling gets weekly plans, adjustments and a season plan for cycling, with ride
 sessions and checks of their own. The sport comes from the athlete document (`athlete/sport`); what differs between running and cycling is in
 `coach.main-sport`. For runners nothing changes.
@@ -33,7 +38,7 @@ next two reviewed steps after S11 (S10 and S11 had no Codex review). Then the us
 
 On 2026-12-24 the user chose Codex to write all reader-facing text (`tools/codex-write.sh`, `development-workflow.md` section 5).
 Across two finished steps all twelve statements checked were right. Check word limits, omissions and unnecessary rewrites each time.
-One made-up step plan kept every point. Interface text remains untried.
+One made-up step plan kept every point. Codex's first interface text was used verbatim.
 
 ## Done
 
@@ -69,6 +74,7 @@ Everything up to v1.23.1 was built before the workflow: see `git log` and the `v
   2026-12-24.
 - Codex writer: Codex writes reader-facing text in its own style, including step plans and interface text (`tools/codex-write.sh`). Claude decides
   the content and checks the facts. The app is unchanged. The user approved the step and its merge on 2026-12-24.
+- Wrong warnings: corrected weekly comparisons and Monday signals. 421 tests. Approved 2026-12-24.
 
 ## Not yet checked
 
@@ -95,6 +101,7 @@ Claude, after the release:
   chosen from the prompts and Anthropic's documentation, without a trial.
 - S9: a real weekly plan and a real adjustment under the new rules.
 - S10: a real plan for a 5K goal; tried once with a made-up runner only.
+- Check the first real weekly plans two weeks ahead and after a recovery week, and Monday's signals.
 
 ## Known limits
 
@@ -125,7 +132,7 @@ The rules later steps depend on are in `docs/conventions.md`, grouped by area.
 ## Next action
 
 1. The checks above, on the server's v1.26.0. Then the user approves, and `m1` is tagged.
-2. A small step for the first two open questions, then a plan for the next new sport.
+2. With user approval, release Wrong warnings as v1.26.1. Get separate approval for server deployment. Then plan the next new sport.
 3. A plan session (`claude`, Opus 5.6, effort high, plan mode) drafts the next milestone.
 
 `make offline` opens the project's own `data/`, which is empty; for a look at real pages use `out/s08/serve.sh 8192 $PWD new`.
@@ -137,10 +144,6 @@ and `s06/` (made-up databases, Playwright 1.48 in `s06/pw/`) and `cycle-science/
 
 ## Open questions
 
-- When next week is planned before this one is over, its time is compared with this week's so far: "440 min is more than +10% over last week's
-  170 min". Runners get it too, also in the weeks planned ahead (found in S11). Compare with the last full week, or count what is still planned?
-- On a Monday the signals know only this week's plan, so last week's hard session counts as unplanned and can become "RPE 9 on an easy/long run",
-  which starts an adjustment. Runs and rides (found in S11). Give `planner/adapt-inputs` the plan of the last 14 days?
 - In the dark theme the 3D map's buttons "Show all activities" and "Fullscreen" are white on white, so they look empty (found while retaking
   the pictures). They take the browser's button colour; the 2D map's have their own. Set a dark colour in `app.css`?
 - The check of hard sessions knows less than the rules text (found in S9): "no hard sessions" in `athlete.md` (0) can't be told from "not
@@ -192,3 +195,7 @@ and `s06/` (made-up databases, Playwright 1.48 in `s06/pw/`) and `cycle-science/
 - `coach.test-helpers` holds only what the model tests share: `temp-dir` and `temp-ds` are written out in most test files.
 - `docs/server.md` says that only the Claude key is shared between athletes, but the peak data is too, as it says itself further down. It also doesn't say that
   testing the Claude key still works once a spending limit is reached (found by Codex in the writer's trial). Correct both when a step touches the file?
+- Codex (Wrong warnings) found “The last two key sessions felt easy” checks only hard sessions. Include long sessions and tests as
+  `plan-rules/key-session?` does?
+- Codex (Wrong warnings) found `plan/with-done` can swap effort ratings between same-day sessions of one sport. The query leaves recordings
+  unordered. Sort by start time?

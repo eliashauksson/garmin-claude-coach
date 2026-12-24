@@ -16,6 +16,15 @@
 
 (defn days-between [a b] (.between ChronoUnit/DAYS (LocalDate/parse a) (LocalDate/parse b)))
 
+(defn week-before-recovery
+  "The Monday of the last normal week when the season plan {:weeks} marks the week before `monday` as a recovery week
+  (:cutback), looking back four weeks; else nil."
+  [monday {:keys [weeks]}]
+  (let [recovery? (set (keep #(when (:cutback %) (:monday %)) weeks))
+        before    (map #(add-days monday (* -7 %)) (range 1 5))]
+    (when (recovery? (first before))
+      (first (remove recovery? before)))))
+
 (defn week-info
   "Position of the week containing `date` in a season plan
   {:race_date \"YYYY-MM-DD\" :weeks [{:monday :phase :tss} ...]}, or only its

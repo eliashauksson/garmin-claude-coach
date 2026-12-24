@@ -366,3 +366,26 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - Plan changes while building: Minor changes are in the Execute notes.
   - Fixes needed after merge (filled in later):
   - Not checked: Codex writing interface text or rewriting a real step plan.
+- Wrong warnings. User-approved and merged 2026-12-24, unreleased. 421 tests (413 before).
+  - **Asked** (user): Stop false weekly time and Monday effort warnings for runners and cyclists.
+  - **Built:** Compare against completed and remaining planned minutes, excluding misses. After marked recovery weeks, use the last normal
+    week's total if higher and within four weeks. Signals see 42 days of past plans.
+  - **Decided** (user): Approve `docs/plans/wrong-warnings-plan.md` as written. After review, include recovery comparisons and long hard sessions.
+  - **Trial** before planning: Stored data showed neither warning. `out/wrong-warnings/made.clj` reproduced both with a fictional runner and
+    exposed a missing check two weeks ahead. The post-build rerun matched expectations.
+  - **Written:** Codex wrote the plan, these records and its first interface text (one warning, three languages, used verbatim). Claude's corrections: 0.
+  - **By eye:** No pictures. Only one new message.
+  - **Checks:** Lint and `make build` gave 0 warnings. Breaking each new test's rule made it fail. Second definitions untouched.
+  - **Reviews:** Skipped `/simplify` (115 changed source lines). Before review the `executor` added planned race simulations to weekly totals.
+    `/code-review medium` (1) caught the comparison after recovery. `reviewer` (4) caught rounding, today's second pending run and
+    long hard sessions. All fixed. Counting manual completions was intentional. Codex (3) also caught rounding. The corrected signal checks
+    the last two rated hard sessions. Both rounds flagged missing records, now written. Codex's second round (5) also found two open
+    questions (`STATUS.md`), recordings under 30 seconds excluded (unchanged) and today's second run after accepting the first
+    (fixed with a test, no further review).
+  - **Size:** `planner.clj` (829 lines) and `adapt/signals` were already long. Both listed for the next buffer step.
+  - Models: Opus 5.6, Codex
+  - Time, estimated / actual: building 10–15 / 21 min, checks and fixes 25–30 plus 20–30 for additions / unmeasured
+  - Review rounds before approval: 2
+  - Plan changes while building: Execute notes.
+  - Fixes needed after merge (filled in later):
+  - Not checked: Real plans and real Monday signals.

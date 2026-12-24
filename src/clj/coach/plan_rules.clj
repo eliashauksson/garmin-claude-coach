@@ -79,18 +79,19 @@
 (defn minutes [ws] (reduce + 0 (keep :duration_min ws)))
 
 (defn lengths
-  "The sessions of kind `k` among `ws` that the length check looks at, as [{:date :min}]: with a duration, no race
-  simulations, and none already done (what was recorded counts instead)."
+  "The sessions of kind `k` among `ws` that have a duration, as [{:date :min}], none already done (what was recorded
+  counts instead). A race simulation is marked :race-sim?: it counts in the week's time, not in the length check."
   [k ws]
   (for [{:keys [date duration_min status] :as w} ws
-        :when (and (= k (kind w)) (not (flag w :race-sim?)) (not= "done" status) duration_min
-                   (pos? duration_min))]
-    {:date date :min duration_min}))
+        :when (and (= k (kind w)) (not= "done" status) duration_min (pos? duration_min))]
+    (cond-> {:date date :min duration_min}
+      (flag w :race-sim?) (assoc :race-sim? true))))
 
 (defn longest-before
-  "Minutes of the longest of `before` [{:date :min}] on the 1 to 30 days before `date`, or nil."
+  "Minutes of the longest of `before` [{:date :min}] on the 1 to 30 days before `date`, without race simulations, or nil."
   [before date]
   (some->> before
+           (remove :race-sim?)
            (filter #(<= 1 (season/days-between (:date %) date) 30))
            (map :min) seq (apply max)))
 
@@ -116,6 +117,17 @@
   (into {:sport sport} (for [k (main-sport/kinds sport)]
                          [(get-in length-checks [k :before]) (earlier k)])))
 
+(defn week-before-min
+  "Minutes of the main sport in `before` (`before-week`) on the seven days before `monday`, rounded once: a recorded
+  session has its :secs, so the sum is that of `planner/week-summary`."
+  [before monday]
+  (let [k (:kind (main-sport/of (:sport before)))]
+    (->> (get before (get-in length-checks [k :before]))
+         (filter #(<= 1 (season/days-between (:date %) monday) 7))
+         (map #(or (:secs %) (* 60 (:min %))))
+         (reduce + 0)
+         (#(Math/round (/ % 60.0))))))
+
 (defn add-lengths
   "`before` (`before-week`) with the sessions `ws` that come before the week too."
   [before ws]
@@ -131,7 +143,7 @@
         all     (add-lengths before checked)]
     (for [k (main-sport/kinds (:sport before))
           :let [{:keys [limit] earlier :before} (length-checks k)]
-          {:keys [date] mins :min} (sort-by :date (lengths k checked))
+          {:keys [date] mins :min} (sort-by :date (remove :race-sim? (lengths k checked)))
           :let [longest (longest-before (earlier all) date)
                 most    (some-> longest limit)]
           :when (and most (> mins most))]
@@ -141,20 +153,20 @@
   (t (get-in length-checks [k :text]) date mins limit longest))
 
 (defn- volume-warnings
-  "The main sport's time against last week's, and its longest long session against the athlete's cap and the week."
+  "The main sport's time against last week's (after a recovery week, the last normal one's), and its longest long session against the athlete's cap and the week."
   [workouts {:keys [sport prev settings]}]
   (let [{:keys [total long-limit texts] main :kind} (main-sport/of sport)
         {:keys [run_increase_pct long_run_max_min]} settings
         ours      (filter #(= main (kind %)) workouts)
         mins      (minutes ours)
-        last-week (get prev (keyword total))
+        base      (get prev (keyword total))
         endurance (minutes (filter #(#{:run :hike :ride} (kind %)) workouts))
         longest   (apply max 0 (keep :duration_min (filter #(and (long? %) (not (flag % :race-sim?))) ours)))
         most      (long-limit endurance)
         ;; back up to a level already held: +20%; above it the athlete's limit, else 10% (d)
         cap       (if (<= mins (or (:peak_min prev) 0)) 20 (or run_increase_pct 10))]
-    [(when (and last-week (pos? last-week) (> mins (* (+ 1 (/ cap 100.0)) last-week)))
-       (t (:volume texts) mins cap (long last-week)))
+    [(when (and base (pos? base) (> mins (* (+ 1 (/ cap 100.0)) base)))
+       (t ((if (:before-recovery? prev) :volume-build :volume) texts) mins cap (long base)))
      (when (and long_run_max_min (> longest long_run_max_min))
        (t (:cap texts) longest (long long_run_max_min)))
      (when (and (pos? longest) (> longest most))
@@ -164,11 +176,12 @@
   "Warnings for `workouts` planned in the week starting `monday`.
   `sport` is the athlete's main sport (nil: running); a runner's rides get no
   checks of their own. `prev` is {:run_min :peak_min} ({:ride_min :peak_min}
-  for a cyclist) from what was actually done: last week's time in the main
-  sport and the highest weekly time of the recent weeks. `runs` (and for a
-  cyclist `rides`) are those before the week's sessions, [{:date :min}]: recorded,
-  or planned before this week. `phase` and `race-date` come from the season
-  plan, `settings` from athlete.md (coach.athlete/settings). `full-week?`
+  for a cyclist): the main sport's time in the week before `monday`, recorded or
+  still planned (`week-before-min`), and the highest recorded weekly time of the
+  recent weeks; :before-recovery? says the time is that of the last week before
+  a recovery week. `runs` (and for a cyclist `rides`) are those before the
+  week's sessions, [{:date :min}]: recorded, or planned before this week.
+  `phase` and `race-date` come from the season plan, `settings` from athlete.md (coach.athlete/settings). `full-week?`
   says the workouts are the whole week (not just the days from today).
   Checks without their values are skipped, except that an aerobic threshold
   (AeT) not known to be tested counts as untested: then the AeT-LT gap says

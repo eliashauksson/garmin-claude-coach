@@ -53,6 +53,7 @@ total running time in minutes. Hikes and rides count as endurance time, not runn
      "focus" "Long run 18 km, hill repeats"}
     :texts
     {:volume     (tk "Running time {0} min is more than +{1}% over last week's {2} min (Running: Progression).")
+     :volume-build (tk "Running time {0} min is more than +{1}% over the {2} min of the last week before recovery (Running: Progression).")
      :cap        (tk "Long run {0} min is over the {1} min cap (Running: Progression).")
      :share      (tk "Long run {0} min is more than 35% of the week's {1} min endurance time (Load & recovery).")
      :rest-day   (tk "No rest day (Load & recovery: at least one a week; a recovery run alone counts).")
@@ -103,6 +104,7 @@ The athlete trains for cycling: CYCLING and its matching subsection apply, RUNNI
      "focus" "Long ride 3 h, threshold intervals"}
     :texts
     {:volume     (tk "Riding time {0} min is more than +{1}% over last week's {2} min (Cycling: Progression).")
+     :volume-build (tk "Riding time {0} min is more than +{1}% over the {2} min of the last week before recovery (Cycling: Progression).")
      :cap        (tk "Long ride {0} min is over your own cap of {1} min (Cycling: Replaces in GENERAL).")
      :share      (tk "Long ride {0} min is over the limit of {2} min: half of the week's {1} min endurance time but at most 4 h, or 35% if that is more (Cycling: Replaces in GENERAL).")
      :rest-day   (tk "No rest day (Load & recovery: at least one a week; a recovery ride or run alone counts).")
