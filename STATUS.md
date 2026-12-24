@@ -4,18 +4,22 @@ Read this first after a break. Codex updates it at the end of every step. Step n
 
 ## Current step
 
+S14 (merged 2026-12-24, unreleased): a new athlete is interviewed on the Athlete page. The first question is fixed (`coach.first-question`), then Claude asks about
+experience and age, time, preferences and injuries (`coach.interview`), with what the app has recorded and answers to tap. It proposes the whole athlete file, which
+is saved only when the athlete uses it, and the page then offers the season plan. It offers every main sport, swimming included. Athletes who have a file see no
+change, apart from this: an answer to a chat that was closed no longer opens it again, and restoring a backup closes an open chat.
+
 S15 (merged 2026-12-24, unreleased): an athlete whose main sport is swimming gets weekly plans, adjustments and a season plan. Swims are written as sets with
 metres, pace per 100 m and rests at the wall. The paces follow the critical swim speed (CSS), whose test takes the place of the AeT test. See SWIMMING in
 `training-principles.md`, `:swimming` in `coach.main-sport` and `plan-rules/check-week`. The user chose to count a swim's whole recorded time, not to send
 swims to devices yet, and to keep scoring their load by heart rate. After the reviews the CSS test was exempted from the 15-minute limit and the week's share.
 Everyone's recorded swims now show metres and pace per 100 m. Requests, plans and warnings of the other sports are the same as before.
-S14 is built from a `main` without S15: it has to offer swimming as a main sport.
 
 S13 (merged 2026-12-24, unreleased): an athlete without a race, or without a date yet, gets a season plan too, a block of 12 weeks without taper
 or race week (`season-plan/target!`, `ongoing` in the athlete's overview). In its last three weeks Today and Plan › Season offer the next 12 weeks. They
 start only on the athlete's click and keep the weeks that are left; an earlier redraft may change all of them. For athletes with a race date
 requests, plans and warnings are the same as before. After the update Claude rewrites an overview without a race date once, as it lacks `ongoing`.
-S13 is meant to be released together with S14, the first interview for new athletes, if the user decides to build that.
+S13 and S14 are meant to be released together.
 
 S12 (merged 2026-12-24, unreleased) adds weeks, adjustments and season plans for mountaineering, ski touring, trekking and hiking.
 See MOUNTAIN SPORTS in `training-principles.md`, `coach.main-sport` and `plan-rules/check-week`. The user chose to count runs
@@ -97,6 +101,7 @@ Everything up to v1.23.1 was built before the workflow: see `git log` and the `v
 - S12: Mountain plans with ascent and goal days. 448 tests. Approved 2026-12-24.
 - S13: Training without a race day in blocks of 12 weeks. 458 tests. Approved 2026-12-24.
 - S15: Plans for swimmers, with swims as sets in metres. 477 tests. Approved 2026-12-24.
+- S14: The first interview for new athletes. 487 tests. Approved 2026-12-24.
 
 ## Not yet checked
 
@@ -115,6 +120,8 @@ The other athlete:
 
 Claude, after the release:
 
+- S14: the interview of a real new athlete, above all right after the first sync and while the history loads. All was tried with made-up athletes only.
+- S14 had no Codex review, and the fixes made after its other two reviews and the swimming part were tested but not reviewed again.
 - S15: a real swimmer's first weeks, and a recorded open-water swim with GPS. All was tried with made-up swimmers only.
 - S15 had no Codex review, and the fixes made after its other two reviews were tested but not reviewed again.
 - S13: a real athlete's first block, a week inside it and the next block. All were tried with made-up athletes only.
@@ -165,8 +172,7 @@ The rules later steps depend on are in `docs/conventions.md`, grouped by area.
 ## Next action
 
 1. The checks above, on the server's v1.26.1. Then the user approves, and `m1` is tagged.
-2. S14, the first interview for new athletes in the chat: the user decides whether to build it. The plan is drafted and not committed (`docs/plans/s14-plan.md`);
-   its trials are `out/s13/trial.clj` and `trial2.clj`.
+2. A release with S12 to S15, once the user asks for it.
 3. Triathlon, the last of the new sports, needs a plan. Sending swims to Garmin is a small step of its own, after a session was sent once to a real account.
 4. A plan session (`claude`, Opus 5.6, effort high, plan mode) drafts the next milestone.
 
@@ -178,7 +184,8 @@ make `docs/img/year.jpg`), `pictures/` (the other pictures of `docs/img/`: `all.
 and `s06/` (made-up databases, Playwright 1.48 in `s06/pw/`), `cycle-science/` (the notes of cycle-science.md) and `s13/` (`athletes.clj`: a cyclist and a hiker
 without a race; `real.clj`, `next.clj` and `overview.clj` send real requests; `same.sh` runs `same.clj` on an exported copy of the code, for comparing two versions for athletes with
 a race; `look/` has the database, server and pictures of the look), `s15/` (`trial.clj`, `real.clj` and `adjust.clj` send real requests for made-up swimmers; `same.sh` compares two versions for
-the other sports; `brk.clj` breaks each rule once in a copy; `pic/` has the database, server and pictures of the look). What the clean-up deleted is listed in `out/deleted/`.
+the other sports; `brk.clj` breaks each rule once in a copy; `pic/` has the database, server and pictures of the look), `s14/` (`live.sh` runs live interviews with five made-up athletes, `season.clj` a season
+plan for the file one of them left; `look/run.sh` clicks through the interview with a stand-in for Claude, `look/` has the database and server of the look). What the clean-up deleted is listed in `out/deleted/`.
 
 ## Open questions
 
@@ -249,3 +256,5 @@ the other sports; `brk.clj` breaks each rule once in a copy; `pic/` has the data
 - A season plan that starts in the middle of a week makes a false warning likely: next week's proposal is compared with a week that had no planned sessions
   yet ("250 min is more than +10% over last week's 68 min"). Found in S13, the same for plans to a race. Most new athletes would see it in their first week.
   Skip the check until a whole week was planned or trained?
+- Two wordings for swimmers are missing in the interview's instructions (`interview/instructions`, noted by the S15 session): that `swim_min` includes the rests at the wall, so that
+  no pace is worked out from it, and to ask whether they swim in a pool or in open water. The live interview with a made-up swimmer went well without them. Add them?
