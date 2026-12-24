@@ -121,7 +121,8 @@ The rules later steps depend on are in `docs/conventions.md`, grouped by area.
 `make offline` opens the project's own `data/`, which is empty; for a look at real pages use `out/s08/serve.sh 8192 $PWD new`.
 `out/` holds `s08/` (`checks.mjs` drives every page in Chromium and Firefox, `same_api.py` compares the API of two versions,
 `check_year.py` the year against the raw tables, `break.sh` breaks each rule once in copies, `pics.mjs` and `compose.mjs`
-make `docs/img/year.jpg`), `speed/` (`serve.sh` starts a version on a trial copy without logins, sync or downloads), `s07/`
+make `docs/img/year.jpg`), `pictures/` (the other pictures of `docs/img/`: `all.sh`, `serve.sh`, `shots.mjs`, `shrink.sh`),
+`speed/` (`serve.sh` starts a version on a trial copy without logins, sync or downloads), `s07/`
 and `s06/` (made-up databases, Playwright 1.48 in `s06/pw/`) and `cycle-science/` (the notes of cycle-science.md).
 
 ## Open questions
@@ -130,6 +131,8 @@ and `s06/` (made-up databases, Playwright 1.48 in `s06/pw/`) and `cycle-science/
   170 min". Runners get it too, also in the weeks planned ahead (found in S11). Compare with the last full week, or count what is still planned?
 - On a Monday the signals know only this week's plan, so last week's hard session counts as unplanned and can become "RPE 9 on an easy/long run",
   which starts an adjustment. Runs and rides (found in S11). Give `planner/adapt-inputs` the plan of the last 14 days?
+- In the dark theme the 3D map's buttons "Show all activities" and "Fullscreen" are white on white, so they look empty (found while retaking
+  the pictures). They take the browser's button colour; the 2D map's have their own. Set a dark colour in `app.css`?
 - The check of hard sessions knows less than the rules text (found in S9): "no hard sessions" in `athlete.md` (0) can't be told from "not
   given"; a line there that treats an untested athlete as ADS gives no warning, Claude only reads it; and an adjustment doesn't count a hard
   session done earlier in the week. A setting for the first two, and the whole week for the third?

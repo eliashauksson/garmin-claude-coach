@@ -19,7 +19,7 @@ and every summit you've ever stood on. It runs on your own machine.
 
 <br>
 
-<img src="docs/img/today.png" width="74%" alt="The Today page: training readiness, sleep, HRV, resting heart rate, Body Battery and today's planned session">&nbsp;
+<img src="docs/img/today.png" width="74%" alt="The Today page: training readiness, sleep, HRV, resting heart rate, Body Battery and today's planned session (made-up data)">&nbsp;
 <img src="docs/img/phone.png" width="23%" alt="The same page on a phone">
 
 </div>
@@ -38,7 +38,7 @@ and every summit you've ever stood on. It runs on your own machine.
 
 ### 🤖 An AI coach that plans your season
 
-<img src="docs/img/plan-season.png" alt="The season plan: 23 weeks of weekly TSS bars from base to taper and race week">
+<img src="docs/img/plan-season.png" alt="The season plan: 23 weeks of weekly TSS bars from base to taper and race week (made-up data)">
 
 - **Season plan to race day.** Claude lays out base, specific, taper and race week with weekly
   load targets, cutback weeks and test weeks, and explains why.
@@ -59,7 +59,7 @@ and every summit you've ever stood on. It runs on your own machine.
 - **Always the newest Claude.** You pick a line (Fable, Opus, Sonnet or Haiku), and the app moves to its newest
   model by itself after a short test. The cost of a brand-new model is an estimate until the next app update.
 
-<img src="docs/img/plan-week.png" alt="A planned week: runs, gym sessions and a hike with heart-rate targets">
+<img src="docs/img/plan-week.png" alt="A planned week: runs, gym sessions and a hike with heart-rate targets (made-up data)">
 
 ### 💚 Know if you're ready, every morning
 
@@ -72,7 +72,7 @@ and every summit you've ever stood on. It runs on your own machine.
 
 ### 📈 The numbers serious athletes want
 
-<img src="docs/img/trends.png" alt="Trends: fitness (CTL), fatigue (ATL) and form (TSB) over 180 days">
+<img src="docs/img/trends.png" alt="Trends: fitness (CTL), fatigue (ATL) and form (TSB) over 180 days (made-up data)">
 
 - **Fitness, fatigue and form** (CTL / ATL / TSB), ramp rate and a form forecast to race day.
 - **TSS, NP and IF** for every activity: power where you have it, heart rate or pace where you don't.
@@ -83,7 +83,7 @@ and every summit you've ever stood on. It runs on your own machine.
 
 ### 🗺️ Everywhere you've been, in 3D
 
-<img src="docs/img/map-3d.jpg" alt="A 3D satellite view of the Bernese Alps with activity tracks and bagged summits">
+<img src="docs/img/map-3d.jpg" alt="A 3D satellite view of the Dolomites with activity tracks and bagged summits (made-up data)">
 
 - A **heatmap of every GPS activity**, filtered by time and sport, in five colour schemes.
 - **Real 3D terrain** you can tilt and fly through, on satellite, topo or street maps
@@ -91,11 +91,11 @@ and every summit you've ever stood on. It runs on your own machine.
 - Zoom all the way out and the map becomes a **globe floating in the real night sky**: stars,
   the Milky Way, the sun and the moon where they are right now.
 
-<img src="docs/img/globe.jpg" alt="The globe in space with the sun, stars and the Milky Way">
+<img src="docs/img/globe.jpg" alt="The satellite globe in space with the sun, stars and the Milky Way">
 
 ### ⛰️ Peak bagging for the whole planet
 
-<img src="docs/img/peaks.png" alt="The Peaks page: 72 peaks bagged, highest Grosses Wannenhorn 3906 m">
+<img src="docs/img/peaks.png" alt="The Peaks page: 14 peaks bagged, highest Piz Boè 3152 m (made-up data)">
 
 - **11.9 million summits**: every peak on Earth with at least 30 m prominence, from the
   Kirmse / de Ferranti world prominence dataset.
