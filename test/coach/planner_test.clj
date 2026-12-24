@@ -367,6 +367,7 @@
           ride   (session "2027-01-20" "RIDE_THR" 133)
           bike   {:main_sport "cycling" :last_6_weeks [{:ride_min 150} {:ride_min 100}]}]
       (db/upsert-activities! ds [(activity 1 "2027-01-12" "cycling" 110)])
+      (plan/add-workout! ds (session today "GYM_UPPER" 40)) ; this week is planned
       (testing "asked for a cyclist, though the athlete is a runner by now"
         (with-redefs [athlete/sport (constantly :running)]
           (let [{:keys [status warnings]} (result bike (answer :ride_min :longest_ride ride))]
