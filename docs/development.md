@@ -59,7 +59,8 @@ only about 4 months, so each sync saves every day in that window not stored yet;
 kept for good. Training status, race predictions and endurance score are only available for today,
 so each sync stores that day's, and their trends fill in over time.
 
-**Planning.** The planner reads `training-principles.md` (the general method) and the athlete
+**Planning.** The planner reads `training-principles.md` (the general method; the sections for
+sports the app can't plan yet are left out) and the athlete
 document (the athlete, goal race and season outline, edited with Claude on the Athlete page).
 Claude drafts the season plan to race day; the coach then keeps the next two weeks planned. Rule
 checks in code guard every plan.

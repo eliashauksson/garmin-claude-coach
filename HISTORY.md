@@ -273,3 +273,28 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - Plan changes while building: small ones, in the Execute notes
   - Fixes needed after merge (filled in later):
   - Not checked: a real plan written under the new rules.
+- S10 (rules for the new sports, text only, and for 5K): approved 2026-12-24. 393 tests (391 before), passing with the stop hook. Changes the
+  coaching rules for a 5K goal; four new sections aren't sent to Claude yet. No change to the interface, config, the database or sync.
+  - **Asked** (user): rules for eight sports and 5K, from the research of 2026-12-23. Second part after S9.
+  - **Built:** CYCLING, MOUNTAIN SPORTS, SWIMMING, TRIATHLON / DUATHLON and the 5K lines in `training-principles.md`; `claude/unsent-sections` and
+    `without-sections`; the public record `docs/research/sport-training.md` (245 papers with a DOI, and web pages). Plan: `docs/plans/s10-plan.md`.
+  - **Decided** (user): three of the five decisions of 2026-12-23, five with the plan and three more before the merge, asked one at a time: the
+    triathlete's long run, the growth of swimming and cycling, the longest swim (`PLAN.md`).
+  - **Trial** before the plan was approved: the drafts combined in memory; without the new sections the text was exactly the old one.
+  - **Written:** `docs/conventions.md`, `docs/architecture.md`, `docs/development.md`, `PLAN.md`, `STATUS.md`. README and user guide don't change, as
+    nothing new can be used but the 5K rules.
+  - **By eye:** nothing to see in the dashboard.
+  - **Checks:** lint 0 warnings, `make app` with the new file in the jar. `out/s10/check.py`: 205 rules, each with a grade or (d), each [A] or [B] with a
+    source in the record. Eight rules broken on purpose (`out/s10/break.py`), each caught. The safety rules compared with CDC, UIAA, four bodies
+    for swimming and 17 abstracts: none wrong, four points added. No cited paper is retracted (`out/s10/retracted.py`). A real week by Opus for a
+    made-up 5K runner followed the rules (`out/s10/trial.clj`, 11 cents).
+  - **Reviews:** `reviewer`, 4 findings, and `/code-review medium`, 1, the same as the first of them: a retracted meta-analysis was cited. A second
+    `reviewer` after the last three decisions, 6 findings; the main one: SWIMMING's own 10% undid the 20 minutes. All fixed; the last fixes were not
+    reviewed again. `/simplify` skipped (15 lines of source).
+  - **Size:** no function or source file over the limits.
+  - Models: Opus 5.6; executor Opus 5.6/medium, reviewer Opus 5.6/high
+  - Time, estimated / actual: building 25 min / about 17 until the pause; checks 30 min / not measured, with a pause and three decisions between
+  - Review rounds before approval: 2
+  - Plan changes while building: decisions 6 to 8 before the merge; small ones in the Execute notes
+  - Fixes needed after merge (filled in later):
+  - Not checked: a real plan for a real 5K goal; the new sports' rules in a plan, as nothing uses them yet.
