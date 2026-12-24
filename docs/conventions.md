@@ -43,6 +43,8 @@ namespace works is in [architecture.md](architecture.md).
 - An athlete trains to a race date or `ongoing`, without one; a race date always wins (`athlete/race`, `season-plan/target!`). A
   season plan without a race has a nil `:race_date` (the column is NOT NULL and holds ""), and `plan/current-season` marks it
   `:ongoing`. Requests for an athlete with a race date never mention any of this, so they stay as they were.
+- The first interview sends Claude numbers only (`interview/recorded`), never an activity's name, a place or a track, and only from the
+  first day the app has data for: weeks not loaded yet must not look like weeks without training.
 
 ## Athletes and the API
 - One app serves several athletes. State that belongs to an athlete uses `context/per-athlete-atom`, never a plain

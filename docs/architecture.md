@@ -85,6 +85,9 @@ later step could break are in [conventions.md](conventions.md); the decisions an
 - translate: translates Claude's texts once into all languages (translations table)
 - athlete: athlete.md read/save/backup, `settings` and the main sport (`sport`) from its overview; the last known sport holds
   while a changed text has no overview yet · athlete-chat: editing athlete.md as a chat with Claude
+- interview: the same route (`POST /api/athlete/chat`) while there is no athlete.md. Claude asks a new athlete, with what the app has
+  recorded (`recorded`), and proposes the whole file. The server saves nothing: the page (views/interview) keeps the proposal and
+  sends it back as `draft`, which Claude edits further · first-question: pure, the fixed opening, shown by the page and sent by the server
 - auth: Garmin login expiry countdown · backup: zip snapshots of DB + athlete docs
 - peaks: peak bagging, komoot-style. **The peaks are the summits of the Kirmse/de Ferranti world prominence dataset (2023, every
   summit ≥ 30 m prominence); we calculate no heights or prominences ourselves (only positions are refined, see Snapping).** The dataset is cut into 10° blocks (`make prominence-data`,

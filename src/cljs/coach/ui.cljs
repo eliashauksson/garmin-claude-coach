@@ -300,12 +300,17 @@
 
 (defn chat-thread
   "A chat's messages ({:role \"user\"|\"assistant\" :text}), a note while Claude is answering and the
-  error, if any. The athlete chat and Ask the coach share it (CSS: .athlete-chat)."
-  [{:keys [messages busy? error]}]
+  error, if any. The athlete chat and Ask the coach share it (CSS: .athlete-chat). With `on-suggest`, an
+  action that takes the text, the chat's :suggestions are buttons under the last message."
+  [{:keys [messages busy? error suggestions]} & [on-suggest]]
   (list
    (for [[i {:keys [role text]}] (map-indexed vector messages)]
      [:div.msg {:replicant/key i :class role} text])
    (when busy? [:div.msg.assistant.typing {:replicant/key "typing"} [:span.spinner] (t "Claude is thinking…")])
+   (when (and on-suggest (seq suggestions) (not busy?))
+     [:div.pills {:replicant/key "suggestions"}
+      (for [s suggestions]
+        [:button.pill {:replicant/key s :on {:click [(conj on-suggest s)]}} s])])
    (when error [:div.error {:replicant/key "error"} error])))
 
 (defn chat-input

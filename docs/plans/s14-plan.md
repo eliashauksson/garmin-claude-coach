@@ -114,3 +114,12 @@ Reinterviewing existing athletes, main sports beyond running, cycling and mounta
 - S15 (plans for swimmers) is built at the same time on `step/s15-swimming`, from `main` before S13. It changes the overview's rules in `athlete-chat/system-intro`; S14 changes only the sentence
   about a missing athlete.md there.
 - Codex's quota was used up when the plan was updated, so Claude made these changes.
+- `recorded_since` is the first stored activity or night. Until Garmin's history is loaded it is not before the days loaded from Garmin: COROS rides can reach back years, and the weeks between would
+  look like weeks without running.
+- An answer that arrives after a chat was closed is dropped, in both chats. It used to reopen the chat, and in the interview a file saved meanwhile made that more likely.
+- If a season plan exists already (the athlete deleted the file and started again), the box after saving links to it. "Create season plan" would replace it without asking.
+- "Cancel" in "Write file" closes only the editor, so that an interview under way isn't lost.
+- Live interviews: four made-up athletes, all with a complete file and a valid season plan after 5 or 6 answers (1.10 USD with the plans, 0.60 estimated).
+- Codex's quota was used up. The user first wanted to wait for it, then decided to go on without: Claude wrote the texts and documents, and Codex doesn't review.
+- After the reviews: a load not worked out yet is left out of `recorded` (a history load scores its activities at the very end); the box after saving asks to wait while the history loads; restoring a backup ends an
+  open interview or chat; and the interview gets the training principles of every main sport (`claude/unsent-sections` `:any`), as the athlete's own isn't known yet.

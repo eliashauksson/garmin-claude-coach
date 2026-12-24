@@ -6,8 +6,8 @@
   `length-checks`, `sport/fulfils?` (which activities tick its sessions off), `analysis/training-secs` (which time
   counts), `claude/unplanned-sections`, `planner/week-summary`, `readiness/easier` and its `easy-session`,
   `device-workout` (the sport a session is sent as), the wording in
-  `athlete-chat/system-intro`, and on the pages the session names, `ui/planned-family`, the sport on the Athlete page
-  and the proposal's pills."
+  `athlete-chat/system-intro`, `interview/main-sports` and `first-question/answers`, and on the pages the session names,
+  `ui/planned-family`, the sport on the Athlete page and the proposal's pills."
   (:require [clojure.string :as str]
             [coach.i18n :refer [tk]]))
 

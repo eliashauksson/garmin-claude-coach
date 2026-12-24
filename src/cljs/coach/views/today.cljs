@@ -117,7 +117,7 @@
                         [:button.pill {:disabled running :on {:click [[:load-history]]}} (t "Load full history")]]
                 :else (t "After the first sync.")))
         (step "athlete" athlete (t "Tell the coach about yourself")
-              [:span (t "Your goal race, availability and history, in a chat with Claude.") " "
+              [:span (t "A chat with a few questions: your goal, experience, time and preferences.") " "
                [:a {:href "#/athlete"} (t "Open your athlete profile")]])
         (step "season" season (t "Create the season plan")
               [:span (t "From then on the coach keeps the next two weeks planned.") " "

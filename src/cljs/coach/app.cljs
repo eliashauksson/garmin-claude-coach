@@ -14,6 +14,7 @@
             [coach.views.more :as more]
             [coach.views.peaks :as peaks]
             [coach.views.plan :as plan]
+            [coach.views.season :as season]
             [coach.views.settings :as settings]
             [coach.views.status :as status]
             [coach.views.today :as today]
@@ -218,48 +219,82 @@
 ;; ---------------------------------------------------------------------------
 ;; Athlete chat: the conversation lives in [:ui :athlete :chat] until applied or closed
 
-(defn- post-json [url body]
-  (-> (js/fetch url #js {:method "POST" :headers #js {"Content-Type" "application/json"}
+(defn- send-json [method url body]
+  (-> (js/fetch url #js {:method method :headers #js {"Content-Type" "application/json"}
                          :body (js/JSON.stringify (clj->js body))})
       (.then (fn [res] (.then (.json res) #(if (.-ok res) (js->clj % :keywordize-keys true)
                                                 (throw (js/Error. (.-error %)))))))))
 
+(defn- post-json [url body] (send-json "POST" url body))
+
 (defn- send-chat!
-  "Sends the message typed in the chat at [:ui k :chat] to `url` with the conversation so far. `on-reply`
-  adds what else the reply carries ({:proposal} for the athlete chat, {:adjust_note} for Ask the coach)
-  to the chat's state: (on-reply chat reply) -> chat."
-  [k url on-reply]
+  "Sends the message typed in the chat at [:ui k :chat] to `url` with the conversation so far and what `more`
+  adds to the request. `on-reply` adds what else the reply carries ({:proposal} for the athlete chat, {:adjust_note}
+  for Ask the coach) to the chat's state: (on-reply chat reply) -> chat. An answer to a chat that was closed or
+  started anew meanwhile is dropped."
+  [k url more on-reply]
   (let [path  [:ui k :chat]
         {:keys [input messages busy?]} (get-in @state path)
         text  (str/trim (or input ""))]
     (when-not (or busy? (str/blank? text))
-      (let [msgs (conj (vec messages) {:role "user" :text text})]
+      (let [msgs    (conj (vec messages) {:role "user" :text text})
+            update! (fn [f] (swap! state #(cond-> % (= msgs (get-in % (conj path :messages))) (update-in path f))))]
         (swap! state update-in path assoc :messages msgs :input "" :busy? true :error nil)
-        (-> (post-json url {:messages msgs})
+        (-> (post-json url (assoc more :messages msgs))
             (.then (fn [{:keys [reply usage] :as r}]
-                     (swap! state update-in path
-                            #(-> % (assoc :busy? false)
-                                 (update :messages conj {:role "assistant" :text reply})
-                                 (update :cost (fnil + 0) (or (:cost_chf usage) 0))
-                                 (on-reply r)))))
+                     (update! #(-> % (assoc :busy? false)
+                                   (update :messages conj {:role "assistant" :text reply})
+                                   (update :cost (fnil + 0) (or (:cost_chf usage) 0))
+                                   (on-reply r)))))
             (.catch (fn [e]
                       ;; give the message back so it can be sent again
-                      (swap! state update-in path assoc :busy? false :messages messages :input text
-                             :error (t "Error: {0}" (.-message e))))))))))
+                      (update! #(assoc % :busy? false :messages messages :input text
+                                       :error (t "Error: {0}" (.-message e)))))))))))
 
 (defn send-athlete-chat! []
-  (send-chat! :athlete (str athlete/url "/chat")
-              (fn [chat {:keys [proposal]}] (cond-> chat proposal (assoc :proposal proposal)))))
+  ;; without a file it is the first interview: Claude goes on from the file it proposed, which only the page has
+  (let [{:keys [data ui]} @state
+        draft (when-not (get-in data [athlete/url :exists]) (get-in ui [:athlete :chat :proposal :content]))]
+    (send-chat! :athlete (str athlete/url "/chat") (when draft {:draft draft})
+                (fn [chat {:keys [proposal suggestions]}]
+                  (cond-> (assoc chat :suggestions suggestions) proposal (assoc :proposal proposal))))))
 
 (defn send-coach-chat! []
   ;; a new question drops the previous offer of a plan change
-  (send-chat! :coach "/api/coach/chat" (fn [chat {:keys [adjust_note]}] (assoc chat :adjust adjust_note))))
+  (send-chat! :coach "/api/coach/chat" nil (fn [chat {:keys [adjust_note]}] (assoc chat :adjust adjust_note))))
 
-(defn- ask-coach!
-  "A starter question: typed into the chat and sent."
-  [[question]]
-  (swap! state assoc-in [:ui :coach :chat :input] question)
-  (send-coach-chat!))
+(defn- tapped
+  "An action for a text to tap in the chat at [:ui k :chat]: typed into the chat and sent with `send!`."
+  [k send!]
+  (fn [[text]]
+    (swap! state assoc-in [:ui k :chat :input] text)
+    (send!)))
+
+(defn- use-proposal!
+  "Saves the file the interview proposed, with its overview, and shows what comes next. An error keeps the chat."
+  [_]
+  (let [path [:ui :athlete :chat]
+        {:keys [content summary]} (get-in @state (conj path :proposal))]
+    (swap! state update-in path assoc :saving? true :error nil)
+    (-> (send-json "PUT" athlete/url {:content content :summary summary})
+        (.then (fn [saved]
+                 (swap! state #(-> % (assoc :data (assoc (select-keys (:data %) [status/backup-url]) athlete/url saved))
+                                   (assoc-in [:ui :athlete] {:ready? true})))
+                 (poll-sync!)))
+        (.catch (fn [e]
+                  (swap! state update-in path assoc :saving? false :error (t "Error: {0}" (.-message e))))))))
+
+(defn- first-season!
+  "Has the season plan drafted for the new file, then shows it on the Plan page."
+  [_]
+  (swap! state update-in [:ui :athlete] assoc :drafting? true :error nil)
+  (-> (post-json season/url {})
+      (.then (fn [_]
+               (swap! state #(-> % (update :data select-keys [status/backup-url]) (assoc-in [:ui :athlete] nil)))
+               (set! (.-hash js/location) "#/plan?view=season")
+               (poll-sync!)))
+      (.catch (fn [e]
+                (swap! state update-in [:ui :athlete] assoc :drafting? false :error (t "Error: {0}" (.-message e)))))))
 
 (defn- coach-adjust!
   "The coach offered a plan change: asks for the usual adjustment with its note, then shows the Plan
@@ -653,9 +688,12 @@
    :set-lang          (fn [[lang]] (set-lang! lang))
    :athlete-chat-send (fn [_] (send-athlete-chat!))
    :athlete-chat-key  (on-enter (fn [_] (send-athlete-chat!)))
+   :athlete-chat-say  (tapped :athlete send-athlete-chat!)
+   :use-proposal      use-proposal!
+   :first-season      first-season!
    :coach-chat-send   (fn [_] (send-coach-chat!))
    :coach-chat-key    (on-enter (fn [_] (send-coach-chat!)))
-   :coach-ask         ask-coach!
+   :coach-ask         (tapped :coach send-coach-chat!)
    :coach-adjust      coach-adjust!
    :athlete-summary   (fn [_] (summarise-athlete!))
    :athlete-upload    (fn [[ev]] (read-athlete-file! ev))})

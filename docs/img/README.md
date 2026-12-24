@@ -14,13 +14,15 @@ change. Finish in the same step before reviews.
   contributors), heart rate, nights and plan from a script. For `plan-cyclist.png`, use a second made-up athlete,
   Kim Example, a road cyclist with a power meter. Write the season plan and the week by hand.
   For `plan-mountain.png`, use a third fictional athlete, Noa Example, a mountaineer. For `plan-ongoing.png`, use a fourth,
-  Lou Example, a gravel cyclist without a race.
+  Lou Example, a gravel cyclist without a race. For `onboarding.png`, use Alex Example, a runner with twelve weeks of training and no
+  athlete file; the coach's replies come from a live interview and are played back, so taking the picture sends nothing.
 - **Taking them:** Playwright with Chromium, after `make build`. Scripts and databases stay in `out/<step>/`. 1440 × 900 at
   a density of 1.11 gives the size above. Hide the notices about the missing logins. The 3D map and the globe need the
   graphics chip (`--headless=new --use-angle=gl-egl`); without it they take minutes.
 
 | Picture | Shows | Taken |
 |---|---|---|
+| `onboarding.png` | The first interview, after two answers | 2026-12-24 |
 | `today.png`, `phone.png` | Today, on a desktop and a phone | 2026-12-24 |
 | `plan-season.png`, `plan-week.png` | Plan: the season and one week | 2026-12-24 |
 | `plan-cyclist.png` | Plan for a road cyclist, week 6 | 2026-12-24 |
