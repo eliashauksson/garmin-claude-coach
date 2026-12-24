@@ -202,6 +202,16 @@ test_login() {
         check "and gives a warning" has "$root/output" "broken login"
     done
 
+    echo "$first" >"$login"
+    echo "$renewed" >"$orders/new-login"
+    copy_tools "$root/unlocked"
+    sed -i 's/if ! flock 9;/if true;/' "$root/unlocked/codex-fence.sh"
+    target=$root/unlocked/codex-review.sh
+    run s1 "$plan"
+    target=$script
+    check "without the lock a renewed login is not taken back" has_line "$login" "$first"
+    check "and gives a warning" has "$root/output" "could not lock the login"
+
     # A link that commands in the fence made would be followed out here.
     echo '{"private": "file"}' >"$HOME/.ssh/private"
     ln -sfn "$HOME/.ssh/private" "$orders/new-login"

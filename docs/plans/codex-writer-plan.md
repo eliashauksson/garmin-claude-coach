@@ -120,3 +120,8 @@ documents and one for the records, 2 to 5 minutes each, partly beside other chec
 5. **Login.** Runs of these scripts take turns when they save a renewed one.
 6. **Rules.** No names of people in a task, not only of athletes; `CLAUDE.md` tells the `executor` to leave documents alone; buffer steps and the file table; the two
    statements in `docs/server.md` are in Open questions. The user's own `executor.md` is outside the repository and unchanged.
+
+### Codex on the final diff (main session)
+Six findings, five fixed: a document's name can't have a line break; a task file must be in `out/<step>/codex/` and no link, which could have led to a private file;
+a login isn't saved when the lock fails; the workflow's setup names the tools. Left: a document that belongs to another user in a shared folder can still fail after others
+were replaced; the script says so. These fixes were tested, not reviewed again.

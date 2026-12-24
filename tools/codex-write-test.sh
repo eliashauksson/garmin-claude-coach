@@ -286,6 +286,12 @@ test_arguments() {
     refused "the review's results have the name relay" s1 "$results/relay.md" README.md
     cp "$task" "$results/two words.md"
     refused "can't name the results" s1 "$results/two words.md" README.md
+    refused "a line break" s1 "$task" $'docs\n/page.md'
+    mkdir "$results/en"
+    cp "$task" "$results/en/guide.md"
+    refused "must be in $results/" s1 "$results/en/guide.md" README.md
+    ln -s "$worktree/data/secret.txt" "$results/linked.md"
+    refused "and no link" s1 "$results/linked.md" README.md
     cp "$task" "$results/readme"
     refused "must end in .md" s1 "$results/readme" README.md
     cp "$task" "$results/other.answer.md"

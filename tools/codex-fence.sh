@@ -91,7 +91,10 @@ restore_login() {
         echo "$me: WARNING: Codex left a broken login or one of another account; the real one stays as it is." >&2
     else
         ( # One run at a time. Codex itself takes no lock.
-            flock 9
+            if ! flock 9; then
+                echo "$me: WARNING: could not lock the login; what Codex renewed is not saved. Run codex login if Codex asks for it." >&2
+                exit
+            fi
             if ! cmp -s "$work/login" "$login"; then
                 echo "$me: WARNING: Codex renewed its login, but the real one has changed too and stays as it is." >&2
                 exit

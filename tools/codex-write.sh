@@ -43,6 +43,7 @@ is_plain_path() { [ "$(realpath -m -- "$checkout/$1")" = "$(realpath "$checkout"
 
 check_document() { # check_document <path>
     local folder ignored=0
+    [[ $1 != *$'\n'* ]] || die "a document's name has a line break" # $(...) would cut it off
     [[ $1 == *.md || $1 == *.html ]] || die "$1 is not a document (.md or .html)"
     is_plain_path "$1" || die "$1 is outside the repository, behind a link, or not written as a plain path"
     case $1 in
@@ -70,7 +71,9 @@ enter_checkout "$step"
 task=${2#"$checkout"/}
 shift 2
 if [ ! -f "$task" ] || ! grep -q '[^[:space:]]' "$task"; then die "the task file $task is missing or empty"; fi
-# So that no two tasks share results, and none is the answer of another.
+# Not a link, which could lead to a private file. In one folder and with these
+# names, so that no two tasks share results, and none is the answer of another.
+[[ $(dirname "$task") == "$result" ]] && is_plain_path "$task" || die "the task file $task must be in $result/, and no link"
 [[ $task == *.md && $task != *.answer.md ]] || die "the task file $task must end in .md, but not in .answer.md"
 name=$(basename "$task" .md)
 [[ $name =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || die "'$name' can't name the results: rename the task file"
