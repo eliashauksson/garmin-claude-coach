@@ -61,6 +61,11 @@ and every summit you've ever stood on. It runs on your own machine.
 
 <img src="docs/img/plan-week.png" alt="A planned week: runs, gym sessions and a hike with heart-rate targets (made-up data)">
 
+Here’s week 6 of a cyclist’s 28-week plan for Sample Granfondo.
+
+<img src="docs/img/plan-cyclist.png" alt="Leg day at the gym and two endurance rides are done. A tempo ride, a recovery
+ride, a 200-minute long ride and a short easy run remain. Rides show heart-rate and wattage targets (made-up data)">
+
 ### 💚 Know if you're ready, every morning
 
 - Training readiness, sleep, overnight HRV, resting heart rate and Body Battery on one page, each
