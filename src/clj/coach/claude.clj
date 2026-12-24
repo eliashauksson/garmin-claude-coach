@@ -49,7 +49,7 @@
 (def unplanned-sections
   "Sections of `general-file` left out of every request, by their heading: rules for sports the app has no sessions
   and plan checks for yet. A step that adds a sport moves its heading to its entry in `main-sport/sports`."
-  #{"## SWIMMING" "## TRIATHLON / DUATHLON"})
+  #{"## TRIATHLON / DUATHLON"})
 
 (defn unsent-sections
   "The sections left out for an athlete of main sport `sport`: `unplanned-sections` and those of the other main

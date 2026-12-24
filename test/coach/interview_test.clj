@@ -65,7 +65,8 @@
           (is (= interview/schema (:schema request)))
           (is (= [:athlete_chat true] ((juxt :task :cache?) request)))
           (is (str/includes? (:knowledge request) "(no athlete.md yet)"))
-          (is (every? #(str/includes? (:knowledge request) %) ["\n## RUNNING" "\n## CYCLING" "\n## MOUNTAIN SPORTS"])
+          (is (every? #(str/includes? (:knowledge request) %) ["\n## RUNNING" "\n## CYCLING"
+                                                                 "\n## MOUNTAIN SPORTS" "\n## SWIMMING"])
               "the rules of every sport it can turn out to be")))))
   (testing "with a file: the chat as it was, and a draft is ignored"
     (with-chat "# Athlete\nLTHR 170\n"
@@ -141,7 +142,7 @@
                                                          "## Preferences" "## Thresholds & zones" "## Baselines"
                                                          "## Overrides & specifics" "## Proposed macro"])))
                  interview/instructions)))
-  (doseq [s ["one of: running, cycling, mountaineering, ski touring, trekking, hiking."
+  (doseq [s ["one of: running, cycling, swimming, mountaineering, ski touring, trekking, hiking."
              "no Markdown" "Always ask for the age" "`recorded_since`" "Ongoing training, no race date"]]
     (is (str/includes? interview/instructions s) s)))
 
@@ -175,6 +176,7 @@
                          (activity 2 "2026-10-18" "running" {}) ; the Sunday before the 12 weeks
                          (activity 3 "2026-10-19" "running" {:elev_gain_m 100})
                          (activity 4 "2026-10-20" "cycling" {:moving_s 7200})
+                         (activity 8 "2026-10-21" "lap_swimming" {:moving_s 2400 :duration_s 2700 :distance_m 2000.0})
                          (activity 5 "2026-10-24" "mountaineering" {:moving_s 7200 :duration_s 18000 :elev_gain_m 1200})
                          (activity 6 "2027-01-10" "backcountry_skiing" {:duration_s 10800 :elev_gain_m 900})
                          (activity 7 "2027-01-13" "running" {})] ; this week
@@ -182,9 +184,11 @@
         weeks (:last_12_weeks r)]
     (is (= "2026-05-01" (:recorded_since r)))
     (is (= [12 "2026-10-19" "2027-01-04"] [(count weeks) (:monday (first weeks)) (:monday (last weeks))]))
-    (is (= {:runs 1 :run_min 60 :rides 1 :ride_min 120 :mountain_sessions 1 :mountain_min 360 :ascent_m 1300 :tss 150}
+    (is (= {:runs 1 :run_min 60 :rides 1 :ride_min 120 :mountain_sessions 1 :mountain_min 360 :ascent_m 1300
+            :swims 1 :swim_min 45 :swim_km 2.0 :tss 200}
            (select-keys (first weeks)
-                        [:runs :run_min :rides :ride_min :mountain_sessions :mountain_min :ascent_m :tss])))
+                        [:runs :run_min :rides :ride_min :mountain_sessions :mountain_min :ascent_m :swims :swim_min
+                         :swim_km :tss])))
     (is (= {:runs 0 :mountain_min 180 :ascent_m 900} (select-keys (last weeks) [:runs :mountain_min :ascent_m])))
     (is (= [0 0 0] ((juxt :runs :rides :mountain_min) (second weeks))) "a week without training is one")
     (is (not-any? #(contains? % :easy_pct) weeks))

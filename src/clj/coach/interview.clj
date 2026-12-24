@@ -19,7 +19,7 @@
 (def main-sports
   "What the file's line \"Main sport: …\" can say. `athlete-chat/system-intro` has the rules that turn it into one of
   `main-sport/sports`."
-  ["running" "cycling" "mountaineering" "ski touring" "trekking" "hiking"])
+  ["running" "cycling" "swimming" "mountaineering" "ski touring" "trekking" "hiking"])
 
 (def instructions
   "Added to `athlete-chat/system-intro` for the interview."
@@ -36,6 +36,8 @@ Find out, in this order, skipping what they have already told you:
    need. Always ask for the age.
 3. Time: days and hours a week, the longest day, fixed days off, work or family limits.
 4. Preferences: what they like and dislike, terrain and equipment, strength training, time of day.
+   A swimmer: also the length of their pool and their CSS (critical swim speed, pace per 100 m) or best 400 m and 200 m
+   times, if they know them.
 5. Injuries, pain or illness, now or recurring, and anything a doctor told them. Always ask this before proposing the
    file.
 Rules:
@@ -63,7 +65,8 @@ Rules:
   Goal says which one holds: the date of the race (YYYY-MM-DD), or \"Ongoing training, no race date\" and what the
   athlete wants from it. For a race whose date isn't known yet, name the race and write that they train without a race
   date until the date is set.
-  Thresholds & zones gives each value with its source; estimates are marked as untested.
+  Thresholds & zones gives each value with its source; estimates are marked as untested. A swimmer's paces come from
+  the CSS; without one, write that it isn't tested yet. `lthr` is a running threshold, not one for the water.
 "))
 
 (def draft-instructions
@@ -84,10 +87,10 @@ The file above is your proposal, not saved yet. When they want a change, edit it
 (defn- known [m] (into {} (remove (comp nil? val)) m))
 
 (defn- week
-  "The week of `monday` for an athlete whose main sport isn't known yet: the runs, the rides and the mountain
-  activities. Without the share of easy time, which needs the athlete's own zones."
+  "The week of `monday` for an athlete whose main sport isn't known yet: the runs, the rides, the swims and the
+  mountain activities. Without the share of easy time, which needs the athlete's own zones."
   [monday acts]
-  (-> (merge (planner/week-summary :cycling monday acts) (planner/week-summary :mountain monday acts))
+  (-> (apply merge (map #(planner/week-summary % monday acts) [:cycling :swimming :mountain]))
       (dissoc :easy_pct)
       known))
 

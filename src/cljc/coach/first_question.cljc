@@ -8,4 +8,5 @@
 
 (def answers
   "Short answers to tap; the athlete can always type their own."
-  [(tk "A running race") (tk "A cycling event") (tk "A mountain tour") (tk "Get fitter, no race")])
+  [(tk "A running race") (tk "A cycling event") (tk "A mountain tour") (tk "A swimming event")
+   (tk "Get fitter, no race")])

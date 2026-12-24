@@ -6,10 +6,12 @@
             [coach.db :as db]
             [coach.epoc :as epoc]
             [coach.i18n :as i18n]
+            [coach.main-sport :as main-sport]
             [coach.metrics :as m]
             [coach.season :as season]
             [coach.sport :as sport]
             [coach.track :as track]
+            [coach.workout :as workout]
             [next.jdbc]))
 
 ;; ---------------------------------------------------------------------------
@@ -349,14 +351,30 @@
   [a]
   (or (:moving_s a) (:duration_s a) 0))
 
+(defn whole-time-kind
+  "The kind of activity that counts with its whole recorded time for `sport` (a main sport, or the kind of a session),
+  or nil: hikes and ski tours, and swims."
+  [sport]
+  (#{:mountain :swim} (get-in main-sport/sports [sport :kind] sport)))
+
 (defn training-secs
   "The time of activity `a` that is compared with the plan. For `sport` :mountain (the main sport, or the kind of a
   session) a mountain activity counts with its whole recorded time, short breaks included: watches miss slow climbs in
-  the moving time. Everything else counts with its moving time (`active-secs`)."
+  the moving time. For :swimming, or a session's :swim, so does a swim, with its rests at the wall. Everything else
+  counts with its moving time (`active-secs`)."
   [sport a]
-  (if (and (= :mountain sport) (sport/trains? :mountain (:sport a)))
-    (or (:duration_s a) (:moving_s a) 0)
-    (active-secs a)))
+  (let [whole (whole-time-kind sport)]
+    (if (and whole (sport/trains? whole (:sport a)))
+      (or (:duration_s a) (:moving_s a) 0)
+      (active-secs a))))
+
+(defn swim-pace
+  "A swim's pace per 100 m (\"1:49\") for an athlete whose main sport `main` is swum in sets (:sets?), from its moving
+  time: with the rests at the wall it would look too slow. Nil for others, other activities and without a distance or a
+  moving time."
+  [main {:keys [distance_m moving_s] :as a}]
+  (when (and (:sets? (main-sport/of main)) (sport/trains? :swim (:sport a)) moving_s distance_m (pos? distance_m))
+    (workout/pace-str (/ (* 100.0 moving_s) distance_m))))
 
 (defn activities
   "Activities with metrics, newest first. Filters: :sport :from :to."

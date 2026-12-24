@@ -123,3 +123,4 @@ Reinterviewing existing athletes, main sports beyond running, cycling and mounta
 - Codex's quota was used up. The user first wanted to wait for it, then decided to go on without: Claude wrote the texts and documents, and Codex doesn't review.
 - After the reviews: a load not worked out yet is left out of `recorded` (a history load scores its activities at the very end); the box after saving asks to wait while the history loads; restoring a backup ends an
   open interview or chat; and the interview gets the training principles of every main sport (`claude/unsent-sections` `:any`), as the athlete's own isn't known yet.
+- S15 (plans for swimmers) was merged before S14, so S14 took it in: swimming as a main sport, a fifth answer to the first question, the swims in the recorded weeks, and the question about pool length and CSS.

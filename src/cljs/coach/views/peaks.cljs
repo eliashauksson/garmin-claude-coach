@@ -23,8 +23,6 @@
       "visits" (sort-by #(or (:visits %) 0) > by-last)
       by-last)))
 
-(defn- metres [x] (when (ui/num? x) (str (js/Math.round x) " m")))
-
 (defn- visit-row [{:keys [id date activity_id activity_name source]}]
   [:div.peak-visit {:replicant/key id}
    (if activity_id
@@ -39,7 +37,7 @@
   [:details.peak {:replicant/key id :open (= (str id) open-id)}
    [:summary
     [:span.peak-name (ui/peak-label peak)]
-    [:span.sub (str/join " · " (remove nil? [(metres ele)
+    [:span.sub (str/join " · " (remove nil? [(ui/metres ele)
                                             (when prominence (t "{0} m prominence" (js/Math.round prominence)))]))]
     [:span.sp]
     [:span.peak-count (if (= 1 visits) (t "1 visit") (t "{0} visits" visits))]

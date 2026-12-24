@@ -139,11 +139,12 @@
 
 (defn- planned-section
   "The planned session (goal, profile) and, with a stream, each block's
-  target against what was done."
+  target against what was done; not for a swim (`w/swim?`)."
   [p s]
   (let [blocks   (:blocks p)
         segments (w/expand blocks)
-        compared (when (seq (:t s)) (w/compare-segments segments s))]
+        compare? (and (seq (:t s)) (not (w/swim? blocks)))
+        compared (when compare? (w/compare-segments segments s))]
     (list
      [:div {:replicant/key "planned"}
       (ui/card {}
@@ -151,7 +152,7 @@
                [:div [:a.plain {:href (str "#/workouts/" (:id p))} [:b (:title p)]]
                 (when-not (str/blank? (:goal p)) [:div.sub (:goal p)])]
                (when (seq blocks) (st/profile blocks {:height "28px"})))]
-     (when (and (seq blocks) (seq (:t s)))
+     (when (and (seq blocks) compare?)
        (into [:div.row {:replicant/key "goal-charts"}]
              (for [target (w/targets blocks)
                    :when (seq (target-data s target))]
@@ -204,19 +205,32 @@
           (not-empty (str/join " · " (for [[l v u] more] (str l " " v " " u))))
           "running-dynamics")))
 
+(def ^:private paces
+  "The families shown with a pace, not km/h: the metres it is for, its unit, and the m/s up to which a sample stands
+  still."
+  {:run  {:per 1000 :unit "/km" :fmt ui/pace :still 1.0}
+   :swim {:per 100 :unit "/100\u00a0m" :fmt ui/swim-pace :still 0.3}})
+
+(defn- speed-tile
+  "The average speed of an activity of `family`, as a pace where it has one (`paces`)."
+  [family mps {:keys [ngp_mps]}]
+  (if-let [{:keys [fmt unit]} (paces family)]
+    (tile (t "Avg pace") (fmt mps) unit (some->> ngp_mps ui/pace (str "NGP ")) (when ngp_mps "ngp"))
+    (tile (t "Avg speed") (some-> mps ui/kmh) "km/h" nil)))
+
 (defn- tile-row
   "The activity's numbers. A tile without its main value (no heart rate strap, no power meter, a watch that
   doesn't measure it) is left out."
-  [a run?]
+  [a family]
   (let [secs (or (:moving_s a) (:duration_s a))
         dist (when (some-> (:distance_m a) pos?) (:distance_m a))   ; none indoors: no distance, pace or speed
         mps  (when (and dist secs (pos? secs)) (/ dist secs))
         tiles (remove (comp nil? :value)
-     [(tile (t "Distance") (some-> dist ui/km) "km" nil)
+     [(if (= :swim family)
+        (tile (t "Distance") (some-> dist js/Math.round) "m" nil)
+        (tile (t "Distance") (some-> dist ui/km) "km" nil))
      (tile (t "Moving time") (ui/hms secs) nil (t "elapsed {0}" (ui/hms (:duration_s a))) "moving-time")
-     (if run?
-       (tile (t "Avg pace") (ui/pace mps) "/km" (some->> (:ngp_mps a) ui/pace (str "NGP ")) (when (:ngp_mps a) "ngp"))
-       (tile (t "Avg speed") (some-> mps ui/kmh) "km/h" nil))
+     (speed-tile family mps a)
      (tile (t "Elevation gain") (some-> (:elev_gain_m a) js/Math.round) "m" nil)
      (tile (t "Heart rate") (some-> (:avg_hr a) js/Math.round) "bpm"
            (not-empty (str/join " · " (remove nil? [(some->> (:max_hr a) js/Math.round (t "max {0}"))
@@ -287,7 +301,7 @@
 (defn view [{:keys [data errors] ui-state :ui} url]
   (let [a    (get data url)
         s    (:streams a)
-        run? (= :run (:id (ui/family (:sport a))))
+        family (:id (ui/family (:sport a)))
         ts   (:t s)
         lat  (:lat s) lon (:lon s)
         pts  (when (and (seq lat) (seq lon))
@@ -304,14 +318,14 @@
          [:h1 (:name a)]
          [:div.sub (str (ui/sport-label (:sport a)) " · " (ui/date-long (:date a))
                               (some->> (ui/time-of (:start_time_local a)) (str " · ")))]]
-        [:div {:replicant/key "tiles"} (tile-row a run?)]
+        [:div {:replicant/key "tiles"} (tile-row a family)]
         (debrief/activity-card a)
         (feedback/activity-card ui-state a)
         (when-let [p (:planned a)] (planned-section p s))
         (when (seq pts)
           [:div {:replicant/key "map"}
            (ui/card {} (c/route-map {:key (str "map-" (:id a) "-" (count (:summits a))) :latlngs pts
-                                     :family (:id (ui/family (:sport a)))
+                                     :family family
                                      :markers (:summits a)}))])
         (when (seq (:exercises a)) (sets-card (:exercises a)))
         (when (seq (:summits a)) (summits-card (:summits a)))
@@ -321,10 +335,10 @@
              (stream-chart {:key "hr" :title (t "Heart rate") :unit "bpm" :color "--red"
                             :data (series-data ts (:hr s)) :tip #(str (js/Math.round %))}))
            (when (some some? speed)
-             (if run?
-               (stream-chart {:key "pace" :title (t "Pace (15 s smoothed)") :unit "/km" :color "--blue"
+             (if-let [{:keys [per unit still]} (paces family)]
+               (stream-chart {:key "pace" :title (t "Pace (15 s smoothed)") :unit unit :color "--blue"
                               :y-inverse true :clip? true :y-fmt #(ui/hms %) :tip #(ui/hms %)
-                              :data (series-data ts (map #(when (and % (> % 1.0)) (/ 1000 %)) speed))})
+                              :data (series-data ts (map #(when (and % (> % still)) (/ per %)) speed))})
                (stream-chart {:key "speed" :title (t "Speed (15 s smoothed)") :unit "km/h" :color "--blue"
                               :clip? true :tip #(ui/fixed % 1)
                               :data (series-data ts (map #(some-> % (* 3.6)) speed))})))
@@ -344,9 +358,11 @@
               [:div.lab (t "Peak values") (ui/info "peaks")]
               (ui/table [{:label (t "Duration") :value #(ui/dur-label (parse-long (name %)))}
                          {:label (t "Heart rate") :value #(some-> (get-in pk [:hr %]) js/Math.round) :align :r}
-                         {:label (if run? (t "Pace") (t "Speed")) :value #(when-let [v (get-in pk [:speed %])]
-                                                                            (if run? (str (ui/pace v) " /km")
-                                                                              (str (ui/kmh v) " km/h")))
+                         {:label (if (paces family) (t "Pace") (t "Speed"))
+                          :value #(when-let [v (get-in pk [:speed %])]
+                                    (if-let [{:keys [fmt unit]} (paces family)]
+                                      (some-> (fmt v) (str " " unit))
+                                      (str (ui/kmh v) " km/h")))
                           :align :r}
                          {:label (t "Power") :value #(some-> (get-in pk [:power %]) js/Math.round) :align :r}]
                         [:5 :60 :300 :1200 :3600]))))]

@@ -75,6 +75,19 @@
     (is (= 6000 (analysis/training-secs :mountain (assoc hike :sport "trail_running"))) "a run's moving time")
     (is (= [6000 0] (map #(analysis/training-secs :mountain %) [(dissoc hike :duration_s) {:sport "hiking"}])))))
 
+(deftest swim-time-and-pace-test
+  (doseq [sport ["lap_swimming" "open_water_swimming"]]
+    (let [swim {:sport sport :moving_s 1635 :duration_s 3000 :distance_m 1500.0}]
+      (is (= [3000 3000] (map #(analysis/training-secs % swim) [:swimming :swim])) "with the rests at the wall")
+      (is (= [1635 1635 1635 1635] (map #(analysis/training-secs % swim) [:running :cycling :mountain nil])))
+      (is (= "1:49" (analysis/swim-pace :swimming swim)) "without them")
+      (is (= [nil nil nil] (map #(analysis/swim-pace % swim) [:running :cycling :mountain])))
+      (is (= [nil nil] (map #(analysis/swim-pace :swimming (assoc swim :distance_m %)) [nil 0.0])))
+      (is (nil? (analysis/swim-pace :swimming (dissoc swim :moving_s))) "never with the rests")))
+  (let [run {:sport "running" :moving_s 1800 :duration_s 2400 :distance_m 5000.0}]
+    (is (= 1800 (analysis/training-secs :swimming run)) "a swimmer's run: the moving time")
+    (is (nil? (analysis/swim-pace :swimming run)))))
+
 (deftest eftp-test
   (let [ds    (temp-ds)
         today (str (java.time.LocalDate/now))

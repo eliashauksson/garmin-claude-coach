@@ -23,8 +23,10 @@
    ["e_bike_mountain" "bike" false "RIDE"]
    ["e_biking" "bike" false "RIDE"]
    ["e_mountain_biking" "bike" false "RIDE"]
-   ["lap_swimming" "swim" false nil]
-   ["open_water_swimming" "swim" false nil]
+   ["lap_swimming" "swim" false "SWIM_EASY"]
+   ["open_water_swimming" "swim" false "SWIM_EASY"]
+   ["triathlon" "other" false nil]
+   ["multi_sport" "other" false nil]
    ["hiking" "hike" false "HIKE"]
    ["casual_walking" "hike" false "HIKE"]
    ["mountaineering" "hike" false nil]
@@ -54,7 +56,7 @@
       (is (= (if session [session] [])
              (map :session_id
                   (filter :activity_id
-                          (plan/with-done (for [s ["EASY" "RIDE" "HIKE" "GYM_UPPER"]]
+                          (plan/with-done (for [s ["EASY" "RIDE" "HIKE" "GYM_UPPER" "SWIM_EASY"]]
                                             {:date "2026-11-02" :slot "AM" :session_id s :status "planned"})
                             [{:id 1 :date "2026-11-02" :sport sport}] "2026-11-02"))))
           sport))))

@@ -29,7 +29,9 @@
   (is (= #{"## MOUNTAIN SPORTS" "## SWIMMING" "## TRIATHLON / DUATHLON"} (claude/unsent-sections :cycling)))
   (is (= #{"## CYCLING" "## SWIMMING" "## TRIATHLON / DUATHLON"} (claude/unsent-sections :mountain)))
   (is (= claude/unplanned-sections (claude/unsent-sections :any)) "a sport not known yet")
-  (doseq [[sport own] {:running [] :cycling ["## CYCLING"] :mountain ["## MOUNTAIN SPORTS"]}]
+  (is (= #{"## CYCLING" "## MOUNTAIN SPORTS" "## TRIATHLON / DUATHLON"} (claude/unsent-sections :swimming)))
+  (doseq [[sport own] {:running [] :cycling ["## CYCLING"] :mountain ["## MOUNTAIN SPORTS"]
+                       :swimming ["## SWIMMING"]}]
     (testing (name sport)
       (let [lines    (str/split-lines (claude/doc-text claude/general-file))
             headings (claude/unsent-sections sport)
@@ -59,7 +61,7 @@
       (is (some #(str/includes? % "≤+20%, at least +300 m allowed; when time rises >5%, ≤+5%, at least +100 m") sent)))))
 
 (deftest knowledge-follows-the-athlete
-  (doseq [sport [:running :cycling :mountain]]
+  (doseq [sport [:running :cycling :mountain :swimming]]
     (with-redefs [athlete/sport   (constantly sport)
                   athlete/content (constantly "MY ATHLETE")]
       (is (= (claude/knowledge "MY ATHLETE" sport) (claude/knowledge "MY ATHLETE") (claude/principles))))))

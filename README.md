@@ -52,22 +52,25 @@ then how much time they have, with answers to tap (made-up data)">
 - **No race? No problem.** Tell the coach that you train without a race date, or
   until one is set. Claude then plans 12 weeks at a time and offers the next 12 three weeks before
   they end. They start only when you click.
-- **For runners, cyclists and mountain athletes.** The coach plans for your main sport, with sessions,
-  rules and checks to match. In your athlete information, say *"Main sport: cycling"* or
-  *"Main sport: mountaineering"*. Ski touring (including skimo), trekking and hiking count as
-  mountain sports. Trail running counts as running. If you omit your main sport, your goal decides.
+- **For runners, cyclists, swimmers and mountain athletes.** The coach plans for your main sport, with
+  sessions, rules and checks to match. In your athlete information, say *"Main sport: cycling"*,
+  *"Main sport: swimming"* or *"Main sport: mountaineering"*. Ski touring (including skimo), trekking and
+  hiking count as mountain sports. Trail running counts as running. If you omit your main sport, your goal decides.
   A mountain plan counts the full recorded time for hikes and ski tours, including short breaks.
   For runs, it uses your moving time.
+- **Swims you can swim from.** Pool and open-water sessions come as sets: metres, pace per 100 m and rests at the
+  wall. The paces follow your critical swim speed (CSS). Until you have tested it, you swim by feel and the coach
+  plans the test. A swim counts with its rests.
 - **Always two weeks ahead.** Every Monday the coach plans a new week from your training so far.
   Workouts come with heart-rate, pace or power targets and a block structure.
 - **It adapts.** Poor sleep, a niggle, a missed session, *"sick since yesterday"*: the coach
   signals when the plan should change and proposes a re-plan. You accept or reject it.
 - **Guard rails in code.** Every week is checked against
   [training principles](training-principles.md): load and recovery, intensity distribution,
-  hard-session spacing, long-run and long-ride progression, weekly ascent for mountain athletes and heavy leg days
+  hard-session spacing, long-run, long-ride and longest-swim limits, weekly ascent for mountain athletes and heavy leg days
   before key sessions. Anything off shows up as a warning next to the plan.
 - **Send to device.** One button puts a planned workout on your Garmin watch or COROS schedule,
-  steps and targets included.
+  steps and targets included. Swims can't be sent yet.
 - **Cost you can see.** Every Claude request is logged with tokens and cost. Background work
   goes through the half-price Batches API, and you pick model and effort per task.
 - **Always the newest Claude.** You pick a line (Fable, Opus, Sonnet or Haiku), and the app moves to its newest
@@ -85,6 +88,14 @@ Week 6 of a mountaineer’s 27-week plan for the Sample Traverse.
 <img src="docs/img/plan-mountain.png" alt="An easy hike (80 min, 600 m ascent) and an easy run are done. Still ahead
 are heavy legs in the gym, a hill hike with a 7 kg pack, a recovery walk and a long mountain day
 (255 min, 1050 m ascent) (made-up data)">
+
+Week 6 of a swimmer’s 27-week plan for the Sample Lake Crossing, and the sets of one of its swims.
+
+<img src="docs/img/plan-swimmer.png" alt="A technique swim (1500 m), a threshold swim (2200 m) and a gym session are done.
+An aerobic swim (2200 m) and a long swim (2600 m) remain, each with minutes, metres and pace per 100 m (made-up data)">
+
+<img src="docs/img/swim-session.png" alt="A threshold swim as sets: 200 m warm-up, 4 × 50 m, 8 × 200 m at 1:49 to 1:53 per 100 m
+with 45 s rest, 200 m cool-down (made-up data)">
 
 Week 10 of 12 for a gravel cyclist without a race.
 
