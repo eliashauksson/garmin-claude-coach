@@ -67,6 +67,8 @@ Everything up to v1.23.1 was built before the workflow: see `git log` and the `v
   2026-12-24.
 - Codex reviewer: OpenAI's Codex reviews a step beside the other two reviews, behind a fence (`tools/codex-review.sh`). The app is unchanged. Approved
   2026-12-24.
+- Codex writer: Codex writes reader-facing text in its own style, including step plans and interface text (`tools/codex-write.sh`). Claude decides
+  the content and checks the facts. The app is unchanged. The user approved the step and its merge on 2026-12-24.
 
 ## Not yet checked
 

@@ -343,3 +343,26 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - Plan changes while building: rounds 2 to 5, in the Execute notes
   - Fixes needed after merge (filled in later):
   - Not checked: a review of a normal step from the main checkout; a login that Codex really renews during a review.
+- Codex writer (after the Codex reviewer). The user approved the step and its merge on 2026-12-24. The app is unchanged, still at 413 tests.
+  - **Asked** (user): Have Codex write everything people read in the project because the user prefers its style.
+  - **Built:** `tools/codex-write.sh`, `tools/codex-writer.md` and `tools/codex-write-test.sh`. The writer and reviewer share `tools/codex-fence.sh` and
+    `tools/codex-test-setup.sh`, split out of the review scripts.
+  - **Decided** (user): After comparing both styles side by side, the user chose Codex's own style. Claude decides the content and checks the facts.
+    Codex rewrites Claude's step plans and supplies the final interface text for Claude to insert verbatim. See `PLAN.md`.
+  - **Trial** before the plan was approved: Codex rewrote the documents for two finished steps, Newest models and S9. See `docs/plans/codex-writer-plan.md`.
+  - **Written:** Codex updated `CLAUDE.md`, `development-workflow.md`, `PLAN.md` and `STATUS.md`. Claude corrected 7 rules before review and 7 afterward.
+    Codex wrote both records here and in `STATUS.md` (Claude made no corrections). No app changes meant no README or user guide changes.
+  - **By eye:** The user viewed the style comparison page. Nothing changed in the dashboard.
+  - **Checks:** Lint gave 0 warnings. With three other jobs running, `tools/codex-write-test.sh` passed in 36 s and `tools/codex-review-test.sh` in 35 s.
+    The checks caught all 61 rules the `executor` deliberately broke and all 8 changes the main session made to test the fixes.
+    Codex rewrote a made-up step plan in 1 min 2 s and kept every point.
+  - **Reviews:** First of two Codex trials after S11. All 8 findings from `reviewer` were fixed or covered. The one from `/code-review medium` was fixed.
+    All 8 from Codex (gpt-6.3-astra) held up, 6 unique to Codex. The fixes left one gap. An edit in the last milliseconds can still be overwritten.
+    Codex found 6 more on the final diff. Five were fixed. Partial replacement in shared folders remains a known risk.
+    The last fixes were tested without another review. The step skipped `/simplify` because it changed no app code.
+  - **Size:** Only test functions exceed 60 lines.
+  - Models: Opus 5.6, executor Opus 5.6/medium, reviewer Opus 5.6/high, Codex gpt-6.3-astra (high for reviews, medium for writing)
+  - Time, estimated / actual: building 20 / about 10 min, documents, reviews and fixes 40 min / not measured
+  - Plan changes while building: Minor changes are in the Execute notes.
+  - Fixes needed after merge (filled in later):
+  - Not checked: Codex writing interface text or rewriting a real step plan.
