@@ -10,23 +10,27 @@
 (def ^:private linux (slurp "installer/install.sh"))
 (def ^:private windows (slurp "installer/install.ps1"))
 
+(defn- values
+  "What `script` sets the variable `k` to, each time it does."
+  [script k]
+  (map second (re-seq (re-pattern (str "(?mi)^\\s*\\$?" k "\\s*=\\s*[\"']([^\"']*)[\"']")) script)))
+
 (defn- javas
   "[version file checksum] of each processor's Java in `script`. A version set once counts for all."
   [script]
-  (let [values   (fn [k]
-                   (map second (re-seq (re-pattern (str "(?mi)^\\s*\\$?" k "\\s*=\\s*[\"']([^\"']*)[\"']")) script)))
-        versions (values "java_?version")
-        files    (values "java_?file")]
+  (let [versions (values script "java_?version")
+        files    (values script "java_?file")]
     (map vector
          (if (= 1 (count versions)) (repeat (count files) (first versions)) versions)
          files
-         (values "java_?sha256"))))
+         (values script "java_?sha256"))))
 
 (deftest java-is-fixed
-  (doseq [[system script ending] [["linux" linux "tar.gz"] ["windows" windows "zip"]]]
+  (doseq [[system script ending versions] [["linux" linux "tar.gz" 1] ["windows" windows "zip" 2]]]
     (testing system
       (is (not (str/includes? script "api.adoptium.net")))
-      (is (= 2 (count (javas script))) "one for each processor")
+      (is (= [versions 2 2] (map #(count (values script %)) ["java_?version" "java_?file" "java_?sha256"]))
+          "one for each processor, and none set again later")
       (doseq [[arch [version file sha256]] (map vector ["x64" "aarch64"] (javas script))]
         (is (= (str "OpenJDK21U-jre_" arch "_" system "_hotspot_" (str/replace version "+" "_") "." ending) file))
         (is (re-matches #"[0-9a-f]{64}" sha256)))

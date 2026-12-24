@@ -30,9 +30,12 @@ function Download($url, $target) {
 }
 
 function Verify($file, $sha256, $name) {
-  # Stops unless the file is the expected one, also when that can't be checked (-ne ignores case)
-  $sum = (Get-FileHash -Algorithm SHA256 -LiteralPath $file).Hash
-  if ($sum -ne $sha256) { throw "The downloaded $name isn't the file this installer expects, so it wasn't used. Try again later." }
+  # Stops and deletes the file unless it is the expected one, also when that can't be checked (-ne ignores case)
+  $sum = try { (Get-FileHash -Algorithm SHA256 -LiteralPath $file).Hash } catch { $null }
+  if ($sum -ne $sha256) {
+    Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue
+    throw "The downloaded $name isn't the file this installer expects, so it wasn't used. Try again later."
+  }
 }
 
 function Expand-Single($zip, $target) {
