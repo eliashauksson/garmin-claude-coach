@@ -29,6 +29,7 @@
   (doseq [[system script ending versions] [["linux" linux "tar.gz" 1] ["windows" windows "zip" 2]]]
     (testing system
       (is (not (str/includes? script "api.adoptium.net")))
+      (is (= 1 (count (re-seq #"https?://\S*(?i:adoptium|temurin)" script))) "one Java address, the one checked below")
       (is (= [versions 2 2] (map #(count (values script %)) ["java_?version" "java_?file" "java_?sha256"]))
           "one for each processor, and none set again later")
       (doseq [[arch [version file sha256]] (map vector ["x64" "aarch64"] (javas script))]
