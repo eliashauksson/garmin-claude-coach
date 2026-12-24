@@ -220,3 +220,14 @@ race-pace calculators and checks for sport splits, two sessions per sport or bri
 A brick or race recorded as one multisport activity counts as “Other”. Its minutes are missing from sport totals and both brick sessions look
 missed. Swim load reads low, lowering triathlon totals. Heart-rate scoring shares one threshold across rides and runs.
 Most trials were small and mainly involved trained men. Duathlon evidence is scarce.
+
+## Execute notes
+
+- **2026-12-24, before building:** the first-week fix is merged (a4e8a04). The plan fits it; the real names are:
+  - `planner/compared-week` chooses the week to compare with and returns `{:min :after :which}`, `:which` being `:last`, `:normal` or `:full`. It is nil when
+    `:full-weeks` is given and neither has training: then neither the total nor any part is compared. For a sport with `:parts` it chooses by the total, and every
+    part's minutes come from the same week, the one before the Monday `:after`.
+  - `prev` has the flag `:last-full?` beside `:before-recovery?`. `plan-rules/compared-with` turns them into the text key `:volume`, `:volume-build` or `:volume-full`.
+  - Limits are compared in whole numbers (`(> (* 100 mins) (* (+ 100 cap) base))`), as 1.15 x 100 is a little below 115 in floating point. Do the same for the parts.
+- `out/s15/same.sh` compares the main folder with an old copy of `main` and has no swimmer. Make `out/s16/same.sh` and `same.clj` from it (scripts and results stay in
+  gitignored `out/s16/`): `git archive a4e8a04` against this checkout, with the swimmer and with days that have two runs.
