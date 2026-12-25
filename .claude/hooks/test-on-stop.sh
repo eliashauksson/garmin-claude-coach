@@ -4,7 +4,9 @@
 #
 # - The executor subagent is still building: exit 0, the code is half-written.
 # - Code unchanged since the last pass: exit 0 at once.
-# - Tests fail: exit 2, so Claude is shown the failure and keeps working.
+# - Tests fail: exit 2 with the reason as JSON on stdout, so Claude is shown the
+#   failure and keeps working. Not on stderr alone: Claude Code takes "No such
+#   file" there (a missing header) for a missing hook, and lets Claude stop.
 # - Claude already continued once because of this hook (stop_hook_active):
 #   let it stop, and warn the user if the tests still fail.
 #
@@ -13,7 +15,7 @@
 # Running this script by hand (echo '{}' | .claude/hooks/test-on-stop.sh)
 # records a pass the same way, so the hook won't repeat it.
 #
-# The frontend is not compiled here: check 1 of CLAUDE.md has `make build`
+# The frontend is not compiled here: "This project" in CLAUDE.md has `make build`
 # for steps that change src/cljs or src/cljc.
 set -uo pipefail
 
@@ -73,5 +75,5 @@ fi
     echo "If the failure was not caused by the code (a killed run, a flaky test), delete $fail_stamp and run this script again: echo '{}' | .claude/hooks/test-on-stop.sh"
     echo "Full log: $log. Last 40 lines:"
     tail -n 40 "$log"
-} >&2
+} | jq -Rs '{decision: "block", reason: .}'
 exit 2

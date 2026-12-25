@@ -2,7 +2,7 @@
 # Tests for tools/codex-review.sh, the fence and its relay, without a model or
 # network: see tools/codex-test-setup.sh. The groups run side by side, each with
 # its own made-up home folder and repository.
-# Takes about 25 s. Needs bwrap and node.
+# Takes about a minute. Needs bwrap and node.
 set -euo pipefail
 
 # shellcheck source=tools/codex-test-setup.sh
@@ -46,7 +46,6 @@ test_review() {
     check "codex gets no variables beyond HOME, PATH, the relay and the shell's own" \
         [ "$(cut -d= -f1 "$seen/env" | LC_ALL=C sort | tr '\n' ' ')" = "HOME HTTPS_PROXY PATH PWD SHLVL _ https_proxy " ]
     check "codex is sent to the relay" [ "$(grep -ci '^https_proxy=http://127.0.0.1:3128$' "$seen/env")" = 2 ]
-    check "codex runs with high effort" has "$seen/arguments" "--effort high"
     check "the prompt has the reviewer's instructions" has "$seen/prompt" "Review the change."
     check "the prompt leaves out the front matter" not has "$seen/prompt" "name: reviewer"
     check "the prompt names the plan" has "$seen/prompt" "/review/$plan"
@@ -69,6 +68,114 @@ test_review() {
     echo ".claude/" >>.gitignore
     run s1 "$plan"
     check "a reviewer.md that git ignores is not used" has "$seen/prompt" "Review the change."
+    nothing_left
+}
+
+# --- What Codex gets ---------------------------------------------------------
+
+test_prompt() {
+    echo "The guide, changed" >README.md
+    mkdir -p docs/images tests
+    echo "The notes, changed" >docs/notes.txt
+    echo "picture" >docs/images/a.png
+    echo "picture" >view.png
+    echo "locked" >package-lock.json
+    echo "locked" >uv.lock
+    echo "new test" >tests/new.txt
+    echo "An expected result" >tests/expected.md
+    echo "picture" >tests/golden.png
+    echo "You are a prompt." >src/prompt.md
+    echo "A new point" >>"$plan"
+    run s1 "$plan"
+    check "the review succeeds" [ "$status" -eq 0 ]
+    check "the plan is in the prompt" has_line "$seen/prompt" "A new point"
+    check "the diff is in the prompt" has_line "$seen/prompt" "+changed line"
+    check "with new files and tests" has_line "$seen/prompt" "+new test"
+    check "with deleted files" has_line "$seen/prompt" "-deleted line"
+    check "with a test's expected result in a document" has_line "$seen/prompt" "+An expected result"
+    check "with a document that the program reads" has_line "$seen/prompt" "+You are a prompt."
+    local text file
+    for text in "The guide, changed" "The notes, changed" picture locked; do
+        check "but without '$text'" not has "$seen/prompt" "+$text"
+        check "which is in step.diff" has "$seen/review/step.diff" "+$text"
+    done
+    for file in README.md docs/notes.txt docs/images/a.png view.png tests/golden.png package-lock.json uv.lock; do
+        check "the prompt says that $file is left out" grep -qE "^These files have changed too.* $file( |\$)" "$seen/prompt"
+    done
+    check "it names no reviewed file there" not grep -qE "^These files have changed too.* (src/|tests/(new|expected))" "$seen/prompt"
+    check "nor the plan" not grep -qE "^These files have changed too.* $plan" "$seen/prompt"
+    check "the prompt limits reading" has "$seen/prompt" "Don't read the plan or the diff again."
+    check "and the findings" has "$seen/prompt" "At most ten findings, each under 80 words"
+
+    # Together 150,000 bytes: the limit is by plan and diff, not by the diff alone.
+    local size
+    size=$(sed -n '/^<diff>$/,/^<\/diff>$/p' "$seen/prompt" | sed '1d;$d' | wc -c)
+    fill_plan() { head -c "$1" /dev/zero | tr '\0' p >"$plan"; }
+    fill_plan $((149999 - size))
+    run s1 "$plan"
+    check "just under 150 KB both are in the prompt" has_line "$seen/prompt" "+changed line"
+    fill_plan $((150000 - size))
+    run s1 "$plan"
+    check "from 150 KB on the diff is not in the prompt" not has "$seen/prompt" "+changed line"
+    check "nor the plan" not has "$seen/prompt" "pppp"
+    check "it names the files instead" has "$seen/prompt" "The plan is /review/$plan and the diff is /review/step.diff."
+    check "and what to skip in the diff" has "$seen/prompt" "Skip them in the diff."
+    echo "The plan" >"$plan"
+
+    git checkout -q -- src
+    rm -r src/new.txt src/prompt.md tests
+    run s1 "$plan"
+    check "a change of documents only stops it" stopped_before_codex "nothing for Codex to review"
+    run --check s1 "$plan"
+    check "but not --check" [ "$status" -eq 0 ]
+    nothing_left
+}
+
+# --- Settings and limits -----------------------------------------------------
+
+test_limits() {
+    with_settings review_effort=medium review_model=some-model
+    run s1 "$plan"
+    check "the review's effort reaches codex" has "$seen/arguments" "--effort medium"
+    check "and its model" has "$seen/arguments" "--model some-model"
+    with_settings review_effort=high review_model=
+    run s1 "$plan"
+    check "another effort does, too" has "$seen/arguments" "--effort high"
+    check "without a model codex takes its own" not has "$seen/arguments" "--model"
+    target=$script
+
+    check "the tokens are printed: the last ones in the log" has "$root/output" "Codex's tokens: 12,345."
+    check "the limits are printed" has "$root/output" "Limits used: 40 % of five hours, 30 % of the week"
+    check "relay.log has nothing of the queries" [ -e out/s1/codex/relay.log -a ! -s out/s1/codex/relay.log ]
+    check "codex finds nothing that the query left" [ "$(cat "$seen/codex-home")" = auth.json ]
+
+    later_limits() {
+        echo "55.2 31" >"$orders/limits"
+        touch "$orders/go"
+    }
+    echo wait >"$orders/mode"
+    rm out/s1/codex/review.log
+    once_started later_limits
+    run s1 "$plan"
+    wait
+    check "the limits are asked for again after the run, rounded up" has "$root/output" \
+        "Limits used: 56 % of five hours, 31 % of the week (before: 40 % of five hours, 30 % of the week)"
+
+    echo fail >"$orders/mode"
+    run s1 "$plan"
+    check "a failed run has its tokens and limits, too" has "$root/output" "Limits used: 56 % of five hours"
+    echo ok >"$orders/mode"
+
+    echo "99 99" >"$orders/limits"
+    run s1 "$plan"
+    check "a review runs at 99 %" [ "$status" -eq 0 -a -s out/s1/codex/review.md ]
+
+    rm "$orders/limits"
+    local before=$SECONDS
+    run s1 "$plan"
+    check "a review runs without an answer about the limits" [ "$status" -eq 0 -a -s out/s1/codex/review.md ]
+    check "and says so" has "$root/output" "Codex did not say how much of its limits is used"
+    check "it waited 10 s each time, not longer" [ $((SECONDS - before)) -ge 19 -a $((SECONDS - before)) -lt 35 ]
     nothing_left
 }
 
@@ -507,4 +614,4 @@ test_fence_rest() {
     nothing_left
 }
 
-run_groups review failures login relay export fence_paths fence_rest
+run_groups review prompt limits failures login relay export fence_paths fence_rest

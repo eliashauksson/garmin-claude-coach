@@ -13,8 +13,9 @@ resources/public/vendor/
 # Throwaway trials, browser runs and their scripts (development-workflow.md, section 11)
 out/
 
-# Claude Code personal settings
+# Claude Code personal settings and worktrees
 .claude/settings.local.json
+.claude/worktrees/
 
 # Personal: the athlete, their plan and data never go into git.
 # (data/ above holds the athlete document, plans, backups and the database.)

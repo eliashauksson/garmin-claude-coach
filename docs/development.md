@@ -37,7 +37,7 @@ The Dashboard then shows a **Getting started** checklist until everything is set
 | `make build` | Release build of the frontend |
 | `make sync` | Incremental sync, like the Sync now button |
 | `make status` | Row counts and sync progress |
-| `make test` | Runs the tests |
+| `make test` | Runs the tests; one namespace: `clojure -M:test -n coach.plan-test` |
 | `make lint` | clj-kondo over src and test (keep it at 0 warnings); `make hooks` runs it before every commit |
 | `make app` | Builds the installable `target/garmin-coach.jar` (frontend included) |
 | `make backup` / `make backups` | Makes a backup / lists them |
@@ -51,6 +51,14 @@ Single sync steps: `clojure -M -m coach.sync <step>`, where the step is `intrada
 `history` (everything before the first sync), `thresholds` (LTHR, threshold pace, FTP, HR zones),
 `overview` (training status, predictions, endurance, sleep need) or `metrics` (recomputes TSS and
 the other metrics). `clojure -M -m coach.auth` shows the Garmin login countdown.
+
+Comparisons with Garmin's own values, run before and after a change to the formulas:
+
+| Command | For changes to |
+|---|---|
+| `clojure -M -m coach.load-model compare` | `epoc`, `load-model` |
+| `clojure -M -m coach.readiness-estimate compare` | `readiness-score`, `readiness-estimate` |
+| `clojure -M:dev -m snap-check <coach.db> <square>` | the snapping and matching of summits |
 
 ## How it works
 **Data.** Every sync stores activities, daily health and per-second activity data in
@@ -92,12 +100,12 @@ with one in it), also for the spending limits. Costs already logged stay as they
 failed, with its cost. The state is in `claude-models.edn` in the app folder.
 
 The namespaces and the data flow are described in [architecture.md](architecture.md), the rules of the
-code in [conventions.md](conventions.md).
+code in [conventions.md](conventions.md). The first specification is [coach-dashboard-spec.md](../coach-dashboard-spec.md).
 
 ## How it is developed
-In small steps with Claude Code. Each is planned and approved first, built by one subagent, reviewed by another and merged only
-after approval:
-[development-workflow.md](../development-workflow.md). Where things stand is in [STATUS.md](../STATUS.md), the
+In small steps with Claude Code. Each is planned and approved first, built by one subagent, reviewed by another and by OpenAI's
+Codex, and merged only after approval. The reasons are in [development-workflow.md](../development-workflow.md), the rules in
+[CLAUDE.md](../CLAUDE.md) and `.claude/skills/`. Where things stand is in [STATUS.md](../STATUS.md), the
 decisions are in [PLAN.md](../PLAN.md).
 
 ## Making a release

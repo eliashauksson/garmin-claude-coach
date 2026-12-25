@@ -1,6 +1,6 @@
 # Status
 
-Read this first after a break. Codex updates it at the end of every step. Step numbers refer to the entries in `HISTORY.md`, the full record of each step.
+Read this first after a break. Claude updates it at the end of every step. Step numbers refer to the entries in `HISTORY.md`, the full record of each step.
 
 ## Current step
 
@@ -66,16 +66,11 @@ Newest models (released as v1.25.0 on 2026-12-23): once a day the app looks for 
 switches by itself (`coach.models`). The rules are in `docs/conventions.md` (Claude), the details in the Execute notes and fixes
 of `docs/plans/newest-models-plan.md`.
 
-Since 2026-12-23 a step runs in one session (`development-workflow.md`, section 5): after the plan is approved, the `executor`
-subagent builds it and the `reviewer` subagent reviews it. The plan and execute sessions named in older entries are gone.
-
-On 2026-12-24 the user made OpenAI’s Codex a permanent reviewer alongside `reviewer` and `/code-review`
-(`tools/codex-review.sh`, `development-workflow.md` section 8, check 5). The trial covered S9, then Codex writer and Wrong warnings
-(`HISTORY.md`). S10 and S11 had no Codex review.
-
-On 2026-12-24 the user chose Codex to write all reader-facing text (`tools/codex-write.sh`, `development-workflow.md` section 5).
-Across two finished steps all twelve statements checked were right. Check word limits, omissions and unnecessary rewrites each time.
-One made-up step plan kept every point. Codex's first interface text was used verbatim.
+The workflow changed on 2026-12-25. `CLAUDE.md` says which way a piece of work goes and what holds for this project, the skills in `.claude/skills/`
+have the procedures, and `development-workflow.md` the reasons, the plan template and the record formats. One session takes a step from plan to
+merge: the `executor` builds, and `reviewer`, `/code-review` and Codex review once. Claude writes plans, records and commit messages. Codex writes the
+README, guides, research, the texts around pictures and interface text, from facts and in one run for each step. This replaces the choice of
+2026-12-24 that Codex writes everything people read. A bounded change has a short plan and two reviews. S10 and S11 had no Codex review.
 
 ## Done
 
