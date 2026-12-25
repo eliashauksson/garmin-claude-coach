@@ -4,7 +4,7 @@ Read this first after a break. Claude updates it at the end of every step. Step 
 
 ## Current step
 
-S17 (released as v1.29.0 on 2026-12-25, not on the server yet): the wiki, under More › Wiki (`#/wiki`), in three languages. Three parts: the Metrics page, whose entries have "More detail" (formula or what
+S17 (released as v1.29.0 and on the server 2026-12-25): the wiki, under More › Wiki (`#/wiki`), in three languages. Three parts: the Metrics page, whose entries have "More detail" (formula or what
 Garmin says, worked example, what moves it, where it misleads, how the coach uses it); "How a training is built", one made-up runner from the goal to the morning of a session; and the training
 principles, the shared basics and a page for each main sport, with a chapter for each discipline. Every page ends with "Research findings" and links to the studies (the user's wish). The texts are data in
 `src/cljc/coach/wiki/`; `coach.wiki.pages` explains their shape. `wiki-test` holds them to `training-principles.md`, `docs/research/sport-training.md` and the app's own rules: **after a change to a section
@@ -211,8 +211,8 @@ The rules later steps depend on are in `docs/conventions.md`, grouped by area.
 
 ## Next action
 
-1. The checks above, on the server's v1.28.0. Then the user approves, and `m1` is tagged.
-2. v1.29.0 is released (2026-12-25); the server still has v1.28.0. Releases and server updates are asked for separately.
+1. The checks above, on the server's v1.29.0. Then the user approves, and `m1` is tagged.
+2. v1.29.0 is released and on the server (2026-12-25). Releases and server updates are asked for separately.
 3. All sports chosen 2026-12-23 have plans. Once a real sample exists, split multisport watch recordings in a small separate step.
    Sending swims to Garmin is a small step of its own, after a session was sent once to a real account.
 4. Draft the next milestone with the user (documents only, approved like a plan).
