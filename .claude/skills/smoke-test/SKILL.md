@@ -19,9 +19,9 @@ makes anew, so everything in it may be clicked. Map tiles are the only thing loa
 
 ## The short page check
 
-Only this, after `make build` on the step's code, and again if the interface changes afterwards: load `chrome-browser`, start `serve.sh robin` (run `seed` first only if `out/pictures/data-smoke` is missing; its date doesn't
-matter here), paste `sweep.js`, run `smoke.pages()`, `smoke.phone()` and `smoke.map3d()`, search the log for exceptions, then stop the app and close the
-tab. If Chrome isn't connected, don't wait: go on and say in the summary that it didn't run. It finds pages that break, not wrong or contradicting numbers.
+Only this, after `make build` on the step's code, and again if the interface changes afterwards: load `chrome-browser`, start `serve.sh robin` (run `seed` first if `out/pictures/data-smoke` is missing or
+not from today), paste `sweep.js`, run `smoke.agree()` first, then `smoke.pages()`, `smoke.phone()` and `smoke.map3d()`, search the log for exceptions, then stop the app and close the
+tab. If Chrome isn't connected, don't wait: go on and say in the summary that it didn't run. It finds pages that break and the few contradictions that `smoke.agree()` knows, not wrong numbers.
 
 ## Start
 
@@ -34,11 +34,12 @@ tab. If Chrome isn't connected, don't wait: go on and say in the summary that it
 ## Every page
 
 Paste `sweep.js` into the page with `javascript_tool`, again after each load. It opens every page and reports script errors, failed requests, broken text,
-content that is too wide, and empty pages.
+content that is too wide, empty pages, and notices under the menu. `smoke.agree()` compares places that show the same thing (tiles and their details, the last activity,
+Today after a change in Plan, texts after a change of language) and changes a planned session; it needs English and a page that was just loaded.
 
 | App | Run |
 |---|---|
-| 8190 | `smoke.pages()`, `smoke.phone()`, `smoke.map3d()` |
+| 8190 | `smoke.agree()`, `smoke.pages()`, `smoke.phone()`, `smoke.map3d()` |
 | 8190, after clicking Deutsch, then Français in Settings | `smoke.pages()` |
 | 8191 | `smoke.pages()`, `smoke.phone()` |
 

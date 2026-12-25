@@ -74,7 +74,8 @@ namespace works is in [architecture.md](architecture.md).
 - A swim's pace per 100 m comes from its moving time (`analysis/swim-pace`), never from the time that counts in the plan. A swim is
   scored by heart rate, and isn't compared step by step with its plan: a pool recording has no speed second by second.
 - For mountain athletes, swimmers and triathletes, `coach.api/with-training-time` sets `:training_s`.
-  `ui/active-secs` reads it for the calendar, its activity cards and the day page. If a mountain activity lacks
+  `ui/active-secs` reads it for the calendar, its activity cards, the day page, "Last activity" and "How did it go?" on
+  Today and "Latest activities" in Trends. If a mountain activity lacks
   measured ascent, use the matched session’s planned ascent. Without either, `plan-rules/week-before-ascent` returns
   nil, skipping that week’s ascent comparison.
 - Change how activities are scored (a sport rule, a formula) → raise `analysis/scoring-rules`: every database then scores

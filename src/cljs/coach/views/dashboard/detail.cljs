@@ -24,9 +24,9 @@
    "rhr"       {:label (tk "Resting heart rate") :icon :heart :accent "--red" :tint "--tint-red" :info "rhr"
                 :lower-better? true
                 :charts [{:k :rhr :color "--red" :unit "bpm"}]}
-   "bb"        {:label (tk "Body Battery now") :icon :battery :accent "--blue" :tint "--tint-blue"
+   "bb"        {:label (tk "Highest Body Battery of the day") :icon :battery :accent "--blue" :tint "--tint-blue"
                 :info "body-battery"
-                :charts [{:k :body_battery_high :color "--blue" :title (tk "Highest Body Battery of the day")}]}})
+                :charts [{:k :body_battery_high :color "--blue"}]}})
 
 (defn range-of [route] (get-in route [:params :vrange] "90"))
 

@@ -122,6 +122,7 @@
    :name       (:name a)
    :distance_m (n? (:distance_m a))
    :duration_s (n? (:duration_s a))
+   :moving_s   (n? (:moving_s a))
    :avg_hr     (round (:avg_hr a))
    ;; Garmin's load, or ours (coach.epoc) for rides Garmin never saw
    :load       (or (n? (:garmin_load a)) (n? (:load_est a)))
@@ -187,7 +188,7 @@
        (take recent-count)
        (mapv (fn [a] {:id (:id a) :date (:date a) :sport (:sport a) :family (:family a) :name (:name a)
                       :km (some-> (:distance_m a) (/ 1000) round1) :duration_s (:duration_s a)
-                      :avg_hr (:avg_hr a) :load (round (:load a))}))))
+                      :moving_s (:moving_s a) :avg_hr (:avg_hr a) :load (round (:load a))}))))
 
 (defn status
   "Training status and load focus from a training_status raw map."

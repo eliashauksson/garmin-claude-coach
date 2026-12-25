@@ -1118,10 +1118,12 @@
                          :geometry {:type "Point" :coordinates [(aget st 1) (aget st 0)]}})}))
 
 (defn- selected-collection
-  "GeoJSON of the highlighted activity's track (nothing without `item`)."
+  "GeoJSON of the highlighted activity's track (an empty list without `item`: MapLibre refuses null and keeps the old
+  track)."
   [item]
   (clj->js {:type "FeatureCollection"
-            :features (when item
+            :features (if-not item
+                        []
                         [{:type "Feature"
                           :properties {:color (fam-color (ui/family (:sport item)))}
                           :geometry {:type "MultiLineString"

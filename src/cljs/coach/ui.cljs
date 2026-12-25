@@ -148,6 +148,11 @@
     (let [d (parse-date iso)]
       (str (day-month d) " " (.getFullYear d)))))
 
+(defn with-dates
+  "`text` with its ISO dates written as on the rest of the page: signals and warnings keep the form Claude gets."
+  [text]
+  (some-> text (str/replace #"\b\d{4}-\d{2}-\d{2}\b" date-short)))
+
 (defn time-of [iso] (when (and (string? iso) (> (count iso) 15)) (subs iso 11 16)))
 
 (defn iso-today [] (let [d (js/Date.)]

@@ -87,7 +87,10 @@
         r    (o/recent acts)]
     (is (= 12 (count r)))
     (is (= "2026-10-14" (:date (first r))) "newest first")
-    (is (= [12.3 100] ((juxt :km :load) (first r))))))
+    (is (= [12.3 100] ((juxt :km :load) (first r))))
+    (is (= [2820 2700] ((juxt :duration_s :moving_s)
+                        (first (o/recent [(o/activity {:date "2026-10-14" :duration_s 2820 :moving_s 2700})]))))
+        "both times, so that the page can show the moving one")))
 
 (deftest status-test
   (let [raw {:status {:training_status_feedback "DETRAINING" :reporting_device_name "Enduro 3" :acute_load 0

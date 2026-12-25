@@ -86,7 +86,7 @@
 ;; ---------------------------------------------------------------------------
 ;; Data
 
-(declare load-route!)
+(declare load-route! refresh!)
 
 (defn fetch! [url & [{:keys [force]}]]
   (when (or force (not (contains? (:data @state) url)))
@@ -111,10 +111,10 @@
                            (= "pending" (get-in data [:debrief :status]))
                            (= "pending" (get-in data [:review :status])))
                      (js/setTimeout #(fetch! url {:force true}) 4000)
-                     ;; it just finished: it may have started more work (a finished season
-                     ;; plan starts the week proposals), so reload the page's data
-                     (when (= "running" (:status before))
-                       (load-route! {:force true}))))))
+                     ;; it just finished: other pages show it too (a season plan, the race from the
+                     ;; athlete's summary), and it may have started more work (the week proposals)
+                     (when (or (= "running" (:status before)) (:summarising before))
+                       (refresh!))))))
         (.catch (fn [e]
                   (swap! state #(-> % (update :loading disj url)
                                     (assoc-in [:errors url] (.-message e)))))))))
@@ -126,17 +126,22 @@
   (run! #(fetch! % opts) (cond->> (urls (:route @state))
                            (not force) (remove (:loading @state)))))
 
+(defn- refresh!
+  "After a change: loads the open page's data again, in place, and drops that of every other page, as the change may
+  show there too (a session removed on the Plan page is on Today and in the year in review)."
+  []
+  (swap! state update :data select-keys (conj (vec (urls (:route @state))) status/backup-url))
+  (load-route! {:force true}))
+
 (defn api!
-  "Sends a write request (JSON body), then reloads the current page's data. The year in review counts peaks,
-  planned sessions, RPE and adjustments, so any write may change it."
+  "Sends a write request (JSON body), then reloads the data."
   [method url body]
   (-> (js/fetch url #js {:method method
                          :headers #js {"Content-Type" "application/json"}
                          :body (when body (js/JSON.stringify (clj->js body)))})
       (.then (fn [res]
                (if (.-ok res)
-                 (do (swap! state update :data year/without-years)
-                     (load-route! {:force true}))
+                 (refresh!)
                  (-> (.json res)
                      (.then #(swap! state assoc :flash (t "Error: {0}" (.-error %))))))))
       (.catch #(swap! state assoc :flash (t "Error: {0}" (.-message %))))))
@@ -148,7 +153,7 @@
     (swap! state assoc :sync s)
     ;; Claude's texts were just translated: show them, in place
     (when (and translating (not (:translating s)))
-      (load-route! {:force true}))
+      (refresh!))
     ;; a sync ended since the last poll (also one shorter than the interval)
     (when (and (not (:running s))
                (or was (and done (not= done (:finished_at s)))))
@@ -338,8 +343,10 @@
 (defn summarise-athlete! []
   (swap! state assoc-in [:ui :athlete :summarising?] true)
   (-> (post-json (str athlete/url "/summary") {})
-      (.then #(swap! state (fn [s] (-> s (assoc-in [:data athlete/url] %)
-                                       (assoc-in [:ui :athlete :summarising?] false)))))
+      (.then (fn [saved]
+               (swap! state #(-> % (assoc-in [:data athlete/url] saved)
+                                 (assoc-in [:ui :athlete :summarising?] false)))
+               (refresh!))) ; the goal race on Today and in Trends comes from it
       (.catch #(swap! state (fn [s] (-> s (assoc :flash (t "Error: {0}" (.-message %)))
                                         (assoc-in [:ui :athlete :summarising?] false)))))))
 
@@ -369,10 +376,10 @@
 
 (defn- reload-in-lang!
   "Refetches the page's data in place: the server's own texts (signals,
-  warnings) come back in the new language. Nothing is cleared first, so no
-  data goes missing while a request is in flight."
+  warnings) come back in the new language. What the open page shows isn't
+  cleared first, so nothing goes missing while a request is in flight."
   []
-  (load-route! {:force true})
+  (refresh!)
   (fetch! status/backup-url {:force true}))
 
 (defn load-lang!
@@ -439,7 +446,7 @@
                    (.then (fn [d] (if (.-ok res) d (throw (js/Error. (.-error d)))))))))
       (.then (fn [d]
                (swap! state update-in [:ui :send id] assoc :busy nil :old-left (.-old_left ^js d))
-               (load-route! {:force true})))
+               (refresh!)))
       (.catch (fn [e] (swap! state update-in [:ui :send id] assoc :busy nil :error (.-message e))))))
 
 (defn- ai-setting! [[task field value]]

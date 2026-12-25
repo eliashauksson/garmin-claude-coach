@@ -181,7 +181,7 @@
        [:div.lab (if (= "adjust" (:kind p)) (t "Suggested adjustments") (t "Proposal")) [:span.sp]
         [:span.sub (str "#" id)]]
        (when (seq (:signals p))
-         [:div.sub (t "Triggered by: {0}" (str/join " · " (keep :message (:signals p))))])
+         [:div.sub (t "Triggered by: {0}" (ui/with-dates (str/join " · " (keep :message (:signals p)))))])
        [:div (:summary response)]
        (when-let [tg (:targets response)]
          ;; each main sport has fields of its own (coach.main-sport), an old proposal kilometres
@@ -203,7 +203,7 @@
        (let [all (concat (:warnings response) warnings)]
          (when (seq all)
            [:div.banner.warn [:span.icon "!"]
-            [:div (for [[i w] (map-indexed vector all)] [:div {:replicant/key i} w])]]))
+            [:div (for [[i w] (map-indexed vector all)] [:div {:replicant/key i} (ui/with-dates w)])]]))
        [:div.plan-list (for [item items] (item-row p item existing ui-state monday))]
        (when pending?
          (if (= "adjust" (:kind p))
@@ -277,7 +277,7 @@
                 (for [s signals]
                   [:div.signal {:replicant/key (:key s)}
                    [:span.dot {:style {:background (severity-color (name (:severity s)))}}]
-                   [:span (:message s)
+                   [:span (ui/with-dates (:message s))
                     [:span.sub (str " · " (:principle s) ; a section heading of training-principles.md, as written there
                                     (when (:trigger? s) (str " · " (t "asks for a change"))))]]])]
                [:div.sub (t "No signals - training is going as planned.")])

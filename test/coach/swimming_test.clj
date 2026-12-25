@@ -308,7 +308,24 @@
         (db/upsert-activities! ds [(merge (activity 1 "2027-01-12" "x" 1) swim)
                                    (merge (activity 3 "2027-01-11" "x" 1) run {:date "2027-01-11"})])
         (is (= [3000 1635 3000] (times :swimming)))
-        (is (= [nil nil nil] (times :running)))))))
+        (is (= [nil nil nil] (times :running)))))
+    (testing "Today's last activity and \"How did it go?\": a swim's whole time, a run's moving time"
+      (let [ds   (temp-ds)
+            app  (api/app ds)
+            swim {:sport "lap_swimming" :duration_s 2820 :moving_s 2700}
+            secs (fn [sport]
+                   ;; without a key: the overview may ask Claude for the athlete's summary
+                   (with-redefs [athlete/sport (constantly sport) claude/api-key? (constantly false)]
+                     (vec (for [[uri k] [["/api/overview" :recent] ["/api/feedback/due" identity]]
+                                a       (k (json/read-str (:body (app {:request-method :get :uri uri
+                                                                       :query-string "date=2027-01-13"}))
+                                                          :key-fn keyword))]
+                            ;; as ui/active-secs reads it
+                            (long (or (:training_s a) (:moving_s a) (:duration_s a)))))))]
+        (db/upsert-activities! ds [(merge (activity 1 "2027-01-12" "x" 1) swim)
+                                   (merge (activity 2 "2027-01-11" "x" 1) swim {:sport "running" :date "2027-01-11"})])
+        (is (= [2820 2700 2820 2700] (secs :swimming)))
+        (is (= [2700 2700 2700 2700] (secs :running)))))))
 
 (deftest after-a-recovery-week-test
   (with-redefs [plan/today             (constantly today)

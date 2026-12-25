@@ -200,8 +200,8 @@ The rules later steps depend on are in `docs/conventions.md`, grouped by area.
 ## Next action
 
 1. The checks above, on the server's v1.27.0. Then the user approves, and `m1` is tagged.
-2. Release S16 when the user asks. The full smoke test ran on its code on 2026-12-25: first decide which findings to fix (Open questions). The server's
-   update is asked for separately.
+2. Release S16 when the user asks. The full smoke test ran on its code on 2026-12-25, and its six findings are fixed. The server's update is asked for
+   separately.
 3. All sports chosen 2026-12-23 have plans. Once a real sample exists, split multisport watch recordings in a small separate step.
    Sending swims to Garmin is a small step of its own, after a session was sent once to a real account.
 4. Draft the next milestone with the user (documents only, approved like a plan).
@@ -226,13 +226,11 @@ and the prototype, `proto.patch`.
 
 ## Open questions
 
-- Found in the first smoke test in Chrome (2026-12-25), none fixed yet:
-  - 3D map: after its popup is closed, the highlighted track stays, and each start of the map logs an error. `heat/selected-collection` sends
-    `features: null` without an activity, which MapLibre refuses; an empty list works (tried in the page).
-  - Map tab on a desktop: the floating menu covers the left edge of the notices above the map ("armin isn't connected yet").
-  - Today's detail of "Body Battery now" shows the day's highest value as "Latest" (89), while the tile shows the present one (78).
-  - "Last activity" on Today shows the elapsed time, "How did it go?" the moving time of the same activity (0:47 and 45m).
-  - The signal of a missed session has the date as 2026-12-24 (`adapt.clj`), everything else as 24 Dec.
+- An answer that was already on its way when something is changed can put old data back (found in review 2026-12-25, from the code; not new, narrow timing):
+  `app/refresh!` drops what is stored, `app/fetch!` stores whatever arrives. Ignore answers to requests from before the last change?
+- Two times are left (found while fixing the smoke test's findings, 2026-12-25). Elapsed: the sums of `coach.overview` (hours of the last 28 days and per
+  week, minutes per day in the heatmap), the year in review (decided in S1) and the popup of an activity on the map. Moving, or the time that counts in
+  the plan: "Weekly volume" in Trends, the calendar, the activity, Today's "Last activity". Use the second one everywhere?
 - Both installers download the latest uv from GitHub without verifying it, as they did with Java before this step. Pin a version and checksum?
 - The installers keep the app’s existing Java, so it gets no security updates through them. Replace it when the installer offers a newer version?
 - An adjustment in the middle of a week judges the longest session against the days that are left, without the sessions already done. A warning can be
@@ -278,9 +276,6 @@ and the prototype, `proto.patch`.
 - Year in review, tracks card: one very long tour, or a stray GPS fix far away that became a segment of its own, makes the
   frame huge and the home tracks tiny. It doesn't show in four real years (2026-12-15). Clip the frame around the area, or
   leave far segments out of it, once it does?
-- After a change the app reloads only the open page; other pages loaded before keep their old answers until the next
-  sync (found in S3; `app/api!` drops only the year in review's, after every change since S5). Drop them all there?
-  The first smoke test showed what it means: a session removed in Plan still shows as "Planned today" on Today until the next sync or reload.
 - Speed: `/api/volume?from=all` takes 180 ms on the server, at most 285, and grows with the years, as it loads every
   activity with all its columns. The year in review's `/tracks` would take about 0.35 s with 1000 tracks in a year (made
   up, on a laptop): `busiest-area` and `year/bbox` are the places to look.

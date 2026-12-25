@@ -354,7 +354,7 @@
                             ;; an older summary without them is rewritten in the background
                             (let [date (iso-date! (get query-params "date" (season/today)))
                                   job  (when (claude/api-key?) (athlete-chat/ensure-summary!))]
-                              (ok (cond-> (overview/overview ds date)
+                              (ok (cond-> (update (overview/overview ds date) :recent with-training-time)
                                     (:summarising job) (assoc :summarising true)
                                     (cycle-data/tracking? ds) (assoc :cycle (cycle-data/overview ds date)))))))}]
    ;; the year in review
@@ -437,7 +437,8 @@
     {:get (fn [_] (ok (debrief/latest ds (season/today) 2)))}]
    ;; recent activities waiting for "How did it go?"
    ["/feedback/due"
-    {:get (fn [{:keys [query-params]}] (ok (analysis/feedback-due ds (get query-params "date" (season/today)))))}]
+    {:get (fn [{:keys [query-params]}] (ok (with-training-time
+                                             (analysis/feedback-due ds (get query-params "date" (season/today))))))}]
    ["/activities/:id/feedback"
     {:put (guarded (fn [{:keys [path-params] :as req}]
                      (analysis/save-feedback! ds (parse-long (:id path-params)) (body req))
