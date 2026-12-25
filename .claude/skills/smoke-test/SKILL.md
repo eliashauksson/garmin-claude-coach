@@ -1,15 +1,27 @@
 ---
 name: smoke-test
-description: Goes through the whole dashboard in the user's Chrome on made-up data and reports what is broken. Use when the user asks for a smoke test, to click through the app or website, or to check everything in the browser, for example before a release.
+description: Goes through the whole dashboard in the user's Chrome on made-up data and reports what is broken. Use when the user asks for a smoke test, to click through the app or website, or to check everything in the browser; before every release; in every buffer step; and, only its short page check, when a step or bounded change alters what the dashboard shows.
 ---
 
 # Smoke test in Chrome
 
 Claude opens every page in the user's Chrome, clicks through the main actions and looks at the result. It finds what the unit tests can't: script
-errors, broken maps, layout. It takes about 15 minutes and changes no code. It is run when the user asks, not in every step.
+errors, broken maps, layout. It changes no code.
+
+| When | What | Time |
+|---|---|---|
+| Before a release, in a buffer step, when the user asks | Everything below | about 15 minutes |
+| A step or bounded change alters what the dashboard shows (check 1 of the skill `step`) | The short page check | about 3 minutes |
+| Other work | Nothing | |
 
 **Only made-up data, never the user's own app or server.** `serve.sh` starts the app without logins, sync, Claude or downloads, on a copy that each start
 makes anew, so everything in it may be clicked. Map tiles are the only thing loaded from outside.
+
+## The short page check
+
+Only this, after `make build` on the step's code, and again if the interface changes afterwards: load `chrome-browser`, start `serve.sh robin` (run `seed` first only if `out/pictures/data-smoke` is missing; its date doesn't
+matter here), paste `sweep.js`, run `smoke.pages()`, `smoke.phone()` and `smoke.map3d()`, search the log for exceptions, then stop the app and close the
+tab. If Chrome isn't connected, don't wait: go on and say in the summary that it didn't run. It finds pages that break, not wrong or contradicting numbers.
 
 ## Start
 

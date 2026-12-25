@@ -628,3 +628,7 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   unchanged. `serve.sh` starts it cut off from logins, sync and Claude, `sweep.js` checks every page. First run: 18 pages on a desktop and at phone width, 15 in an empty app,
   three languages, both themes, the main actions; six findings, in `STATUS.md` (Open questions). Five faults made on purpose, all caught. The first
   version missed content that is too wide, as `app.css` clips the page; the earlier scripts in `out/` measure it the same way and miss it too. Not reviewed. Claude wrote it.
+  - **Decided** (user): the full run before every release and in buffer steps, the short page check when a step changes what the dashboard shows. The rules are in
+    `docs/development.md` (Making a release) and the skills `buffer-step`, `step` (check 1) and `smoke-test`.
+  - **Checks:** `serve.sh` also tried from a worktree, where steps are sometimes built: it runs the worktree's code on the data of the main checkout.
+  - Not checked: the short page check in a real step.

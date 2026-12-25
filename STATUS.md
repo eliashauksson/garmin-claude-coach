@@ -199,7 +199,8 @@ The rules later steps depend on are in `docs/conventions.md`, grouped by area.
 ## Next action
 
 1. The checks above, on the server's v1.27.0. Then the user approves, and `m1` is tagged.
-2. Release S16 when the user asks. The server's update is asked for separately.
+2. Release S16 when the user asks. The full smoke test ran on its code on 2026-12-25: first decide which findings to fix (Open questions). The server's
+   update is asked for separately.
 3. All sports chosen 2026-12-23 have plans. Once a real sample exists, split multisport watch recordings in a small separate step.
    Sending swims to Garmin is a small step of its own, after a session was sent once to a real account.
 4. Draft the next milestone with the user (documents only, approved like a plan).

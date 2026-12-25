@@ -1,15 +1,18 @@
 #!/usr/bin/env bash
-# The app on made-up data for the smoke test. Everything lies in out/ (gitignored).
+# The app on made-up data for the smoke test. The code is the one this script lies in, also in a worktree; the data is
+# in out/ of the main checkout (gitignored).
 #   serve.sh seed    makes the made-up athlete Robin again, dated today (about a minute)
 #   serve.sh robin   starts the app with a fresh copy of Robin, http://127.0.0.1:8190/
 #   serve.sh empty   starts the app without any data, like a new installation, http://127.0.0.1:8191/
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 cd "$here/../../.."
-pics=$PWD/out/pictures smoke=$PWD/out/smoke
+main=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
+pics=$main/out/pictures smoke=$main/out/smoke
 unset ANTHROPIC_API_KEY
 case ${1:-} in
   seed)
+    cd "$main" # seed.clj reads out/pictures/routes from here
     rm -rf "$pics/data-smoke" "$pics/shared-smoke"
     mkdir -p "$pics/data-smoke" "$pics/shared-smoke"
     cp "$pics/shared/peaks.db" "$pics/shared-smoke/"
@@ -18,7 +21,7 @@ case ${1:-} in
     exit ;;
   robin) port=8190 ;;
   empty) port=8191 ;;
-  *) sed -n '2,5p' "$0"; exit 2 ;;
+  *) sed -n '2,6p' "$0"; exit 2 ;;
 esac
 run=$smoke/$1
 rm -rf "$run"

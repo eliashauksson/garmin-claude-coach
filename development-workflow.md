@@ -45,6 +45,7 @@ A bounded change, whose behaviour changes in a known way, has a short process of
 | `CLAUDE.md` | What every session must know: which way a piece of work goes, approvals, tests, and the project's own commands and facts. Loaded automatically, so kept short: its last section has the limit | Rarely, on a branch of its own |
 | `.claude/skills/step/` | `SKILL.md`: how a step runs, from plan to merge. `checks.md`: the checks before the user reviews, and their order | Rarely; the same in every project |
 | `.claude/skills/buffer-step/SKILL.md`, `.claude/skills/write-docs/SKILL.md` | What a buffer step adds; how Codex writes texts for readers | Rarely; the same in every project |
+| `.claude/skills/smoke-test/` | How Claude goes through the program in the user's browser: in full before a release and in a buffer step, a short page check when a step changes what the program shows | When pages or main actions change; this project's own |
 | `development-workflow.md` | This file: reasons, milestones, models, the plan file, records | Rarely, together with `CLAUDE.md` and the skills |
 | `docs/conventions.md` | Rules later steps depend on, grouped by area so that a session reads only the groups its step touches | Check 7; tidied in buffer steps |
 | `docs/plans/sNN-plan.md` | The plan of one step, handed to the `executor` and later to the `reviewer` (template in section 7) | Claude, before approval; it adds "Execute notes" while the step is built |
@@ -194,6 +195,7 @@ The checks, their order and the form of the summary are in `.claude/skills/step/
 - **Codex gets no second round.** After the fixes the `reviewer` gets only what the fixes changed, which is cheaper and leaves Codex's limit for the next step.
 - **One pass counts everywhere.** Every full test run goes through the stop hook's script, which records the pass for exactly this code. Before, a run by hand didn't count for the hook, which then repeated minutes of tests on the same code. The clean checkout runs them in any case, as it looks for what the working folder hides.
 - **The code is reviewed before the documents are done.** `/code-review` and Codex don't judge the documents, so they need not wait for them, and if they are back by the time the documents are done, the `reviewer` sees the change with their findings fixed.
+- **The full smoke test is not part of every step.** In its first run the automatic page check found one of six problems, and clicking and comparing the other five. That takes about 15 minutes and the user's Chrome, so it runs before a release, when it matters most, and in buffer steps. The page check takes about three minutes and finds a page that a step broke.
 - **The checks run side by side** where they can, because long builds and reviews would otherwise add up. Timings are the exception: a build beside them makes their numbers wrong.
 
 ## 9. Buffer steps
