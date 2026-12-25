@@ -24,6 +24,7 @@ Do what is done by reading, and sort the Not-yet-checked entries of `STATUS.md` 
 The `executor` does the approved refactors (bit for bit: behaviour must not change). You check the entries with the user, run checks 1 to 8 with `/simplify` and `/code-review high`, and do the rest:
 
 - **Not yet checked.** Check every entry (the user tries what must be seen, in as few sittings as possible, you the rest), move it to Known limits with a reason, or delete it. None carries over unexamined. Report what closed and what remains.
+- **Smoke test.** If the project has the skill `smoke-test`, run it in full once the refactors are in. Fix what the refactors broke; the other findings go to the user with the entries above.
 - **Later fixes.** Fill in "Fixes needed after merge" in `HISTORY.md` for every step since the last buffer step, from `git log` and the later entries: none, or which step fixed what.
 - Open questions lists what was left long on purpose.
 

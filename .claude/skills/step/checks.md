@@ -4,6 +4,7 @@ The numbers are for the summary, not a queue: "Order" below says what waits for 
 
 1. **Build and tests.** Run the stop hook by hand (`echo '{}' | .claude/hooks/test-on-stop.sh`: build and tests) and show the end of its log. Every full run of these tests goes through this script, also the `executor`'s and the clean checkout's: it records the pass for exactly this code, so that nobody repeats it. If it says that the code has passed, that is the result: show the line. Also build and test the other presets that `CLAUDE.md` names. Run the plan's "done when" commands and show their output. Programs that open a window are started as `CLAUDE.md` says.
    - What only the screen shows also gets a check the program runs itself where one can see it (for example a test scene whose picture it checks, or a check in a smoke run).
+   - If the step changes what the program shows and the project has the skill `smoke-test`: its short page check. In a buffer step the full smoke test takes its place.
    - The record says which rules were broken on purpose and that each was caught. A change without code (documents, settings) has no new tests and says so.
 2. **Second definitions.** The tests run the independent implementations that `CLAUDE.md` names. If a change to the parts they cover isn't reached by the tests, also run them by hand on an input that does.
 3. **Rules that exist twice** or three times, as `CLAUDE.md` and Conventions list them: change every copy and say so.
@@ -54,7 +55,7 @@ The numbers are for the summary, not a queue: "Order" below says what waits for 
 
 Run the checks side by side where they don't depend on each other. Only a few do:
 
-1. **The look**, if the step changes what the program shows. The tests that cover the change pass first. Before you ask for it, start in the background what doesn't depend on the answer: the other presets' builds and tests, the "done when" commands, the second definitions by hand (check 2). Meanwhile do size (check 6) and rules that exist twice (check 3), and prepare the writing task. Don't edit code or rebuild the program that the user has open. If the user asks for changes, let these runs end or stop them before you edit, then run again what the changes touch.
+1. **The look**, if the step changes what the program shows. The tests that cover the change pass first. Before you ask for it, start in the background what doesn't depend on the answer: the other presets' builds and tests, the "done when" commands, the second definitions by hand (check 2). The short page check (check 1) runs during the look too. Meanwhile do size (check 6) and rules that exist twice (check 3), and prepare the writing task. Don't edit code or rebuild the program that the user has open. If the user asks for changes, let these runs end or stop them before you edit, then run again what the changes touch.
 2. **`/simplify`**, if it runs. It changes code, so the runs above end first, the reviews wait for it, and what it touches is run again.
 3. **The rest of the code.** What check 7 changes in comments and config files comes now. Interface text is code too: if the step has any, Codex's one writing run (`write-docs`) comes now, and you insert the text. Then run the stop hook (check 1): the reviews start when it passes, the documents needn't wait.
 4. **Once the code is final,** start together:

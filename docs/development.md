@@ -111,6 +111,8 @@ decisions are in [PLAN.md](../PLAN.md).
 
 ## Making a release
 Releases are separate from the workflow's milestone tags (`m1`, `m2`, …), which publish nothing.
+First run the full smoke test on the code to be released (the skill `smoke-test`: Claude goes through the
+dashboard in Chrome on made-up data), and decide with the user which findings to fix before the release.
 Push a version tag (`git tag v1.0.0 && git push origin v1.0.0`): the Release workflow runs the
 tests, builds `garmin-coach.jar` and publishes it with the installers. To try an installer with a
 local build, run `make app` and then `bash installer/install.sh` (or `installer\install-windows.cmd`)

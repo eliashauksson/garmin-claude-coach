@@ -64,6 +64,7 @@ Newest last. A decision that is replaced stays, with a note.
 | 2026-12-24 | The user deferred splitting multisport recordings to a small separate step. Until then, record the ride and run as two activities. | No real sample is available for testing. |
 | 2026-12-25 | The user chose a fixed Java version per platform from Adoptium’s GitHub releases. Both installers check the download against an embedded checksum. | Users must know if the server supplies an altered file or none at all. This replaces taking the latest Java from Adoptium’s server unchecked. |
 | 2026-12-25 | New workflow: Claude writes step plans, records and commit messages. Codex writes the README, guides, research, the texts around pictures and interface text, in one run for each step, and reviews a step once. A change of known behaviour under about 200 lines gets a short plan and two reviews. | Codex used up its limit too fast: plans and records took more than half of what it spent on writing, and the reviews are worth more. This replaces the entry of 2026-12-24 in which the user ruled out leaving step plans to Claude; the user confirmed it with that entry in view. |
+| 2026-12-25 | The full smoke test in Chrome runs before every release and in buffer steps. A step or bounded change that alters what the dashboard shows gets only its short page check. | Its first run found six problems, five of them only by clicking and comparing, but it takes about 15 minutes. Not chosen: the full run in every step; only before releases |
 
 ## Reasoning
 
