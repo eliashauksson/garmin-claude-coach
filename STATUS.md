@@ -119,6 +119,7 @@ Everything up to v1.23.1 was built before the workflow: see `git log` and the `v
 - S16. Triathlon and duathlon. 521 tests. Approved 2026-12-25.
 - New workflow: shorter `CLAUDE.md`, skills, and Codex scripts that use less. The app is unchanged. Approved 2026-12-25.
 - Faster checks: a test pass counts everywhere, and the code is reviewed beside the documents. The app is unchanged. Approved 2026-12-25.
+- Smoke test: Claude goes through the dashboard in Chrome, in full before a release and in buffer steps. The app is unchanged. Approved 2026-12-25.
 
 ## Not yet checked
 
