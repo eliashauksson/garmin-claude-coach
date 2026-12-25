@@ -52,17 +52,23 @@ is_left_out() { # is_left_out <path>
     for pattern in "${left_out[@]}"; do [[ $1 != $pattern ]] || return 0; done
     return 1
 }
-snapshot_git diff --cached --merge-base --no-ext-diff --no-renames --name-only -z main \
-    -- . ':(exclude)docs/plans' >"$work/changed" || die "could not list the changed files"
-reviewed=() skipped=()
-while IFS= read -r -d '' path; do
-    if is_left_out "$path"; then skipped+=("$path"); else reviewed+=(":(literal)$path"); fi
-done <"$work/changed"
-if ! $check_only; then
-    [ ${#reviewed[@]} -gt 0 ] || die "nothing for Codex to review: only documents, pictures or lock files have changed"
-    snapshot_git diff --cached --merge-base --no-ext-diff --no-color main -- "${reviewed[@]}" >"$work/review.diff" ||
-        die "could not make the diff for the prompt"
-fi
+# Sort the changed files of the last snapshot into reviewed and skipped, and
+# write the diff of the reviewed ones to $1, empty if there are none.
+review_diff() { # review_diff <file>
+    local path
+    snapshot_git diff --cached --merge-base --no-ext-diff --no-renames --name-only -z main \
+        -- . ':(exclude)docs/plans' >"$work/changed" || return 1
+    reviewed=() skipped=()
+    while IFS= read -r -d '' path; do
+        if is_left_out "$path"; then skipped+=("$path"); else reviewed+=(":(literal)$path"); fi
+    done <"$work/changed"
+    : >"$1"
+    [ ${#reviewed[@]} -eq 0 ] ||
+        snapshot_git diff --cached --merge-base --no-ext-diff --no-color main -- "${reviewed[@]}" >"$1"
+}
+review_diff "$work/review.diff" || die "could not make the diff for the prompt"
+$check_only || [ ${#reviewed[@]} -gt 0 ] ||
+    die "nothing for Codex to review: only documents, pictures or lock files have changed"
 
 export_files
 [[ -f $export_dir/$plan && $(realpath "$export_dir/$plan") == "$(realpath "$export_dir")"/* ]] ||
@@ -124,7 +130,9 @@ report_usage "$result/review.log"
 [ -z "$problem" ] || die "no review: $problem"
 
 echo "Codex review of $step: model ${model:-unknown}, $((seconds / 60)) min $((seconds % 60)) s, saved in $result/review.md"
-if ! snapshot "$work/now.diff" || ! cmp -s "$work/step.diff" "$work/now.diff"; then
+# Documents and pictures may change meanwhile: they are not what Codex reviewed.
+if ! snapshot "$work/now.diff" || ! review_diff "$work/now-review.diff" ||
+    ! cmp -s "$work/review.diff" "$work/now-review.diff"; then
     echo "WARNING: the diff has changed since this review started; the review is of the older one."
 fi
 echo

@@ -7,7 +7,7 @@ description: Writes or updates the README, guides, research and study texts and 
 
 Codex writes the README, guides, `docs/research/`, `docs/studies/`, the texts around pictures and interface text, in its own style. You write everything else (`CLAUDE.md` lists it). If "Without Codex" in `CLAUDE.md` applies, or the script stops, write these texts yourself and say so. The script also stops when much of Codex's limit is used, to keep the rest for reviews. Never bypass the fence.
 
-**One run for each step.** Everything Codex writes for a step goes into one run, once the code is final.
+**One run for each step.** Everything Codex writes for a step goes into one run, once the code is final but for the interface text. If there is interface text, the run comes before the reviews; if not, beside `/code-review` and Codex's review.
 
 ## The task file
 

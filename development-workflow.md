@@ -11,7 +11,7 @@ Sections 1, 12 and 13 (setting up a new project, working habits, templates) are 
 3. **The user approves the plan.** Nothing is built before that. The approved plan is committed as a file.
 4. The `executor` subagent builds the approved plan, with tests, and stops if the plan does not fit the code.
 5. The user looks at anything visible, as early as possible.
-6. Claude cleans up and checks the texts Codex writes, then gives the `reviewer` subagent only the plan and the full diff, and OpenAI's Codex the plan and the changed code, fixes those findings that hold up and belong to the step, shows the user all of them and runs the other checks (section 8).
+6. Claude cleans up. `/code-review` and OpenAI's Codex, which gets the plan and the changed code, then review the code while the documents are written and checked, and the `reviewer` subagent gets only the plan and the full diff, documents included. Claude fixes those findings that hold up and belong to the step, shows the user all of them and runs the other checks (section 8).
 7. **The user reviews and approves the step.** Claude then writes the records, commits, builds the commit from a clean checkout, merges and pushes (sections 5 and 10).
 8. A buffer step ends every milestone: no new features, everything unchecked gets checked (section 9).
 
@@ -192,6 +192,8 @@ The checks, their order and the form of the summary are in `.claude/skills/step/
 - **Three reviews, because each sees something else.** The `reviewer` asks whether the change does what the plan says. `/code-review` looks for bugs without the plan. Codex is another company's model.
 - **Codex runs behind a fence.** `tools/codex-review.sh` sends OpenAI only the files git knows, the plan and the diff: in the fence the project folder, its data and the rest of the home folder don't exist and only OpenAI's servers can be reached. The fence is tested before every review. Codex's own permission settings are not used for this, because it runs without them if they are missing or a wrong option is given.
 - **Codex gets no second round.** After the fixes the `reviewer` gets only what the fixes changed, which is cheaper and leaves Codex's limit for the next step.
+- **One pass counts everywhere.** Every full test run goes through the stop hook's script, which records the pass for exactly this code. Before, a run by hand didn't count for the hook, which then repeated minutes of tests on the same code. The clean checkout runs them in any case, as it looks for what the working folder hides.
+- **The code is reviewed before the documents are done.** `/code-review` and Codex don't judge the documents, so they need not wait for them, and if they are back by the time the documents are done, the `reviewer` sees the change with their findings fixed.
 - **The checks run side by side** where they can, because long builds and reviews would otherwise add up. Timings are the exception: a build beside them makes their numbers wrong.
 
 ## 9. Buffer steps
