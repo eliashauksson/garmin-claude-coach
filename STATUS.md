@@ -226,8 +226,6 @@ and the prototype, `proto.patch`.
 
 ## Open questions
 
-- The stop hook runs the tests with this computer's logins, so a test that needs them fails only on GitHub (`sending-test`, 2026-12-25). Run them with an empty
-  home folder (`-J-Duser.home=<empty folder>`)?
 - A planned session that was marked done by hand, without a recording, doesn't show on its day page (found in the code 2026-12-25, not new): `day/planned-day` leaves out
   what is done, and the list above has recordings only. Show it there as done?
 - An answer that was already on its way when something is changed can put old data back (found in review 2026-12-25, from the code; not new, narrow timing):

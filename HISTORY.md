@@ -650,3 +650,5 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   Chrome draws nothing while its window is covered. The update from v1.27.0 was tried on copies of the data: 343 answers compared, only the planned field `moving_s` is new.
 - v1.28.0 (S16, the six fixes, the day page): released 2026-12-25 and put on the server the same day, after a backup for each athlete; all pages answered 12 s after the start of the
   update. The first release run stopped at a test that needed logins (see S16), so the tag was set anew on the corrected commit, with the user's yes; nothing had been published.
+- The stop hook runs the tests in an empty home folder and without the variables that hold logins, as GitHub does: 2026-12-25. A test that needs this computer's logins
+  now fails here too, not only at a release. With the old `sending-test` the hook fails as GitHub's run did; on the present code all 521 tests pass. `make test` by hand still sees the logins.
