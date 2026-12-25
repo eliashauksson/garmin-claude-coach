@@ -4,7 +4,7 @@ Read this first after a break. Claude updates it at the end of every step. Step 
 
 ## Current step
 
-S17 (merged 2026-12-25, not released yet): the wiki, under More › Wiki (`#/wiki`), in three languages. Three parts: the Metrics page, whose entries have "More detail" (formula or what
+S17 (released as v1.29.0 on 2026-12-25, not on the server yet): the wiki, under More › Wiki (`#/wiki`), in three languages. Three parts: the Metrics page, whose entries have "More detail" (formula or what
 Garmin says, worked example, what moves it, where it misleads, how the coach uses it); "How a training is built", one made-up runner from the goal to the morning of a session; and the training
 principles, the shared basics and a page for each main sport, with a chapter for each discipline. Every page ends with "Research findings" and links to the studies (the user's wish). The texts are data in
 `src/cljc/coach/wiki/`; `coach.wiki.pages` explains their shape. `wiki-test` holds them to `training-principles.md`, `docs/research/sport-training.md` and the app's own rules: **after a change to a section
@@ -134,6 +134,8 @@ Installation on Linux and Windows ARM computers remains untested. The GitHub wor
 
 Faster checks: how much time they save in a real step.
 
+v1.29.0: the full smoke test didn't run before this release (the user skipped it). S17's short page check had run in Chromium. Run the full one, in Chrome, before the next release.
+
 The user, on the phone (one sitting):
 
 - The year in review in Safari, once someone has an iPhone at hand. On the user's phone it looks right (2026-12-22).
@@ -210,7 +212,7 @@ The rules later steps depend on are in `docs/conventions.md`, grouped by area.
 ## Next action
 
 1. The checks above, on the server's v1.28.0. Then the user approves, and `m1` is tagged.
-2. v1.28.0 is released and on the server (2026-12-25); S17 is merged but in no release yet. Releases and server updates are asked for separately.
+2. v1.29.0 is released (2026-12-25); the server still has v1.28.0. Releases and server updates are asked for separately.
 3. All sports chosen 2026-12-23 have plans. Once a real sample exists, split multisport watch recordings in a small separate step.
    Sending swims to Garmin is a small step of its own, after a session was sent once to a real account.
 4. Draft the next milestone with the user (documents only, approved like a plan).
@@ -227,7 +229,7 @@ the other sports; `brk.clj` breaks each rule once in a copy; `pic/` has the data
 plan for the file one of them left; `look/run.sh` clicks through the interview with a stand-in for Claude, `look/` has the database and server of the look). What the clean-up deleted is listed in `out/deleted/`.
 `first-week/` holds `made.clj` (a made-up runner, all seven days), `real.py` (read-only comparison of yardsticks on stored real weeks), `break.clj`
 and the prototype, `proto.patch`.
-`release-v1.28.0/` (and `release-v1.27.0/`) holds the notes, `upgrade.sh` (compares two versions on database copies), `pages.mjs` (visits every page of the packaged app),
+`release-v1.29.0/` holds its notes and `upgrade.sh` (v1.28.0's jar against the new one). `release-v1.28.0/` (and `release-v1.27.0/`) holds the notes, `upgrade.sh` (compares two versions on database copies), `pages.mjs` (visits every page of the packaged app),
 `checks.mjs` (the smoke test's page checks in Chromium) and `look.mjs` (a picture of every page, the 2D map's clicks and a tooltip).
 `installer-java/` holds `trial.sh` (checks a made-up archive) and logs from both GitHub runs.
 `s16/` holds `trial.clj` (before approval), `real.clj` with `real.sh` (live requests for fictional athletes, results in `real/`),
