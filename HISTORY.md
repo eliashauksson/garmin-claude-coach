@@ -643,3 +643,5 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
     summary and translations left other pages old; the Map's own error was still under the menu) and four checks that were too weak, fixed; an answer on its way can
     bring old data back, in `STATUS.md` (Open questions). `reviewer` on these fixes: a plan that Claude finishes while another page is open left the others old, fixed;
     that last fix was checked in a run, not reviewed again.
+- Day page: the heading "Planned" goes once all of the day's sessions are done; it stood there with nothing under it (found by the full smoke test before v1.28.0, already so in v1.27.0). 2026-12-25.
+  521 tests. `smoke.pages()` now reports a heading with nothing under it: it did on the old build, not on the new one. All page checks ran again on both test apps, in Chromium.

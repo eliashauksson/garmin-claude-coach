@@ -35,6 +35,7 @@ window.smoke = (() => {
         if (d.body.scrollWidth > width + 1) off.push(`too wide: ${d.body.scrollWidth} in ${width}`);
         if ((d.querySelector('main')?.innerText ?? '').trim().length < 20) off.push('empty');
         if (covered()) off.push('the menu covers a notice');
+        if ([...d.querySelectorAll('main .divider')].some(e => e.children.length === 1 && e.firstElementChild.matches('.lab'))) off.push('a heading with nothing under it');
         if (off.length) bad.push(plain(hash + ' ' + off.join(' / ')));
       }
       return { n: list.length, bad };
