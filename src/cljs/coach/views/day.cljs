@@ -290,14 +290,16 @@
              (when (:spo2_low w) [:div.sub (t "lowest {0}%" (:spo2_low w))]))))
 
 (defn- planned-day
-  "The day's planned sessions, without today's readiness suggestions."
+  "The day's planned sessions that aren't done, without today's readiness suggestions. Nothing once all are done."
   [planned]
-  [:div.divider
-   [:div.lab (t "Planned")]
-   (if (seq planned)
-     (for [w (remove #(= "done" (:status %)) planned)]
-       [:div {:replicant/key (:id w)} (ui/planned-card w)])
-     [:div.sub (t "Nothing planned.")])])
+  (let [left (remove #(= "done" (:status %)) planned)]
+    (when (or (seq left) (empty? planned))
+      [:div.divider
+       [:div.lab (t "Planned")]
+       (if (seq left)
+         (for [w left]
+           [:div {:replicant/key (:id w)} (ui/planned-card w)])
+         [:div.sub (t "Nothing planned.")])])))
 
 (defn- activities-card
   "The day's activities, then its planned sessions (with readiness

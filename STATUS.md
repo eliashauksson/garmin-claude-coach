@@ -226,6 +226,8 @@ and the prototype, `proto.patch`.
 
 ## Open questions
 
+- A planned session that was marked done by hand, without a recording, doesn't show on its day page (found in the code 2026-12-25, not new): `day/planned-day` leaves out
+  what is done, and the list above has recordings only. Show it there as done?
 - An answer that was already on its way when something is changed can put old data back (found in review 2026-12-25, from the code; not new, narrow timing):
   `app/refresh!` drops what is stored, `app/fetch!` stores whatever arrives. Ignore answers to requests from before the last change?
 - Two times are left (found while fixing the smoke test's findings, 2026-12-25). Elapsed: the sums of `coach.overview` (hours of the last 28 days and per
