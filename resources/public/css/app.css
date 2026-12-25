@@ -800,6 +800,38 @@ code.path { word-break: break-all; }
 .metric mark { background: var(--tint-amber); color: inherit; border-radius: 3px; padding: 0 1px; box-shadow: 0 0 0 1px var(--amber); }
 .metric.target { background: var(--tint-amber); margin: 0 -12px; padding: 14px 12px; border-radius: var(--radius); border-top-color: transparent; }
 
+.metric-more { margin-top: 8px; }
+.metric-more > summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--text-2); }
+
+/* Wiki (views/wiki.cljs) */
+.wiki-section { scroll-margin-top: 16px; }
+.wiki-section p, .wiki-section li { max-width: 72ch; }
+.wiki-section > p { margin: 0; }
+.wiki-section > .pills { margin-top: 4px; }
+.wiki-section ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; }
+.wiki-table th, .wiki-table td { white-space: normal; vertical-align: top; }
+.wiki-table td:first-child { font-weight: 650; }
+.wiki-season { display: flex; align-items: flex-end; margin-top: 12px; }
+.wiki-week { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; font-size: 12px; }
+.wiki-bar { width: 100%; }
+.wiki-bar.recovery, .wiki-swatch { background-image: repeating-linear-gradient(45deg, transparent 0 4px, rgba(255,255,255,.55) 4px 7px); }
+.wiki-tss { color: var(--text-2); }
+.wiki-n { color: var(--text-3); }
+.wiki-swatch { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -2px; background-color: var(--fam-other); }
+.wiki-key { margin-top: 6px; }
+.wiki-session { display: flex; flex-direction: column; gap: 12px; }
+.wiki-sport { display: flex; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+.wiki-disciplines { margin-top: 4px; font-size: 13px; line-height: 1.9; }
+@media (max-width: 640px) {
+  .wiki-week { font-size: 10px; }
+  .wiki-table thead { display: none; }
+  .wiki-table, .wiki-table tbody, .wiki-table tr, .wiki-table td { display: block; }
+  .wiki-table tr { padding: 10px 0; border-bottom: 1px solid var(--row-line); }
+  .wiki-table tbody tr:hover td { background: none; }
+  .wiki-table td { padding: 2px 0; border: 0; }
+  .wiki-table td::before { content: attr(data-label) ": "; color: var(--text-3); font-weight: 400; }
+}
+
 /* "?" link from a card title to its Metrics entry (ui/info) */
 a.info { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; flex: none;
   border-radius: 50%; font-size: 10.5px; font-weight: 700; line-height: 1; text-decoration: none;

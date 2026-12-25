@@ -15,6 +15,9 @@
   {(tk "Transition") "--fam-other" (tk "Base") "--blue" (tk "Specific") "--amber" (tk "Taper") "--green"
    (tk "Race week") "--red"})
 
+(defn phase-legend [weeks]
+  (ui/legend (for [p (distinct (map :phase weeks))] {:label (t p) :color (phase-colors p)})))
+
 (defn- day-month [iso] (ui/day-month (ui/parse-date iso)))
 
 (defn- phase-blocks
@@ -149,7 +152,7 @@
                                               (str " · " (t "{0} done" (:actual_tss this-wk)))))))
                 (when peak (ui/pill (t "Peak {0} TSS · week of {1}" (:tss peak) (day-month (:monday peak)))))))
              (when (seq weeks)
-               (ui/legend (for [p (distinct (map :phase weeks))] {:label (t p) :color (phase-colors p)})))
+               (phase-legend weeks))
              (when (seq weeks) (c/echart {:key "season" :class "h240" :option-fn #(chart-option weeks current_monday)}))
              (when (seq weeks) (phase-summary weeks current_monday))
              (cond

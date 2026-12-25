@@ -302,7 +302,7 @@
         :else (t "Unnamed peak")))
 
 (defn info
-  "A small \"?\" link to the Metrics page's entry `id` (views/metrics.cljs)."
+  "A small \"?\" link to the Metrics page's entry `id` (coach.wiki.metrics-daily and -training)."
   [id]
   (when id
     [:a.info {:href (str "#/metrics?m=" id) :title (t "What does this mean?")
@@ -348,10 +348,23 @@
    [:button.btn-ink {:replicant/key "send" :disabled (or busy? (str/blank? input)) :on {:click [send]}}
     (t "Send")]))
 
+(defn jump-pills
+  "Buttons that scroll to a part of the page. `parts`: [element-id label], the label still in English."
+  [parts]
+  (for [[id label] parts]
+    [:button.pill {:replicant/key id :on {:click [[:scroll-to id]]}} (t label)]))
+
+(defn scroll-on-mount
+  "A :replicant/on-mount hook that scrolls to its element, `block` as in scrollIntoView. It waits for the fonts: on a
+  fresh load they still move the text."
+  [block]
+  (fn [{:replicant/keys [node]}]
+    (js/setTimeout (fn [] (.then (.. js/document -fonts -ready) #(.scrollIntoView node #js {:block block}))) 0)))
+
 (defn back-link
-  "\"← More\": the way back from a page opened from the More tab."
-  []
-  [:a.back {:href "#/more"} (t "← More")])
+  "The way back from a page: \"← More\" for one opened from the More tab, or `label` to `href`."
+  ([] (back-link "#/more" (t "← More")))
+  ([href label] [:a.back {:href href} label]))
 
 (defn card
   "A bento card. :tint is a token suffix (\"green\", \"blue\"…) or nil for white."

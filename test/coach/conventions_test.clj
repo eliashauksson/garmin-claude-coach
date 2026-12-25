@@ -5,13 +5,9 @@
             [clojure.java.shell :as shell]
             [clojure.set :as set]
             [clojure.string :as str]
-            [clojure.test :refer [deftest is]])
+            [clojure.test :refer [deftest is]]
+            [coach.test-helpers :refer [sources]])
   (:import (java.io PushbackReader)))
-
-(defn- sources
-  "The source files below `dirs`."
-  [& dirs]
-  (filter #(re-find #"\.clj[cs]?$" (.getName ^java.io.File %)) (mapcat #(file-seq (io/file %)) dirs)))
 
 (defn- namespace-doc
   "[name docstring] of a source file."
@@ -44,4 +40,9 @@
                      second (str/split #" ") set)]
     (is (contains? read-by-app "training-principles.md") "the scan finds them")
     (is (= read-by-app shipped) "build.clj copies what the app reads from the repository root into the jar")
-    (is (set/subset? read-by-app hashed) "and the stop hook tests again when one of them changes")))
+    (is (set/subset? read-by-app hashed) "and the stop hook tests again when one of them changes")
+    (let [read-by-tests (into #{} (mapcat #(map second (re-seq #"\(slurp \"([^\"]+)\"" (slurp %)))) (sources "test"))]
+      (is (contains? read-by-tests "docs/research/sport-training.md") "the scan finds them")
+      (doseq [file read-by-tests :when (not= file ".claude/hooks/test-on-stop.sh")] ; the hook always hashes itself
+        (is (some #(or (= file %) (str/starts-with? file (str % "/"))) hashed)
+            (str "a test reads " file ", so the stop hook must test again when it changes"))))))

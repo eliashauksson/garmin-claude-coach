@@ -151,14 +151,15 @@ later step could break are in [conventions.md](conventions.md); the decisions an
 ## Namespaces (src/cljs, src/cljc)
 - app: state, routing, `fetch!` of /api URLs · ui: formatters + shared components · charts: ECharts/Leaflet mount
   (`*tokens*`: the element an ECharts option reads its colour tokens from)
-  Tabs: Today `#/`, Plan `#/plan?view=…`, Trends `#/trends`, Map `#/map`, More `#/more` (opens `#/athlete`, `#/metrics`,
-  `#/year`, `#/settings`; their active tab is More). Activity, Day and Session pages light up Plan. Old links: `#/calendar` →
+  Tabs: Today `#/`, Plan `#/plan?view=…`, Trends `#/trends`, Map `#/map`, More `#/more` (opens `#/athlete`, `#/wiki`,
+  `#/year`, `#/settings`; their active tab is More; the wiki opens `#/metrics`). Activity, Day and Session pages light up Plan. Old links: `#/calendar` →
   Plan calendar view, `#/costs` → Settings' Claude tab, `#/activities` and unknown routes → Today
 - heat: the Map tab's heatmap (canvas; grounds: OSM dark/light, Esri satellite, Tracestrack Topo (athlete's key in config.edn `:tracestrack-key`, Settings → Maps, `/api/map-keys`), OpenTopoMap, CyclOSM, swisstopo, Humanitarian: `extra-grounds`; their tile servers see the viewed area) and activity pins (start points merged by `track/cluster`, a click opens a popup
   linking to the activity), 2D on Leaflet, 3D terrain on MapLibre GL 6 (not bundled: resources/public/vendor/maplibre/, copied by `npm install`, loaded on first 3D use)
 - views/: today (start page; its cards in views/dashboard/), trends (long-term sections, jump bar), plan (`?view=week|calendar|season`),
   calendar (the Plan page's calendar view), heatmap (Map tab), more (the More tab's list), athlete, settings, costs,
-  metrics (explains every metric), day, activity, feedback, load, season, status (error banner), workout (a planned
+  metrics (explains every metric: search and layout, the entries are in coach.wiki), wiki (`#/wiki?p=<page>&s=<section>`: the
+  start page, "How a training is built" with its drawings, the training principles), day, activity, feedback, load, season, status (error banner), workout (a planned
   session's card), structure (block profile/list, planned vs actual bits), year (the year in review `#/year?y=…&c=<card>`:
   full-screen story, `cards` is its list, a card that needs more than the year's answer has its own URL in `urls`, `:info`
   is the metrics entry its "?" opens; also its row on Today in December and January; the cards are in views/year/: activities,
@@ -178,6 +179,9 @@ later step could break are in [conventions.md](conventions.md); the decisions an
 - cljc track: pure, GPS tracks for the heatmap (split, simplify, encoded polyline); stored in `activity_metrics.track`;
   for the year in review the area most tracks start in (`busiest-area`) and coarser lines (`thin`)
 - cljc year-picture: pure, what is on the year in review's picture (`blocks`) and where (`layout`)
+- cljc wiki/: pure, the wiki's texts as data. pages (their shape, the list of the principles' pages and `metrics`, the Metrics page's groups):
+  basics, running, cycling, mountain, swimming, triathlon; findings (the research findings that several pages share); training (the example of "How a training is built": season, week, session and mornings, held to the app's own rules
+  by `wiki-test`); metrics-daily, metrics-training (the Metrics page's entries)
 - cljc workout: pure, a planned session's blocks (steps with hr/pace/power targets, in a swim metres and swim paces): expand, total time and
   metres, compare with an activity stream (never a swim, `swim?`)
 
@@ -194,4 +198,4 @@ api starts garmin-mcp via `requiring-resolve` in `run-job!`; the frontend requir
 - AI/cost settings: claude.clj (requests, key), models.clj (lines, the newest model), ai_settings.clj (`tasks`), costs.clj (`prices`), views/costs.cljs, views/settings.cljs
 - Auth: auth.clj (Garmin login), `/api/garmin/login|code`, coros_auth.clj + `/api/coros/login|callback`, `/api/claude/key`
 - Metrics: metrics.clj (pure) + analysis.clj
-- Metrics docs: views/metrics.cljs explains every shown metric (entries by :id); cards and tiles link there with `:info "<id>"` / `ui/info`. A new metric shown in the UI gets an entry and a link
+- Metrics docs: coach.wiki.metrics-daily and -training explain every shown metric (entries by :id), views/metrics.cljs shows them; cards and tiles link there with `:info "<id>"` / `ui/info`. A new metric shown in the UI gets an entry and a link

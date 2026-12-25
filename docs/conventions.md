@@ -88,7 +88,11 @@ namespace works is in [architecture.md](architecture.md).
   number the year has no data for (`coach.year`), and the page shows what is there.
 - English is the dictionary key; German is Swiss ("ss", never "ß", "du"), French is Swiss ("tu"). Wrap text in `t`
   (`tk` in data) and add both translations (`i18n_test`).
-- Every shown metric has an entry in `views/metrics.cljs`, linked with `:info "<id>"` or `ui/info`.
+- Every shown metric has an entry in `coach.wiki.metrics-daily` or `coach.wiki.metrics-training`, linked with `:info "<id>"` or
+  `ui/info`. Its `:more` has what the app does with the value; Garmin's own values link to Garmin's page (`wiki-test`).
+- The wiki's principles pages say what `training-principles.md` says, nothing else. An item's `:src` begins its line there, `:also` is found
+  in `docs/research/sport-training.md`, and `:grade` is the line's own. Each page ends with "Research findings", whose links are the
+  sources that the research line names. The data's shape is in `coach.wiki.pages`; `wiki-test` holds figures, labels, links and safety rules.
 - Inside the year story (`.story`) the colours are the dark tokens in both themes; a chart reads them from its own node
   (`charts/*tokens*`). A new token made from another with `var()` goes into app.css's `:root, .story` rule.
 - The year in review compares with the year before only when the athlete's records begin before it (`year-data/summary`),
@@ -110,7 +114,9 @@ namespace works is in [architecture.md](architecture.md).
 
 ## Kept in step by hand
 Rules that exist more than once, with no test that holds all the copies together:
-- A shown metric ↔ its entry in `views/metrics.cljs`.
+- A shown metric ↔ its entry in `coach.wiki.metrics-daily` or `-training`; a formula or limit in the code ↔ the words about it there
+  (`wiki-test` recalculates the worked examples only).
+- The wording of a rule in `training-principles.md` ↔ its item on the wiki's page, in three languages (`wiki-test` holds the rest).
 - Optional data: the column in `analysis/available` ↔ the `ui/has?` checks of the views that show it.
 - Privacy: the README's table ↔ the list at the top of docs/development.md ↔ the Peaks privacy entry in docs/architecture.md.
 
