@@ -7,7 +7,9 @@
             [coach.analysis :as analysis]
             [coach.athlete :as athlete]
             [coach.athlete-chat :as athlete-chat]
+            [coach.auth :as auth]
             [coach.claude :as claude]
+            [coach.coros-auth :as coros-auth]
             [coach.db :as db]
             [coach.debrief :as debrief]
             [coach.first-question :as first-question]
@@ -418,8 +420,10 @@
              (map (juxt :session_id :activity_id :deviation) (plan/workouts ds day day today)))))))
 
 (deftest sending-test
-  (with-redefs [plan/today   (constantly today)
-                season/today (constantly today)]
+  (with-redefs [plan/today            (constantly today)
+                season/today          (constantly today)
+                auth/connected?       (constantly true) ; whatever logins this computer has
+                coros-auth/connected? (constantly true)]
     (let [ds     (temp-ds)
           reason (fn [id]
                    (let [w (plan/workout ds (plan/add-workout! ds (session "2027-01-16" id 40)))]
