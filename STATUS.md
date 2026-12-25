@@ -112,6 +112,7 @@ Everything up to v1.23.1 was built before the workflow: see `git log` and the `v
 - First week warning. 495 tests. Approved 2026-12-24.
 - Installer Java. 498 tests. Approved 2026-12-25.
 - S16. Triathlon and duathlon. 521 tests. Approved 2026-12-25.
+- New workflow: shorter `CLAUDE.md`, skills, and Codex scripts that use less. The app is unchanged. Approved 2026-12-25.
 
 ## Not yet checked
 
