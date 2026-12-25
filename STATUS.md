@@ -4,7 +4,7 @@ Read this first after a break. Claude updates it at the end of every step. Step 
 
 ## Current step
 
-S16 (merged 2026-12-25, unreleased) is absent from v1.27.0, tagged just beforehand. Triathletes and duathletes get weekly plans, adjustments and
+S16 (released as v1.28.0 on 2026-12-25, with the fixes of the smoke test's findings). Triathletes and duathletes get weekly plans, adjustments and
 season plans across all their sports. The user chose two linked sessions per brick (ride then `BRICK` or `BRICK_RP`, same half-day, counted once)
 and deferred splitting multisport recordings. See `:parts` in `coach.main-sport`, `plan-rules/check-week`, `plan-rules/together` and `plan/with-done`.
 Other sports keep their planning and coach requests, plans and warnings.
@@ -14,7 +14,7 @@ Installer Java (merged 2026-12-25). The push to `main` reaches new installations
 from Adoptium’s GitHub releases and refuse the archive unless its SHA-256 matches the installer’s checksum. Existing installations keep their Java.
 To change versions, see [Making a release](docs/development.md#making-a-release).
 
-First week warning (released as v1.27.0 on 2026-12-25, which the server runs). If this week was never planned, next week’s proposal is checked against the higher main-sport time
+First week warning (released as v1.27.0 on 2026-12-25). If this week was never planned, next week’s proposal is checked against the higher main-sport time
 of the last two full weeks. For mountain athletes, use that week’s climbing too. This week counts only once its minutes exceed both totals. If neither full week
 had main-sport training, skip both comparisons. Other checks are unchanged. See `planner/unplanned-now?` and `planner/compared-week`.
 
@@ -199,9 +199,8 @@ The rules later steps depend on are in `docs/conventions.md`, grouped by area.
 
 ## Next action
 
-1. The checks above, on the server's v1.27.0. Then the user approves, and `m1` is tagged.
-2. Release S16 when the user asks. The full smoke test ran on its code on 2026-12-25, and its six findings are fixed. The server's update is asked for
-   separately.
+1. The checks above, on the server's v1.28.0. Then the user approves, and `m1` is tagged.
+2. v1.28.0 is released and on the server (2026-12-25). Releases and server updates are asked for separately.
 3. All sports chosen 2026-12-23 have plans. Once a real sample exists, split multisport watch recordings in a small separate step.
    Sending swims to Garmin is a small step of its own, after a session was sent once to a real account.
 4. Draft the next milestone with the user (documents only, approved like a plan).
@@ -218,7 +217,8 @@ the other sports; `brk.clj` breaks each rule once in a copy; `pic/` has the data
 plan for the file one of them left; `look/run.sh` clicks through the interview with a stand-in for Claude, `look/` has the database and server of the look). What the clean-up deleted is listed in `out/deleted/`.
 `first-week/` holds `made.clj` (a made-up runner, all seven days), `real.py` (read-only comparison of yardsticks on stored real weeks), `break.clj`
 and the prototype, `proto.patch`.
-`release-v1.27.0/` holds the notes, `upgrade.sh` (compares two versions on database copies) and `pages.mjs` (visits every page).
+`release-v1.28.0/` (and `release-v1.27.0/`) holds the notes, `upgrade.sh` (compares two versions on database copies), `pages.mjs` (visits every page of the packaged app),
+`checks.mjs` (the smoke test's page checks in Chromium) and `look.mjs` (a picture of every page, the 2D map's clicks and a tooltip).
 `installer-java/` holds `trial.sh` (checks a made-up archive) and logs from both GitHub runs.
 `s16/` holds `trial.clj` (before approval), `real.clj` with `real.sh` (live requests for fictional athletes, results in `real/`),
 `same.sh` (compares two versions for a runner, cyclist, mountaineer and swimmer), `breaks.clj` (breaks each rule once),
@@ -226,6 +226,8 @@ and the prototype, `proto.patch`.
 
 ## Open questions
 
+- The stop hook runs the tests with this computer's logins, so a test that needs them fails only on GitHub (`sending-test`, 2026-12-25). Run them with an empty
+  home folder (`-J-Duser.home=<empty folder>`)?
 - A planned session that was marked done by hand, without a recording, doesn't show on its day page (found in the code 2026-12-25, not new): `day/planned-day` leaves out
   what is done, and the list above has recordings only. Show it there as done?
 - An answer that was already on its way when something is changed can put old data back (found in review 2026-12-25, from the code; not new, narrow timing):

@@ -544,7 +544,7 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - Plan changes while building: Windows checks the refusal message instead of the exit code. See [Execute notes](docs/plans/installer-java-plan.md#execute-notes).
   - Fixes needed after merge (filled in later):
   - Not checked: ARM installations and `shellcheck` (not installed).
-- S16 (plans for triathletes and duathletes). Approved and merged 2026-12-25, unreleased. 521 tests (498 before) passed.
+- S16 (plans for triathletes and duathletes). Approved and merged 2026-12-25, released as v1.28.0 the same day. 521 tests (498 before) passed.
   No migration or sync changes. Six new overview settings. Expanded sport choices trigger one rewrite of old running overviews by Claude.
   - **Asked** (user): Plan triathlon and duathlon next.
   - **Built:** `:triathlon` and `:duathlon` use `:parts` in `coach.main-sport`. Added `BRICK` and `BRICK_RP`. `plan-rules/check-week` checks each sport and the whole week.
@@ -571,7 +571,8 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - Time, estimated / actual: building 30 / about 25 min, checks 60 / about 35 min
   - Review rounds before approval: 1
   - Plan changes while building: See [Execute notes](docs/plans/s16-plan.md#execute-notes).
-  - Fixes needed after merge (filled in later):
+  - Fixes needed after merge (filled in later): `sending-test` passed only on a computer with Garmin and COROS logins, so GitHub's first release run of v1.28.0 stopped
+    at the tests and published nothing. The test now sets the logins itself; all 521 tests also pass in an empty home folder.
   - Not checked: Real triathletes and duathletes, recorded bricks, French texts by a native speaker.
 - New workflow (after S16): approved 2026-12-25. The app is unchanged: 521 tests as before, passing with the stop hook. New rules, skills and tools for
   Claude and Codex on `chore/workflow-2026-12`. The plan covered another project too and is not in this repository.
@@ -645,3 +646,7 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
     that last fix was checked in a run, not reviewed again.
 - Day page: the heading "Planned" goes once all of the day's sessions are done; it stood there with nothing under it (found by the full smoke test before v1.28.0, already so in v1.27.0). 2026-12-25.
   521 tests. `smoke.pages()` now reports a heading with nothing under it: it did on the old build, not on the new one. All page checks ran again on both test apps, in Chromium.
+  The full smoke test on the code before this fix: script checks, clicks and the 3D map in Chrome, the look at the pages, the 2D map's clicks and the tooltip in Chromium, because
+  Chrome draws nothing while its window is covered. The update from v1.27.0 was tried on copies of the data: 343 answers compared, only the planned field `moving_s` is new.
+- v1.28.0 (S16, the six fixes, the day page): released 2026-12-25 and put on the server the same day, after a backup for each athlete; all pages answered 12 s after the start of the
+  update. The first release run stopped at a test that needed logins (see S16), so the tag was set anew on the corrected commit, with the user's yes; nothing had been published.
