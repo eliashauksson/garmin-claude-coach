@@ -1,6 +1,6 @@
 # Development workflow
 
-How a project is built with Claude Code in small, reviewed steps. Claude writes the code, the plans and the records, Codex writes the texts for readers, and the user reviews it. Each step is planned and approved first, then built by one subagent and reviewed by another that sees only the plan and the change. This file has the reasons, the setup and the templates. The rules that every session needs are in the project's `CLAUDE.md` (template in section 13), and the procedures are in the skills of `project-claude/`, which setup copies to `.claude/`. Places to adapt are written `<like this>`.
+How a project is built with Claude Code in small, reviewed steps. Claude writes the code, the plans and the records, Codex writes the texts for readers, and the user reviews it. Each step is planned and approved first, then built by one subagent and reviewed by another that sees only the plan and the change. This file has the reasons, the plan template and the record formats. The rules that every session needs are in the project's `CLAUDE.md` and the procedures are in `.claude/skills/`. Places to fill in are written `<like this>`.
 
 Sections 1, 12 and 13 (setting up a new project, working habits, templates) are only in the general version, outside this repository.
 
@@ -45,7 +45,7 @@ A bounded change, whose behaviour changes in a known way, has a short process of
 | `CLAUDE.md` | What every session must know: which way a piece of work goes, approvals, tests, and the project's own commands and facts. Loaded automatically, so kept short: its last section has the limit | Rarely, on a branch of its own |
 | `.claude/skills/step/` | `SKILL.md`: how a step runs, from plan to merge. `checks.md`: the checks before the user reviews, and their order | Rarely; the same in every project |
 | `.claude/skills/buffer-step/SKILL.md`, `.claude/skills/write-docs/SKILL.md` | What a buffer step adds; how Codex writes texts for readers | Rarely; the same in every project |
-| `development-workflow.md` | This file: reasons, setup, milestones, models, the plan file, records, templates | Rarely, together with `CLAUDE.md` and the skills |
+| `development-workflow.md` | This file: reasons, milestones, models, the plan file, records | Rarely, together with `CLAUDE.md` and the skills |
 | `docs/conventions.md` | Rules later steps depend on, grouped by area so that a session reads only the groups its step touches | Check 7; tidied in buffer steps |
 | `docs/plans/sNN-plan.md` | The plan of one step, handed to the `executor` and later to the `reviewer` (template in section 7) | Claude, before approval; it adds "Execute notes" while the step is built |
 | `docs/models/<process>.md` | A model card per process or algorithm: purpose, the exact steps, parameters and units, limits, how it is checked | Check 7, when the process changes |
@@ -53,7 +53,7 @@ A bounded change, whose behaviour changes in a known way, has a short process of
 | `docs/research/<topic>.md` | What the literature says on a question, written from saved notes and sources, with what it means for the project | Codex during research |
 | `docs/images/` and its `README.md` | The README's pictures and exactly how to retake each (settings, camera, capture, output format) | Check 8; Claude writes the `README.md` there |
 | `README.md` | What the project does and how to use it, for a reader who knows nothing of the steps: features, usage, limits, roadmap | Check 8; Codex writes the text |
-| `executor.md`, `reviewer.md` in `~/.claude/agents/` or `.claude/agents/` | The two subagents, with their model and effort (section 13) | Rarely |
+| `executor.md`, `reviewer.md` in `~/.claude/agents/` or `.claude/agents/` | The two subagents, with their model and effort | Rarely |
 | `tools/codex-write.sh`, `tools/codex-writer.md`, `tools/codex-write-test.sh` | The writer of texts for readers (`write-docs` skill) | Rarely |
 | `tools/codex-fence.sh`, `tools/codex-test-setup.sh` | The fence, the settings (models, efforts, limits) and the test setup that both Codex scripts need | Rarely |
 | `tools/codex-review.sh`, `tools/codex-review-relay.js` and their test `tools/codex-review-test.sh` | The Codex review: copies the files git knows, puts Codex behind a fence, tests the fence, runs the review (check 5 in `checks.md`) | Rarely |

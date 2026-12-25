@@ -57,12 +57,12 @@ If a script fails later (expiry, exhausted quota), go on without Codex in the sa
 - **Stop hook's log:** `target/claude-stop-hook.log`
 - **Program code:** `src resources/public/css`; dictionaries may exceed 600 lines.
 - **Reviewed at `high`:** writes to Garmin/COROS (`push`, `write-tools`), `api.security`, `context` and per-athlete state, `sync` and DB migrations, `backup`, metric and load formulas, peak matching and snapping.
-- **Second definitions:** Garmin's own values. When `epoc`, `load-model`, `readiness-score`, `readiness-estimate`, summit snapping or matching change, run its comparison in `docs/development.md`, "Run", before and after.
+- **Second definitions:** Garmin's own values for `epoc`, `load-model`, `readiness-score` and `readiness-estimate`. When these, or summit snapping or matching, change, run the command in `docs/development.md`, "Run", before and after.
 - **Rules that exist twice:** Conventions, "Kept in step by hand".
 - **You also write** the model inputs `training-principles.md` and `cycle-science.md`. Interface text is in English, German and French.
 - **Docs:** new or changed namespaces go into `docs/architecture.md`.
 - **README:** also `docs/user-guide.html`, and the Privacy table when something new leaves the machine. Pictures: `docs/img/`.
-- **A look:** name the page and the data: `make offline` (port 8090) with made-up data, or `make run` (8081). Browser runs and their scripts go into `out/<step>/`. More commands: `docs/development.md`.
+- **A look:** name the page and the data: `COACH_DATA_DIR=<made-up data> make offline`, or `make run`. Browser runs and their scripts go into `out/<step>/`. More commands: `docs/development.md`.
 - **Remote:** `origin`; `main` is pushed. Releases (`v*` tags) and server work are asked for separately.
 - **Heavy jobs** (`make test`, `make build`, `make app`, browser runs): never more than two.
 

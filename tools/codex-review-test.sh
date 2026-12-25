@@ -9,6 +9,7 @@ set -euo pipefail
 source "$(dirname "$(readlink -f "$0")")/codex-test-setup.sh"
 script=$tools/codex-review.sh
 codex_log=out/s1/codex/review.log
+own=$(dirname "$(readlink -f "$0")")/codex-review.sh
 run_default() { run s1 "$plan"; }
 
 # --- A review ----------------------------------------------------------------
@@ -614,4 +615,21 @@ test_fence_rest() {
     nothing_left
 }
 
-run_groups review prompt limits failures login relay export fence_paths fence_rest
+# --- This project's own program_files (the tests above have their own) ---------
+
+test_program_files() {
+    local file
+    with_settings
+    set_in "$target" "$(grep '^program_files=' "$own")"
+    git checkout -q -- src
+    rm src/new.txt
+    for file in training-principles.md cycle-science.md; do echo "A rule in $file" >"$file"; done
+    run s1 "$plan"
+    check "a change of the model inputs alone is reviewed" [ "$status" -eq 0 ]
+    for file in training-principles.md cycle-science.md; do
+        check "$file is in the prompt" has_line "$seen/prompt" "+A rule in $file"
+    done
+    nothing_left
+}
+
+run_groups review prompt program_files limits failures login relay export fence_paths fence_rest

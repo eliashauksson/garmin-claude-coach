@@ -41,9 +41,7 @@ pack weight as text. After review, the user chose to resume mountain checks 14 d
 Claude rewrites each pre-S12 runner overview once after the update because it may now identify a mountain sport.
 
 S8, the buffer step that ends M1 (year in review): built, checked, merged and released as v1.24.0 (2026-12-22). M1 is approved after the checks on the phone.
-What is left is under Next action. Since S6 the newer `development-workflow.md` holds (2026-12-21): a trial before a plan
-is approved, every new test seen to fail once, the user's look first, `/simplify` before `/code-review`, the advisor off,
-trials and browser runs in the gitignored `out/<step>/`.
+What is left is under Next action. The advisor has been off since S6 (2026-12-21).
 
 Wrong warnings (released as v1.26.1 on 2026-12-24). For runners and cyclists, the weekly check counts completed and remaining planned minutes in the
 preceding week (if that week was planned, see First week warning above). After a marked recovery week it uses the higher total from that week and the last non-recovery week within four weeks. With 42 days of
@@ -195,7 +193,7 @@ The rules later steps depend on are in `docs/conventions.md`, grouped by area.
 2. Release S16 when the user asks. The server's update is asked for separately.
 3. All sports chosen 2026-12-23 have plans. Once a real sample exists, split multisport watch recordings in a small separate step.
    Sending swims to Garmin is a small step of its own, after a session was sent once to a real account.
-4. A plan session (`claude`, Opus 5.6, effort high, plan mode) drafts the next milestone.
+4. Draft the next milestone with the user (documents only, approved like a plan).
 
 `make offline` opens the project's own `data/`, which is empty; for a look at real pages use `out/s08/serve.sh 8192 $PWD new`.
 `out/` holds `s08/` (`checks.mjs` drives every page in Chromium and Firefox, `same_api.py` compares the API of two versions,

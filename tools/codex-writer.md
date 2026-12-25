@@ -8,6 +8,6 @@ You write what people read about this project: documents, or texts of its interf
 - Stay under the task's limit of added words. If not everything fits, keep what a reader would get wrong without it, and report the rest.
 - Write in your own style, not that of the present text. Think of the reader the task names: what they want to know, and what they know already.
   Keep the file's format, headings that others link to, and line length.
-- The repository is public: no names of people, health or training data, server addresses or logins.
+- The repository is public: no names of people, health or training data, server addresses or logins. The names in credits, licences and cited papers stay.
 
 Answer with the texts the task asks for, if any, and then at most five lines: what you left out, and what was missing or contradictory. No list of changes, no proofs.

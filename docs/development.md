@@ -52,7 +52,8 @@ Single sync steps: `clojure -M -m coach.sync <step>`, where the step is `intrada
 `overview` (training status, predictions, endurance, sleep need) or `metrics` (recomputes TSS and
 the other metrics). `clojure -M -m coach.auth` shows the Garmin login countdown.
 
-Comparisons with Garmin's own values, run before and after a change to the formulas:
+Run before and after a change to these parts. The first two compare with Garmin's own values; the third shows what snapping
+does to an athlete's bags and the names, and writes nothing.
 
 | Command | For changes to |
 |---|---|
