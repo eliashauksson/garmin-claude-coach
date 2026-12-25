@@ -60,6 +60,7 @@ A bounded change, whose behaviour changes in a known way, has a short process of
 | `tools/codex-review.sh`, `tools/codex-review-relay.js` and their test `tools/codex-review-test.sh` | The Codex review: copies the files git knows, puts Codex behind a fence, tests the fence, runs the review (check 5 in `checks.md`) | Rarely |
 | `tools/python/check_docs.py` and its test `tools/python/test_check_docs.py` | Finds names of files in the documents that don't exist (check 7) | Rarely |
 | `.claude/settings.json`, `.claude/hooks/test-on-stop.sh` | The default model and effort, and the hook that builds and tests before Claude stops | Rarely |
+| `~/.claude/tools/heavy.sh`, and `heavy-names.sh` beside it | Runs one heavy job at a time on the whole computer, whichever session, project or folder starts it, and says what it waits for and about how long; the hook uses it too. The second file has the names of this computer's own heavy programs. The script and its test are in `dot-claude/tools/` of the workflow's repository | Rarely; one copy for all projects |
 | `out/` (gitignored) | Throwaway scripts, runs, pictures, worktrees and downloaded sources of plans and studies, and the diff given to the reviewer, one folder per step (`out/s12/`, `out/<topic>/`) | Any session; Claude cleans it up at the end of every step |
 
 ## 4. Milestones and steps
@@ -197,6 +198,7 @@ The checks, their order and the form of the summary are in `.claude/skills/step/
 - **The code is reviewed before the documents are done.** `/code-review` and Codex don't judge the documents, so they need not wait for them, and if they are back by the time the documents are done, the `reviewer` sees the change with their findings fixed.
 - **The full smoke test is not part of every step.** In its first run the automatic page check found one of six problems, and clicking and comparing the other five. That takes about 15 minutes and the user's Chrome, so it runs before a release, when it matters most, and in buffer steps. The page check takes about three minutes and finds a page that a step broke.
 - **The checks run side by side** where they can, because long builds and reviews would otherwise add up. Timings are the exception: a build beside them makes their numbers wrong.
+- **One heavy job at a time, on the whole computer.** One test run can use every core, so two at once only slow each other down, and no session can see the jobs of another. A rule on paper left it to each session to remember. `~/.claude/tools/heavy.sh` waits instead, with one lock for all projects and for work outside them. A build or test run that something else starts without it can't be made to wait, but is recognised by its name and waited for. The price is that a long study holds up every test. So that the user knows why something takes long, whoever waits says for which job and about how long: the script keeps the times of earlier runs, and the hook hands back to Claude at once instead of waiting in silence.
 
 ## 9. Buffer steps
 

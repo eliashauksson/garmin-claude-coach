@@ -40,7 +40,7 @@ Load the skill before you start. If it isn't available, read `.claude/skills/ste
 - **You write** plans, records, conventions, model cards, commit messages, the workflow's files, prompts, model inputs, comments, docstrings and isolated version, date or count updates. Codex writes the texts for readers.
 - **Reports.** Start with the result and what it means for the user, then what they need to decide. Use plain, full sentences, explain a term or step number the first time, and leave side details to the records. Where figures are compared or change over time, show a chart, and keep a table for exact values.
 - **Time.** Give a rough time with every plan (building and checks separately) and when starting a trial or long run, based on similar steps. Say so when it turns out much longer, and give the actual time at the end.
-- **Slow commands,** for the `executor` too: drop none. Run independent ones together, but heavy jobs one at a time where possible, and make a script you write to check or measure something finish in about a minute, unless a reliable answer needs longer.
+- **Slow commands,** for the `executor` too: drop none. Run independent ones together, except heavy jobs, and make checking or measuring scripts finish in about a minute, unless accuracy needs longer.
 
 ## Without Codex
 
@@ -64,7 +64,7 @@ If a script fails later, go on without Codex likewise.
 - **README:** also `docs/user-guide.html`, and the Privacy table when something new leaves the machine. Pictures: `docs/img/`.
 - **A look:** name the page and the data: `COACH_DATA_DIR=<made-up data> make offline`, or `make run`. Browser runs and scripts go into `out/<step>/`. More commands: `docs/development.md`.
 - **Remote:** `origin`; `main` is pushed. Releases (`v*` tags) and server work are asked for separately.
-- **Heavy jobs** (`make test`, `make build`, `make app`, browser runs): at most two.
+- **Heavy jobs** (`make test`, `make build`, `make app`, browser runs): one at a time, in the background with `~/.claude/tools/heavy.sh <command>`. If it waits, tell the user why.
 
 ## As the project grows
 
