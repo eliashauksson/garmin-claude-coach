@@ -5,8 +5,10 @@
 #   tools/codex-write.sh s12 out/s12/codex/texts.md            no document: only the answer counts
 #   tools/codex-write.sh --check s12 out/s12/codex/readme.md README.md   export and test the fence only
 #
-# The task file says what to write, tools/codex-writer.md how. The task goes to
-# OpenAI: no names, health or training data, server addresses or logins in it.
+# The task file says what to write and has all facts, tools/codex-writer.md says
+# how. Models, efforts and the limits above which Codex writes nothing are set in
+# tools/codex-fence.sh. The task goes to
+# OpenAI: no names of people, private data, server addresses or logins in it.
 # Documents and the task are named from the top of the checkout.
 #
 # Codex runs in the fence of tools/codex-fence.sh, which says what it can see and
@@ -46,9 +48,12 @@ check_document() { # check_document <path>
     [[ $1 != *$'\n'* ]] || die "a document's name has a line break" # $(...) would cut it off
     [[ $1 == *.md || $1 == *.html ]] || die "$1 is not a document (.md or .html)"
     is_plain_path "$1" || die "$1 is outside the repository, behind a link, or not written as a plain path"
-    # Rules for models, and code.
+    # Rules for models, and code. ADAPT: the project's other files that are not for Codex.
     case $1 in
         CLAUDE.md | .claude/* | tools/codex-writer.md | training-principles.md | cycle-science.md | src/* | resources/*) die "$1 is not for Codex to write" ;;
+        # Claude writes these: records, plans, rules and the workflow's own file.
+        STATUS.md | HISTORY.md | PLAN.md | IMPLEMENTATION.md | development-workflow.md | docs/conventions.md | \
+            docs/img/README.md | docs/plans/* | docs/models/*) die "$1 is not for Codex to write" ;;
     esac
     [ ! -e "$1" ] || [ -f "$1" ] || die "$1 is not a file"
     printf '%s\0' "$1" | git check-ignore --no-index -z --stdin >/dev/null || ignored=$?
@@ -101,6 +106,15 @@ if $check_only; then
     exit 0
 fi
 
+# --- Limits ------------------------------------------------------------------
+
+ask_limits
+if [ -z "$used_5h" ]; then
+    echo "codex-write: Codex did not say how much of its limits is used. Going on."
+elif [ "$used_5h" -gt "$write_until_5h" ] || [ "$used_week" -gt "$write_until_week" ]; then
+    die "keeping the rest of the limit for reviews: write this yourself (used: $limits)"
+fi
+
 # --- Write -------------------------------------------------------------------
 
 {
@@ -111,9 +125,10 @@ fi
 cp -a "$export_dir" "$work/a" # as Codex gets it
 
 mkdir -p "$result"
-run_codex medium "$log"
+run_codex "$write_effort" "$write_model" "$log"
 failure=$(codex_problem "$log") # before the log gets more lines, as it quotes the last ones
 sed 's/^/relay: /' "$work/relay.log" >>"$log"
+report_usage "$log"
 
 # --- What Codex changed ------------------------------------------------------
 

@@ -6,13 +6,29 @@
 #   script        the script it tests; $target can be a changed copy of it
 #   codex_log     where that script puts Codex's output, in the made-up checkout
 #   run_default   a function: run with the arguments of an ordinary run
+#
+# The tests run copies of the scripts with settings of their own (below), so a
+# project can change those marked ADAPT. Only check_document has its own test to adapt.
 # shellcheck shell=bash
 
-tools=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
-relay=$tools/codex-review-relay.js
-fence=$tools/codex-fence.sh
 all=$(mktemp -d)
 trap 'rm -rf "${all:?}"' EXIT
+tools=$all/tools
+mkdir "$tools"
+cp "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"/codex-*.{sh,js,md} "$tools"
+relay=$tools/codex-review-relay.js
+fence=$tools/codex-fence.sh
+
+# Set a setting that stands on a line of its own.
+set_in() { # set_in <file> <name>=<value>
+    grep -q "^${2%%=*}=" "$1" || { echo "no setting ${2%%=*} in $1" >&2; exit 2; }
+    sed -i "s|^${2%%=*}=.*|$2|" "$1"
+}
+for setting in review_model= review_effort=high write_model=gpt-6.2-sol write_effort=low write_until_5h=75 write_until_week=85; do
+    set_in "$fence" "$setting"
+done
+# These can take several lines, so they are set once more below the project's own.
+set_in "$tools/codex-review.sh" "prompt_limit=150000\nleft_out=('*.md' 'docs/*' '*.png' '*.lock' '*package-lock.json')\nprogram_files=('src/*.md' 'tests/*.md')"
 
 for name in $(compgen -e); do
     case $name in GIT_* | XDG_* | CODEX_*) unset "$name" ;; esac
@@ -84,6 +100,26 @@ setup() { # setup <group>; ends in a worktree with a change to review
     cat >"$package/bin/codex" <<'FAKE'
 #!/usr/bin/env bash
 orders=$(dirname "$(dirname "$0")")/orders
+if [ "$1" = app-server ]; then
+    # Answers like the real one, but only after the greeting. orders/limits has the
+    # two shares; without it there is no answer. It asks the relay for something
+    # and leaves a file in ~/.codex, which must both be gone before the run.
+    touch ~/.codex/left-by-app-server
+    (exec 3<>/dev/tcp/127.0.0.1/3128; printf 'CONNECT limits.example.org:443 HTTP/1.1\r\n\r\n' >&3; read -r <&3)
+    greeted=false
+    while read -r line; do
+        case $line in
+            *'"initialize"'*) echo '{"id":1,"result":{}}' ;;
+            *'"initialized"'*) greeted=true ;;
+            *'"account/rateLimits/read"'*)
+                $greeted && read -r five_hours week 2>/dev/null <"$orders/limits" || continue
+                echo '{"method":"a/notification","params":{}}'
+                echo "{\"id\":2,\"result\":{\"rateLimits\":{\"primary\":{\"usedPercent\":$five_hours},\"secondary\":{\"usedPercent\":$week}}}}"
+                ;;
+        esac
+    done
+    exit
+fi
 mkdir /tmp/seen
 env >/tmp/seen/env
 echo "$*" >/tmp/seen/arguments
@@ -99,6 +135,7 @@ if [ -e "$orders/new-login" ] || [ -L "$orders/new-login" ]; then
 fi
 if [ -e "$orders/write" ]; then (cd /review && . "$orders/write"); fi
 echo "model: fake-model" >&2
+printf 'tokens used\n99\n' >&2 # as if the prompt quoted a log
 echo "SEEN $(tar -cz -C /tmp/seen . | base64 -w0)" >&2
 case $(cat "$orders/mode") in
     fail) echo "half an answer"; echo "the fake failed" >&2; exit 3 ;;
@@ -107,9 +144,11 @@ case $(cat "$orders/mode") in
     reconnect) for _ in {1..300}; do (exec 3<>/dev/tcp/127.0.0.1/3128); sleep 0.1; done ;;
     *) echo "Finding one" ;;
 esac
+printf 'tokens used\n12,345\n' >&2
 FAKE
     chmod +x "$package/bin/codex"
     echo ok >"$orders/mode"
+    echo "40 30" >"$orders/limits"
     printf '%s\n' "$repo" "$worktree" "$HOME"/{.config,.local/share,.ssh,.claude} >"$orders/private-paths"
 
     git config --global user.name Test
@@ -150,6 +189,16 @@ nothing_left() {
 copy_tools() { # copy_tools <folder>
     mkdir -p "$1"
     cp "$tools"/codex-*.{sh,js,md} "$1"
+}
+
+# Set $target to a copy of the scripts with other settings in codex-fence.sh.
+with_settings() { # with_settings <name>=<value>...
+    local setting
+    copy_tools "$root/set"
+    for setting in "$@"; do
+        set_in "$root/set/codex-fence.sh" "$setting"
+    done
+    target=$root/set/$(basename "$script")
 }
 
 # Run a copy of the scripts and relay, one of them changed with a sed expression.

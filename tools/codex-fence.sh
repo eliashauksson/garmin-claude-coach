@@ -5,16 +5,18 @@
 #   prepare                          temporary folder $work, clean-up on exit
 #   make_diff, export_files          $work/step.diff, $export_dir
 #   close_fence read-only|writable   what Codex may do to /review, the export
-#   run_codex <effort> <log>         $work/prompt to $work/answer
+#   ask_limits                       how much of Codex's limits is used
+#   run_codex <effort> <model> <log> $work/prompt to $work/answer
+#   report_usage <log>               print tokens and limits after the run
 #
 # Codex sees a copy of the files git tracks (or would track) and step.diff, and
 # runs inside a fence made with bwrap. The project folder with its ignored files
-# (data/, shared/, out/) and the rest of the home folder don't exist in there.
+# (such as data/ and out/) and the rest of the home folder don't exist in there.
 # Of /etc it sees only certificates and what programs need to start: no user or
 # host names. Of ~/.codex it gets a temporary copy of the login (auth.json) and nothing else.
 # If Codex renews the login, the new one goes back to the real folder. There is no
 # network in there either, except through codex-review-relay.js, which connects
-# to OpenAI's hosts only: a running dashboard and other servers can't be reached.
+# to OpenAI's hosts only: servers on this computer or its network can't be reached.
 # Before every run the fence is tested; if a private path is visible or a
 # server on this computer can be reached, the script stops and Codex is not
 # started. Codex's own sandbox can't start inside the fence, and its settings
@@ -26,6 +28,18 @@
 #
 # Tests: tools/codex-review-test.sh, tools/codex-write-test.sh
 # shellcheck shell=bash
+
+# ADAPT: Codex's models and efforts. An empty model is Codex's own default. If
+# OpenAI no longer offers a model, the run fails with Codex's message: then the
+# setting needs a new name.
+review_model=
+review_effort=high
+write_model=gpt-6.2-sol
+write_effort=low
+# ADAPT: above these used shares (percent) of the five-hour and the weekly limit
+# Codex writes nothing, which keeps the rest for reviews.
+write_until_5h=75
+write_until_week=85
 
 me=$(basename "$0" .sh) # for messages
 relay=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/codex-review-relay.js
@@ -274,18 +288,63 @@ close_fence() { # close_fence read-only|writable
 
 # --- Codex -------------------------------------------------------------------
 
+# Asks Codex for its limits and prints the used shares, in whole percent. It
+# speaks to codex app-server, which starts no model for this.
+limits_query='
+const server = require("child_process").spawn(process.argv[1], ["app-server"], { stdio: ["pipe", "pipe", "ignore"] });
+const send = (message) => server.stdin.write(JSON.stringify(message) + "\n");
+server.on("error", () => process.exit(1)).on("exit", () => process.exit(1));
+server.stdin.on("error", () => {});
+require("readline").createInterface({ input: server.stdout }).on("line", (line) => {
+    let message;
+    try { message = JSON.parse(line); } catch { return; }
+    if (message.id === 1) {
+        send({ method: "initialized" });
+        send({ id: 2, method: "account/rateLimits/read" });
+    } else if (message.id === 2) {
+        const { primary, secondary } = message.result.rateLimits;
+        console.log(Math.ceil(primary.usedPercent), Math.ceil(secondary.usedPercent));
+        process.exit();
+    }
+});
+send({ id: 1, method: "initialize", params: { clientInfo: { name: "limits", version: "1" } } });'
+
+# Set used_5h and used_week, both empty if there is no answer within 10 s, and
+# limits, which says it in words. After close_fence, as it runs in the fence.
+ask_limits() {
+    local answer
+    used_5h="" used_week="" limits="unknown, Codex did not answer"
+    answer=$(fence timeout -k 1 10 node -e "$limits_query" "$codex" </dev/null 2>/dev/null) || true
+    # Codex may have left files of its own. The run gets the login only.
+    find "$work/codex" -mindepth 1 ! -path "$work/codex/auth.json" -delete 2>/dev/null || true
+    [[ $answer =~ ^[0-9]+\ [0-9]+$ ]] || return 0
+    read -r used_5h used_week <<<"$answer"
+    limits="$used_5h % of five hours, $used_week % of the week"
+}
+
 # Give Codex $work/prompt. Its answer goes to $work/answer and its output to
 # <log>. Sets status, seconds and model; codex_problem says what went wrong.
-run_codex() { # run_codex <effort> <log>
+run_codex() { # run_codex <effort> <model, can be empty> <log>
+    : >"$work/relay.log" # without what ask_limits asked for
     status=0
     SECONDS=0
     # timeout runs inside, so when it ends the fence takes all of Codex's processes with it.
     fence timeout -k 10 600 "$codex" exec --ignore-user-config --sandbox danger-full-access \
         --skip-git-repo-check --ephemeral --ignore-rules --web-search disabled --no-subagents \
-        --effort "$1" -C /review - \
-        <"$work/prompt" >"$work/answer" 2>"$2" || status=$?
+        --effort "$1" ${2:+--model "$2"} -C /review - \
+        <"$work/prompt" >"$work/answer" 2>"$3" || status=$?
     seconds=$SECONDS
-    model=$(sed -n 's/^model: //p;T;q' "$2")
+    model=$(sed -n 's/^model: //p;T;q' "$3")
+}
+
+# Print the tokens of the run and what is used of the limits now. Save relay.log
+# first: this asks through the relay again.
+report_usage() { # report_usage <log>
+    local tokens before=$limits
+    # The last one, as the log quotes the prompt too.
+    tokens=$(grep -A 1 -x 'tokens used' "$1" | tail -n 1 | grep -xE '[0-9.,]+') || tokens=unknown
+    ask_limits
+    echo "Codex's tokens: $tokens. Limits used: $limits (before: $before)"
 }
 
 # Why the run gave no result, or nothing if it did.

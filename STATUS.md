@@ -1,6 +1,6 @@
 # Status
 
-Read this first after a break. Codex updates it at the end of every step. Step numbers refer to the entries in `HISTORY.md`, the full record of each step.
+Read this first after a break. Claude updates it at the end of every step. Step numbers refer to the entries in `HISTORY.md`, the full record of each step.
 
 ## Current step
 
@@ -41,9 +41,7 @@ pack weight as text. After review, the user chose to resume mountain checks 14 d
 Claude rewrites each pre-S12 runner overview once after the update because it may now identify a mountain sport.
 
 S8, the buffer step that ends M1 (year in review): built, checked, merged and released as v1.24.0 (2026-12-22). M1 is approved after the checks on the phone.
-What is left is under Next action. Since S6 the newer `development-workflow.md` holds (2026-12-21): a trial before a plan
-is approved, every new test seen to fail once, the user's look first, `/simplify` before `/code-review`, the advisor off,
-trials and browser runs in the gitignored `out/<step>/`.
+What is left is under Next action. The advisor has been off since S6 (2026-12-21).
 
 Wrong warnings (released as v1.26.1 on 2026-12-24). For runners and cyclists, the weekly check counts completed and remaining planned minutes in the
 preceding week (if that week was planned, see First week warning above). After a marked recovery week it uses the higher total from that week and the last non-recovery week within four weeks. With 42 days of
@@ -66,16 +64,11 @@ Newest models (released as v1.25.0 on 2026-12-23): once a day the app looks for 
 switches by itself (`coach.models`). The rules are in `docs/conventions.md` (Claude), the details in the Execute notes and fixes
 of `docs/plans/newest-models-plan.md`.
 
-Since 2026-12-23 a step runs in one session (`development-workflow.md`, section 5): after the plan is approved, the `executor`
-subagent builds it and the `reviewer` subagent reviews it. The plan and execute sessions named in older entries are gone.
-
-On 2026-12-24 the user made OpenAI’s Codex a permanent reviewer alongside `reviewer` and `/code-review`
-(`tools/codex-review.sh`, `development-workflow.md` section 8, check 5). The trial covered S9, then Codex writer and Wrong warnings
-(`HISTORY.md`). S10 and S11 had no Codex review.
-
-On 2026-12-24 the user chose Codex to write all reader-facing text (`tools/codex-write.sh`, `development-workflow.md` section 5).
-Across two finished steps all twelve statements checked were right. Check word limits, omissions and unnecessary rewrites each time.
-One made-up step plan kept every point. Codex's first interface text was used verbatim.
+The workflow changed on 2026-12-25. `CLAUDE.md` says which way a piece of work goes and what holds for this project, the skills in `.claude/skills/`
+have the procedures, and `development-workflow.md` the reasons, the plan template and the record formats. One session takes a step from plan to
+merge: the `executor` builds, and `reviewer`, `/code-review` and Codex review once. Claude writes plans, records and commit messages. Codex writes the
+README, guides, research, the texts around pictures and interface text, from facts and in one run for each step. This replaces the choice of
+2026-12-24 that Codex writes everything people read. A bounded change has a short plan and two reviews. S10 and S11 had no Codex review.
 
 ## Done
 
@@ -119,6 +112,7 @@ Everything up to v1.23.1 was built before the workflow: see `git log` and the `v
 - First week warning. 495 tests. Approved 2026-12-24.
 - Installer Java. 498 tests. Approved 2026-12-25.
 - S16. Triathlon and duathlon. 521 tests. Approved 2026-12-25.
+- New workflow: shorter `CLAUDE.md`, skills, and Codex scripts that use less. The app is unchanged. Approved 2026-12-25.
 
 ## Not yet checked
 
@@ -200,7 +194,7 @@ The rules later steps depend on are in `docs/conventions.md`, grouped by area.
 2. Release S16 when the user asks. The server's update is asked for separately.
 3. All sports chosen 2026-12-23 have plans. Once a real sample exists, split multisport watch recordings in a small separate step.
    Sending swims to Garmin is a small step of its own, after a session was sent once to a real account.
-4. A plan session (`claude`, Opus 5.6, effort high, plan mode) drafts the next milestone.
+4. Draft the next milestone with the user (documents only, approved like a plan).
 
 `make offline` opens the project's own `data/`, which is empty; for a look at real pages use `out/s08/serve.sh 8192 $PWD new`.
 `out/` holds `s08/` (`checks.mjs` drives every page in Chromium and Firefox, `same_api.py` compares the API of two versions,

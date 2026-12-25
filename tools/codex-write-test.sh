@@ -3,7 +3,7 @@
 # tools/codex-test-setup.sh. The groups run side by side, each with its own
 # made-up home folder and repository. What the fence hides is tested for the
 # review too, in tools/codex-review-test.sh, as are the login and the relay.
-# Takes about 15 s. Needs bwrap and node.
+# Takes about a minute. Needs bwrap and node.
 set -euo pipefail
 
 # shellcheck source=tools/codex-test-setup.sh
@@ -69,7 +69,6 @@ WRITE
     check "codex has the diff" has "$seen/review/step.diff" "+new line"
     check "codex sees neither the project nor private folders" [ -e "$seen/visible" -a ! -s "$seen/visible" ]
     check "codex finds only its login in ~/.codex" [ "$(cat "$seen/codex-home")" = auth.json ]
-    check "codex runs with medium effort" has "$seen/arguments" "--effort medium"
     check "the prompt is the instructions, then the task" \
         [ "$(cat "$seen/prompt")" = "$(cat "$tools/codex-writer.md"; printf '\n## This task\n\n'; cat "$task")" ]
 
@@ -268,10 +267,15 @@ test_arguments() {
     refused "is not for Codex to write" s1 "$task" src/notes.md
     refused "is not for Codex to write" s1 "$task" src/new.md
     refused "is not for Codex to write" s1 "$task" resources/public/index.html
-    refused "is not for Codex to write" s1 "$task" CLAUDE.md
-    refused "is not for Codex to write" s1 "$task" tools/codex-writer.md
     refused "is not for Codex to write" s1 "$task" training-principles.md
     refused "is not for Codex to write" s1 "$task" cycle-science.md
+    refused "is not for Codex to write" s1 "$task" CLAUDE.md
+    refused "is not for Codex to write" s1 "$task" tools/codex-writer.md
+    local document
+    for document in STATUS.md HISTORY.md PLAN.md IMPLEMENTATION.md development-workflow.md docs/conventions.md \
+        docs/img/README.md docs/plans/s1-plan.md docs/models/process.md; do
+        refused "$document is not for Codex to write" s1 "$task" "$document"
+    done
     refused "is not a file" s1 "$task" folder.md
     refused "is not in this repository" s1 "$task" inner/page.md
     refused "is not in this repository" s1 "$task" README.md/page.md
@@ -317,6 +321,38 @@ test_arguments() {
     "$script" s1 "$task" README.md >"$root/output" 2>&1 || status=$?
     check "a link in the results' folder stops it" stopped_before_codex "leads elsewhere"
     check "and nothing behind it is deleted" [ "$(cat "$results/readme.patch")" = mine ]
+    nothing_left
+}
+
+# --- Settings and limits -----------------------------------------------------
+
+test_limits() {
+    add_documents
+    with_settings write_effort=low write_model=some-model write_until_5h=75 write_until_week=85
+    run_default
+    check "the writing effort reaches codex" has "$seen/arguments" "--effort low"
+    check "and its model" has "$seen/arguments" "--model some-model"
+    check "the tokens are printed" has "$root/output" "Codex's tokens: 12,345."
+    check "the limits are printed" has "$root/output" "Limits used: 40 % of five hours, 30 % of the week"
+    check "the log has nothing that the queries asked the relay for" not has "$codex_log" "limits.example.org"
+
+    local shares
+    for shares in "76 10" "10 86" "75.5 10"; do
+        echo "$shares" >"$orders/limits"
+        run_default
+        check "$shares % used stops it" stopped_before_codex "keeping the rest of the limit for reviews: write this yourself"
+    done
+    for shares in "75 10" "10 85" "75 85"; do
+        echo "$shares" >"$orders/limits"
+        run_default
+        check "$shares % used doesn't" [ "$status" -eq 0 -a -e "$seen/prompt" ]
+    done
+
+    rm "$orders/limits"
+    run_default
+    check "it runs without an answer about the limits" [ "$status" -eq 0 -a -e "$seen/prompt" ]
+    check "and says so" has "$root/output" "Codex did not say how much of its limits is used"
+    target=$script
     nothing_left
 }
 
@@ -395,4 +431,4 @@ test_fence() {
     nothing_left
 }
 
-run_groups write others untrusted arguments failures pair fence
+run_groups write others untrusted arguments limits failures pair fence

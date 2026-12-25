@@ -573,3 +573,28 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - Plan changes while building: See [Execute notes](docs/plans/s16-plan.md#execute-notes).
   - Fixes needed after merge (filled in later):
   - Not checked: Real triathletes and duathletes, recorded bricks, French texts by a native speaker.
+- New workflow (after S16): approved 2026-12-25. The app is unchanged: 521 tests as before, passing with the stop hook. New rules, skills and tools for
+  Claude and Codex on `chore/workflow-2026-12`. The plan covered another project too and is not in this repository.
+  - **Asked** (user): bring over the whole new version of the general workflow, which uses less of Codex's limit.
+  - **Built:** `CLAUDE.md` with 1,398 words (2,301 before), the skills `step`, `buffer-step` and `write-docs` in `.claude/skills/`, and
+    `development-workflow.md` without the parts for new projects (5,000 words, 12,400 before). The Codex scripts of the general workflow with this
+    project's settings: they put plan and diff into the prompt, write from facts with a cheaper model, and show what is left of the limit.
+    The stop hook gives its reason as JSON. `tools/python/check_docs.py` finds names of files in the documents that don't exist.
+  - **Decided** (user): Claude writes plans, records and commit messages again, and Codex the texts for readers. Codex reviews a step once. See `PLAN.md`.
+  - **Trial** before the plan was approved, in copies: which skill starts for eleven kinds of request, the script tests and the hook. At first 4 of 10 sessions
+    read the whole `development-workflow.md` for nothing; one sentence in `CLAUDE.md` stopped that.
+  - **Found:** with the old hook, a missing header ("No such file or directory") let Claude stop although the build failed. In a real session Claude Code
+    took it for a missing hook. With the new one Claude names the header.
+  - **Written:** Claude wrote everything; Codex was not used. `STATUS.md` and `docs/development.md` follow the new rules.
+  - **By eye:** Nothing changed in the dashboard.
+  - **Checks:** `tools/codex-review-test.sh` 271 and `tools/codex-write-test.sh` 222 checks, `test_check_docs.py` 12 tests, the hook with stand-ins 8 of 8.
+    All 23 trial sessions on the finished branches started the right skill, or none. Two rules broken on purpose, both caught.
+  - **Reviews:** `reviewer`, 8 findings and one open question. Seven findings were fixed, among them a lost rule: names in credits and cited papers stay in Codex's texts.
+    One is accepted: no test looks at the real efforts and limits, as they are meant to be changed. The open question, whether Claude sees the hook's reason, was
+    settled in a real session: it does. `/code-review` and Codex did not run (agreed in the plan). The fixes were tested, not reviewed again.
+  - Models: plan Opus 5.6/xhigh, executor Opus 5.6/medium, reviewer Opus 5.6/high
+  - Time, estimated / actual, with the other project: building 15 / about 6 min, checks and fixes 25 / about 15 min
+  - Review rounds before approval: 1
+  - Plan changes while building: small ones, none to the rules.
+  - Fixes needed after merge (filled in later):
+  - Not checked: a real step under these rules, and how much of Codex's limit it saves.
