@@ -598,3 +598,29 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - Plan changes while building: small ones, none to the rules.
   - Fixes needed after merge (filled in later):
   - Not checked: a real step under these rules, and how much of Codex's limit it saves.
+- Faster checks (after the new workflow): approved 2026-12-25. The app is unchanged: 521 tests as before, passing with the stop hook. The workflow's
+  files only, on `chore/faster-checks`. The plan covered another project too and is not in this repository.
+  - **Asked** (user): make the workflow faster, as every check and test takes a while. No check is dropped.
+  - **Measured** (session logs of S14 to S16 here and of three steps of the other project, from the end of the build to the end of the step, 11.4
+    hours together): 35 % studies, reviews and Codex in the background, 33 % waiting for the user, 14 % Claude, 12 % tests and builds, 6 % other
+    commands. A review takes 2 to 5 minutes, and they run side by side. Full test runs by hand were not recorded, so the stop hook repeated them on
+    the same code (S16).
+  - **Built:** the stop hook records a pass by the content of the files, in the git folder that all worktrees share; `--always` runs all the same, for
+    the clean checkout. It locks its checkout and doesn't count a pass if the code changed during the run. `/code-review` and Codex start before the
+    documents are done, the `reviewer` after. Checks that don't depend on the user's look run during it. The rule on slow commands holds for the main
+    session too. Codex's warning about a changed diff only looks at what Codex reviews. In `CLAUDE.md` (1,398 words) examples and repetitions went to
+    stay under the limit.
+  - **Decided** (user): the hook watches `installer/` and `build.clj` too, which `installers_test` and `conventions_test` read. Before, a change to
+    these alone was not tested again.
+  - **Written:** Claude wrote everything; Codex was not used.
+  - **Checks:** the stop hook for real in a new worktree, and a second time, when it ended at once. The hook with stand-ins 29 of 29; in the general
+    workflow eleven of its rules broken on purpose, all caught. A change to `installer/` or `build.clj` makes the hook test again.
+    `tools/codex-review-test.sh` 274 checks.
+  - **Reviews:** the change itself was reviewed twice in the general workflow (10 findings; 9 fixed, one not confirmed: a killed test run may go on
+    beside the next one). `reviewer` on the transfer to both projects, 6 findings: a pointer, an instruction and a note on `make app` were put back,
+    two are accepted (shorter sentences; the time in the hook's header), one was decided by the user (above). `/code-review` and Codex did not run.
+    The last fixes were tested, not reviewed again.
+  - Models: Opus 5.6/xhigh, reviewer Opus 5.6/high; no executor
+  - Review rounds before approval: 1
+  - Fixes needed after merge (filled in later):
+  - Not checked: a real step under these rules, and how much time it saves.

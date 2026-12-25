@@ -70,6 +70,11 @@ merge: the `executor` builds, and `reviewer`, `/code-review` and Codex review on
 README, guides, research, the texts around pictures and interface text, from facts and in one run for each step. This replaces the choice of
 2026-12-24 that Codex writes everything people read. A bounded change has a short plan and two reviews. S10 and S11 had no Codex review.
 
+The checks run faster since later that day, and none was dropped. Every full test run goes through the stop hook's script, which records the pass for
+exactly the code it tested, for all worktrees, so nobody repeats it; the clean checkout before a merge always runs (`--always`). `/code-review` and Codex
+start once the code is final and its tests pass, beside the documents, and the `reviewer` when the documents are done. The order is in
+`.claude/skills/step/checks.md`.
+
 ## Done
 
 Everything up to v1.23.1 was built before the workflow: see `git log` and the `v*` releases.
@@ -113,10 +118,13 @@ Everything up to v1.23.1 was built before the workflow: see `git log` and the `v
 - Installer Java. 498 tests. Approved 2026-12-25.
 - S16. Triathlon and duathlon. 521 tests. Approved 2026-12-25.
 - New workflow: shorter `CLAUDE.md`, skills, and Codex scripts that use less. The app is unchanged. Approved 2026-12-25.
+- Faster checks: a test pass counts everywhere, and the code is reviewed beside the documents. The app is unchanged. Approved 2026-12-25.
 
 ## Not yet checked
 
 Installation on Linux and Windows ARM computers remains untested. The GitHub workflow runs on neither ARM platform.
+
+Faster checks: how much time they save in a real step.
 
 The user, on the phone (one sitting):
 
@@ -218,8 +226,6 @@ and the prototype, `proto.patch`.
 
 - Both installers download the latest uv from GitHub without verifying it, as they did with Java before this step. Pin a version and checksum?
 - The installers keep the app’s existing Java, so it gets no security updates through them. Replace it when the installer offers a newer version?
-- `installers_test` reads both scripts, but `.claude/hooks/test-on-stop.sh` ignores `installer/` when deciding whether to rerun tests.
-  Changes to the scripts alone get checked by `make test` and the release build. Should the hook watch that folder too?
 - An adjustment in the middle of a week judges the longest session against the days that are left, without the sessions already done. A warning can be
   false or missing, in every sport (found in S15). Triathlon and duathlon skip 35% and 50% shares. Count the whole week? Then remove `:rest-of-week?`.
 - Codex found a pre-S12 issue in `views/plan.cljs`. “Cancel edit” hides a proposed session’s form but retains edits. “Accept” saves them.

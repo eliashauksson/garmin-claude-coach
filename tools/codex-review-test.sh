@@ -207,6 +207,30 @@ test_failures() {
     check "a diff changed during the review gives a warning" has "$root/output" "WARNING: the diff has changed"
     check "the review is still printed" has "$root/output" "Finding one"
 
+    new_code() {
+        echo "new code" >src/meanwhile.txt
+        touch "$orders/go"
+    }
+    rm out/s1/codex/review.log "$orders/go"
+    once_started new_code
+    run s1 "$plan"
+    wait
+    check "so does a new file of code" has "$root/output" "WARNING: the diff has changed"
+    rm src/meanwhile.txt
+
+    new_documents() {
+        echo "A guide" >GUIDE.md
+        echo "A picture" >picture.png
+        touch "$orders/go"
+    }
+    rm out/s1/codex/review.log "$orders/go"
+    once_started new_documents
+    run s1 "$plan"
+    wait
+    check "documents and pictures made during the review give none" not has "$root/output" "WARNING"
+    check "and that review is printed too" has "$root/output" "Finding one"
+    rm GUIDE.md picture.png
+
     echo reconnect >"$orders/mode"
     rm out/s1/codex/review.log
     once_started pkill -f "codex-review-relay.js out $TMPDIR"

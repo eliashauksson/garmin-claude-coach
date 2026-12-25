@@ -12,7 +12,7 @@ You are the main session: you plan, talk to the user, run the checks and write t
 - No code change before the user approves the plan.
 - The plan stands on its own. The `executor` and the `reviewer` have not seen the conversation, so whatever was agreed in it and matters has to be in the file.
 - The reviewers get only the plan and the diff: not the conversation, and not what you think of the change.
-- Nobody edits anything while a review runs, until all of them are back.
+- Nobody edits the code, its comments or the config files while a review runs, until all that are running are back. Documents and pictures may change while only `/code-review` and Codex run, not while the `reviewer` does.
 - Merge and push only after the user approves the step.
 - If the plan doesn't fit, stop and go back to the user. Don't improvise a new design.
 
@@ -32,10 +32,10 @@ Go on where the step stands: an approved plan starts at "Build", finished code a
 
 ## Build
 
-1. Check that the branch builds and all tests pass, then start the `executor` with the path of the plan and the name of the branch.
+1. Check that the branch builds and all tests pass, with the hook's script (check 1; it ends at once if this code has passed before). Then start the `executor` with the path of the plan and the name of the branch.
 2. The `executor` works through the plan in order, writes the code and the tests, and runs the tests. It leaves all documents to you and uses simple interface text until the final wording arrives. It adds nothing the plan does not ask for, does not commit, and reports the steps done, the files changed, the test results and every deviation. It cannot ask the user anything, so an open question in the plan comes back as a stop.
 3. While it works, don't edit the same files. You can prepare the writing task. The stop hook waits until the `executor` is done, so it does not test half-written code.
-4. Read the report and `git status`, and write deviations into the plan's "Execute notes". Don't take "done" on trust: the checks run the tests again.
+4. Read the report and `git status`, and write deviations into the plan's "Execute notes". Don't take "done" on trust: a test run counts only if the hook's script recorded the pass for this code (check 1).
 
 **A separate tester, on trial.** For the parts that `CLAUDE.md` names as reviewed at `high`, offer to have a general-purpose subagent write the plan's tests before the `executor` starts, from the plan and the existing headers only. It writes them to `out/sNN/tests/`, where they don't break the build; the `executor` moves them into the test folder first and may not change what they expect. Try it on two or three steps and note in `HISTORY.md` what these tests caught.
 
@@ -45,9 +45,9 @@ If a test can't pass as planned, a file turns out different or a number is off, 
 
 ## Look, clean up, review
 
-1. If there is something to see (a window, a picture), ask the user for a look as soon as the change works and the tests that cover it pass. Name what to open and what to look for. Pictures to judge or versions to choose between go on one look page (below). The other checks and the documents come after that look.
-2. Read `checks.md`. `/simplify` runs if the step is large enough (check 4). Finish checks 7 and 8 before the reviews; what Codex writes comes from the `write-docs` skill, in one run once the code is final.
-3. Start the reviews (check 5) and what can run beside them ("Order"). Deal with the findings as check 5 says.
+1. If there is something to see (a window, a picture), ask the user for a look as soon as the change works and the tests that cover it pass. Name what to open and what to look for. Pictures to judge or versions to choose between go on one look page (below). Before you ask, start in the background what doesn't depend on the answer ("Order" in `checks.md`). `/simplify`, the reviews and the documents come after that look.
+2. Read `checks.md`. `/simplify` runs if the step is large enough (check 4). What Codex writes comes from the `write-docs` skill, in one run once the code is final, or before that if the step has interface text ("Order").
+3. As soon as the code is final, start `/code-review`, Codex and what can run beside them ("Order"), and do the documents and pictures of checks 7 and 8 meanwhile. The `reviewer` starts when those are done. Deal with the findings as check 5 says.
 4. Run the remaining checks and write the summary.
 
 ### The look page
@@ -66,7 +66,7 @@ When the user approves the step, do all of this without asking again:
 1. Clean up (below).
 2. Update `STATUS.md` and add the step's full record to the end of `HISTORY.md` (`development-workflow.md`, section 10).
 3. Commit on the step branch.
-4. Build and test the commit from a clean checkout, in the background while you prepare the merge message: `git worktree add --detach out/sNN/clean HEAD`, then the configure, build and test commands of `CLAUDE.md` there, from scratch. It finds files that were never added. If tests need data that git ignores, link that folder into the checkout and say so. If it fails, don't merge: fix it on the branch and tell the user what was missing. Afterwards delete that link, as git refuses to remove a worktree that has it, and remove the worktree (`git worktree remove`).
+4. Build and test the commit from a clean checkout, in the background while you prepare the merge message: `git worktree add --detach out/sNN/clean HEAD`, then in that folder `echo '{}' | .claude/hooks/test-on-stop.sh --always` and those build commands of `CLAUDE.md` that the script doesn't run, all from scratch. Never without `--always`: the check finds files that were never added, and a pass from the working folder would hide them. If tests need data that git ignores, link that folder into the checkout and say so. If it fails, don't merge: fix it on the branch and tell the user what was missing. Afterwards delete that link, as git refuses to remove a worktree that has it, and remove the worktree (`git worktree remove`).
 5. Merge into `main` as `CLAUDE.md` says, with the message "Merge <step>: <what it did>".
 6. Push `main`, plus the new tag if the step ends a milestone, unless `CLAUDE.md` says that it isn't pushed. Step branches stay local.
 

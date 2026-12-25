@@ -21,26 +21,26 @@ Before starting, read `STATUS.md` (Current step, Not yet checked, Known limits, 
 
 Load the skill before you start. If it isn't available, read `.claude/skills/step/SKILL.md`. The `executor` and `reviewer` subagents follow their own files and start none of these skills; an `executor`'s plan is already approved, so it builds it and doesn't plan again, hand it on or commit.
 
-**Bounded change.** On a branch. Show a plan of half a page, at most 250 words, in the terminal (goal, files, Conventions touched, tests with their expected values, done when, out of scope) and wait for approval. Build it yourself, with tests. If it changes what the program shows, the user looks first. Then `/code-review medium` and the `reviewer` with the plan and the full diff. Codex reviews it too only if it touches a part that "This project" names as reviewed at `high`. Run checks 1, 2, 4, 7 and 8 of `.claude/skills/step/checks.md`, show the findings and ask for approval to merge. `HISTORY.md` gets one line; `STATUS.md` changes only if its Next action, limits or open questions do. If it grows past these limits, stop and plan it as a step.
+**Bounded change.** On a branch. Show a plan of half a page, at most 250 words, in the terminal (goal, files, Conventions touched, tests with their expected values, done when, out of scope) and wait for approval. Build it yourself, with tests. If it changes what the program shows, the user looks first. Then `/code-review medium` and, once the documents are done, the `reviewer` with the plan and the full diff. Codex reviews it too only if it touches a part that "This project" names as reviewed at `high`. Run checks 1, 2, 4, 7 and 8 of `.claude/skills/step/checks.md`, show the findings and ask for approval to merge. `HISTORY.md` gets one line; `STATUS.md` changes only if its Next action, limits or open questions do. If it grows past these limits, stop and plan it as a step.
 
 **Work of every size**
 
 - Start from a `main` that builds and passes its tests, on a branch of its own (`step/...`, `fix/...`, `docs/...`, `chore/...`, `plan/...`).
 - If a small fix turns out not to be small, stop and plan. For small fixes run the stop hook, and checks 7 and 8 of `.claude/skills/step/checks.md` if they apply.
 - Commit only on a branch: a subject that says what the change did, a body of short bullets, the attribution lines.
-- There are two approvals: the plan, before any code changes, and the finished work, before it is merged. Approval of finished work covers its records, commit, merge (`git merge --no-ff`) and push. Don't ask again for each.
+- There are two approvals: the plan, before any code changes, and the finished work, before it is merged. Approval of finished work covers its records, commit, merge (`git merge --no-ff`) and push.
 
 ## Every session
 
 - **One question at a time,** in each message or AskUserQuestion call, with your recommendation.
-- **Models.** Claude runs on Opus 5.6. Suggest Fable only for vague, open-ended planning or a second opinion on a major architecture decision, say why, and let the user decide. An ordinary step is neither. Don't change the model in the middle of a session.
+- **Models.** Claude runs on Opus 5.6. Suggest Fable only for vague, open-ended planning or a second opinion on a major architecture decision, say why, and let the user decide. Don't change the model in the middle of a session.
 - Don't pass a model or effort when starting the `executor` or `reviewer`; their files set both.
 - **Build only what is asked:** no options or extension points for later, and no abstraction without a second user now. Out-of-scope findings go into `STATUS.md` Open questions, not the code.
-- **Tests come with every code change** and prove what it does: unit tests in the project's framework, or check scripts that the test run starts. Each new test is seen to fail once: break the rule it checks on purpose (a changed constant, a skipped branch, the old rule back), run it, see it fail, restore the code. The report names each rule and whether it was caught; a test that misses its broken rule is strengthened.
+- **Tests come with every code change** and prove what it does: unit tests in the project's framework. Each new test is seen to fail once: break the rule it checks on purpose, run it, see it fail, restore the code. The report names each rule and whether it was caught; a test that misses its broken rule is strengthened.
 - **You write** plans, records, conventions, model cards, commit messages, the workflow's files, prompts, model inputs, comments, docstrings and isolated version, date or count updates. Codex writes the texts for readers.
 - **Reports.** Start with the result and what it means for the user, then what they need to decide. Use plain, full sentences, explain a term or step number the first time, and leave side details to the records. Where figures are compared or change over time, show a chart, and keep a table for exact values.
 - **Time.** Give a rough time with every plan (building and checks separately) and when starting a trial or long run, based on similar steps. Say so when it turns out much longer, and give the actual time at the end.
-- **Heavy jobs,** for the `executor` too: one at a time where possible.
+- **Slow commands,** for the `executor` too: drop none. Run independent ones together, but heavy jobs one at a time where possible, and make a script you write to check or measure something finish in about a minute, unless a reliable answer needs longer.
 
 ## Without Codex
 
@@ -48,7 +48,7 @@ This overrides all Codex instructions here and in the skills. Run `codex login s
 
 On failure skip Codex throughout: no task files and neither script. Don't stop, ask, wait, install Codex or log in. Write all its texts yourself, in every language; the `executor` still skips documents. Keep the other reviews. Say so in one sentence of the summary. In `HISTORY.md`, "Written" credits Claude and "Reviews" says Codex didn't run.
 
-If a script fails later (expiry, exhausted quota), go on without Codex in the same way.
+If a script fails later, go on without Codex likewise.
 
 ## This project
 
@@ -62,9 +62,9 @@ If a script fails later (expiry, exhausted quota), go on without Codex in the sa
 - **You also write** the model inputs `training-principles.md` and `cycle-science.md`. Interface text is in English, German and French.
 - **Docs:** new or changed namespaces go into `docs/architecture.md`.
 - **README:** also `docs/user-guide.html`, and the Privacy table when something new leaves the machine. Pictures: `docs/img/`.
-- **A look:** name the page and the data: `COACH_DATA_DIR=<made-up data> make offline`, or `make run`. Browser runs and their scripts go into `out/<step>/`. More commands: `docs/development.md`.
+- **A look:** name the page and the data: `COACH_DATA_DIR=<made-up data> make offline`, or `make run`. Browser runs and scripts go into `out/<step>/`. More commands: `docs/development.md`.
 - **Remote:** `origin`; `main` is pushed. Releases (`v*` tags) and server work are asked for separately.
-- **Heavy jobs** (`make test`, `make build`, `make app`, browser runs): never more than two.
+- **Heavy jobs** (`make test`, `make build`, `make app`, browser runs): at most two.
 
 ## As the project grows
 
