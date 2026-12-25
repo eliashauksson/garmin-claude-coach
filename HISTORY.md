@@ -677,3 +677,7 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - Plan changes while building: the research findings; see [Execute notes](docs/plans/s17-plan.md#execute-notes).
   - Fixes needed after merge (filled in later):
   - Not checked: the German and French texts by a native speaker, the pages in Chrome and on a real phone, the studies beyond what `docs/research/sport-training.md` says.
+- v1.29.0 (S17): released 2026-12-25, not on the server yet. GitHub's run passed at the first try in 6 minutes: the tests, the build and both installers on fresh Windows and Linux machines. The published
+  file's checksum fits, and it starts in an empty folder with the wiki in it. The update from v1.28.0 was tried on a copy of the made-up runner's data: 281 answers compared, all the same but the path of a
+  file that differs between the two folders. Java 21.0.13.1 was still the newest. Codex wrote the notes; Claude corrected 2 statements (the title promised the reader's own training plan; the athlete file).
+  - Not checked: the full smoke test. Chrome wasn't connected, and the user chose to skip it.
