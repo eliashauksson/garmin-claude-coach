@@ -632,3 +632,14 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
     `docs/development.md` (Making a release) and the skills `buffer-step`, `step` (check 1) and `smoke-test`.
   - **Checks:** `serve.sh` also tried from a worktree, where steps are sometimes built: it runs the worktree's code on the data of the main checkout.
   - Not checked: the short page check in a real step.
+- Fixes of the smoke test's six findings: approved 2026-12-25. After a change, also of the language, and when Claude finishes something, every other page's data is dropped (`app/refresh!`;
+  `year/without-years` is gone); the 3D map clears its track with an empty list; the Map tab's notices start beside the menu; the detail of Body Battery is named after
+  what it shows, the day's highest; "Last activity", "How did it go?" and "Latest activities" show the time that `ui/active-secs` gives; signals and plan warnings show
+  dates as the pages do, Claude's requests keep theirs. The user looked at Today, Plan and the map, before the fixes from the reviews.
+  - **Checks:** 521 tests. Page checks (`smoke.agree()`, new, and additions to `pages` and `map3d`) found all six on the old build, none on the new one; ten rules of
+    the pages and four of the server broken on purpose, all caught. They ran in Chromium, as Chrome wasn't connected. Not checked in a run: the reload after
+    a translation and after a new athlete's summary, which need Claude.
+  - **Reviews:** `/code-review medium`: the new test could start a real Claude request on a computer with a key, fixed. `reviewer`: two gaps (the language, the athlete's
+    summary and translations left other pages old; the Map's own error was still under the menu) and four checks that were too weak, fixed; an answer on its way can
+    bring old data back, in `STATUS.md` (Open questions). `reviewer` on these fixes: a plan that Claude finishes while another page is open left the others old, fixed;
+    that last fix was checked in a run, not reviewed again.

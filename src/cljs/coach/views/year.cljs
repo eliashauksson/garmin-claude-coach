@@ -41,12 +41,6 @@
 
 (defn- year-answer? [url] (str/starts-with? url "/api/year/"))
 
-(defn without-years
-  "The loaded `data` without the years' numbers, which a change on another page (a summit visit, a planned
-  session, an RPE) can make old. The tracks stay."
-  [data]
-  (into {} (remove (fn [[url]] (and (year-answer? url) (not (str/ends-with? url "/tracks"))))) data))
-
 (defn- hash-for
   "The story's address; without a `card-id` it starts at the first card."
   [year card-id]

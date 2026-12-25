@@ -109,7 +109,7 @@
 (defn last-activity-card
   "The newest activity of the overview's :recent list, linking to its page."
   [{:keys [recent]}]
-  (when-let [{:keys [id date sport name km duration_s avg_hr load]} (first recent)]
+  (when-let [{:keys [id date sport name km avg_hr load] :as a} (first recent)]
     (let [href (str "#/activities/" id)]
       (keyed "last-activity"
              [:section.card.clickable.last-activity {:on {:click [[:navigate href]]}}
@@ -117,6 +117,6 @@
                              :label (t "Last activity") :right [:span.sub (ui/date-short date)]})
               [:div.last-activity-head (ui/sport-chip sport) [:a.last-activity-name {:href href} name]]
               (ui/pills (when km (ui/pill (str (ui/fixed km 1) " km")))
-                        (when (ui/num? duration_s) (ui/pill (ui/h-mm duration_s)))
+                        (some-> (ui/hm (ui/active-secs a)) ui/pill)
                         (when avg_hr (ui/pill (str avg_hr " bpm")))
                         (when load (ui/pill (t "Load {0}" load))))]))))

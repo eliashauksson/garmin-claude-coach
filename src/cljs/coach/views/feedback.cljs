@@ -60,7 +60,7 @@
    [:a.fb-name {:href (str "#/activities/" (:id a))} (:name a)]
    [:span.sub (str/join " · " (remove nil? [(ui/date-long (:date a))
                                             (some-> (ui/km (:distance_m a)) (str " km"))
-                                            (ui/hm (or (:moving_s a) (:duration_s a)))
+                                            (ui/hm (ui/active-secs a))
                                             (some-> (:avg_hr a) js/Math.round (str " bpm"))]))]])
 
 (defn due-card

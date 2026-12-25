@@ -222,7 +222,7 @@
                        {:label (t "Sport") :render #(ui/sport-chip (:sport %))}
                        {:label (t "Name") :class "name-wrap" :value :name}
                        {:label "km" :align :r :value #(some-> (:km %) (.toFixed 1))}
-                       {:label (t "Time") :align :r :value #(ui/h-mm (:duration_s %))}
+                       {:label (t "Time") :align :r :value #(ui/h-mm (ui/active-secs %))}
                        {:label (t "Avg HR") :align :r :value :avg_hr}
                        {:label (t "Load") :align :r :value :load}]
                       recent
