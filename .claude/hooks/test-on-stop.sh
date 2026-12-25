@@ -2,6 +2,9 @@
 # Stop hook: when no run has passed on this code yet, lint and run the tests
 # (about 100 s).
 #
+# The frontend is not compiled here: "This project" in CLAUDE.md has `make build`
+# for steps that change src/cljs or src/cljc.
+#
 # - The executor subagent is still building: exit 0, the code is half-written.
 # - This code has passed, in this checkout or another worktree: exit 0 at once.
 # - Tests fail: exit 2 with the reason as JSON on stdout, so Claude is shown the
@@ -16,13 +19,32 @@
 #
 # It tests the checkout it lies in. Passes are recorded in the git folder, which
 # all worktrees share, in a file named by a fingerprint of this script and of
-# every file the lint and tests read. A second run in the same checkout waits for the first.
+# every file the build and tests read.
 #
-# The frontend is not compiled here: "This project" in CLAUDE.md has `make build`
-# for steps that change src/cljs or src/cljc.
-#
-# make app deletes target/ with the log and the lock: not beside a test run.
+# The build and tests are a heavy job: they wait for any other on this computer
+# (~/.claude/tools/heavy.sh), also for a run of this script. The automatic run
+# doesn't wait in silence: it exits 2, so that Claude tells the user what the tests
+# wait for and starts them by hand. A run by hand waits as long as it takes, so
+# start it in the background.
 set -uo pipefail
+
+# This project's values, down to the line of dashes.
+build_dir=target   # where the log goes; make app deletes it, so never beside a test run
+paths=(deps.edn build.clj Makefile .clj-kondo src test resources installer training-principles.md cycle-science.md docs/research/sport-training.md)
+build_and_test() {
+    # The tests must not use ./shared: a running app (make run, make offline)
+    # holds the peak locks there, and the tests would wait for them forever.
+    # Nor this computer's logins: a test that needs them would fail only on GitHub.
+    # The app finds them in the home folder or in these variables. JAVA_OPTS reaches
+    # only the tests; the libraries still come from the real home folder.
+    tmp=$(mktemp -d)
+    trap 'rm -rf "$tmp"' EXIT
+    mkdir "$tmp/shared" "$tmp/home"
+    timeout 300 make lint &&
+        env -u ANTHROPIC_API_KEY -u GARMINTOKENS -u GARMINTOKENS_BASE64 COACH_SHARED_DIR="$tmp/shared" \
+            JAVA_OPTS="${JAVA_OPTS:-} -Duser.home=$tmp/home" timeout 800 make test
+}
+# ---- From here on the same in every project ----
 
 always=false
 [ "${1:-}" = "--always" ] && always=true
@@ -37,23 +59,21 @@ if jq -e 'any(.background_tasks[]?; .agent_type == "executor")' <<<"$input" >/de
     exit 0
 fi
 
-build_dir=target
+heavy=$HOME/.claude/tools/heavy.sh
+self=.claude/hooks/test-on-stop.sh
 log="$build_dir/claude-stop-hook.log"
 fail_stamp="$build_dir/.claude-tests-failed"
 passes="$(git rev-parse --path-format=absolute --git-common-dir)/claude-tests-passed"
 
-# Hash of every tracked or untracked (not ignored) file the lint and tests
+# Hash of every tracked or untracked (not ignored) file the build and tests
 # read. A deleted file drops out of the list, which changes the hash too.
 # Sorted, as git lists a file elsewhere once it is added.
-paths=(deps.edn build.clj Makefile .clj-kondo src test resources installer training-principles.md cycle-science.md docs/research/sport-training.md)
 fingerprint() {
-    git ls-files -co --exclude-standard -z -- "${paths[@]}" .claude/hooks/test-on-stop.sh \
+    git ls-files -co --exclude-standard -z -- "${paths[@]}" "$self" \
         | LC_ALL=C sort -zu | xargs -0 -r sha256sum 2>/dev/null | sha256sum | cut -d' ' -f1
 }
 
 mkdir -p "$build_dir"
-exec 9>"$build_dir/claude-stop-hook.lock"
-flock 9 || { echo "Stop hook: no lock, so the tests did not run. Is flock installed?" >&2; exit 1; }
 code=$(fingerprint)
 
 if ! $always && passed=$(cat "$passes/$code" 2>/dev/null); then
@@ -61,24 +81,46 @@ if ! $always && passed=$(cat "$passes/$code" 2>/dev/null); then
     exit 0
 fi
 
+by_hand=true
+[ "$(jq -r '.hook_event_name // ""' <<<"$input" 2>/dev/null)" = "Stop" ] && by_hand=false
+
+# A run by hand already waits or tests here, and Claude is told when it ends. Not
+# for an automatic run of another session (--now): that one tells only its own Claude.
+if ! $by_hand && [ "${CLAUDE_HEAVY_JOB:-}" != 1 ]; then
+    for run in $(pgrep -f '^bash .*/heavy\.sh ([^-].*\| *)?[^ |]*\.claude/hooks/test-on-stop\.sh'); do
+        [ "$(readlink "/proc/$run/cwd")" = "$PWD" ] && exit 0
+    done
+fi
+
 if ! $always && [ "$(cat "$fail_stamp" 2>/dev/null)" = "$code" ]; then
     unchanged=" (code unchanged since that run)"
+elif [ "${CLAUDE_HEAVY_JOB:-}" != 1 ]; then
+    # Start over in the place of a heavy job: by then the code may have changed, or
+    # passed in another worktree.
+    if [ ! -x "$heavy" ]; then
+        echo "Stop hook: the tests did not run, as $heavy is missing. It is in the workflow's dot-claude/tools/." >&2
+        exit 1
+    fi
+    $by_hand && exec "$heavy" "$self" "$@" <<<"$input"
+    out=$("$heavy" --now "$self" "$@" <<<"$input")
+    status=$?
+    if [ $status -ne 75 ]; then
+        [ -z "$out" ] || printf '%s\n' "$out"
+        exit $status
+    fi
+    if [ "$active" = "true" ]; then
+        jq -n --arg m "Stop hook: the tests have not run yet. They wait for: $out" '{systemMessage: $m}'
+        exit 0
+    fi
+    jq -n --arg r "Stop hook: the tests have not run, as only one heavy job may run at a time. They wait for: $out
+Now start them in the background, where they wait their turn: echo '{}' | $(printf %q "$PWD/$self")
+Then tell the user in one or two plain sentences that the tests wait, for which job in which folder, since when and about how much longer, if that is known. Then stop. You are told when they end." \
+        '{decision: "block", reason: $r}'
+    exit 2
 else
     unchanged=""
     rm -f "$fail_stamp"   # the log it belongs to is overwritten now
-    # The tests must not use ./shared: a running app (make run, make offline)
-    # holds the peak locks there, and the tests would wait for them forever.
-    # Nor this computer's logins: a test that needs them would fail only on GitHub.
-    # The app finds them in the home folder or in these variables. JAVA_OPTS reaches
-    # only the tests; the libraries still come from the real home folder.
-    tmp=$(mktemp -d)
-    trap 'rm -rf "$tmp"' EXIT
-    mkdir "$tmp/shared" "$tmp/home"
-    {
-        timeout 300 make lint &&
-            env -u ANTHROPIC_API_KEY -u GARMINTOKENS -u GARMINTOKENS_BASE64 COACH_SHARED_DIR="$tmp/shared" \
-                JAVA_OPTS="${JAVA_OPTS:-} -Duser.home=$tmp/home" timeout 800 make test
-    } >"$log" 2>&1 9>&-   # 9: a program that the tests leave running must not keep the lock
+    build_and_test >"$log" 2>&1
     status=$?
     # An edit during the run: nobody knows which version was tested.
     same=true
@@ -102,16 +144,16 @@ else
 fi
 
 if [ "$active" = "true" ]; then
-    jq -n --arg m "Stop hook: the lint or tests fail$unchanged. Full log: $log" \
+    jq -n --arg m "Stop hook: the build or tests fail$unchanged. Full log: $log" \
         '{systemMessage: $m}'
     exit 0
 fi
 
 {
-    echo "Stop hook: the lint or tests fail$unchanged. Fix this before stopping."
+    echo "Stop hook: the build or tests fail$unchanged. Fix this before stopping."
     echo "If you must stop anyway (for example, to ask the user something), say that the tests fail and why."
     echo "If the failure was not caused by the code (a killed run, a flaky test), run this script again: echo '{}' | .claude/hooks/test-on-stop.sh --always"
-    echo "Full log: $log. Last 40 lines:"
-    tail -n 40 "$log"
+    echo "Full log: $log. Last 40 lines, passing tests left out:"
+    grep -vE '^ +Start +[0-9]+: |Test +#[0-9]+: .*Passed' "$log" | tail -n 40
 } | jq -Rs '{decision: "block", reason: .}'
 exit 2
