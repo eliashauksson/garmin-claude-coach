@@ -68,11 +68,16 @@ else
     rm -f "$fail_stamp"   # the log it belongs to is overwritten now
     # The tests must not use ./shared: a running app (make run, make offline)
     # holds the peak locks there, and the tests would wait for them forever.
-    shared=$(mktemp -d)
-    trap 'rm -rf "$shared"' EXIT
+    # Nor this computer's logins: a test that needs them would fail only on GitHub.
+    # The app finds them in the home folder or in these variables. JAVA_OPTS reaches
+    # only the tests; the libraries still come from the real home folder.
+    tmp=$(mktemp -d)
+    trap 'rm -rf "$tmp"' EXIT
+    mkdir "$tmp/shared" "$tmp/home"
     {
         timeout 300 make lint &&
-            COACH_SHARED_DIR="$shared" timeout 800 make test
+            env -u ANTHROPIC_API_KEY -u GARMINTOKENS -u GARMINTOKENS_BASE64 COACH_SHARED_DIR="$tmp/shared" \
+                JAVA_OPTS="${JAVA_OPTS:-} -Duser.home=$tmp/home" timeout 800 make test
     } >"$log" 2>&1 9>&-   # 9: a program that the tests leave running must not keep the lock
     status=$?
     # An edit during the run: nobody knows which version was tested.
