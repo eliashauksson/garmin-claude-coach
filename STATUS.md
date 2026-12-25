@@ -4,6 +4,12 @@ Read this first after a break. Claude updates it at the end of every step. Step 
 
 ## Current step
 
+S17 (merged 2026-12-25, not released yet): the wiki, under More › Wiki (`#/wiki`), in three languages. Three parts: the Metrics page, whose entries have "More detail" (formula or what
+Garmin says, worked example, what moves it, where it misleads, how the coach uses it); "How a training is built", one made-up runner from the goal to the morning of a session; and the training
+principles, the shared basics and a page for each main sport, with a chapter for each discipline. Every page ends with "Research findings" and links to the studies (the user's wish). The texts are data in
+`src/cljc/coach/wiki/`; `coach.wiki.pages` explains their shape. `wiki-test` holds them to `training-principles.md`, `docs/research/sport-training.md` and the app's own rules: **after a change to a section
+of `training-principles.md` it fails until the wiki's page was checked.** The rules are in `docs/conventions.md` (Interface; Kept in step by hand). Nothing Claude gets has changed.
+
 S16 (released as v1.28.0 on 2026-12-25, with the fixes of the smoke test's findings). Triathletes and duathletes get weekly plans, adjustments and
 season plans across all their sports. The user chose two linked sessions per brick (ride then `BRICK` or `BRICK_RP`, same half-day, counted once)
 and deferred splitting multisport recordings. See `:parts` in `coach.main-sport`, `plan-rules/check-week`, `plan-rules/together` and `plan/with-done`.
@@ -120,6 +126,7 @@ Everything up to v1.23.1 was built before the workflow: see `git log` and the `v
 - New workflow: shorter `CLAUDE.md`, skills, and Codex scripts that use less. The app is unchanged. Approved 2026-12-25.
 - Faster checks: a test pass counts everywhere, and the code is reviewed beside the documents. The app is unchanged. Approved 2026-12-25.
 - Smoke test: Claude goes through the dashboard in Chrome, in full before a release and in buffer steps. The app is unchanged. Approved 2026-12-25.
+- S17: the wiki: every metric in depth, how a training is built, the training principles of each sport and the research behind them. 539 tests. Approved 2026-12-25.
 
 ## Not yet checked
 
@@ -183,7 +190,10 @@ Claude, after the release:
 - Speed: a very long activity takes up to about 0.4 s to answer on the server (usual ones 20 to 30 ms): its whole
   stream is sent, and thinning it would change the charts.
 - The parser for Garmin's menstrual calendar has not seen a real response.
-- The French texts were not read by a native speaker.
+- The French texts were not read by a native speaker, and the wiki's German and French ones neither.
+- The wiki's research findings rest on `docs/research/sport-training.md`: most papers were read only as abstracts, and most trials are small, with young, trained men. The pages say so.
+- Each dictionary has about 2,680 entries. The jar build fails at about 4,500 ("Method code too large"): split them by area before 3,700 (measured for S17).
+- `wiki-test` compares figures, labels and links with the source line, not the meaning, and a wrong figure that stands elsewhere on the same line passes. A new or changed rule is read beside its source.
 - Restoring a backup needs a browser that sends `Sec-Fetch-Site` (Safari from 16.4, 2023): only such a page gets the token.
 - The 3D map was checked without terrain tiles and with software graphics; how the snapped summits sit on the terrain was not.
 - The year's best cycling power was compared with the activities on made-up data only: no stored ride has power, so the card
@@ -200,7 +210,7 @@ The rules later steps depend on are in `docs/conventions.md`, grouped by area.
 ## Next action
 
 1. The checks above, on the server's v1.28.0. Then the user approves, and `m1` is tagged.
-2. v1.28.0 is released and on the server (2026-12-25). Releases and server updates are asked for separately.
+2. v1.28.0 is released and on the server (2026-12-25); S17 is merged but in no release yet. Releases and server updates are asked for separately.
 3. All sports chosen 2026-12-23 have plans. Once a real sample exists, split multisport watch recordings in a small separate step.
    Sending swims to Garmin is a small step of its own, after a session was sent once to a real account.
 4. Draft the next milestone with the user (documents only, approved like a plan).
@@ -223,9 +233,13 @@ and the prototype, `proto.patch`.
 `s16/` holds `trial.clj` (before approval), `real.clj` with `real.sh` (live requests for fictional athletes, results in `real/`),
 `same.sh` (compares two versions for a runner, cyclist, mountaineer and swimmer), `breaks.clj` (breaks each rule once),
 `all_tests.sh` (lint and all tests in two halves) and `pic/` (inspection database, server and pictures).
+`s17/` holds the wiki's texts in three languages (`texts/`, `findings-*.txt`; the code is what counts since the merge), `check_texts.py` (rules against their source lines), `check_links.py` (every study
+against Crossref), `garmin-facts.md` (what Garmin publishes, with links), `look2.mjs`, `sweep.mjs` and `fresh.mjs` (page checks in Chromium), `dump.mjs` (saves pages for comparing two builds) and `wiki-pic.mjs` (`docs/img/wiki.png`).
 
 ## Open questions
 
+- The rows on More and Today open their page at the scroll position of the page before; the menu and the wiki's links start at the top (found in S17, from the code, not new). `more/row` could
+  always scroll to the top, and its `:click` would go.
 - A planned session that was marked done by hand, without a recording, doesn't show on its day page (found in the code 2026-12-25, not new): `day/planned-day` leaves out
   what is done, and the list above has recordings only. Show it there as done?
 - An answer that was already on its way when something is changed can put old data back (found in review 2026-12-25, from the code; not new, narrow timing):

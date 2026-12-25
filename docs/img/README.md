@@ -35,6 +35,7 @@ change. Finish in the same step before reviews.
 | `plan-swimmer.png` | Week 6 of a swimmer's plan with metres and pace per session | 2026-12-24 |
 | `swim-session.png` | A threshold swim as sets, with metres, pace per 100 m and rests | 2026-12-24 |
 | `plan-triathlete.png` | Week 9 of a triathlete’s plan with Sunday’s ride and brick run | 2026-12-25 |
+| `wiki.png` | The wiki: "How a training is built", from the session to the mornings | 2026-12-25 |
 | `trends.png` | Trends: fitness, fatigue and form | 2026-12-24 |
 | `peaks.png`, `map-3d.jpg`, `globe.jpg` | the Peaks page, the 3D map and the globe | 2026-12-24 |
 | `year.jpg` | four cards of the year in review at phone size, side by side: totals, tracks, fitness, summary | S8 |

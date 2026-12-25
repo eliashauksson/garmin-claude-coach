@@ -196,3 +196,62 @@ The app labels whole weeks; the taper itself is the last 7 to 10 days.
 - The athlete's own values in the pages, a link to the wiki from other pages, a search across the whole wiki, a copy on the website.
 
 ## Execute notes
+
+**Round 1, steps 1 to 5 (2026-12-25).** Built as planned by the `executor`, with these differences:
+
+- "Your own athlete file wins" and "not medical advice" stand once, as a note that the view shows under the introduction of every principles page, not in each introduction.
+- A section can also have `:links` (the research document, the other sports' pages) and `:figure` (the example's drawings). The link test covers links to wiki pages too.
+- "Metrics explained" is no longer used and left both dictionaries.
+- Sections without a source line are left out: strength and tests (Running), tests (Mountain sports), what decides (Cycling, it stands only under Road), key sessions (Shared basics).
+- Headings of the source without a section in the planned order, for the texts of step 7 to place: Indoor (Cycling), Altitude (Mountain sports), Race, Counting and Splitting the week (Triathlon).
+
+**The sample, step 6.** Claude wrote the texts in three languages in `out/s17/texts/`; `out/s17/generate.py` writes them into the page data and the dictionaries, and `out/s17/check_src.py`
+compares figures and labels with the source line (44 rules of Running, none wrong at the end). Two things for step 7: Garmin's manuals say more than its product pages, so they are the
+source for `:known`; an item under "How sure is this" has only `:also`, no `:src`.
+
+**Round 2, the tests marked "(texts)" (decided 2026-12-25, before it was built).**
+
+- Labels: `[A]`, `[B]` and `[C]` also count inside longer brackets, such as "[A, low certainty]", "[B/C]", "[C for hikers]" or "[B demands, C sessions]". Where a line has several, an item may carry any of them that fits its own part; a table row or item for the whole line carries the weaker one.
+- A line with "(d)" may have several items. At least one of them is labelled `:d`; the others may stand without a label.
+- Items with only `:also` are checked against `docs/research/sport-training.md`, where the phrase is found exactly once.
+
+**The texts, step 7 (2026-12-25).**
+
+- Codex wrote the five remaining principles pages and Garmin's own values, in three runs. A fourth, for the app's own values, was stopped after 10 minutes without an answer, so Claude wrote those
+  105 texts in three languages, as the project's rule for a failed run says.
+- Every item was read beside its source line. Claude corrected statements on each page, mostly missing limits, a default without its label or a label for only half of a line.
+- The pages are longer than planned: 1,280 to 1,750 English words instead of 900 to 1,100, as each source line kept its figures. The metrics' details have at most 211 words. Leaving rules out would cost more
+  than the length does; the chapter links at the top make up for it.
+- Two present texts contradicted the facts and were corrected in three languages: Body Battery runs from 5 to 100, not from 0, and W/kg uses the last weigh-in of the past 30 days before Garmin's profile.
+- The dictionaries now have 2,657 entries each, below the 3,700 at which they would have to be split.
+- The figure test needs no exceptions: `out/s17/check_texts.py` checks 322 rules the same way and finds nothing.
+
+**The tests of the texts, round 2 (2026-12-25).**
+
+- Built by the `executor` as planned, each seen to fail; one was strengthened (41 instead of 42 days gave the same rounded example, so the formula must name the constant). They found one gap: the AeT drift test
+  every 4–8 weeks has a default of 6 weeks, "(d 6)", which the page left out. It is now an item of its own.
+- `:d` is required only where a line's value is marked (d) and has no letter grade, as "Approach" says. Read literally, the note above would have asked it of about 45 lines that also have a grade.
+
+**Research findings at the end of each page (asked for by the user, 2026-12-25).**
+
+- A last section "Research findings" on the seven pages: 83 findings in one to three sentences, each with its label and links to its studies (author and year), and a link to the whole research document. Six of
+  them stand on two or more pages. Nothing is new research: every finding comes from a line of `docs/research/sport-training.md`, whose numbered sources give the links.
+- An item can have `:links`. In a finding, `:also` names its line in the research document, and its label is the one given there.
+- Two findings under "How sure is this" (Running) got their study's link too, instead of being repeated.
+- The Shared basics and "How a training is built" rest on the book and the app's rules; their findings come from the sports' studies on the same questions, and the pages say so.
+- Tests: the figures (without the source numbers) and labels are the line's, every link is a source that the line names, with its author and year, and every page ends with the section. Seven broken rules were caught.
+- All 245 DOIs of the research document were compared with Crossref on that day: title, first author and year fit (`out/s17/check_links.py`).
+- The Metrics page has no such list. Its Garmin entries link to Garmin's own pages.
+
+**After the look (approved by the user 2026-12-25, "Yes, like this").**
+
+- `/simplify`, four reviewers: findings that stand on several pages are now written once (`coach.wiki.findings`), the Metrics page's groups are listed in `coach.wiki.pages`, `:discipline?` is
+  gone (`:from` says it), and `ui/jump-pills`, `ui/scroll-on-mount` and `season/phase-legend` replace copies. The Metrics search no longer sends plain letters through `norm-char`: the longer texts had
+  made each key slow (several letters: 80–170 ms before, 30–60 ms now, in Chromium). 57 saved pages compared before and after: the same.
+- A link to a section landed up to 100 px off on a fresh load, because the fonts still moved the text; the page now waits for them.
+- `/code-review medium`: the stop hook didn't test again when only `docs/research/sport-training.md` changed. The file is in its list now, and `conventions-test` holds every file that a test reads to it.
+- Codex's review didn't run: its writing run had failed in this step, and `CLAUDE.md` then says to go on without it.
+- `reviewer`: no code bug. Seven findings, all right: the load ratio's level table contradicted Garmin's manual and the new details (an older text; now 0.8–1.4, 1.5–1.9, from 2.0), the race predictions
+  don't reach the coach when it plans, the Running page left out that tempo, threshold and the 5K's hard sessions need the usual limits, the README promised a label on every rule, `coach.wiki.findings` was
+  missing in the architecture, and the usual cycle length is the median of the last 6. All fixed in three languages; `STATUS.md` and `HISTORY.md` are written after the approval, on purpose. The test of
+  "How a training is built" also holds 50–70% and 10% now, seen to fail with other figures.

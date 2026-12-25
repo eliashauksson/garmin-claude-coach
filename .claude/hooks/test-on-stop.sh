@@ -45,7 +45,7 @@ passes="$(git rev-parse --path-format=absolute --git-common-dir)/claude-tests-pa
 # Hash of every tracked or untracked (not ignored) file the lint and tests
 # read. A deleted file drops out of the list, which changes the hash too.
 # Sorted, as git lists a file elsewhere once it is added.
-paths=(deps.edn build.clj Makefile .clj-kondo src test resources installer training-principles.md cycle-science.md)
+paths=(deps.edn build.clj Makefile .clj-kondo src test resources installer training-principles.md cycle-science.md docs/research/sport-training.md)
 fingerprint() {
     git ls-files -co --exclude-standard -z -- "${paths[@]}" .claude/hooks/test-on-stop.sh \
         | LC_ALL=C sort -zu | xargs -0 -r sha256sum 2>/dev/null | sha256sum | cut -d' ' -f1

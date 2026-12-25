@@ -19,6 +19,7 @@
             [coach.views.status :as status]
             [coach.views.today :as today]
             [coach.views.trends :as trends]
+            [coach.views.wiki :as wiki]
             [coach.views.workout :as workout]
             [coach.views.year :as year]
             [coach.views.year.summary :as summary]
@@ -57,6 +58,7 @@
       "day"        {:page :day :date (second segs)}
       "settings"   {:page :settings :params params}
       "metrics"    {:page :metrics :params params}
+      "wiki"       {:page :wiki :params params}
       ;; old links: the costs now live in Settings
       "costs"      {:page :settings :params (assoc params :tab "claude")}
       ;; Today is the start page
@@ -753,7 +755,7 @@
         active (case page
                  (:activity :day :workout) :plan
                  :coach :today
-                 (:metrics :settings :athlete :peaks :year) :more
+                 (:metrics :wiki :settings :athlete :peaks :year) :more
                  page)]
     [:div.shell
      [:nav.side {:aria-label (t "Main")}
@@ -783,6 +785,7 @@
         :more       (more/view s)
         :settings   (settings/view s (theme-choice))
         :metrics    (metrics/view s)
+        :wiki       (wiki/view s)
         :peaks      (peaks/view s)
         :year       (year/view s))]]))
 

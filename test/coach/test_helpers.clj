@@ -1,6 +1,8 @@
 (ns coach.test-helpers
-  "What several tests share: no file of the models in use, the API's errors, and waiting for a background job."
+  "What several tests share: the source files, no file of the models in use, the API's errors, and waiting for a
+  background job."
   (:require [clojure.data.json :as json]
+            [clojure.java.io :as io]
             [coach.models :as models]
             [coach.paths :as paths])
   (:import (com.anthropic.core JsonValue)
@@ -8,6 +10,11 @@
            (java.io File)
            (java.nio.file Files)
            (java.nio.file.attribute FileAttribute)))
+
+(defn sources
+  "The source files below `dirs`."
+  [& dirs]
+  (filter #(re-find #"\.clj[cs]?$" (File/.getName %)) (mapcat #(file-seq (io/file %)) dirs)))
 
 (defn without-models-file
   "Fixture: the models in use come from a file of the app folder. Here there is none, so the bundled ones apply. The

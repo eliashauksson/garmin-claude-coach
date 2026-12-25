@@ -131,6 +131,20 @@ of the training done and the button Plan the next 12 weeks (made-up data)">
   Garmin never saw (from a COROS bike computer) still count.
 - Race predictions, endurance score and recovery trends, with every metric explained in the app.
 
+### 📖 A wiki that shows its reasoning
+
+<img src="docs/img/wiki.png" alt="The wiki page How a training is built: a threshold session as blocks (warm-up, 5 × 6 minutes with short
+recoveries, cool-down) with its targets, and four mornings with what the app suggests, from Train as planned to Rest (made-up data)">
+
+- **Every number in depth**: how it's calculated or what Garmin says about it, what moves it, where it misleads and
+  how the coach uses it. The key formulas come with a worked example.
+- **How a training is built**: one runner's plan from the goal to 16 weeks, one week, one session, and what a bad
+  night changes in the morning.
+- **The training principles, a page for each sport**: running, cycling, mountain sports, swimming, triathlon and
+  duathlon, after the basics they share. Labels show how well a rule is supported: strong evidence, some evidence,
+  coaching practice or the app's own default. Rules without a label come from the book behind the method.
+- **Research findings at the end of each page**, with links to the studies. It's all under More › Wiki, in three languages.
+
 ### 🗺️ Everywhere you've been, in 3D
 
 <img src="docs/img/map-3d.jpg" alt="A 3D satellite view of the Dolomites with activity tracks and bagged summits (made-up data)">

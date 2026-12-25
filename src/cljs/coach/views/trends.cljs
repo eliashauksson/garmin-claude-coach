@@ -25,8 +25,7 @@
 
 (defn- jump-bar [cycle? hidden]
   [:nav.jump-bar {:aria-label (t "Sections")}
-   (for [[id label] (remove (comp hidden first) (cond-> jumps cycle? (conj ["tr-cycle" (tk "Cycle")])))]
-     [:button.pill {:replicant/key id :on {:click [[:scroll-to id]]}} (t label)])])
+   (ui/jump-pills (remove (comp hidden first) (cond-> jumps cycle? (conj ["tr-cycle" (tk "Cycle")]))))])
 
 (defn view [{:keys [data errors route] :as s}]
   (let [[ov-url load-url volume-url power-url forecast-url cycle-url cycle-days-url] (urls route)

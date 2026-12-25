@@ -22,7 +22,8 @@ window.smoke = (() => {
     };
     const pages = async () => {
       const all = ['#/', '#/?vital=hrv', '#/trends', '#/plan', '#/plan?view=calendar', '#/plan?view=season', '#/map', '#/peaks', '#/more',
-        '#/athlete', '#/coach', '#/settings', '#/settings?tab=claude', '#/metrics', '#/year'], bad = [];
+        '#/athlete', '#/coach', '#/settings', '#/settings?tab=claude', '#/metrics', '#/year', '#/wiki',
+        ...['training', 'basics', 'running', 'cycling', 'mountain', 'swimming', 'triathlon'].map(p => '#/wiki?p=' + p)], bad = [];
       await go('#/', 2000); all.push(href('activities'), href('day'));
       await go('#/plan'); all.push(href('workouts'));
       const list = all.filter(Boolean); // an empty app has none of the last three

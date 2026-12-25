@@ -652,3 +652,28 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   update. The first release run stopped at a test that needed logins (see S16), so the tag was set anew on the corrected commit, with the user's yes; nothing had been published.
 - The stop hook runs the tests in an empty home folder and without the variables that hold logins, as GitHub does: 2026-12-25. A test that needs this computer's logins
   now fails here too, not only at a release. With the old `sending-test` the hook fails as GitHub's run did; on the present code all 521 tests pass. `make test` by hand still sees the logins.
+- S17 (the wiki). Approved and merged 2026-12-25. 539 tests (521 before), passing with the stop hook. New pages and texts only: no migration, no change to the API, the formulas, the plan rules or what Claude gets
+  (`git diff` of `src/clj` and `training-principles.md` is empty).
+  - **Asked** (user): a more in-depth wiki: first all metrics in more detail, then a page that shows how a training is built; a page on the training principles of every sport the app plans; and, after the
+    sample, a list of the research findings with links at the end of each page.
+  - **Built:** `#/wiki` (`views/wiki.cljs`) with "How a training is built", the shared basics and five sport pages (15 chapters for disciplines); "More detail" for the 59 metrics outside the basics, found by the search
+    too; 83 research findings with 114 links to studies. Texts as data in `src/cljc/coach/wiki/`, 771 of them in each dictionary. "Metrics explained" on More became "Wiki".
+  - **Decided** (user): the plan, and the sample's shape, depth and tone ("Yes, like this"). By the plan: in the app, not on the website; pages by main sport, chapters by discipline; labels for how sure a rule is.
+  - **Measured / Found:** `main.js` was expected to grow by a quarter (trial before approval). Codex's three finished writing runs took about 81,000 tokens. The principles pages have 1,280 to 1,750 English words, not
+    900 to 1,100, as every rule kept its figures. Three present texts contradicted the facts and were corrected: Body Battery starts at 5, W/kg uses the last weigh-in, and the load ratio's levels are Garmin's (optimal to 1.4).
+    All 245 DOIs of the research document fit Crossref's title, first author and year. The Metrics search took 80–170 ms for a word with the longer texts, now 30–60 ms (Chromium).
+  - **Written:** Codex wrote the five remaining principles pages and Garmin's own values, in three runs; Claude corrected statements on each page. A fourth run was stopped after 10 minutes without an answer, so Claude wrote the 105 texts about the
+    app's own values, all findings, `README.md`, `docs/user-guide.html`, `docs/img/README.md`, `docs/conventions.md`, `docs/architecture.md` and these records, and had written the sample. New picture `docs/img/wiki.png`.
+  - **By eye** (user, 2026-12-25): the sample, the finished pages ("Yes, like this") and the final state in the running app ("looks good").
+  - **Checks:** lint, `make build` and `make app` without warnings (`make app` before the last corrections of texts). Page check of `smoke-test` with 26 pages on a desktop and a phone, `smoke.agree()` and the 3D map, in Chromium; every wiki page
+    in three languages at two widths. Every rule read beside its source line; `check_texts.py`: 407 rules, nothing to look at. Rules broken on purpose: all caught, after two tests were strengthened (42 days of fitness; the
+    recovery weeks' and the growth's figures). 57 saved pages were the same before and after `/simplify`.
+  - **Reviews:** `/simplify` with four reviewers (shared findings written once, copies replaced by helpers, the search). `/code-review medium`: the stop hook didn't test again when only the research document changed, fixed, with a test.
+    `reviewer`: 7 findings, all held up, all fixed; wrong or contradictory texts and gaps in the documents, no code bug. The fixes were tested, not reviewed again. Codex's review didn't run: a writing run had failed.
+  - **Size:** no new function over 60 lines, no new file over 600. `app.cljs` (833) and `app.css` (1,221) were long before.
+  - Models: Opus 5.6/xhigh, executor and reviewer as their files set, Codex as writer
+  - Time, estimated / actual: building 50 min, checks 1 h / about 2 h 20 min in all, with the user's looks and the research findings, which were not in the plan
+  - Review rounds before approval: 2 (the research findings; the final state)
+  - Plan changes while building: the research findings; see [Execute notes](docs/plans/s17-plan.md#execute-notes).
+  - Fixes needed after merge (filled in later):
+  - Not checked: the German and French texts by a native speaker, the pages in Chrome and on a real phone, the studies beyond what `docs/research/sport-training.md` says.

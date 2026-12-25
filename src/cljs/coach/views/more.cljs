@@ -6,9 +6,10 @@
             [coach.views.settings :as settings]))
 
 (defn row
-  "A large link: an icon, a title and a line saying what is behind it."
-  [{:keys [href icon accent tint title sub]}]
-  [:a.more-row {:replicant/key href :href href}
+  "A large link: an icon, a title and a line saying what is behind it. `click`: actions to run
+  besides following the link."
+  [{:keys [href icon accent tint title sub click]}]
+  [:a.more-row (cond-> {:replicant/key href :href href} click (assoc :on {:click click}))
    (ui/icon-chip icon accent tint {:soft? true})
    [:span.more-text [:b title] [:span.sub sub]]
    [:span.more-chevron {:aria-hidden "true"} "›"]])
@@ -25,8 +26,8 @@
           :sub (t "The summits you have reached")})
     (row {:href "#/year" :icon :nav-calendar :accent "--pink" :tint "--chip-ski-bg" :title (t "Year in review")
           :sub (t "Your hours, sports, biggest days and streaks, card by card")})
-    (row {:href "#/metrics" :icon :nav-metrics :accent "--purple" :tint "--tint-purple"
-          :title (t "Metrics explained") :sub (t "What each number means and where it comes from")})
+    (row {:href "#/wiki" :icon :nav-metrics :accent "--purple" :tint "--tint-purple" :title (t "Wiki")
+          :sub (t "The numbers, how a training is built and the principles behind it")})
     (row {:href "#/settings" :icon :nav-settings :accent "--text-2" :tint "--surface-2" :title (t "Settings")
           :sub (t "Language, appearance, Garmin, Coros and backups")})
     (when (settings/admin? sync)
