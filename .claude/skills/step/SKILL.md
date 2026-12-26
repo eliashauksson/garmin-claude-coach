@@ -57,7 +57,7 @@ When the user has to judge pictures or choose between versions, make one local p
 ## The user reviews
 
 - Give the summary in the form that `checks.md` has at its end. It names the riskiest parts to read, with file and line, before the list of findings, and suggests reading those first. Above 400 changed lines of program code it suggests more than one sitting.
-- The user reads the diff (`git diff main`), runs the program, asks questions and requests changes. Each round of changes is one more "review round" in the record.
+- The user reads the diff (`git diff --merge-base main`), runs the program, asks questions and requests changes. Each round of changes is one more "review round" in the record.
 
 ## Merge
 

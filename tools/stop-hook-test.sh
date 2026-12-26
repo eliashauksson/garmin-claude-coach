@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Test for which checkout the stop hook tests, in a made-up repository with a
-# worktree and a trial. It takes the hook from .claude/hooks/test-on-stop.sh, or in
-# the workflow's own repository from development-workflow.md. A made-up build takes
-# the place of the project's part, and a stand-in that of heavy.sh, so nothing is
-# built and nothing waits for a real heavy job. Takes a few seconds. Needs jq.
+# Test for which checkout the stop hook tests, and that two runs in one folder wait
+# for each other, in a made-up repository with a worktree and a trial. It takes the
+# hook from .claude/hooks/test-on-stop.sh, or in the workflow's own repository from
+# development-workflow.md. A made-up build takes the place of the project's part, and
+# a stand-in that of heavy.sh, so nothing is built and nothing waits for a real heavy
+# job. Takes a few seconds. Needs jq.
 set -uo pipefail
 
 source_dir=$(dirname "$(readlink -f "$0")")/..
@@ -94,6 +95,18 @@ stop "$tree"
 [ $status -eq 1 ] && [ ! -s "$root/tested" ] && grep -q "tests did not run" "$root/message" &&
     report ok "a worktree without the hook: says that nothing was tested" || report no "a worktree without the hook: says that nothing was tested"
 mv "$root/away" "$tree/.claude/hooks/test-on-stop.sh"
+
+# --- One run at a time in a folder ---------------------------------------------
+exec 8>"$main/build/debug/.claude-tests-lock"
+flock 8 # as another run does, or a build that must not run beside the tests
+stop "$main"
+[ $status -eq 2 ] && [ ! -s "$root/tested" ] && grep -q "have not run yet. They wait for: another run" "$root/message" &&
+    report ok "another run in the folder: hands back to Claude" || report no "another run in the folder: hands back to Claude"
+stop "$tree"; tests "$tree" 0 "and a worktree doesn't wait for it"
+(sleep 2; echo "the other run ends" >>"$root/tested"; flock -u 8) &
+stop ""; tests "the other run ends
+$main" 0 "a run by hand waits until it has ended"
+grep -q "^Waiting for: another run" "$root/message" && report ok "and says so" || report no "and says so"
 
 [ $failed -eq 0 ] && echo "All cases as expected." || echo "Some cases FAILED."
 exit $failed

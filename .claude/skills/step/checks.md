@@ -12,7 +12,7 @@ Before the first diff, bring the local `main` up to date with `git fetch origin 
    - The record says which rules were broken on purpose and that each was caught. A change without code (documents, settings) has no new tests and says so.
 2. **Second definitions.** The tests run the independent implementations that `CLAUDE.md` names. If a change to the parts they cover isn't reached by the tests, also run them by hand on an input that does.
 3. **Rules that exist twice** or three times, as `CLAUDE.md` and Conventions list them: change every copy and say so.
-4. **Simplify.** `/simplify` only in a buffer step or when `git diff main --shortstat -- <the program code paths of CLAUDE.md>` shows over 500 changed lines (tests and documents don't count), and always before the reviews; else report it skipped. Always remove debug output, dead code, unused parameters and duplication the step added. These changes must not change results: compare outputs before and after.
+4. **Simplify.** `/simplify` only in a buffer step or when `git diff --merge-base main --shortstat -- <the program code paths of CLAUDE.md>` shows over 500 changed lines (tests and documents don't count), and always before the reviews; else report it skipped. Always remove debug output, dead code, unused parameters and duplication the step added. These changes must not change results: compare outputs before and after.
 5. **Review.** Three reviews, after the simplify changes are in, started without asking. Don't read the whole diff by hand first.
 
    **When the code is final** (interface text, comments and config files included), check `git status` and `git diff --merge-base main --stat` for strays, write the diff to a file, new files included, and start the two that look at the code:

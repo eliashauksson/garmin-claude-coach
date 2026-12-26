@@ -115,7 +115,7 @@ if [ "${CLAUDE_HEAVY_JOB:-}" = 1 ]; then
     told=
     while true; do
         if ! flock -n 9; then
-            other="another run of these tests in the same folder, $PWD"
+            other="another run of these tests, or a build that holds their lock, in $PWD"
         elif program=$(build_program); then
             other="$program, which already builds or tests in $PWD"
         else

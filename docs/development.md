@@ -38,8 +38,8 @@ The Dashboard then shows a **Getting started** checklist until everything is set
 | `make sync` | Incremental sync, like the Sync now button |
 | `make status` | Row counts and sync progress |
 | `make test` | Runs the tests; one namespace: `clojure -M:test -n coach.plan-test` |
-| `make lint` | clj-kondo over src and test (keep it at 0 warnings); `make hooks` runs it before every commit |
-| `make app` | Builds the installable `target/garmin-coach.jar` (frontend included) |
+| `make lint` | clj-kondo over src and test (keep it at 0 warnings); `make hooks` switches on the git hooks: no commits on `main`, and this lint when Clojure files are staged |
+| `make app` | Builds the installable `target/garmin-coach.jar` (frontend included). Deletes `target/` first, so never beside the tests |
 | `make backup` / `make backups` | Makes a backup / lists them |
 | `make restore FILE=…` | Restores a backup (dashboard stopped) |
 

@@ -49,7 +49,8 @@ new_repository() {
     mkdir -p .claude/hooks .githooks out
     cp "$source_dir"/{.claude,project-claude}/hooks/branch-guard.sh .claude/hooks/ 2>/dev/null
     # Only the guard's line: a project's own checks in that file are not this test's.
-    { echo "#!/bin/sh"; grep "branch-guard.sh --commit" "$source_dir/.githooks/pre-commit"; } >.githooks/pre-commit
+    # Something that succeeds stands in for them, so the line itself must end the hook.
+    { echo "#!/bin/sh"; grep "branch-guard.sh --commit" "$source_dir/.githooks/pre-commit"; echo "exit 0"; } >.githooks/pre-commit
     chmod +x .githooks/pre-commit
     echo "out/" >.gitignore
     echo first >file.txt
