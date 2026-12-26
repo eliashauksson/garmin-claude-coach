@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
-# Stop hook: when no run has passed on this code yet, lint and run the tests
-# (about 100 s).
-#
-# The frontend is not compiled here: "This project" in CLAUDE.md has `make build`
-# for steps that change src/cljs or src/cljc.
+# Stop hook: when no run has passed on this code yet, build and run the tests.
 #
 # - The executor subagent is still building: exit 0, the code is half-written.
 # - This code has passed, in this checkout or another worktree: exit 0 at once.
@@ -17,20 +13,27 @@
 # With --always it runs although this code has passed. The clean checkout needs
 # that: it looks for files that git ignores, which the fingerprint can't see.
 #
-# It tests the checkout it lies in. Passes are recorded in the git folder, which
-# all worktrees share, in a file named by a fingerprint of this script and of
-# every file the build and tests read.
+# It tests the checkout the session works in: Claude Code runs the main folder's
+# copy for a session in a worktree, and that hands over to the worktree's own. A
+# run by hand tests the checkout the script lies in. A repository below a folder
+# called out is not supported. Test: tools/stop-hook-test.sh
 #
-# The build and tests are a heavy job: they wait for any other on this computer
-# (~/.claude/tools/heavy.sh), also for a run of this script. The automatic run
+# Passes are recorded in the git folder, which all worktrees share, in a file
+# named by a fingerprint of this script and of every file the build and tests read.
+#
+# The build and tests are a heavy job (~/.claude/tools/heavy.sh): they run beside
+# others, but wait for a timing, which has the computer to itself, and for whatever
+# else builds or tests in the same build folder. The automatic run
 # doesn't wait in silence: it exits 2, so that Claude tells the user what the tests
 # wait for and starts them by hand. A run by hand waits as long as it takes, so
 # start it in the background.
 set -uo pipefail
 
 # This project's values, down to the line of dashes.
-build_dir=target   # where the log goes; make app deletes it, so never beside a test run
+build_dir=out/stop-hook   # where the log and the lock go; not target/, which make app deletes
 paths=(deps.edn build.clj Makefile .clj-kondo src test resources installer training-principles.md cycle-science.md docs/research/sport-training.md)
+# Lints and runs the tests. The frontend is not compiled here: "This project" in
+# CLAUDE.md has `make build` for steps that change src/cljs or src/cljc.
 build_and_test() {
     # The tests must not use ./shared: a running app (make run, make offline)
     # holds the peak locks there, and the tests would wait for them forever.
@@ -51,6 +54,23 @@ always=false
 
 input=$(cat)
 cd "$(dirname "$(readlink -f "$0")")/../.." || exit 0
+
+# Hand over to the checkout of the session's folder, if it is another one of this
+# repository. A trial's checkout under out/ counts as the one around it. The folder
+# is where the session stands: nothing tells a worktree it works in from one it only
+# looks into, so stopping there leaves the session's own code to the next stop.
+common_dir() { git -C "$1" rev-parse --path-format=absolute --git-common-dir 2>/dev/null; }
+folder=$(jq -r '.cwd // empty' <<<"$input" 2>/dev/null)
+folder=${folder%%/out/*}
+if [ -n "$folder" ] && [ "$(common_dir "$folder")" = "$(common_dir .)" ]; then
+    checkout=$(git -C "$folder" rev-parse --show-toplevel)
+    if [ "$checkout" != "$(git rev-parse --show-toplevel)" ]; then
+        copy=$checkout/.claude/hooks/test-on-stop.sh
+        [ -x "$copy" ] && exec "$copy" <<<"$input"
+        echo "Stop hook: the tests did not run, as there is no $copy. Merge main into that branch." >&2
+        exit 1
+    fi
+fi
 
 active=$(jq -r '.stop_hook_active // false' <<<"$input" 2>/dev/null)
 
@@ -73,16 +93,46 @@ fingerprint() {
         | LC_ALL=C sort -zu | xargs -0 -r sha256sum 2>/dev/null | sha256sum | cut -d' ' -f1
 }
 
+by_hand=true
+[ "$(jq -r '.hook_event_name // ""' <<<"$input" 2>/dev/null)" = "Stop" ] && by_hand=false
+
 mkdir -p "$build_dir"
+# One build at a time in this build folder: a lock for runs of this script, a look at
+# the processes for a build or test that was started without it. Before the
+# fingerprint: whoever waited here then finds what the other run recorded.
+build_program() {   # the program that builds or tests in the build folder, if any
+    local pid folder name in
+    folder=$(readlink -f "$build_dir")
+    for pid in $(pgrep -r R,S,D -x 'cmake|ctest|ninja|make'); do
+        name=$(cat "/proc/$pid/comm" 2>/dev/null) in=$(readlink "/proc/$pid/cwd")
+        # A cmake that configures works from the top folder, for whichever preset.
+        if [[ $in/ == "$folder"/* || $name:$in == "cmake:$PWD" ]]; then echo "$name"; return; fi
+    done
+    return 1
+}
+if [ "${CLAUDE_HEAVY_JOB:-}" = 1 ]; then
+    exec 9>"$build_dir/.claude-tests-lock"
+    told=
+    while true; do
+        if ! flock -n 9; then
+            other="another run of these tests in the same folder, $PWD"
+        elif program=$(build_program); then
+            other="$program, which already builds or tests in $PWD"
+        else
+            break
+        fi
+        $by_hand || { echo "$other"; exit 75; }   # 75: as heavy.sh --now says that it would wait
+        [ "$other" = "$told" ] || echo "Waiting for: $other" >&2
+        told=$other
+        sleep 1 9>&-
+    done
+fi
 code=$(fingerprint)
 
 if ! $always && passed=$(cat "$passes/$code" 2>/dev/null); then
     echo "The tests have passed on this code: $passed"
     exit 0
 fi
-
-by_hand=true
-[ "$(jq -r '.hook_event_name // ""' <<<"$input" 2>/dev/null)" = "Stop" ] && by_hand=false
 
 # A run by hand already waits or tests here, and Claude is told when it ends. Not
 # for an automatic run of another session (--now): that one tells only its own Claude.
@@ -95,8 +145,8 @@ fi
 if ! $always && [ "$(cat "$fail_stamp" 2>/dev/null)" = "$code" ]; then
     unchanged=" (code unchanged since that run)"
 elif [ "${CLAUDE_HEAVY_JOB:-}" != 1 ]; then
-    # Start over in the place of a heavy job: by then the code may have changed, or
-    # passed in another worktree.
+    # Start over as a heavy job: by then the code may have changed, or passed in
+    # another worktree.
     if [ ! -x "$heavy" ]; then
         echo "Stop hook: the tests did not run, as $heavy is missing. It is in the workflow's dot-claude/tools/." >&2
         exit 1
@@ -112,7 +162,7 @@ elif [ "${CLAUDE_HEAVY_JOB:-}" != 1 ]; then
         jq -n --arg m "Stop hook: the tests have not run yet. They wait for: $out" '{systemMessage: $m}'
         exit 0
     fi
-    jq -n --arg r "Stop hook: the tests have not run, as only one heavy job may run at a time. They wait for: $out
+    jq -n --arg r "Stop hook: the tests have not run yet. They wait for: $out
 Now start them in the background, where they wait their turn: echo '{}' | $(printf %q "$PWD/$self")
 Then tell the user in one or two plain sentences that the tests wait, for which job in which folder, since when and about how much longer, if that is known. Then stop. You are told when they end." \
         '{decision: "block", reason: $r}'
@@ -120,7 +170,7 @@ Then tell the user in one or two plain sentences that the tests wait, for which 
 else
     unchanged=""
     rm -f "$fail_stamp"   # the log it belongs to is overwritten now
-    build_and_test >"$log" 2>&1
+    build_and_test >"$log" 2>&1 9>&-   # what it leaves running must not keep the lock
     status=$?
     # An edit during the run: nobody knows which version was tested.
     same=true
@@ -144,7 +194,7 @@ else
 fi
 
 if [ "$active" = "true" ]; then
-    jq -n --arg m "Stop hook: the build or tests fail$unchanged. Full log: $log" \
+    jq -n --arg m "Stop hook: the build or tests fail$unchanged. Full log: $PWD/$log" \
         '{systemMessage: $m}'
     exit 0
 fi
@@ -152,8 +202,8 @@ fi
 {
     echo "Stop hook: the build or tests fail$unchanged. Fix this before stopping."
     echo "If you must stop anyway (for example, to ask the user something), say that the tests fail and why."
-    echo "If the failure was not caused by the code (a killed run, a flaky test), run this script again: echo '{}' | .claude/hooks/test-on-stop.sh --always"
-    echo "Full log: $log. Last 40 lines, passing tests left out:"
+    echo "If the failure was not caused by the code (a killed run, a flaky test), run this script again: echo '{}' | $(printf %q "$PWD/$self") --always"
+    echo "Full log: $PWD/$log. Last 40 lines, passing tests left out:"
     grep -vE '^ +Start +[0-9]+: |Test +#[0-9]+: .*Passed' "$log" | tail -n 40
 } | jq -Rs '{decision: "block", reason: .}'
 exit 2

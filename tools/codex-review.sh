@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Have OpenAI's Codex review a step: the diff against main and its plan.
+# Have OpenAI's Codex review a step: its plan and the diff against main (or REVIEW_BASE).
 #
 #   tools/codex-review.sh s10 docs/plans/s10-plan.md          review, result in out/s10/codex/
 #   tools/codex-review.sh --check s10 docs/plans/s10-plan.md  export and test the fence only
+#   REVIEW_BASE=step/s9-name tools/codex-review.sh s10 ...    a step on top of one not yet merged
 #
 # Codex runs in the fence of tools/codex-fence.sh, which says what it can see and
 # reach there and what stays open. It can't change the export it reviews.
@@ -42,7 +43,7 @@ $check_only || rm -f "$result/review.md" "$result/review.log" "$result/relay.log
 
 prepare
 make_diff
-[ -s "$work/step.diff" ] || die "the diff against main is empty"
+[ -s "$work/step.diff" ] || die "the diff against $review_base is empty"
 
 is_left_out() { # is_left_out <path>
     local pattern
@@ -56,7 +57,7 @@ is_left_out() { # is_left_out <path>
 # write the diff of the reviewed ones to $1, empty if there are none.
 review_diff() { # review_diff <file>
     local path
-    snapshot_git diff --cached --merge-base --no-ext-diff --no-renames --name-only -z main \
+    snapshot_git diff --cached --merge-base --no-ext-diff --no-renames --name-only -z "$review_base" \
         -- . ':(exclude)docs/plans' >"$work/changed" || return 1
     reviewed=() skipped=()
     while IFS= read -r -d '' path; do
@@ -64,7 +65,7 @@ review_diff() { # review_diff <file>
     done <"$work/changed"
     : >"$1"
     [ ${#reviewed[@]} -eq 0 ] ||
-        snapshot_git diff --cached --merge-base --no-ext-diff --no-color main -- "${reviewed[@]}" >"$1"
+        snapshot_git diff --cached --merge-base --no-ext-diff --no-color "$review_base" -- "${reviewed[@]}" >"$1"
 }
 review_diff "$work/review.diff" || die "could not make the diff for the prompt"
 $check_only || [ ${#reviewed[@]} -gt 0 ] ||
