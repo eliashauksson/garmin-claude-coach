@@ -64,6 +64,10 @@ follow() {
     [ "$(git symbolic-ref --short HEAD)" = "$1" ]
 }
 
+# In the project's hook nothing that could end it comes before the guard.
+before=$(sed '/branch-guard.sh --commit/,$d' "$source_dir/.githooks/pre-commit" | grep -vE '^[[:space:]]*(#|$|set |cd )')
+[ -z "$before" ] && echo "ok      the guard is the first command of pre-commit" || { echo "FAILED  before the guard in pre-commit: $before"; failed=1; }
+
 new_repository "$root/repo"
 git commit -qm first
 git config core.hooksPath .githooks

@@ -65,7 +65,7 @@ If a script fails later, do the same.
 - **README:** also `docs/user-guide.html`, and the Privacy table when something new leaves the machine. Pictures: `docs/img/`.
 - **A look:** name the page and the data: `COACH_DATA_DIR=<made-up data> make offline`, or `make run`. Browser runs and scripts go into `out/<step>/`. More commands: `docs/development.md`.
 - **Remote:** `origin`; only `main` is pushed. Releases (`v*` tags) and server work only when asked.
-- **Heavy jobs** (`make test`, `make build`, `make app`, browser runs): start in the background with `~/.claude/tools/heavy.sh <command>`; timings with `--timing`. `<command>` for `make app`, which deletes `target/`: `flock out/stop-hook/.claude-tests-lock make app`, after a first hook run. If it waits, tell the user for what and how long.
+- **Heavy jobs** (`make test`, `make build`, `make app`, browser runs): start in the background with `~/.claude/tools/heavy.sh <command>`; timings with `--timing`. If it waits, tell the user for what and how long.
 
 ## As the project grows
 
