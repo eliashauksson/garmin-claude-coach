@@ -21,6 +21,8 @@
                    #'peaks/fetch-coverage (fn [] {})}
     f))
 
+;; no test waits for a quieter machine (`peaks/breathe!`): other jobs may run beside the tests
+(use-fixtures :once (fn [f] (with-redefs [peaks/cpu-limit 1.0] (f))))
 (use-fixtures :each (fn [f] (with-terrain (fn [_ _ _] flat) f)))
 
 (defn- temp-db [migrate!]

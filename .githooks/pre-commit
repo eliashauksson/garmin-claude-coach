@@ -1,6 +1,8 @@
 #!/bin/sh
-# Lints before each commit (make lint, clj-kondo) when Clojure files are staged.
+# Refuses a commit where no work belongs (.claude/hooks/branch-guard.sh), then
+# lints before each commit (make lint, clj-kondo) when Clojure files are staged.
 # Installed with `make hooks`. Skip once with: git commit --no-verify
+.claude/hooks/branch-guard.sh --commit || exit 1
 git diff --cached --name-only --diff-filter=ACMR | grep -qE '\.(clj|cljs|cljc|edn)$' || exit 0
 if ! make -s lint; then
   echo

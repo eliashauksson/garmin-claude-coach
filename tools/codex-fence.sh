@@ -41,6 +41,10 @@ write_effort=low
 write_until_5h=75
 write_until_week=85
 
+# What a step's diff is made against: main, or for a step on top of one that is not
+# merged yet, that one's branch.
+review_base=${REVIEW_BASE:-main}
+
 me=$(basename "$0" .sh) # for messages
 relay=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/codex-review-relay.js
 
@@ -144,7 +148,7 @@ snapshot_git() {
 snapshot() {
     cp -p "$(git rev-parse --git-path index)" "$work/index" &&
         snapshot_git add -A &&
-        snapshot_git diff --cached --merge-base --no-ext-diff --no-color main \
+        snapshot_git diff --cached --merge-base --no-ext-diff --no-color "$review_base" \
             -- . ':(exclude)docs/plans' >"$1"
 }
 
@@ -164,7 +168,7 @@ check_export() {
 }
 
 make_diff() {
-    snapshot "$work/step.diff" || die "could not make the diff against main"
+    snapshot "$work/step.diff" || die "could not make the diff against $review_base"
 }
 
 export_files() {

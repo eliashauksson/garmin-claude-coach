@@ -47,7 +47,7 @@ official-names:
 lint:
 	clojure -M:lint --lint src test --parallel
 
-# Git runs `make lint` before each commit (.githooks/pre-commit)
+# Git refuses commits on main, and runs `make lint` before a commit with Clojure files (.githooks/pre-commit)
 hooks:
 	git config core.hooksPath .githooks
 
