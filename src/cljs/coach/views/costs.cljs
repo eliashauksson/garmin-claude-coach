@@ -407,14 +407,14 @@
             (t "I have Claude Max or better ($100 of API credit a month)")]
            [:div.sub {:replicant/key "state"}
             (cond
-              (not on) (t "Off: every task uses the token-saving models.")
-              error    (t "The costs of an athlete couldn't be read, so the token-saving models are in use.")
+              (not on) (t "Off: the token-saving models are in use.")
+              error    (t "The costs of an athlete aren't known, so the token-saving models are in use.")
               active   (t "Better models are on. {0} of {1} used in the last {2} days."
                           (usd spent_usd 2) (usd credit_usd 0) days)
               :else    (t "The credit is nearly used up: {0} of {1} in the last {2} days. The token-saving models are in use until that falls below {3}."
                           (usd spent_usd 2) (usd credit_usd 0) days (usd stop_usd 0)))]
            [:div.sub {:replicant/key "how"}
-            (t "Claim the credit once on claude.ai, for the organization your API key belongs to. The app counts what all athletes here spend; it can't see what you use elsewhere. Better models cost about twice as much, so spending limits are reached sooner.")
+            (t "Claim the credit once on claude.ai, for the organization your API key belongs to. The app counts what all athletes here spend; it can't see what you use elsewhere. Better models cost about twice as much, so spending limits are reached sooner. A model or effort you choose yourself below always stays.")
             " " [:a {:href credits-page :target "_blank" :rel "noopener"} (t "How the credit works")]]))
 
 (defn- settings-card

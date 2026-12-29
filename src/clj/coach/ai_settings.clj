@@ -161,8 +161,9 @@
   "Stores a task's line of models, effort and (for batchable tasks) delivery. The page sends them all, and `field` says
   which one was changed: after a change of the delivery or scope the line and effort aren't a choice, so the stored ones
   stay (the page may show the credit's). While the credit's models are in use, choosing exactly the credit's one takes a
-  choice back, and any other is marked :own, or it couldn't be the default's."
-  [ds task {:keys [line effort delivery scope field]}]
+  choice back, and any other is marked :own, or it couldn't be the default's. `with_credit`: the page showed the
+  credit's model, which counts as in use, also when the credit ran out since."
+  [ds task {:keys [line effort delivery scope field with_credit]}]
   (when-not (defaults task) (throw (ex-info (str "Unknown task: " task) {:task task})))
   (when-not (models/line-ids line) (throw (ex-info (str "Unknown line of models: " line) {:line line})))
   (when-not (some #{effort} efforts) (throw (ex-info (str "Unknown effort: " effort) {:effort effort})))
@@ -172,7 +173,7 @@
     (throw (ex-info (str "Unknown scope for " task ": " scope) {:scope scope})))
   (let [chosen  {:line line :effort effort}
         better  (credit-defaults task)
-        active? (and better (:active (costs/credit ds)))
+        active? (and better (or (true? with_credit) (:active (costs/credit ds))))
         model   (cond
                   (#{"delivery" "scope"} field)   (select-keys (get (choices ds) task) [:line :effort :own])
                   (and active? (= better chosen)) {}

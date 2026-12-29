@@ -406,14 +406,26 @@
   (when-not (boolean? on?) (throw (ex-info "on must be true or false" {:on on?})))
   (paths/replace-file! (credit-file) (pr-str {:max on?})))
 
+(defn- known-cost-since
+  "The USD of `cost-since`. Throws when a request that used tokens has no price: its cost is unknown, not zero."
+  [ds since]
+  (when (seq (db/query ds ["SELECT 1 FROM api_calls WHERE at >= ? AND cost_usd IS NULL
+                              AND input_tokens + output_tokens + cache_read + cache_write_5m + cache_write_1h > 0
+                            LIMIT 1" since]))
+    (throw (ex-info "a request ran on a model without a known price" {})))
+  (:cost_usd (cost-since ds since)))
+
 (defn- spent-by-all
   "USD all athletes together spent in the last `credit-days`. `ds` is this athlete's database. Throws when one can't
-  be read."
+  be read. Rounded, or adding 1, 63.01 and 25.99 would give a little less than 90."
   [ds]
-  (let [since (str (.minus (java.time.Instant/now) (long credit-days) java.time.temporal.ChronoUnit/DAYS))]
-    (reduce + 0.0 (for [{:keys [data-dir current]} (paths/athletes)]
-                    (:cost_usd (cost-since (if current ds (db/read-only-datasource (str (io/file data-dir "coach.db"))))
-                                           since))))))
+  (when-let [dir (paths/unreadable-folder)] (throw (ex-info (str "can't read the folder " dir) {})))
+  (let [since (str (.minus (java.time.Instant/now) (long credit-days) java.time.temporal.ChronoUnit/DAYS))
+        usd   (reduce + 0.0 (for [{:keys [data-dir current]} (paths/athletes)]
+                              (known-cost-since
+                               (if current ds (db/read-only-datasource (str (io/file data-dir "coach.db"))))
+                               since)))]
+    (/ (Math/round (* 1e6 (double usd))) 1e6)))
 
 (defn credit
   "The Max credit as coach.ai-settings and the page need it: {:on false}, or {:on true :active :spent_usd :credit_usd

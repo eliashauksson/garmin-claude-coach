@@ -107,3 +107,26 @@
         (with-redefs-fn {#'paths/posix-fs?        (constantly false)
                          #'paths/lock-owner-only! (fn [& _] (throw (ex-info "not touched" {})))}
           (fn [] (is (= "" (with-out-str (run #(paths/private-at-start!)))))))))))
+
+(deftest athletes-wherever-their-data-is
+  (let [app   (.toFile (Files/createTempDirectory "coach-athletes" (make-array FileAttribute 0)))
+        file! (fn [content & parts] (let [f (apply io/file app parts)] (io/make-parents f) (spit f content)))
+        found (fn [] (into {} (map (juxt :name #(.getName (.getParentFile (io/file (:data-dir %) "x"))))) (paths/athletes)))]
+    (try
+      (with-redefs [paths/app-dir (constantly app)]
+        (context/with-athlete "current-one"
+          (fn []
+            (file! "" "athletes" "stays-one" "data" "coach.db")
+            (file! "" "athletes" "current-one" "data" "coach.db")
+            (file! "" "elsewhere" "coach.db")
+            (file! (pr-str {:data-dir (str (io/file app "elsewhere"))}) "config-moved-one.edn")
+            (.mkdirs (io/file app "athletes" "moved-one"))
+            (.mkdirs (io/file app "athletes" "new-one"))
+            (testing "the folder of an athlete's own settings counts; one without a database doesn't"
+              (is (= {"stays-one" "data" "moved-one" "elsewhere" "current-one" "data"} (dissoc (found) nil)))
+              (is (= ["current-one"] (map :name (filter :current (paths/athletes)))))
+              (is (nil? (paths/unreadable-folder)) "a missing folder is no unreadable one"))
+            (testing "a data folder that is there but can't be listed"
+              (file! "" "athletes" "new-one" "data")
+              (is (= "new-one" (.getName (.getParentFile (paths/unreadable-folder)))))))))
+      (finally (run! #(.delete %) (reverse (file-seq app)))))))

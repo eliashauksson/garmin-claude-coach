@@ -180,16 +180,20 @@
              (catch Exception e (println "Could not read" (str what ":") (ex-message e)))))
       {}))
 
+(def ^:private replace-lock (Object.))
+
 (defn replace-file!
-  "Writes `content` to `f` in one move, so a reader never sees half a file."
+  "Writes `content` to `f` in one move, so a reader never sees half a file. One at a time, as
+  two at once would share the temporary file."
   [^File f content]
-  (let [tmp (io/file (str f ".tmp"))]
-    (spit tmp content)
-    (java.nio.file.Files/move (.toPath tmp) (.toPath f)
-                              (into-array java.nio.file.CopyOption
-                                          [java.nio.file.StandardCopyOption/REPLACE_EXISTING
-                                           java.nio.file.StandardCopyOption/ATOMIC_MOVE]))
-    nil))
+  (locking replace-lock
+    (let [tmp (io/file (str f ".tmp"))]
+      (spit tmp content)
+      (java.nio.file.Files/move (.toPath tmp) (.toPath f)
+                                (into-array java.nio.file.CopyOption
+                                            [java.nio.file.StandardCopyOption/REPLACE_EXISTING
+                                             java.nio.file.StandardCopyOption/ATOMIC_MOVE]))
+      nil)))
 
 ;; ---------------------------------------------------------------------------
 
@@ -324,29 +328,36 @@
   []
   (or (main-label) (i18n/t "the main athlete")))
 
+(defn- extra-athletes
+  "The names of the folders in <app folder>/athletes, sorted."
+  []
+  (sort (for [^File d (.listFiles (app-file "athletes"))
+              :when (and (.isDirectory d) (re-matches #"[a-z0-9][a-z0-9-]{0,31}" (.getName d)))]
+          (.getName d))))
+
+(defn- data-dir-of
+  "The data folder of the athlete `name` (nil: the first), wherever their own settings put it."
+  ^File [name]
+  (context/with-athlete name data-dir))
+
 (defn athletes
   "Every athlete on this install, for comparing costs: [{:name nil-or-instance
-  :data-dir File :current bool}]. The first athlete's folder comes from the
-  plain config.edn (or the default); extra ones live in
-  <app folder>/athletes/<name>/data. Only folders with a database count, and
+  :data-dir File :current bool}]. Extra ones have a folder in
+  <app folder>/athletes. Only those with a database count, and
   this run's own folder always does."
   []
-  (let [inst  (instance)
-        main  (if inst
-                (.getAbsoluteFile (io/file (or (:data-dir (let [f (app-file "config.edn")]
-                                                                (when (.isFile f)
-                                                                  (try (edn/read-string (slurp f))
-                                                                       (catch Exception _ nil)))))
-                                               (default-data-dir))))
-                (data-dir))
-        extra (for [^File d (sort (.listFiles (app-file "athletes")))
-                    :when (.isDirectory d)
-                    :let [n (.getName d)]
-                    :when (re-matches #"[a-z0-9][a-z0-9-]{0,31}" n)]
-                {:name n :data-dir (if (= n inst) (data-dir) (.getAbsoluteFile (io/file d "data")))
-                 :current (= n inst)})
-        all   (cons {:name nil :data-dir main :current (nil? inst)} extra)]
-    (vec (filter #(or (:current %) (.isFile (io/file (:data-dir %) "coach.db"))) all))))
+  (vec (for [n (cons nil (extra-athletes))
+             :let [dir (data-dir-of n) current (= n (instance))]
+             :when (or current (.isFile (io/file dir "coach.db")))]
+         {:name n :data-dir dir :current current})))
+
+(defn unreadable-folder
+  "A folder of an athlete that is there but can't be listed: `athletes` leaves its athlete out. nil without one."
+  ^File []
+  (some (fn [^File d] (when (and (.exists d) (nil? (.listFiles d))) d))
+        (concat [(app-file "athletes")]
+                (map #(app-file "athletes" %) (extra-athletes))
+                (map data-dir-of (cons nil (extra-athletes))))))
 
 ;; ---------------------------------------------------------------------------
 ;; One app per data folder

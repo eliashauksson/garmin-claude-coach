@@ -29,6 +29,7 @@
     (let [main (dir!) anna (dir!)]
       (with-redefs [paths/athletes (fn [] [{:name nil :data-dir main :current true}
                                            {:name "anna" :data-dir anna :current false}])
+                    paths/unreadable-folder (constantly nil)
                     paths/instance (constantly nil)]
         (binding [*main* (database! main) *anna* (database! anna) *anna-file* (File. anna "coach.db")]
           (try (ai/use-db! *main*)
@@ -110,6 +111,40 @@
   (with-out-str (is (= saving (all-used)) "unknown spending: the cheaper side"))
   (with-out-str (is (string? (:error (costs/credit *main*))))))
 
+;; 1 + 63.01 + 25.99 is 90, but a little less as floating-point numbers added in this order.
+(deftest exactly-90-test
+  (costs/save-credit! true)
+  (doseq [usd [1.0 63.01]] (spend! *main* usd))
+  (spend! *anna* 25.99)
+  (is (= 90.0 (:spent_usd (costs/credit *main*))))
+  (is (= saving (all-used))))
+
+(deftest unknown-price-test
+  (costs/save-credit! true)
+  (costs/insert! *anna* {:at (str (Instant/now)) :task "week_plan" :status "error"})
+  (is (= better (all-used)) "a failed request used no tokens and cost nothing")
+  (costs/insert! *anna* {:at (str (Instant/now)) :task "week_plan" :status "ok" :output_tokens 9000})
+  (with-out-str (is (= saving (all-used)) "tokens without a price: the cost is unknown, not zero")))
+
+(deftest unreadable-folder-test
+  (costs/save-credit! true)
+  (with-redefs [paths/unreadable-folder (constantly (File. "/athletes/anna"))]
+    (with-out-str (is (= saving (all-used))))))
+
+(deftest asked-by-another-athlete-test
+  (costs/save-credit! true)
+  (spend! *main* 50.0)
+  (spend! *anna* 39.0)
+  (let [both (mapv #(update % :current not) (paths/athletes))]
+    (with-redefs [paths/athletes (constantly both)
+                  paths/instance (constantly "anna")]
+      (is (= 89.0 (:spent_usd (costs/credit *anna*))) "each athlete once, the main one from their own file"))))
+
+(deftest switched-twice-at-once-test
+  (let [saves (doall (for [i (range 200)] (future (costs/save-credit! (even? i)))))]
+    (is (every? nil? (map deref saves)))
+    (is (not (.exists (File. (str (costs/credit-file) ".tmp")))))))
+
 (deftest own-choice-test
   (testing "a model or effort chosen before stays"
     (ai/save! *main* "week_plan" {:line "opus" :effort "low" :delivery "auto"})
@@ -146,7 +181,12 @@
     (costs/save-credit! true)
     (ai/save! *main* "adjust" {:line "opus" :effort "high" :delivery "batch" :field "delivery"})
     (is (= ["fable" "high"] (used :adjust)))
-    (is (= "batch" (:delivery (shown "adjust"))))))
+    (is (= "batch" (:delivery (shown "adjust")))))
+  (testing "the default's model chosen on a page that still shows the credit's is a choice, also for later"
+    (costs/save-credit! false)
+    (ai/save! *main* "debrief" {:line "sonnet" :effort "medium" :delivery "auto" :field "line" :with_credit true})
+    (costs/save-credit! true)
+    (is (= ["sonnet" "medium"] (used :debrief)))))
 
 (deftest choice-taken-back-test
   (costs/save-credit! true)

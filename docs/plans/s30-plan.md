@@ -113,3 +113,7 @@ $90), Pro plans, buying credit, turning a reached limit into cheaper models.
   warning from the app's checks, 2.09 USD. Fable at high effort wrote 5,700 to 12,100 tokens (limit 32,000) and an instant answer took 57 to 128 s (limit
   600 s). No refusal, also not for fever and knee pain in a batch. A week plan costs over four times as much as on Opus at medium, as Fable
   writes three times as many tokens; the estimate had assumed a third more.
+- **Codex's review** (a3b3054): 8 findings, all fixed. An athlete whose own settings put the data elsewhere, or whose folder can't be read,
+  was left out of the sum (`paths/athletes`, `paths/unreadable-folder`); tokens without a known price counted as free; 1 + 63.01 + 25.99 came to less than
+  90; a choice on a page from before the credit ran out was lost (the page now sends `with_credit`); two saves at once shared a temporary file; no
+  test asked from the second athlete; the card said "every task" although own choices stay.
