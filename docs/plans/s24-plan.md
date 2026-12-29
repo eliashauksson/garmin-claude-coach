@@ -119,8 +119,8 @@ still choose them.
 - Things counted in days don't age once they are retired.
 
 ## Where it stands (2026-12-29)
-Built and tested on the branch, waiting for the user's look at the page. Then: where the review runs (skill `step`, "Finish"), `docs/architecture.md`,
-README, user guide and `HISTORY.md`, and the merge.
+Built, reviewed by Codex and the `reviewer`, findings fixed, texts, README and user guide written. Left: the user's look at what changed since
+their first one (gear of any kind, wording, the fixes above), `HISTORY.md` and `STATUS.md`, and the merge.
 
 Changed while building: `gear.cljc` is shared, so that the page offers the same items and works out the same checks. Walks get no shoes by
 themselves, as they are done in any shoes. A pair of shoes is one part of its gear. A bike or pair can be renamed or deleted.
