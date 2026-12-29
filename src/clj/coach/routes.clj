@@ -22,7 +22,7 @@
 
 (defn- check-place! [p]
   (let [[lon lat] (when (sequential? p) p)]
-    (if (and (<= 2 (count p) 3) (number? lon) (number? lat) (<= -180 lon 180) (<= -85 lat 85))
+    (if (and (sequential? p) (<= 2 (count p) 3) (number? lon) (number? lat) (<= -180 lon 180) (<= -85 lat 85))
       [(double lon) (double lat)]
       (wrong "Not a place on earth."))))
 
@@ -68,12 +68,14 @@
         (/ (reduce + (map #(route/seconds sport step h (repeat %)) grounds)) (count grounds))))))
 
 (defn- recorded
-  "The newest activities of the sport in the last year, with a distance and a time."
+  "The newest activities of the sport in the last year, with a distance, a time and their stream, which the sync
+  loads later than the activity."
   [ds sport]
   (let [types (:types (route/sports sport))]
     (db/query ds (into [(str "SELECT id, coalesce(moving_s, duration_s) AS s FROM activities
                               WHERE date >= ? AND distance_m > ? AND coalesce(moving_s, duration_s) > 0
                               AND sport IN (" (str/join "," (repeat (count types) "?")) ")
+                              AND id IN (SELECT activity_id FROM activity_streams WHERE data IS NOT NULL)
                               ORDER BY date DESC, id DESC LIMIT " most-activities)
                         (season/add-days (season/today) -365) shortest-m]
                        (sort types)))))
@@ -111,15 +113,16 @@
 ;; ---------------------------------------------------------------------------
 ;; Finding
 
-(defonce ^:private found (atom {})) ; {question line}: undo, redo and saving ask for the same again
+(defonce ^:private found (atom {})) ; {[roads question] line}: undo, redo and saving ask for the same again
 (def ^:private most-found 60)
 
 (defn- path-through [{:keys [sport pref flat]} stops]
-  (let [q [(:profile (route/sports sport)) (route/setting sport pref flat) stops]]
-    (or (@found q)
+  (let [q [(:profile (route/sports sport)) (route/setting sport pref flat) stops]
+        k [(routing/roads) q]] ; roads loaded again can give another way
+    (or (@found k)
         (let [line (route/line (apply routing/answer q))]
           (when (< (count line) 2) (wrong (i18n/t "No way through for this sport. Move the point, or undo.")))
-          (swap! found #(assoc (if (>= (count %) most-found) {} %) q line))
+          (swap! found #(assoc (if (>= (count %) most-found) {} %) k line))
           line))))
 
 (def ^:private terrain-wait-ms 10000)
@@ -133,17 +136,20 @@
     (when-not (some identity hs) (missing!))
     (or hs (vec (repeat (count places) nil)))))
 
+(defn- with-figures [{:keys [sport]} line] [line (route/measure sport line)])
+
 (defn- line-through
-  "{:line} through the stops, along paths or straight; `:no_heights` when a straight part's couldn't be loaded."
+  "[line figures] through the stops, along paths or straight; the figures have `:no_heights` when a straight part's
+  couldn't be loaded, also in a saved route."
   [{:keys [closed] :as settings} stops]
   (let [parts   (route/stretches stops)
         missing (atom false)]
     (if (not-any? :straight parts)
-      {:line (path-through settings stops)}
+      (with-figures settings (path-through settings stops))
       (let [parts (mapv #(cond-> % (not (:straight %)) (assoc :line (path-through settings (:points %)))) parts)
             line  (route/with-straight parts closed (partial heights #(reset! missing true)))]
         (when (< (count line) 2) (wrong (i18n/t "A route needs at least two points.")))
-        {:line line :no_heights @missing}))))
+        (cond-> (with-figures settings line) @missing (assoc-in [1 :no_heights] true))))))
 
 (defn- roads-missing
   "The squares to download for the parts along paths."
@@ -160,8 +166,7 @@
         stops (draft/stops d)]
     (if-let [need (roads-missing stops)]
       {:need (routing/offer need)}
-      (let [{:keys [line no_heights]} (line-through d stops)]
-        (cond-> (shown d line (route/measure (:sport d) line)) no_heights (assoc :no_heights true))))))
+      (let [[line figures] (line-through d stops)] (shown d line figures)))))
 
 (def ^:private tries "How often a loop's circle is made larger or smaller to reach the length." 3)
 
@@ -225,9 +230,8 @@
   [ds body]
   (let [route-name (check-name! (:name body))
         d          (check body)
-        line       (:line (line-through d (draft/stops d)))
-        id         (db/save-route! ds (assoc d :name route-name :line line
-                                             :figures (route/measure (:sport d) line)))]
+        [line figures] (line-through d (draft/stops d))
+        id         (db/save-route! ds (assoc d :name route-name :line line :figures figures))]
     {:id id :routes (saved ds)}))
 
 (defn open

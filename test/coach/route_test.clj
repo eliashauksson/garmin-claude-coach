@@ -54,7 +54,14 @@
                             (re-find text) second (str/split #"\|")))]
           [what expected] {"paved" 0 "gravel" 1}
           surface (named what)]
-    (is (= [expected false] (route/ground {"highway" "path" "surface" surface})) (str profile " " surface))))
+    (is (= [expected false] (route/ground {"highway" "path" "surface" surface})) (str profile " " surface))
+    (is (= (set (named what)) @({"paved" #'route/paved "gravel" #'route/gravel} what)) (str profile ", no other one")))
+  (testing "without a surface: the same grades and kinds of way"
+    (doseq [profile ["bike" "foot"]
+            [_ k values ground] (re-seq #"(?m)^    switch (tracktype|highway)=(\S+) (\d)$"
+                                        (slurp (io/resource (str "brouter/" profile ".brf"))))
+            v (str/split values #"\|")]
+      (is (= (parse-long ground) (first (route/ground (assoc {"highway" "track"} k v)))) (str profile " " k "=" v)))))
 
 (def ^:private answer
   "BRouter's answer for four pieces of way, as it writes them: numbers of `messages` as strings, a piece's end in
@@ -270,3 +277,13 @@
     (let [[i m] (route/off-the-way [[7.0 46.003] [7.0 46.015] [7.0 46.02]] line [0 1 2])]
       (is (= 1 i) "0.005° of a meridian, more than the start's 0.003°")
       (is (< (abs (- 556 m)) 1)))))
+
+(deftest the-leg-a-place-is-on
+  ;; three points a - b - c; the line has few corners: a to b in one long piece
+  (let [line [[7.0 46.0 0 0] [7.05 46.0 0 0] [7.06 46.0 0 0] [7.1 46.0 0 0]] vias [0 1 3]]
+    (is (= 0 (route/leg-at line vias [7.045 46.0001])) "nearer to b, but still before it")
+    (is (= 0 (route/leg-at line vias [7.01 46.0])))
+    (is (= 1 (route/leg-at line vias [7.055 46.0001])))
+    (is (= 1 (route/leg-at line vias [7.099 46.0])) "before the end, not after it")
+    (testing "a degree of longitude is shorter than one of latitude: 0.0012° east are 93 m, 0.001° north 111 m"
+      (is (= 1 (route/leg-at [[7.01 46.0 0 0] [7.0 46.0 0 0] [7.0 46.01 0 0]] [0 1 2] [7.0012 46.001]))))))

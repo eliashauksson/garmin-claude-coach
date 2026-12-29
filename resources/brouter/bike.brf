@@ -39,7 +39,7 @@ assign initialclassifier 0
 
 assign cycleroute or route_bicycle_icn=yes or route_bicycle_ncn=yes or route_bicycle_rcn=yes route_bicycle_lcn=yes
 
-# 0 paved, 1 gravel, 2 natural ground: the same rules as coach.route/surface
+# 0 paved, 1 gravel, 2 natural ground: the same rules as coach.route/ground
 assign paved_surface  surface=asphalt|paved|concrete|paving_stones|sett|cobblestone|metal|wood|grass_paver
 assign gravel_surface surface=gravel|fine_gravel|compacted|pebblestone|unpaved
 assign ground

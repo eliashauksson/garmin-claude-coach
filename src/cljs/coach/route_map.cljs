@@ -305,8 +305,7 @@
 (defn- leg-at
   "The piece of the route, counted by its points, that the place `p` on the line is on."
   [^js node p]
-  (let [{:keys [line vias]} (props node) i (route/nearest line p)]
-    (max 0 (dec (count (take-while #(<= % i) vias))))))
+  (let [{:keys [line vias]} (props node)] (route/leg-at line vias p)))
 
 (defn- draw-with-the-line!
   "Tapping the map adds a point, tapping the line puts one in between, and a mouse can pull the line itself."

@@ -67,7 +67,7 @@
         (for [[i m] (map-indexed vector (:ground figures)) :when (>= (/ m total) 0.005)]
           [:span {:replicant/key i} [:i.route-dot {:class (str "ground-" i)}] (t (grounds i)) " "
            [:b (js/Math.round (* 100 (/ m total))) "%"]])]
-       (when (:no_heights found)
+       (when (:no_heights figures)
          [:div.route-unsure
           (t "The heights of the straight part couldn't be loaded. Climbing and time leave them out.")])
        (when (> assumed 150)

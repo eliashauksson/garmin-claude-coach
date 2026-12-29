@@ -4,12 +4,14 @@
             [clojure.java.io :as io]
             [clojure.test :refer [deftest is testing use-fixtures]]
             [coach.api :as api]
+            [coach.context :as context]
             [coach.db :as db]
             [coach.peaks :as peaks]
             [coach.route :as route]
             [coach.routes :as routes]
             [coach.routing :as routing]
-            [coach.season :as season]))
+            [coach.season :as season]
+            [next.jdbc :as jdbc]))
 
 (defn- temp-db []
   (let [dir (.toFile (java.nio.file.Files/createTempDirectory
@@ -33,7 +35,8 @@
     (reset! asked [])
     (reset! @#'routes/found {})
     (reset! @#'routes/factors {})
-    (with-redefs [routing/answer straight routing/missing (constantly []) routing/squares (constantly [])]
+    (with-redefs [routing/answer straight routing/missing (constantly []) routing/squares (constantly [])
+                  routing/roads (constantly {})]
       (f))))
 
 (defn- app
@@ -59,12 +62,17 @@
       (is (= [[7.0 46.0] [7.0 46.1] [7.0 46.0]] (last (last @asked)))))
     (testing "the same again isn't worked out again"
       (send :post "/find" draft)
-      (is (= 2 (count @asked))))))
+      (is (= 2 (count @asked))))
+    (testing "but it is once roads were loaded again"
+      (with-redefs [routing/roads (constantly {"E5_N45.rd5" 1})]
+        (send :post "/find" draft)
+        (is (= 3 (count @asked)))))))
 
 (deftest what-is-refused
   (let [ds (temp-db) send (app ds)]
     (doseq [[why wrong] {"outside the world"     {:points [[7 46] [7 96]]}
                          "beyond the date line"  {:points [[7 46] [181 46]]}
+                         "numbers, not pairs"    {:points [7 46]}
                          "no numbers"            {:points [[7 46] ["7" "46"]]}
                          "no points"             {:points "7,46"}
                          "a point too many"      {:points (repeat 51 [7 46])}
@@ -119,13 +127,13 @@
                                   (if @gone (throw (ex-info "offline" {})) (vec (repeat (count places) 800.0))))
                   routing/missing (fn [points] (when (some #(> (second %) 46.105) points) ["E5_N45"]))
                   routing/offer vec]
-      (let [{:keys [line figures vias] :as answer} (second (send :post "/find" (merge draft way)))]
+      (let [{:keys [line figures vias]} (second (send :post "/find" (merge draft way)))]
         (is (= [["bike" 110 [[7.0 46.0] [7.0 46.1]]]] @asked) "the engine gets the part along paths only")
         (is (= [7.0 46.11] (take 2 (peek line))))
         (is (< (abs (- 1112 (nth (:ground figures) 3))) 20) "0.01° of a meridian, counted in pieces of 20 m")
         (is (zero? (:up figures)) "the terrain is 300 m off the road's heights here, but level")
         (is (= [0 1 (dec (count line))] vias))
-        (is (not (:no_heights answer))))
+        (is (not (:no_heights figures))))
       (testing "without any roads downloaded"
         (reset! asked [])
         (is (= [[7.0 46.2] [7.0 46.21] [7.0 46.2]]
@@ -141,9 +149,11 @@
           (is (= 400 (first (send :post "/find" (assoc draft :points [[7.0 46.0] p])))))))
       (reset! gone true)
       (testing "the terrain can't be reached: the way is there, and says so"
-        (let [{:keys [line no_heights]} (second (send :post "/find" (merge draft way)))]
-          (is no_heights)
-          (is (= #{500.0} (set (map #(nth % 2) line)))))))))
+        (let [{:keys [line figures]} (second (send :post "/find" (merge draft way)))]
+          (is (:no_heights figures))
+          (is (= #{500.0} (set (map #(nth % 2) line)))))
+        (let [{:keys [id]} (second (send :post "" (merge draft way {:name "y"})))]
+          (is (:no_heights (:figures (second (send :get (str "/saved/" id))))) "also when it is opened again"))))))
 
 (deftest round-trips
   (let [send (app (temp-db))
@@ -183,6 +193,15 @@
         general  (:seconds (route/measure "gravel" [[7.0 46.0 500 1] [7.0 46.1 500 1]]))
         ;; the model on the mean of paved and gravel: 25 km/h, and 82 % of it
         modelled (/ (+ (/ 10000 (/ 25 3.6)) (/ 10000 (* 0.82 (/ 25 3.6)))) 2)]
+    ;; the first sync stores the activities long before their streams
+    (doseq [i (range 5)] (record! ds i (* 1.2 modelled) (* 10 i)))
+    (jdbc/execute! ds ["DELETE FROM activity_streams"])
+    (routes/learn! ds)
+    (is (not (:own_time (time-of))) "no stream yet")
+    (doseq [i (range 5)] (db/save-stream! ds i {:t (range 101) :dist (range 0 10001 100) :alt (repeat 101 500)} nil))
+    (routes/learn! ds)
+    (is (:own_time (time-of)) "learned once they are here")
+    (jdbc/execute! ds ["DELETE FROM activities"])
     (doseq [i (range 4)] (record! ds i (* 1.2 modelled) (* 10 i)))
     (record! ds 90 (* 3 modelled) 400)
     (routes/learn! ds)
@@ -192,4 +211,8 @@
     (let [{:keys [time_s own_time]} (time-of)]
       (is own_time)
       (is (< (abs (- time_s (* 1.2 general))) 10) "the fifth makes it the athlete's: the middle one took 1.2 times as long"))
+    (testing "another athlete's time is their own"
+      (let [theirs (context/with-athlete "other" #(app ds))]
+        (is (= {:time_s general :own_time false}
+               (select-keys (:figures (second (theirs :post "/find" draft))) [:time_s :own_time])))))
     (is (= 1.0 (:factor (routes/learn-factor ds "road"))) "other sports are apart")))

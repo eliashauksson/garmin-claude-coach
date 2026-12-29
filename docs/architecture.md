@@ -164,7 +164,7 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   athlete agreed (`offer`, `load-squares!`). The rules for the ways are ours: resources/brouter/bike.brf and foot.brf. Three quirks: it caches a
   profile by the *sum* of its parameters, so they get one number, `setting`; some pairs of points find no way until the end is nudged some 20 m
   (`nudged`); its log holds coordinates and is thrown away
-  - privacy: brouter.de sees which square is downloaded, OpenFreeMap (vector map, in the browser) and the other grounds the area looked at,
+  - privacy: brouter.de sees which square a route needs (its size is asked for before the athlete is) and downloads, OpenFreeMap (vector map, in the browser) and the other grounds the area looked at,
     Mapterhorn that and the tiles straight parts cross; a planned route goes nowhere, nor to Claude
 
 ## Namespaces (src/cljs, src/cljc)

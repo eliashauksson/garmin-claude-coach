@@ -67,7 +67,7 @@
 (defn- answered [d {:keys [line need] :as answer}]
   (if need
     {:need need}
-    {:found (assoc (select-keys answer [:line :vias :figures :no_heights])
+    {:found (assoc (select-keys answer [:line :vias :figures])
                    :question (question d) :profile (route/profile line))}))
 
 (defn- ask!
@@ -104,9 +104,10 @@
 ;; Drawing
 
 (defn- step!
-  "Another state of the drawing: `f` of the history."
+  "Another state of the drawing: `f` of the history. Suggested loops, also those still looked for, belong to the
+  drawing they were asked for: picking one of them would throw away what was drawn since."
   [f & args]
-  (set-now! #(-> % (dissoc :live :here :fit-first?) (update :history (fn [h] (apply f h args)))))
+  (set-now! #(-> % (dissoc :live :here :fit-first? :loops :again) (update :history (fn [h] (apply f h args)))))
   (find-way!))
 
 (defn- change! [f]
@@ -235,12 +236,16 @@
                (let [need (map :square (:need (now)))
                      by   (into {} (map (juxt :square identity)) squares)]
                  (cond
-                   (some :percent squares) (js/setTimeout load-squares! 1500)
+                   (some :percent squares) (do (set-now! assoc :loading? true) (js/setTimeout load-squares! 1500))
                    ;; what the route waited for is here
                    (and (seq need) (every? #(and (:from (by %)) (not (:error (by %)))) need))
                    (let [{:keys [again]} (now)]
-                     (set-now! dissoc :need :again)
-                     (if (= :loops again) (suggest!) (find-way!)))))))
+                     (set-now! dissoc :need :again :loading?)
+                     (if (= :loops again) (suggest!) (find-way!)))
+                   ;; roads loaded again: the way on the map may be another one now
+                   (:loading? (now))
+                   (do (set-now! #(cond-> (dissoc % :loading?) (:found %) (update :found dissoc :question)))
+                       (find-way!))))))
       (.catch #(set-now! assoc :error (.-message %)))))
 
 (defn- download! [squares]

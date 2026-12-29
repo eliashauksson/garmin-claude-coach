@@ -110,9 +110,30 @@
       (.waitFor (.destroyForcibly ^Process (:process @@#'routing/engine)))
       (is (= {"features" []} (routing/answer "bike" 0 [[7.4 46.9] [7.5 46.95]])) "the next route starts a new one")
       (is (= 2 (count (filter #{"start"} (log)))))
+      (testing "a route that learns of it late leaves alone the new one that another has started"
+        (let [ask-once @#'routing/ask-once late (atom true)]
+          (with-redefs-fn {#'routing/ask-once
+                           (fn [port & args]
+                             (if @late
+                               (do (reset! late false) ; meanwhile: the engine dies and the other route starts one
+                                   (routing/stop!)
+                                   (#'routing/used!)
+                                   (throw (java.io.IOException. "gone")))
+                               (apply ask-once port args)))}
+            #(is (= {"features" []} (routing/answer "bike" 0 [[7.4 46.9] [7.5 46.95]]))))
+          (is (= 3 (count (filter #{"start"} (log)))) "one more start, not two")))
       (testing "one that dies of the route itself is started again once, then it is said"
         (is (re-find #"stopped" (ex-message (error-of #(routing/answer "bike" 0 [[8.9 46.9] [7.5 46.95]])))))
-        (is (= 3 (count (filter #{"start"} (log)))))))))
+        (is (= 4 (count (filter #{"start"} (log)))))))))
+
+(deftest an-engine-that-cannot-be-noted
+  (with-stand-in
+    (fn [log]
+      ;; a folder in the note's place: writing it fails, as on a full disk
+      (with-redefs-fn {#'routing/note-file (fn [] (in-dir "brouter"))}
+        #(is (= {"features" []} (routing/answer "bike" 0 [[7.4 46.9] [7.5 46.95]]))))
+      (is (routing/running?) "it is still known, so it can be stopped")
+      (is (= 1 (count (filter #{"start"} (log))))))))
 
 (deftest what-went-wrong-in-words
   (with-stand-in
@@ -155,12 +176,17 @@
             (let [before (count (filter #{["GET" "/E5_N45.rd5"]} @seen))]
               (routing/offer (routing/missing points))
               (is (= 1 before (count (filter #{["GET" "/E5_N45.rd5"]} @seen))))
+              (let [roads (routing/roads)]
+                (.setLastModified (in-dir "brouter" "squares" "E5_N45.rd5") 1000)
+                (is (not= roads (routing/roads))))
               (routing/load-squares! ["E5_N45"])
               (is (wait-for #(= 2 (count (filter #{["GET" "/E5_N45.rd5"]} @seen)))))
               (is (wait-for #(nil? (:percent (first (routing/squares))))))
               (is (= 3000000 (.length (in-dir "brouter" "squares" "E5_N45.rd5"))))))
           (testing "one that doesn't exist (the open sea) says so and can be tried again"
-            (is (re-find #"no roads to download" (ex-message (error-of #(routing/offer ["W30_N10"])))))
+            (let [e (error-of #(routing/offer ["W30_N10"]))]
+              (is (re-find #"no roads to download" (ex-message e)))
+              (is (= :no-road (:kind (ex-data e))) "so the page offers a straight line"))
             (routing/load-squares! ["W30_N10"])
             (is (wait-for #(:error (last (routing/squares)))))
             (is (= ["E5_N45" "W30_N10"] (map :square (routing/squares)))))

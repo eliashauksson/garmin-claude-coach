@@ -286,6 +286,24 @@
   (first (reduce (fn [[_ best :as acc] [i q]] (let [d (metres p q)] (if (< d best) [i d] acc)))
                  [0 #?(:clj Double/MAX_VALUE :cljs js/Infinity)] (map-indexed vector line))))
 
+(defn- off-segment
+  "Metres from `p` to the piece of way between two points, on flat ground."
+  [[lon lat] [lon1 lat1] [lon2 lat2]]
+  (let [k     #?(:clj (Math/cos (Math/toRadians lat)) :cljs (js/Math.cos (/ (* lat js/Math.PI) 180)))
+        [x y] [(* k (- lon2 lon1)) (- lat2 lat1)]
+        [u v] [(* k (- lon lon1)) (- lat lat1)]
+        long2 (+ (* x x) (* y y))
+        f     (if (pos? long2) (-> (/ (+ (* u x) (* v y)) long2) (max 0) (min 1)) 0)
+        [a b] [(- u (* f x)) (- v (* f y))]]
+    (* 111195 #?(:clj (Math/sqrt (+ (* a a) (* b b))) :cljs (js/Math.sqrt (+ (* a a) (* b b)))))))
+
+(defn leg-at
+  "Which leg of the route, 0 for the one after the first point, the place `p` on its line is on. `vias`: where on the
+  line each point is."
+  [line vias p]
+  (let [i (first (apply min-key second (map-indexed (fn [i [a b]] [i (off-segment p a b)]) (partition 2 1 line))))]
+    (max 0 (dec (count (take-while #(<= % i) vias))))))
+
 (defn fits?
   "Whether a loop is worth showing: near the asked length, and hardly the same way twice."
   [goal-m distance twice-m]

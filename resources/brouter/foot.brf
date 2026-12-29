@@ -40,7 +40,7 @@ assign signed or route=hiking or route_hiking_iwn=yes or route_hiking_nwn=yes or
               or route_hiking_lwn=yes or route_hiking_=yes or route_foot_=yes or route_foot_nwn=yes
               or route_foot_rwn=yes route_foot_lwn=yes
 
-# 0 paved, 1 gravel, 2 natural ground: the same rules as coach.route/surface
+# 0 paved, 1 gravel, 2 natural ground: the same rules as coach.route/ground
 assign paved_surface  surface=asphalt|paved|concrete|paving_stones|sett|cobblestone|metal|wood|grass_paver
 assign gravel_surface surface=gravel|fine_gravel|compacted|pebblestone|unpaved
 assign ground

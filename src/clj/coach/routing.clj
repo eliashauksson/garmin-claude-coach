@@ -8,8 +8,8 @@
   it, and again only when asked. Both are the same for every athlete and live in shared/brouter/.
 
   The engine starts with the first route and stops after `idle-ms` without one. What leaves the machine is which
-  square is downloaded; the routes don't. The engine would log each one with its coordinates, so what it prints is
-  thrown away."
+  square is asked for (its size, before the athlete is asked, then the download); the routes don't. The
+  engine would log each one with its coordinates, so what it prints is thrown away."
   (:require [clojure.data.json :as json]
             [clojure.java.io :as io]
             [clojure.string :as str]
@@ -73,7 +73,7 @@
 (defn- check-status! [^HttpResponse resp]
   (case (.statusCode resp)
     200 resp
-    404 (throw (problem (i18n/t "There are no roads to download for this place.")))
+    404 (throw (problem (i18n/t "There are no roads to download for this place.") {:kind :no-road}))
     (throw (problem (i18n/t "The server with the roads answered HTTP {0}. Try again later." (.statusCode resp))))))
 
 (defn- offline
@@ -241,8 +241,10 @@
                           (.redirectErrorStream true)
                           (.redirectOutput java.lang.ProcessBuilder$Redirect/DISCARD)))
         e       {:process process :port port :used-at (System/currentTimeMillis)}]
-    (spit (note-file) (str (.pid process) " " (started-at (.toHandle process))))
     (reset! engine e)
+    ;; a full disk costs only the clean-up after an app that was killed
+    (try (spit (note-file) (str (.pid process) " " (started-at (.toHandle process))))
+         (catch java.io.IOException e (println "Routing engine not noted:" (str e))))
     @stop-with-app
     @idle-watch
     (loop [n 0]
@@ -268,9 +270,9 @@
              (.build))))
 
 (defn- ask-once
-  "[status text] of the engine's answer."
-  [profile setting points]
-  (let [url  (str "http://127.0.0.1:" (used!) "/brouter?profile=" profile "&alternativeidx=0&format=geojson"
+  "[status text] of the answer of the engine on `port`."
+  [port profile setting points]
+  (let [url  (str "http://127.0.0.1:" port "/brouter?profile=" profile "&alternativeidx=0&format=geojson"
                   "&profile:setting=" setting
                   "&lonlats=" (str/join "%7C" (for [[lon lat] points]
                                              (str (route/fixed lon 6) "," (route/fixed lat 6)))))
@@ -285,14 +287,16 @@
   [profile setting points]
   (.acquire turns)
   (try
-    (try (ask-once profile setting points)
-         (catch java.net.http.HttpTimeoutException _ [500 "timeout"])
-         (catch java.io.IOException _
-           (stop!)
-           (try (ask-once profile setting points)
-                (catch java.io.IOException e
-                  (println "Routing engine:" (str e))
-                  (throw (problem (i18n/t "The routing program stopped. Try again, or restart the app.")))))))
+    (let [port (used!)]
+      (try (ask-once port profile setting points)
+           (catch java.net.http.HttpTimeoutException _ [500 "timeout"])
+           (catch java.io.IOException _
+             ;; another route may have started a new one already
+             (locking engine (when (= port (:port @engine)) (stop!)))
+             (try (ask-once (used!) profile setting points)
+                  (catch java.io.IOException e
+                    (println "Routing engine:" (str e))
+                    (throw (problem (i18n/t "The routing program stopped. Try again, or restart the app."))))))))
     (finally (.release turns))))
 
 (defn- nudged
@@ -362,6 +366,11 @@
   "The squares a way through `points` needs and that aren't here yet."
   [points]
   (into [] (remove #(.isFile (square-file %))) (route/squares points)))
+
+(defn roads
+  "Which roads are here, as a value that is another one after a download."
+  []
+  (into {} (map (fn [^File f] [(.getName f) (.lastModified f)])) (.listFiles (file "squares"))))
 
 (defn squares
   "The squares downloaded and on their way: [{:square :mb :from (date) :percent :error}]."
