@@ -87,6 +87,6 @@ Findings outside a step's scope, ideas a review left, measurements for later. Mo
 - Accepting a week with "replace" also deletes sessions of that week that a recording has fulfilled, as their stored status is
   still `planned` (found by Codex in S25, not new). A correction the athlete made to such an activity then points to nothing. Keep what is done?
 - "Re-plan rest of week" and "Re-plan week" can leave an older adjustment open that no page shows, and `planner/check!` starts nothing
-  while one is open (found in S25, not new; `suggest-around!` withdraws the older one). Do the same for the buttons?
+  while one is open (found in S25, not new; `planner/restart!` withdraws the older one). Do the same for the buttons?
 - Moving a planned session to another day (the user, 2026-12-29: a later, separate step). `PATCH /api/plan/workouts/:id` already
   takes a date; the button and the check of the week are missing.

@@ -2977,5 +2977,5 @@
    "Your own session" "Ta séance perso"
    "You added a session of your own on {0} ({1} min, about {2} TSS): fit the days around it" "Tu as ajouté une séance perso le {0} ({1} min, environ {2} TSS) : adapter les jours autour"
    "Extra training on {0} that wasn't planned ({1} TSS): fit the days after it" "Entraînement extra non prévu le {0} ({1} TSS) : adapter les jours suivants"
-   "Your own session on {0} is off again: the days around it can go back to normal" "Ta séance perso du {0} est annulée : les jours autour peuvent revenir à la normale"
-   "Your own session on {0} is lighter now ({1} min, about {2} TSS): see if the days around it can go back to normal" "Ta séance perso du {0} est plus légère maintenant ({1} min, environ {2} TSS) : voir si les jours autour peuvent revenir à la normale"})
+   "Your own session on {0} is off, lighter or on another day now: see if the days around it can go back to normal" "Ta séance perso du {0} est annulée, plus légère ou déplacée : voir si les jours autour peuvent revenir à la normale"
+   "This activity belongs to no session in your plan." "Cette activité ne correspond à aucune séance de ton plan."})

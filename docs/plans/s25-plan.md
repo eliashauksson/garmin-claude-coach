@@ -108,5 +108,9 @@ Not tried: how good Claude's suggestions are. That needs a key and a real week.
   failed request lost the signal; making a session lighter, undoing a skip and own sessions late in the week started
   nothing; a day's own sessions were weighed one by one; the names of own sessions were translated; a recording could tick off the
   wrong planned ride. Two older flaws went to `docs/open-questions.md`.
-- **When a suggestion is taken back:** if an own session goes or gets light and nothing of its suggestion was accepted, the suggestion
-  is withdrawn without a request. If some of it was, or the coach had planned with the session, Claude is asked how the days go back.
+- **When a suggestion is taken back:** if an own session goes, gets light or moves and nothing of its suggestion was accepted, the
+  suggestion is withdrawn. If some of it was, or the coach had planned with the session, Claude is asked how the old day's
+  surroundings go back; the question stays open until a request answers it.
+- **Second look at the fixes** (`reviewer`, 6 faults): all held up and are fixed. Among them: a new name could count as "lighter",
+  a moved session named the wrong day, a second own session dropped the first one's question. The part was made simpler for it: one
+  function (`restart!`) builds the one open adjustment anew from all that is open.

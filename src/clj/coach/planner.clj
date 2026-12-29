@@ -13,7 +13,6 @@
             [coach.cycle-data :as cycle-data]
             [coach.db :as db]
             [coach.debrief :as debrief]
-            [coach.i18n :refer [t]]
             [coach.main-sport :as main-sport]
             [coach.plan :as plan]
             [coach.plan-rules :as rules]
@@ -23,7 +22,7 @@
             [coach.workout :as workout]
             [malli.core :as m]
             [malli.error :as me]
-            [next.jdbc])
+            [next.jdbc :as jdbc])
   (:import (java.time Duration LocalDate)))
 
 ;; ---------------------------------------------------------------------------
@@ -727,7 +726,7 @@ Menstrual cycle (heading \"Menstrual cycle\"): the data has `menstrual_cycle` be
    [:warnings [:vector :string]]
    [:changes [:vector (into [:map [:op [:enum "change" "remove" "add"]] [:workout_id int?]] (session-entries main))]]])
 
-(declare asked)
+(declare asked back-questions)
 
 (defn adapt-inputs
   "What coach.adapt/signals needs, from the database."
@@ -738,6 +737,7 @@ Menstrual cycle (heading \"Menstrual cycle\"): the data has `menstrual_cycle` be
      :acts     (reverse (analysis/activities ds {:from (season/add-days today -42) :to today}))
      :extra    (plan/extras ds (season/add-days today -1) today)
      :asked    (for [k (asked ds "extra:") id (str/split (subs k 6) #",")] (parse-long id))
+     :back     (back-questions ds today)
      :ctl      (:ctl load)
      :wellness (analysis/wellness-with-limits ds (season/add-days today -2) today)
      :workouts (plan/workouts ds (season/add-days today -42) (season/add-days monday 13))
@@ -843,6 +843,10 @@ Menstrual cycle (heading \"Menstrual cycle\"): the data has `menstrual_cycle` be
         id        (plan/create-proposal! ds monday (claude/model-for :adjust)
                                          {:kind "adjust" :scope-end scope-end :signals signals
                                    :delivery (when batch? "batch")})]
+    ;; stored at once: another adjustment may take this one's place before the answer is there (`restart!`)
+    (when note
+      (jdbc/execute! ds ["UPDATE plan_proposals SET context = ? WHERE id = ?"
+                         (json/write-str {:athlete_note note}) id]))
     (future
       (try
         (let [in-scope (plan/workouts ds today scope-end)
@@ -981,23 +985,35 @@ Menstrual cycle (heading \"Menstrual cycle\"): the data has `menstrual_cycle` be
   "Keys of signals starting with `prefix` that had a suggestion. One whose request failed asks again."
   [ds prefix]
   (map :key (db/query ds ["SELECT s.key FROM adapt_signals s LEFT JOIN plan_proposals p ON p.id = s.proposal_id
-                           WHERE substr(s.key, 1, ?) = ? AND coalesce(p.status, '') <> 'failed'"
+                           WHERE substr(s.key, 1, ?) = ? AND s.proposal_id IS NOT NULL
+                             AND coalesce(p.status, '') <> 'failed'"
                           (count prefix) prefix])))
 
-(defn- forget-own! [ds id]
-  (next.jdbc/execute! ds ["DELETE FROM adapt_signals WHERE key LIKE ?" (str "own:" id ":%")]))
+(defn- back-questions
+  "Own sessions that are off, lighter or moved after the days around them were fitted to them: [{:key :id :date}], from
+  `today` on and without an answer yet. Kept in `adapt_signals` without a proposal, as the plan no longer shows them."
+  [ds today]
+  (for [{:keys [key]} (db/query ds ["SELECT s.key FROM adapt_signals s
+                                     LEFT JOIN plan_proposals p ON p.id = s.proposal_id
+                                     WHERE s.key LIKE 'back:%' AND (s.proposal_id IS NULL OR p.status = 'failed')"])
+        :let [[_ id date] (str/split key #":")]
+        :when (<= (compare today date) 0)]
+    {:key key :id (parse-long id) :date date}))
 
 (defn- mark-seen!
   "Remembers that proposal `proposal-id` answers `sigs`. Of an own session only its last version counts: changed back,
   it asks again."
   [ds sigs proposal-id today]
-  (doseq [s sigs]
-    (when (= :own-session (:id s)) (forget-own! ds (:workout_id s)))
-    (next.jdbc/execute! ds ["INSERT INTO adapt_signals (key, proposal_id, first_seen) VALUES (?, ?, ?)
-                             ON CONFLICT(key) DO UPDATE SET proposal_id = excluded.proposal_id"
-                            (:key s) proposal-id today])))
+  (doseq [{:keys [key workout_id]} sigs]
+    (when (str/starts-with? key "own:")
+      (jdbc/execute! ds ["DELETE FROM adapt_signals WHERE key LIKE ? AND key <> ?" (str "own:" workout_id ":%") key]))
+    (jdbc/execute! ds ["INSERT INTO adapt_signals (key, proposal_id, first_seen) VALUES (?, ?, ?)
+                        ON CONFLICT(key) DO UPDATE SET proposal_id = excluded.proposal_id"
+                       key proposal-id today])))
 
-(defn- asks-once? [s] (#{:own-session :extra} (:id s)))
+(defn- own-signal? [s] (= "own-session" (some-> (:id s) name)))
+
+(defn- asks-once? [s] (or (own-signal? s) (= :extra (:id s))))
 
 (defn- answered? [ds s] (some #{(:key s)} (asked ds (:key s))))
 
@@ -1015,85 +1031,73 @@ Menstrual cycle (heading \"Menstrual cycle\"): the data has `menstrual_cycle` be
     (mark-seen! ds (filter asks-once? sigs) id today)
     id))
 
-(defn- own-signal? [s] (= "own-session" (some-> (:id s) name)))
+(defn- open-adjustments [ds]
+  (map #(plan/proposal ds (:id %)) (filter #(= "adjust" (:kind %)) (plan/open-proposals ds))))
 
-(defn- propose-around!
-  "Starts an adjustment for `sigs`. It takes the place of the one still open or being made, whose other signals and note
-  go along: the page shows only the newest, and one left behind would hold up every automatic one. Nil while one the
-  athlete asked for is being made, as its note isn't stored yet; `check!` comes back to the signal."
-  [ds sigs]
-  (let [olds   (map #(plan/proposal ds (:id %)) (filter #(= "adjust" (:kind %)) (plan/open-proposals ds)))
-        asked-by-athlete? #(not (and (seq (:signals %)) (every? own-signal? (:signals %))))]
-    (when-not (some #(and (= "running" (:status %)) (asked-by-athlete? %)) olds)
-      (let [others (remove own-signal? (mapcat :signals olds))
-            notes  (keep #(first (db/query ds ["SELECT json_extract(context, '$.athlete_note') AS note
-                                                FROM plan_proposals WHERE id = ?" (:id %)])) olds)]
-        (doseq [p olds] (plan/withdraw-proposal! ds (:id p)))
-        (propose-adjustment! ds (into (vec sigs) (distinct others)) (some :note notes))))))
+(defn- restart!
+  "One adjustment in place of those still open or being made: the page shows only the newest, and one left behind would
+  hold up every automatic one. It answers what is open about own sessions and extra training now, and takes along the
+  other signals and the note of the old ones. Returns its id, or nil when nothing is left to ask."
+  [ds today]
+  (let [olds  (vec (open-adjustments ds))
+        note  (some #(:note (first (db/query ds ["SELECT json_extract(context, '$.athlete_note') AS note
+                                                  FROM plan_proposals WHERE id = ?" (:id %)]))) olds)
+        along (distinct (remove own-signal? (mapcat :signals olds)))]
+    (doseq [{:keys [id]} olds]
+      (plan/withdraw-proposal! ds id)
+      (jdbc/execute! ds ["DELETE FROM adapt_signals WHERE proposal_id = ? AND key LIKE 'own:%'" id])
+      (jdbc/execute! ds ["UPDATE adapt_signals SET proposal_id = NULL WHERE proposal_id = ? AND key LIKE 'back:%'" id]))
+    (let [sigs (filter asks-once? (open-signals ds today))]
+      (when (or (seq sigs) (seq along) note)
+        (let [new (propose-adjustment! ds (into (vec sigs) along) note)]
+          (mark-seen! ds sigs new today)
+          (doseq [{:keys [id]} olds]
+            (jdbc/execute! ds ["UPDATE adapt_signals SET proposal_id = ? WHERE proposal_id = ?" new id]))
+          new)))))
 
-(defn- suggestions-for
-  "The adjustments started for own session `id`."
+(defn- fitted?
+  "Whether the athlete accepted something of an adjustment that answered own session `id`."
   [ds id]
   (->> (db/query ds ["SELECT id FROM plan_proposals WHERE kind = 'adjust' AND signals LIKE '%own-session%'"])
        (map #(plan/proposal ds (:id %)))
-       (filter (fn [p] (some #(= id (:workout_id %)) (:signals p))))))
-
-(defn- own-signals
-  "The signals of own session `id` and, as a day counts as a whole, of the others on its day; nil if it has none."
-  [inputs id]
-  (let [on   (into {} (map (juxt :id :date)) (:workouts inputs))
-        sigs (filter #(= :own-session (:id %)) (adapt/signals inputs))]
-    (when (some #(= id (:workout_id %)) sigs)
-      (filter #(= (on id) (on (:workout_id %))) sigs))))
-
-(defn- back-signal [id {:keys [date duration_min] :as w} gone?]
-  {:id :own-session :workout_id id :severity :info :principle "Load & recovery"
-   :message (if gone?
-              (t "Your own session on {0} is off again: the days around it can go back to normal" date)
-              (t "Your own session on {0} is lighter now ({1} min, about {2} TSS): see if the days around it can go back to normal"
-                 date duration_min (Math/round (double (or (rules/own-load w) 0)))))})
+       (filter (fn [p] (some #(= id (:workout_id %)) (:signals p))))
+       (mapcat :items)
+       (some #(#{"accepted" "edited"} (:decision %)))))
 
 (defn suggest-around!
   "After the athlete added, changed, skipped or removed own session `id`: starts the adjustment of the days around it if
   it is heavy enough (`adapt/signals`). `removed` is the session as it was when it is gone, `was` when it was changed.
-  Gone or lighter, a suggestion made for it before is taken back; Claude is asked how the days go back only if some of
-  it was accepted, or if the coach had planned them with the session. Returns the proposal's id, or nil."
+  Where it is gone, lighter or on another day, an undecided suggestion for it is taken back; how its old days go back is
+  asked only if they had been fitted to it: some of a suggestion was accepted, or the coach had planned with it.
+  Returns the proposal's id, or nil."
   [ds id & [removed was]]
-  (let [today (season/today)]
-    (when (and (claude/api-key?) (athlete/content))
-      (let [w       (or removed (plan/workout ds id))
-            inputs  (adapt-inputs ds today)
-            keys-of #(asked ds (str "own:" % ":"))
-            sigs    (when-not removed (own-signals inputs id))
-            ;; as if it were still there: heavy enough to matter, but older than the coach's sessions around it
-            with    (fn [old] (update inputs :workouts #(conj (vec (remove (comp #{id} :id) %)) old)))
-            old     (some-> (or removed was) (assoc :status "planned"))
-            around? (and old (not (own-signals (with old) id))
-                         (own-signals (with (assoc old :updated_at "9999")) id))
-            back!   #(when (<= (compare today (:date w)) 0)
-                       (when-let [p (propose-around! ds [(back-signal id w (some? removed))])]
-                         (forget-own! ds id)
-                         p))]
-        (cond
-          (and (not removed) (some #{(adapt/own-key w)} (keys-of id))) nil
-
-          sigs (when-let [p (propose-around! ds sigs)]
-                 (mark-seen! ds sigs p today)
-                 p)
-
-          (seq (keys-of id))
-          (let [made   (suggestions-for ds id)
-                others (disj (into #{} (comp (mapcat :signals) (keep :workout_id)) made) id)]
-            (if (and (every? #(every? own-signal? (:signals %)) made)
-                     (not-any? #(#{"accepted" "edited"} (:decision %)) (mapcat :items made)))
-              (do (doseq [p made :when (#{"running" "open"} (:status p))] (plan/withdraw-proposal! ds (:id p)))
-                  (forget-own! ds id)
-                  ;; the same suggestion was for the day's other sessions too: they ask again if they still weigh enough
-                  (doseq [o others] (forget-own! ds o))
-                  (some #(suggest-around! ds %) (filter #(= "planned" (:status (plan/workout ds %))) others)))
-              (back!)))
-
-          around? (back!))))))
+  (let [today (season/today)
+        w     (when-not removed (plan/workout ds id))]
+    (when (and (claude/api-key?) (athlete/content)
+               (not (and w was (= (adapt/own-key w) (adapt/own-key was)))))
+      (let [inputs  (adapt-inputs ds today)
+            signal? (fn [in] (boolean (some #(and (= id (:workout_id %)) (str/starts-with? (:key %) "own:"))
+                                            (adapt/signals in))))
+            heavy?  (and w (signal? inputs))
+            before  (asked ds (str "own:" id ":"))
+            old     (or removed was w)
+            left?   (or removed (and was (or (not= (:date old) (:date w)) (not heavy?))))
+            with    (fn [o] (update inputs :workouts
+                                    #(conj (vec (remove (comp #{id} :id) %)) (assoc o :status "planned"))))
+            ;; the coach planned later than the session was entered, and it was heavy enough to matter
+            around? (and (or removed was) (not (signal? (with old))) (signal? (with (assoc old :updated_at "9999"))))]
+        (when-not (and w (some #{(adapt/own-key w)} before))
+          (when heavy?
+            (jdbc/execute! ds ["DELETE FROM adapt_signals WHERE key = ?" (str "back:" id ":" (:date w))]))
+          (let [back? (and left? (<= (compare today (:date old)) 0) (or around? (and (seq before) (fitted? ds id))))]
+            (when back?
+              (jdbc/execute! ds ["INSERT INTO adapt_signals (key, proposal_id, first_seen) VALUES (?, NULL, ?)
+                                  ON CONFLICT(key) DO UPDATE SET proposal_id = NULL"
+                                 (str "back:" id ":" (:date old)) today]))
+            (jdbc/execute! ds ["DELETE FROM adapt_signals WHERE key LIKE ?" (str "own:" id ":%")])
+            (when (or heavy? back? (some #(and (= id (:workout_id %)) (str/starts-with? (str (:key %)) "own:"))
+                                         (mapcat :signals (open-adjustments ds))))
+              (restart! ds today))))))))
 
 (defonce ^:private plan-ahead-lock (Object.))
 

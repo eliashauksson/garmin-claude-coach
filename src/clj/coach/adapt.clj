@@ -115,8 +115,9 @@
   "Extra training as heavy as the athlete's average day (`ctl`) or more, while the coach still has sessions planned to
   adapt: own sessions still ahead, with sessions in their week or the 3 days after that the coach planned before they
   were added, and what was recorded today or yesterday without a plan (`extra`, `plan/extra-of`), except the activities
-  in `asked`, which have had their suggestion. An own session that went about as planned isn't extra twice."
-  [{:keys [today workouts extra asked ctl]}]
+  in `asked`, which have had their suggestion; and own sessions that are no longer what the days around them were fitted
+  to (`back`, `planner/back-questions`). An own session that went about as planned isn't extra twice."
+  [{:keys [today workouts extra asked back ctl]}]
   (let [limit  (max extra-min-load (or ctl 0))
         ahead  (filter #(and (= "planned" (:status %)) (>= (compare (:date %) today) 0)) workouts)
         coming (remove rules/own? ahead)
@@ -125,6 +126,10 @@
         older? (fn [w own] (neg? (compare (str (:created_at w)) (str (:updated_at own)))))]
     (when (seq coming)
       (concat
+       (for [{:keys [key id date]} back]
+         {:key key :id :own-session :workout_id id :severity :info :trigger? true :principle "Load & recovery"
+          :message (t "Your own session on {0} is off, lighter or on another day now: see if the days around it can go back to normal"
+                      date)})
        (for [[_ day] (sort-by key (group-by :date (filter rules/own? ahead)))
              :when (>= (reduce + (map rules/own-load day)) limit) ; a day's sessions count together
              w day

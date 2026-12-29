@@ -95,7 +95,9 @@
                 [:div.lab (t "In your plan")]
                 [:div (if extra
                         (list (ui/extra-tag) " " (t "This activity was extra training on top of the coach's plan."))
-                        (t "It counts as a planned session."))]
+                        (if workout_id
+                          (t "It counts as a planned session.")
+                          (t "This activity belongs to no session in your plan.")))]
                 [:div.pills {:style {:margin-top "8px"}}
                  (when workout_id (button "extra" (if extra (t "It wasn't that session") (t "It was extra")) nil))
                  (for [w others]

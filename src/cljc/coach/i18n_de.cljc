@@ -2975,5 +2975,5 @@
    "Your own session" "Deine eigene Einheit"
    "You added a session of your own on {0} ({1} min, about {2} TSS): fit the days around it" "Du hast am {0} eine eigene Einheit eingetragen ({1} min, etwa {2} TSS): die Tage rundherum anpassen"
    "Extra training on {0} that wasn't planned ({1} TSS): fit the days after it" "Ungeplantes Extra-Training am {0} ({1} TSS): die Tage danach anpassen"
-   "Your own session on {0} is off again: the days around it can go back to normal" "Deine eigene Einheit am {0} fällt weg: die Tage rundherum können wieder normal werden"
-   "Your own session on {0} is lighter now ({1} min, about {2} TSS): see if the days around it can go back to normal" "Deine eigene Einheit am {0} ist jetzt leichter ({1} min, etwa {2} TSS): prüfen, ob die Tage rundherum wieder normal werden können"})
+   "Your own session on {0} is off, lighter or on another day now: see if the days around it can go back to normal" "Deine eigene Einheit am {0} fällt weg, ist leichter oder an einem anderen Tag: prüfen, ob die Tage rundherum wieder normal werden können"
+   "This activity belongs to no session in your plan." "Diese Aktivität gehört zu keiner Einheit in deinem Plan."})

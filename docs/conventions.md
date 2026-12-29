@@ -41,7 +41,9 @@ namespace works is in [architecture.md](architecture.md).
   offered to Claude as sessions, sent to a device or translated. Requests take plan rows from `plan/request-rows`, which marks
   them `own`; `planner/own-rules` go along only then or with extra training, so all other requests stay as they were.
 - Extra training starts at most one suggestion per question (`adapt/own-key`, the IDs of the activities), except that a failed
-  request asks again. A new one takes the place of an open one (`planner/propose-around!`).
+  request asks again. A changed own session starts one that takes the place of every other, running ones too, with their
+  signals and note (`planner/restart!`): the page shows only the newest. Days fitted to an own session that is off, lighter or
+  moved since then are a question of their own (`back:` keys in `adapt_signals`), open until a request answers it.
 - What differs between main sports (offered sessions, words in the instructions, field names, limits, the texts of checks and
   signals) is in `main-sport/sports`; the docstring of `coach.main-sport` lists what else a new sport needs. Requests and answers follow the
   sport named in the request's context (`main-sport/of-request`), not the athlete's sport when a batch comes back. A
