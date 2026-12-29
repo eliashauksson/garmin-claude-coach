@@ -80,10 +80,14 @@
 
 (defn thing-counts?
   "Whether a new activity counts for it by itself, once that is switched on: what fits, but no ride indoors and no walk
-  unless it goes with every activity."
+  unless it goes with every activity, and of the strength family (`sport/family`) only the gym, no yoga."
   [use sport-key]
   (and (thing-fits? use sport-key)
-       (or (= "any" use) (not (or (indoors? sport-key) (walk? sport-key))))))
+       (case use
+         "any"      true
+         "bike"     (not (indoors? sport-key))
+         "strength" (= :strength (sport/session-kind sport-key))
+         (not (walk? sport-key)))))
 
 (defn- default-on?
   "Whether a gear was given to new activities on `date`: from its :default_from up to, not including, its :default_to
@@ -132,11 +136,13 @@
         [(* 0.8 (/ s w)) (* 1.2 (/ s w))]))))
 
 (defn round-range
-  "A learned range in tens, as it is shown and used. The end stays above the start."
+  "A learned range as it is shown and used: in tens, a short one (its end below 100) in ones. The end stays above the
+  start."
   [[low high]]
-  (let [tens #(* 10 (Math/round (/ % 10.0)))
-        low  (max 10 (tens low))]
-    [low (max (+ 10 low) (tens high))]))
+  (let [step    (if (< high 100) 1 10)
+        rounded #(* step (Math/round (/ % (double step))))
+        low     (max step (rounded low))]
+    [low (max (+ step low) (rounded high))]))
 
 (defn state
   "How a part stands: \"ok\" before its range, \"check\" in it, \"past\" beyond it, \"counting\" without one."

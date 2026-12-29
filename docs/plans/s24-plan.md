@@ -104,7 +104,16 @@ days) and the activities it goes with. An activity has one bike or pair, but any
 the ready list stays for bikes. Other things have no published range: one is learned from the first that wears out, or the user sets one, and
 two different things teach each other only when they are the same model.
 
-Deleted gear's activities stay without gear; before, the next sync gave them to the default.
+Deleted gear's activities stay without gear; before, the next sync gave them to the default. Gear added later whose "count from" day covers them
+gets them, chosen by hand or not: so gear deleted by mistake can be added again. Only a "None of these" stays.
+
+Other things don't count walks and indoor rides by themselves unless they go with all activities; one for strength counts the gym, not yoga.
+
+## Changed after the reviews (2026-12-29)
+- Learned ranges are rounded: to tens from 100 on, to ones below (hours, days).
+- A default given up and set again on the same day keeps its start. After longer, a ride synced late from its first period gets no gear.
+- Parts of two different things teach each other only when they are the same model.
+- "Remove" asks first. A job shows the use at each time it was done, also from before its unit was changed.
 
 ## Where it stands (2026-12-29)
 Built and tested on the branch, waiting for the user's look at the page. Then: where the review runs (skill `step`, "Finish"), `docs/architecture.md`,

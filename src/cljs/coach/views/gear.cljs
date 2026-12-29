@@ -54,15 +54,15 @@
 
 (defn- meter
   "The bar to the range's end with a dotted line at its start, and a line saying how the part stands."
-  [{:keys [low high used unit state due job item next last_check before]}]
+  [{:keys [low high used unit state due job item next last_check before started_on]}]
   (if-not high
     [:div.sub
      (if job
-       (if-let [{:keys [ended_on]} (first before)]
-         (t "Last done {0}, {1} ago" (ui/date-short ended_on) (amount used unit))
-         (t "Not done yet, {0} so far" (amount used unit)))
+       (if-let [day (or (:ended_on (first before)) (when (= "days" unit) started_on))]
+         (t "Last done {0}, {1} ago" (ui/date-short day) (amount used unit))
+         (t "{0} since last done" (amount used unit)))
        (list [:b (t "Counting")] " · " (amount used unit) " · "
-             (t "set a range under Details, or it's set once one wears out")))]
+             (t "set a range under Details or the app will set it when the first one wears out")))]
     (let [at (str (* 100 (/ low high)) "%")]
       (list
        [:div.gear-bar {:replicant/key "bar" :role "img"
@@ -172,11 +172,11 @@
             (when (seq before)
               [:div [:h3 (if job (t "Done on") (t "Before this one"))]
                [:ul.gear-list
-                (for [[i {:keys [model used worn ended_on]}] (map-indexed vector (take 12 before))]
+                (for [[i {:keys [model used unit worn ended_on]}] (map-indexed vector (take 12 before))]
                   [:li {:replicant/key i}
                    (if job
-                     (ui/date-short ended_on)
-                     (str (if (str/blank? model) (item-label part) model) ": " (amount used (:unit part)) ", "
+                     (str (ui/date-short ended_on) " · " (amount used unit))
+                     (str (if (str/blank? model) (item-label part) model) ": " (amount used unit) ", "
                           (if worn (t "worn out") (t "not worn out, so not counted"))))])]])
             [:div.gear-two
              (number (t "First check ({0})" (unit-of unit)) :low low)
@@ -190,15 +190,22 @@
             [:div.gear-buttons
              [:button.btn-ink {:type "button" :disabled (not valid?)
                                :on {:click [[:api "PUT" (part-url part)
-                                             ;; untouched fields leave the app's own range as it is
+                                             ;; untouched fields leave the app's own range as it is, unless
+                                             ;; they now stand for another unit
                                              (merge {:unit unit}
-                                                    (when (or own (not= [lo hi] [low high])) {:low lo :high hi}))]
+                                                    (when (or own (not= [lo hi] [low high]) (not= unit (:unit part)))
+                                                      {:low lo :high hi}))]
                                             close]}}
               (t "Save")]
              (answers part close)
              (when-not (gear/itself? part)
-               [:button.btn-ghost {:type "button" :on {:click [[:api "DELETE" (part-url part) nil] close]}}
-                (t "Remove")])])))
+               (if (:sure ui-state)
+                 [:button.btn-ghost.danger {:replicant/key "sure" :type "button"
+                                            :on {:click [[:api "DELETE" (part-url part) nil] close]}}
+                  (t "Yes, remove it")]
+                 [:button.btn-ghost {:replicant/key "remove" :type "button"
+                                     :on {:click [[:set-in-ui :gear :sure true]]}}
+                  (t "Remove")]))])))
 
 (defn- replace-dialog [{:keys [used unit] :as part} g models {:keys [model]}]
   (let [answer (fn [worn] [[:api "POST" (part-url part "replace") {:worn worn :model model}] close])]
@@ -302,7 +309,7 @@
                                                           :on {:input [(put :from)]}})]
             (when-not (= "days" unit)
               [:p.sub (if thing?
-                        (t "Activities from that day onwards count. Enter what came before that day.")
+                        (t "Activities count from that day onwards. Enter the distance or hours logged before then.")
                         (t "Activities from that day onwards count if they have no gear assigned yet. Enter the kilometres from before that day."))])
             [:label.gear-check
              [:input {:type "checkbox" :checked default? :on {:change [[:set-in-ui :gear :default (if default? "no" "yes")]]}}]
@@ -392,14 +399,15 @@
        (list
         (when (empty? in-use)
           (ui/card {}
-                   [:p (t "Add your bikes, your shoes or anything else you use. The app counts new activities towards them and tells you when to check something.")]
+                   [:p (t "Add your bikes, shoes or other gear. The app tracks how much you use them in new activities and tells you when to check them.")]
                    [:div.gear-buttons add]))
         (when (seq in-use) [:div.gear-cards {:replicant/key "cards"} (map gear-card in-use)])
         (when (seq retired)
           [:div.sub.gear-retired {:replicant/key "retired"} (t "Retired:")
-           (for [{:keys [id km] :as g} retired]
+           (for [{:keys [id km parts] :as g} retired
+                 :let [{:keys [used unit]} (first (filter #(= "whole" (:item %)) parts))]]
              [:button.link {:replicant/key id :type "button" :on {:click [(open :edit id)]}}
-              (str (:name g) " (" (ui/thousands km) " km)")])])
+              (str (:name g) " (" (amount (or used km) unit) ")")])])
         (open-dialog d (:gear ui-state))))]))
 
 ;; ---------------------------------------------------------------------------

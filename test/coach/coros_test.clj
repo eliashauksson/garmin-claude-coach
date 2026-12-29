@@ -5,6 +5,7 @@
             [coach.coros-mcp :as c]
             [coach.db :as db]
             [coach.fit :as fit]
+            [coach.gear-data :as gear-data]
             [coach.mcp :as mcp]
             [coach.source :as source]
             [coach.sync.sources :as sources]
@@ -243,13 +244,43 @@
         (reset! fetched [])
         (sources/activities-only! (fake-source [{:id big :date "2025-03-05" :time "10:10:30"}] fetched nil)
                                ds "coros" :coros_synced_through "2025-01-01")
-        (is (= [] @fetched)))))
+        (is (= [] @fetched)))
+      (testing "and counts once for the gear"
+        (db/upsert-activities! ds [(assoc garmin-copy :distance_m 60000.0)])
+        (gear-data/add! ds {:kind "bike" :name "Red" :use "road" :from "2025-01-01"})
+        (gear-data/add! ds {:kind "other" :name "Helmet" :use "bike" :from "2025-01-01"})
+        (is (= [60.0 60.0] (map :km (:gear (gear-data/overview ds "2025-03-06"))))))))
   (testing "a Garmin activity that is a ride already stored from Coros isn't stored again"
     (let [ds (temp-ds)]
       (sources/activities-only! (fake-source [{:id big :date "2025-03-05" :time "10:10:30"}] (atom []) nil)
                              ds "coros" :coros_synced_through "2025-01-01")
       (is (sources/garmin-duplicate? ds garmin-copy))
       (is (not (sources/garmin-duplicate? ds (assoc garmin-copy :start_time_gmt "2025-03-05T16:00:00")))))))
+
+(deftest relinking-keeps-the-athletes-choice-of-gear
+  (let [ds   (temp-ds)
+        gear (fn [] [(db/query ds ["SELECT * FROM activity_gear"])
+                     (db/query ds ["SELECT * FROM activity_things ORDER BY gear_id"])])
+        gid  (:id garmin-copy)
+        run! (fn [old-by-hand new-by-hand]
+               (doseq [t ["activity_gear" "activity_things"]] (jdbc/execute! ds [(str "DELETE FROM " t)]))
+               (db/upsert-activities! ds [garmin-copy
+                                          {:id big :date "2025-03-05" :start_time_local "2025-03-05T10:09:09"
+                                           :start_time_gmt "2025-03-05T10:09:09" :sport "road_biking" :name "Road Bike"
+                                           :raw {:source "coros"}}])
+               (doseq [[id gear-id by-hand] [[gid 1 new-by-hand] [big 2 old-by-hand]]]
+                 (jdbc/execute! ds ["INSERT INTO activity_gear (activity_id, gear_id, by_hand) VALUES (?, ?, ?)"
+                                    id gear-id by-hand]))
+               ;; 3: a no on the old one; 4: a no on the new one
+               (doseq [[id gear-id used] [[gid 3 1] [big 3 0] [gid 4 0] [big 4 1]]]
+                 (jdbc/execute! ds ["INSERT INTO activity_things (activity_id, gear_id, used) VALUES (?, ?, ?)"
+                                    id gear-id used]))
+               (sources/relink-stored! ds)
+               (gear))
+        nos  [{:activity_id gid :gear_id 3 :used 0} {:activity_id gid :gear_id 4 :used 0}]]
+    (is (= [[{:activity_id gid :gear_id 2 :by_hand 1}] nos] (run! 1 0)) "the choice wins over the default")
+    (is (= [[{:activity_id gid :gear_id 1 :by_hand 1}] nos] (run! 1 1)) "two choices: Garmin's entry keeps its own")
+    (is (= [[{:activity_id gid :gear_id 1 :by_hand 0}] nos] (run! 0 0)))))
 
 (deftest relink-rides-stored-under-coros-ids
   (let [ds    (temp-ds)

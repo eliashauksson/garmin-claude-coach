@@ -117,7 +117,7 @@
       (gear-data/replace! ds 1 {:worn true :model "Twelve"})
       (let [{:keys [used model before]} (part-of ds "Red")]
         (is (= [0.0 "Twelve"] [used model]))
-        (is (= [{:used 585.0 :model "Eleven" :worn true :ended_on (day 0)}] before)))
+        (is (= [{:used 585.0 :unit "km" :model "Eleven" :worn true :ended_on (day 0)}] before)))
       (db/upsert-activities! ds [(activity 4 0 "cycling" 12 3600 "23:59:59")])
       (gear-data/choose! ds 4 1)
       (is (= 12.0 (:used (part-of ds "Red"))))
@@ -281,6 +281,50 @@
     (db/upsert-activities! ds [(activity 1 -1 "cycling" 10)])
     (gear-data/assign-new! ds)
     (is (= {1 1} (assigned ds)) "yesterday's ride, synced today")))
+
+(deftest a-default-switched-by-mistake-keeps-its-start
+  (let [ds (temp-ds)]
+    (doseq [name ["Red" "Blue"]] (gear-data/add! ds {:kind "bike" :name name :use "road" :default (= name "Red")}))
+    (jdbc/execute! ds ["UPDATE gear SET default_from = ? WHERE id = 1" (day -10)])
+    (gear-data/change! ds 2 {:default true})
+    (gear-data/change! ds 1 {:default true})
+    (db/upsert-activities! ds [(activity 1 -1 "cycling" 10) (activity 2 0 "cycling" 10)])
+    (gear-data/assign-new! ds)
+    (is (= {1 1, 2 1} (assigned ds)) "yesterday's ride too")
+    (is (= [true false] (map :default (:gear (overview ds)))))))
+
+(deftest a-thing-can-be-taken-off-whatever-it-goes-with-now
+  (let [ds (temp-ds)]
+    (db/upsert-activities! ds [(activity 1 0 "cycling" 40)])
+    (gear-data/add! ds {:kind "other" :name "Backpack" :use "any" :default true})
+    (gear-data/change! ds 1 {:use "hike"})
+    (is (= 40.0 (:used (part-of ds "Backpack"))))
+    (gear-data/choose! ds 1 1 false)
+    (is (= 0.0 (:used (part-of ds "Backpack"))))
+    (is (thrown? clojure.lang.ExceptionInfo (gear-data/choose! ds 1 1 true)))))
+
+(deftest a-job-keeps-its-history-in-another-unit
+  (let [ds (temp-ds)]
+    (gear-data/add! ds {:kind "bike" :name "Red" :use "road"})
+    (gear-data/add-part! ds 1 {:item "oil" :km 50})
+    (gear-data/replace! ds 1 {})
+    (gear-data/change-part! ds 2 {:unit "days"})
+    (is (= [{:used 50.0 :unit "km" :ended_on (day 0)}]
+           (map #(select-keys % [:used :unit :ended_on]) (:before (part-of ds "Red")))))))
+
+(deftest parts-of-two-things-teach-each-other-only-as-the-same-model
+  (let [ds     (temp-ds)
+        worn!  (fn [gear-id model] (part-row! ds gear-id -9 :item nil :name "Battery" :model model :unit "hours"
+                                              :base_km 40 :ended_at (str (day -8) "T00:00:00") :worn 1))
+        range* (fn [name] ((juxt :low :high) (second (:parts (gear-named ds name)))))]
+    (doseq [name ["Lamp" "GPS"]]
+      (gear-data/add! ds {:kind "other" :name name :use "any" :unit "hours"}))
+    (doseq [id [1 2]] (gear-data/add-part! ds id {:name "Battery" :unit "hours" :model "Cell 5"}))
+    (worn! 1 "Cell 3")
+    (is (= [32 48] (range* "Lamp")) "its own one before, 40 h minus and plus 20%")
+    (is (= [nil nil] (range* "GPS")) "another thing's battery of another model")
+    (worn! 1 "cell 5")
+    (is (= [32 48] (range* "GPS")) "the same model")))
 
 (deftest a-thing-in-days-and-its-own-parts
   (let [ds    (temp-ds)

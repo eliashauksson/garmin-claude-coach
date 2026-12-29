@@ -43,10 +43,12 @@
     (is (= [3200 4800] (rounded (gear/learned nil [{:km 4000 :same? false}]))))
     (is (nil? (gear/learned nil [])))))
 
-(deftest learned-ranges-are-in-tens
+(deftest learned-ranges-are-rounded
   (is (= [490 650] (gear/round-range [490.3 653.7])))
+  (testing "short ones, as for hours and days, to ones: 6 and 12 h, minus and plus 20%"
+    (is (= [[5 7] [10 14]] (map gear/round-range [[4.8 7.2] [9.6 14.4]]))))
   (testing "a part that hardly lasted still has a range"
-    (is (= [10 20] (gear/round-range [0.8 1.2])))))
+    (is (= [1 2] (gear/round-range [0.8 1.2])))))
 
 (deftest the-same-model-however-it-was-typed
   (is (gear/same-name? "Ridgeline 2" " ridgeline2"))
@@ -84,4 +86,10 @@
     (is (= [true true false]
            (map #(gear/thing-fits? "foot" %) ["trail_running" "hiking" "road_biking"])))
     (is (= [true false] (map #(gear/thing-fits? "hike" %) ["hiking" "running"])))
-    (is (every? #(gear/thing-fits? "any" %) ["hiking" "yoga" "lap_swimming"]))))
+    (is (every? #(gear/thing-fits? "any" %) ["hiking" "yoga" "lap_swimming"])))
+  (testing "by itself: indoor runs too, as for shoes, but no ride indoors and no walk"
+    (is (= [true true] (map #(gear/thing-counts? "run" %) ["indoor_running" "virtual_run"])))
+    (is (= [false false] [(gear/thing-counts? "bike" "indoor_cycling") (gear/thing-counts? "hike" "walking")])))
+  (testing "strength is the gym, not yoga, which can still be chosen"
+    (is (= [true false] (map #(gear/thing-counts? "strength" %) ["strength_training" "yoga"])))
+    (is (gear/thing-fits? "strength" "yoga"))))

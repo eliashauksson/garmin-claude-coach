@@ -70,7 +70,7 @@
         thing? (= "other" (:kind g))]
     (when (or (nil? a)
               (and gear-id (not (if thing?
-                                  (gear/thing-fits? (:use g) (:sport a))
+                                  (or (false? used) (gear/thing-fits? (:use g) (:sport a)))
                                   (and g (= (:kind g) (gear/kind (:sport a))))))))
       (throw (ex-info (t "That gear doesn't fit this activity.") {:activity activity-id :gear gear-id})))
     (if thing?
@@ -121,23 +121,25 @@
                      (map (if (= "hours" unit) #(/ (:s %) 3600.0) :km)))
                + base_km acts)))
 
-(defn- same-item? [a b]
-  (cond (not= (:unit a) (:unit b)) false
-        ;; two other things have nothing in common, unless they are the same model
-        (= "whole" (:item a))      (and (= "whole" (:item b))
-                                        (or (= (:gear_id a) (:gear_id b)) (gear/same-name? (:model a) (:model b))))
-        (:item a)                  (= (:item a) (:item b))
-        :else                      (and (nil? (:item b)) (gear/same-name? (:name a) (:name b)))))
+(defn- same-item?
+  "Whether `b` is the same kind of part or job as `a`, whatever it was counted in. Two other things, or their parts,
+  have nothing in common unless they are the same model."
+  [a b]
+  (and (= (:kind a) (:kind b))
+       (= (:item a) (:item b))
+       (or (some? (:item a)) (gear/same-name? (:name a) (:name b)))
+       (or (not= "other" (:kind a)) (= (:gear_id a) (:gear_id b)) (gear/same-name? (:model a) (:model b)))))
 
 (defn- shown-part
-  "A running part or job as the page shows it. `ended`: every ended one with its :used and :use."
-  [{:keys [id item name model job unit low high last_check started_at base_km gear_id] :as part} use acts ended today]
+  "A running part or job as the page shows it. `ended`: every ended one with its :used, and the
+  :use and :kind of its gear, as `part` has them."
+  [{:keys [id item name model job unit low high last_check started_at base_km gear_id use] :as part} acts ended today]
   (let [job?      (= 1 job)
         use-now   (used part acts today)
         before    (filter #(same-item? part %) ended)
         published (when (= unit (:unit (gear/item item) "km")) (:range (gear/item item)))
         past      (when-not job?
-                    (for [e before :when (and (= 1 (:worn e)) (= use (:use e)))]
+                    (for [e before :when (and (= 1 (:worn e)) (= use (:use e)) (= unit (:unit e)))]
                       {:km (:used e) :same? (gear/same-name? model (:model e))}))
         own       (when (and low high) [low high])
         rng       (or own (some-> (gear/learned published past) gear/round-range))
@@ -152,7 +154,7 @@
      :started_on (when (and (not= beginning started_at) (zero? base_km)) (subs started_at 0 10))
      ;; the ones before on this gear, the newest first; of a job the days it was done
      :before (->> mine (sort-by :ended_at) reverse
-                  (mapv #(-> (select-keys % [:model :used]) (assoc :worn (= 1 (:worn %))
+                  (mapv #(-> (select-keys % [:model :used :unit]) (assoc :worn (= 1 (:worn %))
                                                                    :ended_on (subs (:ended_at %) 0 10)))))}))
 
 (defn overview
@@ -161,9 +163,10 @@
   (let [all   (gears ds)
         by-id (into {} (map (juxt :id identity)) all)
         acts  (activities-of ds)
-        parts (filter #(by-id (:gear_id %)) (db/query ds ["SELECT * FROM gear_parts ORDER BY id"]))
+        parts (for [p (db/query ds ["SELECT * FROM gear_parts ORDER BY id"]) :let [g (by-id (:gear_id p))] :when g]
+                (assoc p :use (:use g) :kind (:kind g)))
         ended (for [p parts :when (:ended_at p)]
-                (assoc p :used (used p (acts (:gear_id p)) today) :use (:use (by-id (:gear_id p)))))
+                (assoc p :used (used p (acts (:gear_id p)) today)))
         ;; the shoes or the thing itself first, also after a replacement
         live  (group-by :gear_id (sort-by #(if (gear/itself? %) 0 1) (remove :ended_at parts)))]
     {:gear (vec (for [{:keys [id kind name use base_km retired_at] :as g} all]
@@ -172,7 +175,7 @@
                    :hours (/ (transduce (map :s) + 0 (acts id)) 3600.0)
                    :default (gear/default? g)
                    :retired (some? retired_at)
-                   :parts (mapv #(cond-> (shown-part % use (acts id) ended today)
+                   :parts (mapv #(cond-> (shown-part % (acts id) ended today)
                                    (= "whole" (:item %)) (assoc :name name)
                                    retired_at (assoc :due false))
                                 (live id))}))
@@ -226,13 +229,13 @@
 
 (defn- set-default!
   "From today on, new activities get this gear: instead of the default bike or pair until now, or, for another thing,
-  besides all else."
+  besides all else. Set again on the day it was given up, as after a slip, it goes on as if it hadn't been."
   [ds g]
   (when-not (gear/default? g)
     (when-not (= "other" (:kind g))
       (end-default! ds (filter #(= (:kind g) (:kind %)) (gears ds)) (season/today)))
     (rows! ds ["UPDATE gear SET default_from = ?, default_to = NULL, retired_at = NULL WHERE id = ?"
-               (season/today) (:id g)])))
+               (if (= (season/today) (:default_to g)) (:default_from g) (season/today)) (:id g)])))
 
 (defn- get! [ds table id]
   (or (first (db/query ds [(str "SELECT * FROM " table " WHERE id = ?") id]))
