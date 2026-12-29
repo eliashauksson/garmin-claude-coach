@@ -68,5 +68,4 @@ Another start page than Today, several saved layouts, dragging, editing Trends o
 - The look was approved on 2026-12-29. The reviews (Codex 10 findings, the `reviewer` 9) led to: the server's choice is loaded before a tap counts, each
   part is stored on its own, readiness keeps its place among the four values, "← More" goes away on a page in the menu, tests of the route.
 - Kept as it is: before there is any health data, the edit list offers the four values, as Today shows them then too (`ui/has?`).
-- **Where it stands:** reviewed. Next: merge `main` in (strength, stretching and eating may be there; their pages and
-  cards go into `coach.layout`), README, user guide, architecture, new pictures, the review, a clean checkout.
+- **Where it stands:** done, merged 2026-12-29. Eating (S33) came into `main` first: its page and card are in `coach.layout`.

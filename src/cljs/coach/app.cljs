@@ -17,6 +17,7 @@
             [coach.views.compare :as compare]
             [coach.views.costs :as costs]
             [coach.views.day :as day]
+            [coach.views.eating :as eating]
             [coach.views.flyover :as flyover]
             [coach.views.gear :as gear]
             [coach.views.heatmap :as heatmap]
@@ -67,6 +68,7 @@
       "map"        {:page (if (= "routes" (second segs)) :routes :map) :params params}
       "peaks"      {:page :peaks :params params}
       "gear"       {:page :gear :params {}}
+      "eating"     {:page :eating :params {}}
       "year"       {:page :year :params params}
       "looking-back" {:page :looking-back :params params}
       "animations" {:page :animations :params params}
@@ -104,6 +106,7 @@
     :routes     routes/urls
     :peaks      [peaks/url peaks/squares-url]
     :gear       [gear/url]
+    :eating     [eating/url]
     :year       (year/urls route)
     :looking-back (looking-back/urls route)
     :animations (animations/urls route)
@@ -991,6 +994,7 @@
         :wiki       (wiki/view s)
         :peaks      (peaks/view s)
         :gear       (gear/view s)
+        :eating     (eating/view s)
         :year       (year/view s)
         :looking-back (looking-back/view s)
         :animations (animations/view s))]]))
@@ -1004,7 +1008,7 @@
   animation is of what was on the page."
   [s route]
   ;; an open gear dialog, too, doesn't wait elsewhere
-  (cond-> (-> (assoc s :route route) (update :ui dissoc :flyover :film :gear))
+  (cond-> (-> (assoc s :route route) (update :ui dissoc :flyover :film :gear :eating-day))
     (and (= :map (:page route)) (not= :map (get-in s [:route :page])))
     (update :ui (fn [ui]
                   (-> (apply dissoc ui :heat-next (keys heatmap/defaults))

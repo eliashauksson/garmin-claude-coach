@@ -143,6 +143,7 @@ Rules that exist more than once, with no test that holds all the copies together
 - A shown metric ↔ its entry in `coach.wiki.metrics-daily` or `-training`; a formula or limit in the code ↔ the words about it there
   (`wiki-test` recalculates the worked examples only).
 - The wording of a rule in `training-principles.md` ↔ its item on the wiki's page, in three languages (`wiki-test` holds the rest).
+- Carbohydrate during a session: the "Fuel" lines of `training-principles.md` ↔ `eating/during-band` ↔ `docs/research/eating.md`, "During a session".
 - Optional data: the column in `analysis/available` ↔ the `ui/has?` checks of the views that show it.
 - Privacy: the README's table ↔ the list at the top of docs/development.md ↔ the privacy entries of peaks and routing in docs/architecture.md.
 - The route builder: which surfaces are paved, gravel or natural in `route/ground` ↔ in `resources/brouter/bike.brf` and `foot.brf`; the hundreds, tens

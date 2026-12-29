@@ -17,6 +17,7 @@
             [coach.views.dashboard.race :as race]
             [coach.views.dashboard.week :as week]
             [coach.views.debrief :as debrief]
+            [coach.views.eating :as eating]
             [coach.views.feedback :as feedback]
             [coach.views.gear :as gear]
             [coach.views.load :as load]
@@ -154,6 +155,7 @@
     (case id
       "takeaway"  (when (listed? d id) (takeaway d))
       "today"     (week/today-card (get data check-url) plan today)
+      "eating"    (eating/today-card (:eating d))
       "year"      (year/today-card today)
       "cycle"     (when-let [c (:cycle d)] (cycle/card c today))
       "readiness" (when (listed? d id) (morning/readiness-card (:readiness d) d))

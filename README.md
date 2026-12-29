@@ -271,6 +271,19 @@ recoveries, cool-down) with its targets, and four mornings with what the app sug
 - Your list stays in the app. No reading or writing Garmin or COROS gear lists, sharing with Claude
   or phone notifications.
 
+### 🍽️ Eating
+
+- Switch on the eating suggestions in **Settings**, and **Today** says how much to eat for the day's training: a normal
+  day, a bit more or a lot more. **More › Eating** shows today and the next six days, with example meals and what to eat
+  during a session. Meals follow the time of your training, a label says how much carbohydrate each one has, and
+  **Another idea** swaps one you don't like.
+- They fit how you eat (everything, mostly plants, fish, vegetarian, vegan, lower carb or keto) and leave out what you
+  avoid, such as gluten or lactose. Tell the coach under **Athlete**.
+- See the nutrients your way of eating makes easier to miss, the foods that bring them, and the few
+  supplements that research supports for your training of the next seven days, each with its source.
+- You don't log anything. There is no calorie target and no weight goal, and you can hide the grams.
+- This is general advice from [research](docs/research/eating.md), not medical advice. Food values: Swiss Food Composition Database.
+
 ### And also
 
 - 🚴 **COROS rides** merged in next to your Garmin activities, deduplicated.
@@ -328,7 +341,7 @@ The guide also covers more athletes on one server.
 | Goes out | Why |
 |---|---|
 | Garmin Connect / COROS | reading your data, and sending a workout or a whole planned route (start and finish included, so often your home) only when you press *Send* |
-| Claude API | the coach: training summaries, what you write in a chat, your athlete document and plans, including names you give your own sessions; for a year's review, when you ask for one, the year's numbers and the names of the summits you reached. Once a day also a look at the list of Claude models and, when there is a new one or the API rejects one, a made-up test request: no personal data |
+| Claude API | the coach: training summaries, what you write in a chat, your athlete document and plans, including names you give your own sessions; in a chat, while the eating suggestions are on, also those, with how you eat and what you avoid; for a year's review, when you ask for one, the year's numbers and the names of the summits you reached. Once a day also a look at the list of Claude models and, when there is a new one or the API rejects one, a made-up test request: no personal data |
 | Map tile servers (including OpenFreeMap) | the map area you look at or fly over, including views in the route builder, and the places of your recorded tracks in the animation Place by place (OpenStreetMap) |
 | GitHub | one download of the routing program BRouter on your first route |
 | brouter.de | which 5° square of roads you need. The app requests its download size first and downloads the square only after you approve that size |

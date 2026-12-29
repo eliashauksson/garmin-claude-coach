@@ -11,12 +11,12 @@
             [coach.layout-data :as layout-data]))
 
 (def by-default
-  "The menu, More and Today as they were before anything could be arranged (v1.31.0)."
+  "The menu, More and Today as they were before anything could be arranged (v1.31.0 and Eating)."
   {:pages {:menu   ["plan" "trends" "map"]
-           :more   ["athlete" "peaks" "looking-back" "gear" "year" "animations" "wiki"]
+           :more   ["athlete" "peaks" "looking-back" "gear" "eating" "year" "animations" "wiki"]
            :hidden []}
-   :cards {:shown  ["takeaway" "today" "year" "cycle" "readiness" "sleep" "hrv" "rhr" "bb" "note" "feedback" "gear"
-                    "week" "last"]
+   :cards {:shown  ["takeaway" "today" "eating" "year" "cycle" "readiness" "sleep" "hrv" "rhr" "bb" "note" "feedback"
+                    "gear" "week" "last"]
            :hidden ["race" "form"]}})
 
 (def ^:private letters
@@ -100,6 +100,9 @@
           (java.util.Collections/shuffle order r)
           (is (= order (flatten (layout/rows order))))))))
   (testing "the offer without today's training"
+    (is (= ["today" "eating" "offer" "year"] (layout/with-offer ["today" "eating" "year"])))
+    (is (= ["today" "offer" "year" "eating"] (layout/with-offer ["today" "year" "eating"])) "eating isn't next")
+    (is (= ["eating" "today" "offer"] (layout/with-offer ["eating" "today"])))
     (is (= ["offer" "year"] (layout/with-offer ["year"])))
     (is (= ["offer"] (layout/with-offer [])))))
 

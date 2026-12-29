@@ -25,6 +25,8 @@
     :title (tk "Looking back") :sub (tk "Past activities, climbs and routes you repeat, records, and the years")}
    {:id "gear" :group :more :href "#/gear" :icon :wrench :accent "--amber" :tint "--tint-amber"
     :title (tk "Gear") :sub (tk "Use of your bikes, shoes, other gear and their parts")}
+   {:id "eating" :group :more :href "#/eating" :icon :fork :accent "--green" :tint "--tint-green"
+    :title (tk "Eating") :sub (tk "How much and what to eat for your training")}
    {:id "year" :group :more :href "#/year" :icon :nav-calendar :accent "--pink" :tint "--chip-ski-bg"
     :title (tk "Year in review") :sub (tk "Your hours, sports, biggest days and streaks, card by card")}
    {:id "animations" :group :more :href "#/animations" :icon :play :accent "--amber" :tint "--tint-amber"
@@ -38,6 +40,8 @@
     :title (tk "Readiness in a sentence") :sub (tk "At the top of the page by default")}
    {:id "today" :group :shown :icon :bolt :accent "--blue" :tint "--tint-blue"
     :title (tk "Today's training") :sub (tk "The planned session, or tomorrow's")}
+   {:id "eating" :group :shown :icon :fork :accent "--green" :tint "--tint-green"
+    :title (tk "Eating") :sub (tk "Only while eating suggestions are on")}
    {:id "year" :group :shown :icon :nav-calendar :accent "--pink" :tint "--chip-ski-bg"
     :title (tk "Year in review") :sub (tk "Only in December and January")}
    {:id "cycle" :group :shown :icon :heart :accent "--pink" :tint "--chip-ski-bg"
@@ -108,12 +112,14 @@
     (update (update-vals choice (fn [ids] (filterv #(not= id %) ids))) group conj id)))
 
 (defn with-offer
-  "The ids of Today's `shown` cards with \"offer\", what always shows (the next block's): behind today's training or,
-  without that card, first."
+  "The ids of Today's `shown` cards with \"offer\", what always shows (the next block's): behind today's training, and
+  behind the eating card if that comes next; without today's training, first."
   [shown]
-  (if (some #{"today"} shown)
-    (vec (mapcat #(if (= "today" %) [% "offer"] [%]) shown))
-    (into ["offer"] shown)))
+  (let [[before [today & after]] (split-with #(not= "today" %) shown)
+        [eating after]           (split-at (if (= "eating" (first after)) 1 0) after)]
+    (if today
+      (vec (concat before [today] eating ["offer"] after))
+      (into ["offer"] shown))))
 
 (def ^:private tiles #{"sleep" "hrv" "rhr" "bb"})
 
