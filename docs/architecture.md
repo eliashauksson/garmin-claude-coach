@@ -161,6 +161,16 @@ later step could break are in [conventions.md](conventions.md); the decisions an
     they lie in: `map-names`), Nominatim the search text,
     Mapterhorn the elevation tiles around all summits of the requested squares (never chosen by tracks within a square);
     Claude the names of the summits reached, when the athlete asks for a year's review; tracks never leave the machine
+- routes: the route builder's API (S26, `/api/routes…`): `find!` a way through the athlete's points, `find-loop!` one round trip per direction,
+  saved routes (table `routes`), `learn!` the athlete's own time factor from recorded activities. A way with straight parts is put together
+  here: `route/stretches`, the engine for the parts along paths, `peaks/heights` (Mapterhorn's tiles, in memory) for the straight ones
+- routing: the engine, BRouter 1.7.10 as a process of its own on 127.0.0.1 (128 MB for its work, about 320 MB in all, two routes at a time, one for
+  each running app, stops after 10 idle minutes). Program and 5° squares of roads in shared/brouter/, fetched at the first use and after the
+  athlete agreed (`offer`, `load-squares!`). The rules for the ways are ours: resources/brouter/bike.brf and foot.brf. Three quirks: it caches a
+  profile by the *sum* of its parameters, so they get one number, `setting`; some pairs of points find no way until the end is nudged some 20 m
+  (`nudged`); its log holds coordinates and is thrown away
+  - privacy: brouter.de sees which square a route needs (its size is asked for before the athlete is) and downloads, OpenFreeMap (vector map, in the browser) and the other grounds the area looked at,
+    Mapterhorn that and the tiles straight parts cross; a planned route goes nowhere, nor to Claude
 - repeats: pure, a recording as a line (a point every 20 m), the climbs on it, where another recording follows a known climb or route
 - efforts: pure, splits, best efforts, records and how they improved, similar activities, times at the same heart rate
 - looking-back: DB glue for both. `update!` looks at every recording once per `repeats/version`, and again when its sport is corrected (after each sync, in the background,
@@ -203,6 +213,11 @@ later step could break are in [conventions.md](conventions.md); the decisions an
 - video: any drawing that depends on the time saved as an MP4, frame by frame (`record!`: WebCodecs and mediabunny, in
   resources/public/vendor/mediabunny/); it knows nothing of what is drawn. files: saving and sharing a file made in the browser.
   canvas-text: the app's font on a canvas. vendor: loads the libraries under /vendor/ on their first use
+- views/routes (`#/map/routes`, the Map tab's second side): the route builder's panels and profile · route-page: what its buttons do, state under
+  `[:routes]`, the drawing kept in the browser over a reload · route-map: its MapLibre map, points and line to drag
+- cljc route: pure, what an engine's answer means (ground per piece from OpenStreetMap's tags, climbing, time), straight lines, round trips
+  (`circle`, `cut-spurs`, `pick-loops`), GPX. A line is `[lon lat height kind]`; its head comment says what `kind` holds · cljc route-draft: pure, the
+  route being drawn with undo and redo; a point `[lon lat true]` is reached in a straight line
 - year-tracks: draws the year's GPS tracks on a canvas, without a map (`draw!` takes any 2D context and rectangle: the
   tracks card and the summary's picture)
 - motion-canvas: draws four of the animations (Tangle, Month by month, Layers, One way) on a canvas and plays all five; finished

@@ -770,3 +770,15 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - **Checks:** full tests, lint and a release build without warnings from a clean checkout, `main` with S18, S24 and S30 included; the rules broken on
     purpose, each caught except one that is guarded twice. The pages in Chromium in three languages, also at a phone's width.
   - **Not checked:** Safari and a real phone; the last fixes on real recordings; the German and French texts by a native speaker (Claude wrote them).
+- S26 (route builder): approved 2026-12-29. 746 tests. New table `routes`; new routes `/api/routes…`; new page Map › Routes. Nothing is sent to
+  Garmin or COROS; that is S27.
+  - **Built:** routes for road, gravel, hiking and trail running, drawn point by point or suggested as a loop of a given length, with climbing,
+    surface, time and height profile; straight lines where the map has no path; saving and GPX. `coach.routes`, `coach.routing` (BRouter 1.7.10 as a
+    process of its own, own profiles in `resources/brouter/`), `coach.route` and `coach.route-draft` (pure). Plan: `docs/plans/s26-plan.md`.
+  - **Decided** (user): the plan as written; straight lines, mixable with paths, after seeing the first version.
+  - **Measured:** roads come in 5° squares, 65 and 255 MB for two of them; the engine takes about 320 MB of memory while it runs.
+  - **Reviews:** Codex and the reviewer, 19 findings, 18 fixed. The ones that mattered: loops replaced a drawing, a saved loop differed from the one
+    shown, GPX took the old way while a new one was looked for, walkers were led over private ways. Left as a known limit: the date line.
+  - **Checks:** full tests, lint and a release build without warnings from a clean checkout, `main` with S18 and S28 included; the rules broken
+    once each; the page in Chromium at desktop and phone size, in three languages.
+  - Not checked: a real phone, Safari, Windows, the server; climbing and time against real rides.

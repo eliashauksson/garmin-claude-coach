@@ -36,6 +36,8 @@
             [coach.push :as push]
             [coach.readiness :as readiness]
             [coach.readiness-estimate :as readiness-estimate]
+            [coach.routes :as planned]
+            [coach.routing :as routing]
             [coach.season :as season]
             [coach.season-plan :as season-plan]
             [coach.sync :as sync]
@@ -555,6 +557,24 @@
                                           (peaks/unbag! ds (parse-long (:id path-params)))
                                           (ok (peaks/summary ds))))}]])
 
+(defn- planned-route-routes
+  "The route builder: finding a way, round trips, the athlete's saved routes, the roads to download."
+  [ds]
+  (let [or-404 (fn [r] (if r (ok r) (json-response 404 {:error "not found"})))
+        id     #(parse-long (get-in % [:path-params :id]))]
+    [["/routes" {:get  (fn [_] (ok (planned/overview ds)))
+                 :post (guarded (fn [req] (ok (planned/save! ds (body req)))))}]
+     ["/routes/find" {:post (guarded (fn [req] (ok (planned/find! (body req)))))}]
+     ["/routes/loop" {:post (guarded (fn [req] (ok (planned/find-loop! (body req)))))}]
+     ;; the roads are shared by every athlete here, as the peaks are; each may load what they need
+     ["/routes/squares" {:get  (fn [_] (ok (routing/squares)))
+                         :post (guarded (fn [req]
+                                          (routing/load-squares! (:squares (body req)))
+                                          (ok (routing/squares))))}]
+     ["/routes/saved/:id" {:get    (fn [req] (or-404 (planned/open ds (id req))))
+                           :patch  (guarded (fn [req] (or-404 (planned/rename! ds (id req) (:name (body req))))))
+                           :delete (fn [req] (or-404 (planned/delete! ds (id req))))}]]))
+
 (defn- looking-back-routes
   "Past activities compared: under one activity, and the tabs of More › Looking back."
   [ds]
@@ -788,6 +808,7 @@
     ["/quit" {:post (admin-only (fn [_] (quit-soon!) (ok {:ok true})))}]
     (activity-routes ds)
     (peak-routes ds)
+    (planned-route-routes ds)
     (looking-back-routes ds)
     (gear-routes ds)
     (cycle-routes ds)
@@ -962,7 +983,8 @@
   (when-let [ex @model-checker] (.shutdownNow ex) (reset! model-checker nil))
   (doseq [a @started-athletes] (context/with-athlete a stop-athlete!))
   (stop-athlete!) ; started without start! (tests)
-  (reset! started-athletes []))
+  (reset! started-athletes [])
+  (routing/stop!))
 
 (defn- open-browser!
   "Opens `url` in the default browser."

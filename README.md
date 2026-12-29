@@ -185,6 +185,20 @@ recoveries, cool-down) with its targets, and four mornings with what the app sug
 
 <img src="docs/img/globe.jpg" alt="The satellite globe in space with the sun, stars and the Milky Way">
 
+### 🧭 Plan your next ride, hike or run
+
+<img src="docs/img/route.jpg" alt="The route builder: a 35 km gravel round trip with its surfaces, climbing, time and height profile (made-up route)">
+
+- Tap anywhere worldwide under **Routes** on the **Map** tab. Follow real roads and paths, mixing in straight
+  lines where there’s no path. Or choose length and direction for up to three suggested round trips.
+- Choose traffic levels for road cycling, gravel content for gravel, signed trails for hiking or mostly trails
+  for trail running. Avoid climbs in any sport.
+- Explore 3D, satellite and swisstopo maps. See distance, climbing, surfaces, elevation profile and estimated
+  time. General estimates become personal once you’ve recorded 5 activities
+  longer than 3 km in that sport within the past year.
+- Save, rename or download routes as GPX. Direct sending to Garmin or COROS isn’t available yet.
+  Import the GPX there.
+
 ### ⛰️ Peak bagging for the whole planet
 
 <img src="docs/img/peaks.png" alt="The Peaks page: 14 peaks bagged, highest Piz Boè 3152 m (made-up data)">
@@ -299,13 +313,16 @@ The guide also covers more athletes on one server.
 |---|---|
 | Garmin Connect / COROS | reading your data, and writing a workout only when you press *Send to device* |
 | Claude API | the coach: training summaries, what you write in a chat, your athlete document and plans, including names you give your own sessions; for a year's review, when you ask for one, the year's numbers and the names of the summits you reached. Once a day also a look at the list of Claude models and, when there is a new one or the API rejects one, a made-up test request: no personal data |
-| Map tile servers | the map area you look at or fly over, and the places of your routes in the animation Place by place (OpenStreetMap) |
+| Map tile servers (including OpenFreeMap) | the map area you look at or fly over, including views in the route builder, and the places of your recorded tracks in the animation Place by place (OpenStreetMap) |
+| GitHub | one download of the routing program BRouter on your first route |
+| brouter.de | which 5° square of roads you need. The app requests its download size first and downloads the square only after you approve that size |
 | GitHub, Overpass, Nominatim | the peak dataset blocks, summit names and place search. To name the climbs and routes you repeat, Overpass is also asked, by itself, for the names of places on whole map tiles of about 20 × 28 km; it learns roughly which area you train in, never your tracks |
 | GitHub, by the installed app only | whether there is a newer version |
-| Mapterhorn | the elevation tiles of downloaded peak squares, to put summits on the top of the terrain, and terrain for the map area you look at in 3D or fly over |
+| Mapterhorn | the elevation tiles of downloaded peak squares, to put summits on the top of the terrain, and terrain for the map area you look at in 3D or fly over, plus elevation tiles roughly 7 km wide crossed by straight route segments |
 
 Your GPS tracks, health data and plans **never leave your machine** except as summaries sent to
-Claude. The app listens only on `127.0.0.1`.
+Claude. The app sends planned routes nowhere, even to Claude.
+The app listens only on `127.0.0.1`.
 
 ## Built with
 
@@ -323,7 +340,9 @@ how to make a release.
 
 Summits from Andrew Kirmse and Jonathan de Ferranti's world prominence dataset; names from
 [swisstopo](https://www.swisstopo.admin.ch) swissNAMES3D and [OpenStreetMap](https://www.openstreetmap.org)
-contributors. Terrain by [Mapterhorn](https://mapterhorn.com), satellite imagery by Esri, stars from the
+contributors. Routing by [BRouter](https://github.com/abrensch/brouter) (MIT), roads © OpenStreetMap contributors,
+map by [OpenFreeMap](https://openfreemap.org) and [OpenMapTiles](https://openmaptiles.org).
+Terrain by [Mapterhorn](https://mapterhorn.com), satellite imagery by Esri, stars from the
 Yale Bright Star Catalogue, Milky Way by ESO/S. Brunier. Garmin and COROS are trademarks of their
 owners; this project is not affiliated with either.
 

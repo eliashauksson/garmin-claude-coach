@@ -284,7 +284,23 @@
    :chat       [[:path {:d "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"}]]
    :history    [[:path {:d "M3 12a9 9 0 1 0 3-6.7L3 8"}] [:path {:d "M3 3v5h5M12 7v5l3 2"}]]
    :wrench     [[:path {:d "M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9l-3.8 3.8z"}]]
-   :mountain   [[:path {:d "m8 3 4 8 5-5 5 15H2L8 3z"}]]})
+   :mountain   [[:path {:d "m8 3 4 8 5-5 5 15H2L8 3z"}]]
+   ;; the route builder
+   :gravel-bike [[:circle {:cx 5.5 :cy 15.5 :r 3.5}] [:circle {:cx 18.5 :cy 15.5 :r 3.5}]
+                 [:path {:d "M12 15.5V12L9 9l4-3 2 3h2M3 22h.01M8 21.5h.01M12.5 22h.01M17 21.5h.01M21 22h.01"}]]
+   :undo       [[:path {:d "M9 14 4 9l5-5"}] [:path {:d "M4 9h10a6 6 0 0 1 0 12h-3"}]]
+   :redo       [[:path {:d "m15 14 5-5-5-5"}] [:path {:d "M20 9H10a6 6 0 0 0 0 12h3"}]]
+   :turn       [[:path {:d "M7 4 3 8l4 4M3 8h14M17 12l4 4-4 4M21 16H7"}]]
+   :straight   [[:path {:d "M8 16l1.5-1.5M11.5 12.5l1.5-1.5M15 9l1-1"}] [:circle {:cx 5.5 :cy 18.5 :r 2.2}]
+                [:circle {:cx 18.5 :cy 5.5 :r 2.2}]]
+   :loop       [[:path {:d "M20 12a8 8 0 1 1-2.5-5.8M20 3v5h-5"}]]
+   :bin        [[:path {:d "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"}]]
+   :pencil     [[:path {:d "M4 20h4L19 9l-4-4L4 16zM13 7l4 4"}]]
+   :fit        [[:path {:d "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"}]]
+   :plus       [[:path {:d "M12 5v14M5 12h14"}]]
+   :minus      [[:path {:d "M5 12h14"}]]
+   :layers     [[:path {:d "m12 3 9 5-9 5-9-5z"}] [:path {:d "m3 12.5 9 5 9-5"}] [:path {:d "m3 17 9 5 9-5"}]]
+   :rough      [[:path {:d "M4 20c1-6 7-4 8-8s5-3 8-8" :class "rough"}]]})
 
 (defn icon-chip
   "28px chip. Filled (accent background, white icon) on tinted cards; on white
@@ -405,6 +421,15 @@
                :class (when (= v current) "on")
                :on {:click [(conj action v)]}}
       (t label)])])
+
+(defn map-sides
+  "The Map tab's two sides, the heatmap and the route builder; `current` is one of the links."
+  [current]
+  [:div.map-sides (seg current [["#/map" (tk "Heatmap")] ["#/map/routes" (tk "Routes")]] [:navigate])])
+
+(def route-sports
+  "What the route builder plans for (coach.route/sports): id -> label."
+  (array-map "road" (tk "Road") "gravel" (tk "Gravel") "hike" (tk "Hike") "trail" (tk "Trail run")))
 
 (defn legend
   "Legend as pills with a colour dot. items: [{:label :color css-var}]"
