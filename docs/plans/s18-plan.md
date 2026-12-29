@@ -216,5 +216,4 @@ recommendation, easily taken out again.
   2025 as own date. The last map shows all routes whole. A GPS gap takes no time. A finished sync no longer starts a running
   animation again. Left as a limit: places across the 180th meridian.
 
-**Where it stopped (2026-12-29):** the user approved the look ("good I like it") and both reviews are worked in. Still to do: the
-test from a clean checkout; his approval of the merge.
+**Where it stands (2026-12-29):** built, reviewed, approved by the user and merged. The record is in `HISTORY.md`. Saving as a video is S19.
