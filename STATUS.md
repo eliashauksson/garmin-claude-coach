@@ -4,7 +4,7 @@ Read this first after a break. Rewritten at the end of every step, and kept to a
 
 ## Where it stands
 
-The app is at v1.29.0, released and on the server since 2026-12-25. All steps up to S17, the wiki, are merged.
+The app is at v1.29.0, released and on the server since 2026-12-25. All steps up to S17, the wiki, are merged. Merged since, not released: the older training rules researched again, with new limits for the threshold gap and the long run.
 
 M1, the year in review (S1 to S8), is built and released. Its checks on the phone are open, so `m1` is not tagged yet. S9 to S17 came after it without a milestone of their own: training rules and plans for every main sport, the first interview, triathlon, the wiki. The next milestone is not drafted.
 
@@ -53,6 +53,7 @@ Claude, after the release:
 - Newest models: coach's notes and athlete chat at medium effort and the athlete summary at high, on real answers. They were
   chosen from the prompts and Anthropic's documentation, without a trial.
 - S9: a real weekly plan and a real adjustment under the new rules.
+- The rules of 2026-12-29 (threshold gap, long run, general and running rules): a real weekly plan under them.
 - S10: a real plan for a 5K goal; tried once with a made-up runner only.
 - Check the first real weekly plans two weeks ahead and after a recovery week, and Monday's signals.
 

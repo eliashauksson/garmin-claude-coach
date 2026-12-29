@@ -66,7 +66,7 @@
      :figure :week
      :items
      [{:text (tk "Before you see a week, the app checks it. It looks at how much your running time grows, how long the longest run is, how many sessions are hard and whether two of them touch, and it looks for a rest day and a strength session.")}
-      {:text (tk "The long run should stay within 30% of the week's running time. The app warns once it takes more than 35% of your endurance time, rides and hikes included.")}
+      {:text (tk "From 3 runs a week on, the long run may take up to 50% of the week's running time, but at most 180 minutes, or 35% once that is more. The app warns above these shares of your endurance time, rides and hikes included.")}
       {:text (tk "If the coach moved Thursday's session to Wednesday, you would read: hard sessions on consecutive days.")}]}
     {:id "session" :title (tk "The session")
      :intro (tk "Tuesday's session is built around 30 minutes at the threshold. In one piece they would be too hard to repeat every week, so they are cut into 5 parts with short easy breaks.")
