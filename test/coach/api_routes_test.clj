@@ -40,6 +40,7 @@
     [:post "/api/peak-bags"] [:delete "/api/peak-bags/:id"]
     [:post "/api/routes"] [:post "/api/routes/find"] [:post "/api/routes/loop"] [:post "/api/routes/squares"]
     [:patch "/api/routes/saved/:id"] [:delete "/api/routes/saved/:id"]
+    [:post "/api/routes/saved/:id/send/garmin"] [:post "/api/routes/saved/:id/send/coros"]
     [:patch "/api/looking-back/places/:id"]
     [:put "/api/looking-back/records/:record/:id"] [:delete "/api/looking-back/records/:record/:id"]
     [:post "/api/gear"] [:put "/api/gear/:id"] [:delete "/api/gear/:id"] [:post "/api/gear/:id/parts"]

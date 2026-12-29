@@ -113,7 +113,7 @@
          (list [:p (t "Downloading: {0}%" (js/Math.round (/ (reduce + (map :percent busy)) (count busy))))]
                [:progress {:max 100 :value (/ (reduce + (map :percent busy)) (count busy))}])
          (list
-          [:p (t "The app finds your route itself and never sends it anywhere. For that it needs this area's roads and paths from OpenStreetMap, a one-time download of {0} MB."
+          [:p (t "The app finds your route itself, on the computer it runs on. For that it needs this area's roads and paths from OpenStreetMap, a one-time download of {0} MB."
                  (if (pos? mb) mb "?"))]
           (when failed [:p.route-error failed])
           [:button.btn-ink {:type "button" :on {:click [[:route :download (mapv :square need)]]}}
@@ -211,7 +211,58 @@
                         :on {:click [[:route :name-save]]}} (t "Save")]
       [:button.btn {:type "button" :on {:click [[:route :name-stop]]}} (t "Cancel")]]]))
 
-(defn- saved-tab [{:keys [saved naming] :as s}]
+(defn- sent-text
+  "What became of the route just sent, and what is left to do."
+  [service {:keys [device queued old_left]}]
+  (list
+   [:div.sub {:replicant/key "sent"}
+    (cond (= "coros" service) (t "Open the route in your routes in the Coros app and tap “Sync with Your Device”. It may take a few minutes to appear.")
+          queued              (t "On its way to your {0}. It arrives at the next sync with Garmin Connect." (:name device))
+          :else               (t "It is in Garmin Connect now. Open it there and tap “Send to Device”."))]
+   (when old_left
+     [:div.sub.send-warn {:replicant/key "old"}
+      (if (= "coros" service)
+        (t "An older copy may still be in the Coros app. Delete it there.")
+        (t "The old copy stays in Garmin Connect. Delete it there."))])))
+
+(defn- send-panel
+  "A row per service for the saved route `id`."
+  [{:keys [saved services sending]} id]
+  (let [route (first (filter #(= id (:id %)) saved))
+        {:keys [busy service error sent]} sending
+        {{:keys [others] device-name :name} :device} (:garmin services)
+        row   (fn [k label sent-at & more]
+                (apply ui/send-row {:service k :label label :sent-at sent-at :busy busy :action [:route :send k]
+                                    :reason (when (:reason (get services (keyword k))) (t ui/not-connected))}
+                       (concat more
+                               [(when (= k service)
+                                  (cond error          [:div.error {:replicant/key "error" :role "alert"} error]
+                                        (:choose sent) nil
+                                        sent           (sent-text k sent)))])))]
+    [:div.send-panel.route-send {:replicant/key "send" :role "group" :aria-label (t "Send to device")
+                                 ;; the panel scrolls: what is new in it comes into view
+                                 :data-now (hash sending)
+                                 :replicant/on-render (fn [{:replicant/keys [life-cycle node]}]
+                                                        (when-not (= :replicant.life-cycle/unmount life-cycle)
+                                                          (.scrollIntoView ^js node #js {:block "nearest"})))}
+     [:div.route-menu-head [:b (:name route)]
+      [:button {:type "button" :aria-label (t "Close") :disabled (boolean busy)
+                :on {:click [[:route :device-off]]}} "×"]]
+     (row "garmin" (if device-name (str "Garmin · " device-name) "Garmin") (:garmin_sent_at route)
+          (when-let [devices (:choose sent)]
+            [:div {:replicant/key "choose"}
+             [:div.sub (if (seq devices)
+                          (t "Which device?")
+                          (t "No device in your Garmin account takes routes. “Send” puts the route into Garmin Connect only."))]
+             [:div.pills (for [{:keys [id] device-name :name} devices]
+                           [:button.pill {:replicant/key id :type "button" :on {:click [[:route :send "garmin" id]]}}
+                            device-name])]])
+          (when (and others (not busy) (not (:choose sent)))
+            [:button.link {:replicant/key "other" :type "button" :on {:click [[:route :send "garmin" 0]]}}
+             (t "Other device")]))
+     (row "coros" "Coros" (:coros_sent_at route))]))
+
+(defn- saved-tab [{:keys [saved naming sending] :as s}]
   [:div.route-tab {:replicant/key "saved"}
    (problem s)
    [:div.route-cards
@@ -224,8 +275,12 @@
                         (climb (:up figures)))})
          [:button {:type "button" :title (t "Rename") :aria-label (t "Rename {0}" route-name)
                    :on {:click [[:route :name id route-name]]}} (ui/nav-icon :pencil)]
+         [:button {:type "button" :title (t "Send to device") :aria-label (t "Send {0} to a device" route-name)
+                   :aria-expanded (str (= id (:id sending)))
+                   :on {:click [[:route :device id]]}} (ui/nav-icon :send)]
          [:button {:type "button" :title (t "Delete") :aria-label (t "Delete {0}" route-name)
-                   :on {:click [[:route :delete id route-name]]}} (ui/nav-icon :bin)]]))
+                   :on {:click [[:route :delete id route-name]]}} (ui/nav-icon :bin)]
+         (when (= id (:id sending)) (send-panel s id))]))
     (when (and saved (empty? saved)) [:p.sub (t "No saved routes yet.")])]])
 
 ;; ---------------------------------------------------------------------------
@@ -336,7 +391,7 @@
                                       (when-not @swiped? (page/handle [:low (not (low?))]))
                                       (vreset! swiped? false)))))
 
-(defn- panel [{:keys [tab low? history naming] :as s}]
+(defn- panel [{:keys [tab low? history naming sending] :as s}]
   (let [tab (or tab "draw")]
     [:section.route-panel {:class (remove nil? [tab (when low? "low") (when (and naming (not (:id naming))) "naming")])
                            :aria-label (t "Route builder")}
@@ -356,12 +411,15 @@
      (cond
        (= "saved" tab)                nil
        (and naming (not (:id naming))) (name-form s)
+       (and sending (= (:id sending) (page/saved-id s))) (send-panel s (:id sending))
        :else
        [:div.route-acts
         [:button.btn-ink {:type "button" :disabled (not (page/current? s))
                           :on {:click [[:route :name nil (page/title s)]]}} (t "Save route")]
         [:button.btn {:type "button" :disabled (not (page/current? s)) :title (t "Download route as GPX")
-                      :on {:click [[:route :gpx]]}} "GPX"]])]))
+                      :on {:click [[:route :gpx]]}} "GPX"]
+        [:button.btn {:type "button" :disabled (not (page/current? s)) :title (t "Send to device")
+                      :aria-label (t "Send to device") :on {:click [[:route :device nil]]}} (ui/nav-icon :send)]])]))
 
 (defn- tools [{:keys [history straight? tab]}]
   (let [{:keys [now past future]} history n (count (:points now))]
@@ -404,7 +462,7 @@
           [:button.btn {:type "button" :on {:click [[:route :download [square]]]}} (t "Download again")])
         (when failed [:div.route-error failed])]))
    (when error [:div.route-error error])
-   [:p.sub (t "Each square is 5° wide and named after its south-west corner. Roads and paths come from OpenStreetMap. Each square downloads once, after you approve the download size. If roads or paths change, download the square again to update it. BRouter finds your route on the computer running the app. Your route is never sent anywhere.")]])
+   [:p.sub (t "Each square is 5° wide and named after its south-west corner. Roads and paths come from OpenStreetMap. Each square downloads once, after you approve the download size. If roads or paths change, download the square again to update it. BRouter finds your route on the computer running the app. Your route leaves the app only when you send it to a device.")]])
 
 (defn- last-start
   "Where the newest activity with GPS began, [lon lat]."

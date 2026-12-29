@@ -196,8 +196,8 @@
 
 (defn target
   "What to do for `entry` next time: {:sets :reps :kg :change}. `logs`: this exercise's logged sessions, the newest
-  first, each {:at :plan {:sets :reps :kg} :sets [{:reps :kg :left}]}; `reps`: those of the heavy exercises now (`reps-in`);
-  `keep?`: only two sets. What the athlete set by hand (:set_at) counts until the next log.
+  first, each {:at :plan {:sets :reps :kg} :sets [{:reps :kg :left}]}; `reps`: those of the heavy exercises now
+  (`reps-in`); `keep?`: only two sets. What the athlete set by hand (:set_at) counts until the next log.
   :change says why: :start, :find (weight not known yet), :phase, :up, :close, :missed, :less, :top."
   [entry {:keys [equipment reps keep? logs]}]
   (let [{:keys [step timed heavy]} (exercise entry)

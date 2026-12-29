@@ -1,5 +1,5 @@
 (ns coach.strength-data
-  "The DB glue of coach.strength: the athlete's strength program, the open proposal for it, and the logs of what was done.
+  "The DB glue of coach.strength: the athlete's strength program, the open proposal for it, and the logs.
   What to do next time is worked out from the logs on reading; the program stores only what the athlete accepted or set
   by hand. Nothing here changes the week plan, except that a logged session ticks off the planned one of its day."
   (:require [clojure.data.json :as json]
@@ -228,7 +228,8 @@
   [ds id {:keys [date session exercises]} today]
   (when-not (re-matches #"[A-Za-z0-9-]{8,64}" (str id)) (fail! (t "The log could not be read.")))
   ;; a phone may be a day ahead of the server
-  (when-not (and (iso? date) (<= (compare date (season/add-days today 1)) 0)) (fail! (t "Choose a day that has begun.")))
+  (when-not (and (iso? date) (<= (compare date (season/add-days today 1)) 0))
+    (fail! (t "Choose a day that has begun.")))
   (when-not (and (sequential? exercises) (every? map? exercises) (<= (count exercises) (:exercises most)))
     (fail! (t "The log could not be read.")))
   (let [exercises (filterv (comp seq :sets) (map log-exercise exercises))]
@@ -266,9 +267,9 @@
       (let [in      (str "(" (str/join "," (repeat (count days) "?")) ")")
             all     (db/query ds (into [(str "SELECT id, date, sport FROM activities WHERE date IN " in
                                              " ORDER BY start_time_local, id")] days))
+            logged  (str "SELECT * FROM strength_logs WHERE date IN " in " ORDER BY created_at, id")
             by-day  (group-by :date (filter strength-activity? all))
-            written (group-by :date (map log-row (db/query ds (into [(str "SELECT * FROM strength_logs WHERE date IN " in
-                                                                          " ORDER BY created_at, id")] days))))
+            written (group-by :date (map log-row (db/query ds (into [logged] days))))
             wanted  (set (map :id activities))]
         (into {} (for [day days
                        [a l] (map vector (by-day day) (written day))

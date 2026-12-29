@@ -76,29 +76,19 @@
     "past"          (t "This session's day has passed.")
     "unsupported"   (t "This device can't receive this kind of session.")
     "too-far"       (t "Coros takes workouts up to {0} days ahead." 90)
-    "not-connected" (t "Not connected. Connect it in Settings.")
+    "not-connected" (t ui/not-connected)
     nil))
 
 (defn- device-row
-  "One device in the send panel: what was sent, or why nothing can be, and the button."
+  "One device in the send panel (`ui/send-row`)."
   [id service label {:keys [reason sent_at changed]} {:keys [busy error old-left]}]
-  [:div.send-row {:replicant/key service}
-   [:div
-    [:b label]
-    [:div.sub
-     (cond reason (reason-text reason)
-           sent_at (str (t "Sent {0}" (ui/date-long (subs sent_at 0 10)))
-                        (when changed (str " · " (t "changed since sent"))))
-           :else (t "Not sent yet."))]
-    (when (and (= "coros" service) old-left)
-      [:div.sub.send-warn
-       (t "The earlier copy stays on {0} in the COROS app. Remove it there." (ui/date-long old-left))])
-    (when (and error (not busy)) [:div.error error])]
-   [:button.pill {:disabled (boolean (or reason busy))
-                  :on {:click [[:send-workout id service]]}}
-    (cond (= busy service) (t "Sending…")
-          sent_at (t "Send again")
-          :else (t "Send"))]])
+  (ui/send-row {:service service :label label :reason (reason-text reason) :sent-at sent_at :busy busy
+                :action [:send-workout id service]
+                :more (when changed (str " · " (t "changed since sent")))}
+               (when (and (= "coros" service) old-left)
+                 [:div.sub.send-warn
+                  (t "The earlier copy stays on {0} in the COROS app. Remove it there." (ui/date-long old-left))])
+               (when (and error (not busy)) [:div.error error])))
 
 (defn send-panel
   "The \"Send to device\" button and, once opened, a row per device."

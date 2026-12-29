@@ -582,7 +582,10 @@
                                           (ok (routing/squares))))}]
      ["/routes/saved/:id" {:get    (fn [req] (or-404 (planned/open ds (id req))))
                            :patch  (guarded (fn [req] (or-404 (planned/rename! ds (id req) (:name (body req))))))
-                           :delete (fn [req] (or-404 (planned/delete! ds (id req))))}]]))
+                           :delete (fn [req] (or-404 (planned/delete! ds (id req))))}]
+     ["/routes/saved/:id/send/garmin"
+      {:post (guarded (fn [req] (or-404 (planned/send! ds (id req) "garmin" (:device (body req))))))}]
+     ["/routes/saved/:id/send/coros" {:post (guarded (fn [req] (or-404 (planned/send! ds (id req) "coros" nil))))}]]))
 
 (defn- looking-back-routes
   "Past activities compared: under one activity, and the tabs of More › Looking back."

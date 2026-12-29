@@ -81,9 +81,12 @@
         :else                (t "Route of {0} km" (ui/fixed (/ distance_m 1000) 1))))
 
 (defn speed-text
-  "Metres per second as the family is used to: 5:10 /km or 28.4 km/h."
+  "Metres per second as the family is used to: 5:10 /km, 28.4 km/h or 1:45 /100 m."
   [family mps]
-  (if (= "bike" family) (str (ui/kmh mps) " km/h") (str (ui/pace mps) " /km")))
+  (case family
+    "bike" (str (ui/kmh mps) " km/h")
+    "swim" (str (ui/hms (/ 100 mps)) " /100 m")
+    (str (ui/pace mps) " /km")))
 
 (defn thumbnail
   "A track (an encoded line) as a small drawing in its sport's colour, an empty box without one."

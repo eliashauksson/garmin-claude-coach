@@ -1,7 +1,6 @@
 (ns coach.figures-test
   "The moving figures of the exercises and stretches: one for each the app knows, and no pose that a body can't take.
-  The poses
-  are JavaScript, so test/figures.mjs walks through them with node."
+  The poses are JavaScript, so test/figures.mjs walks through them with node."
   (:require [clojure.data.json :as json]
             [clojure.java.shell :as shell]
             [clojure.string :as str]
@@ -20,7 +19,8 @@
   (is (= (set (keys strength/exercises)) (set (keys texts/texts))))
   (doseq [[id {:keys [name works how feel mistakes easier]}] texts/texts]
     (testing id
-      (is (every? (complement str/blank?) (concat [name works feel easier] how (mapcat (juxt :id :what :fix) mistakes))))
+      (is (every? (complement str/blank?)
+                  (concat [name works feel easier] how (mapcat (juxt :id :what :fix) mistakes))))
       (is (<= 3 (count how) 4))
       (is (<= 1 (count mistakes) 3)))))
 

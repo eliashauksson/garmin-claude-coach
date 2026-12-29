@@ -129,7 +129,8 @@
             target (fn [l] (:target (first (get-in (data/overview ds today) [:today l]))))]
         (data/save-log! ds "log-00001" (log today "A" (did "squat" 10 60 3 3)) today)
         (is (= [62.5 :up] ((juxt :kg :change) (target :A))) "one step up after 3 × 10 with 3 left")
-        (data/save-sessions! ds id {:sessions {:A [(assoc squat :kg 50 :changed true)] :B [(assoc squat :reps 8) plank]}})
+        (data/save-sessions! ds id {:sessions {:A [(assoc squat :kg 50 :changed true)]
+                                               :B [(assoc squat :reps 8) plank]}})
         (is (= [50 :start] ((juxt :kg :change) (target :A))) "the hand-set weight counts")
         (is (= 50 (:kg (target :B))) "in both sessions")
         (testing "until the next log"

@@ -296,6 +296,7 @@
                 [:circle {:cx 18.5 :cy 5.5 :r 2.2}]]
    :loop       [[:path {:d "M20 12a8 8 0 1 1-2.5-5.8M20 3v5h-5"}]]
    :bin        [[:path {:d "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"}]]
+   :send       [[:path {:d "M12 15V3M7.5 7.5L12 3l4.5 4.5M5 13v7h14v-7"}]]
    :pencil     [[:path {:d "M4 20h4L19 9l-4-4L4 16zM13 7l4 4"}]]
    :fit        [[:path {:d "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"}]]
    :plus       [[:path {:d "M12 5v14M5 12h14"}]]
@@ -422,6 +423,30 @@
                :class (when (= v current) "on")
                :on {:click [(conj action v)]}}
       (t label)])])
+
+(def not-connected (tk "Not connected. Connect it in Settings."))
+
+(defn- local-day
+  "The day here, as yyyy-mm-dd, of a time the server wrote down (UTC)."
+  [instant]
+  (let [d (js/Date. instant) two #(.padStart (str %) 2 "0")]
+    (str (.getFullYear d) "-" (two (inc (.getMonth d))) "-" (two (.getDate d)))))
+
+(defn send-row
+  "One device in a send panel: what was sent, or why nothing can be, and the button. `busy` is the service something is
+  being sent to, `extra` goes under the text."
+  [{:keys [service label reason sent-at more busy action]} & extra]
+  [:div.send-row {:replicant/key service}
+   [:div
+    [:b label]
+    [:div.sub (cond reason  reason
+                    sent-at (str (t "Sent {0}" (date-long (local-day sent-at))) more)
+                    :else   (t "Not sent yet."))]
+    extra]
+   [:button.pill {:replicant/key "go" :type "button" :disabled (boolean (or reason busy)) :on {:click [action]}}
+    (cond (= busy service) (t "Sending…")
+          sent-at          (t "Send again")
+          :else            (t "Send"))]])
 
 (defn map-sides
   "The Map tab's two sides, the heatmap and the route builder; `current` is one of the links."

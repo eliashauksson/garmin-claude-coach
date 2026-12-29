@@ -21,12 +21,17 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   a new global `atom` that holds an athlete's data must too
 - push: sends one planned workout to Garmin Connect (upload + schedule) or the COROS schedule, on the athlete's button press only; Garmin on its own
   write-only server (`garmin-mcp/write-tools`, refused while a sync runs), COROS via `coros-mcp/call-write`; remembers what was sent so resending replaces it
+  · a saved route (S27, `garmin-route!`, `coros-route!`): a private Garmin course queued for the device (state `course-device`), the earlier
+  one deleted after the new one arrived; a GPX in COROS's route library, where an earlier copy stays
+- garmin-courses: runs `resources/garmin/courses.py` in the pinned garmin_mcp's environment (uvx) with the athlete's login: JSON lines, four commands
+  (devices, create, delete, queue). Needed as garmin_mcp loses a course's heights and can't queue one · device-course: pure, a route as Garmin's
+  course and COROS's GPX, thinned
 - device-workout: pure, a planned session's blocks as a Garmin workout / COROS course, and `sendable`
 - source: `DataSource` protocol (read-only), `HealthSource` (sleep breathing history, weigh-ins, acclimation, strength sets),
-  `ActivitySource` for activity-only sources · garmin-mcp: DataSource over a local garmin_mcp server · mcp: minimal MCP client (stdio, Streamable HTTP)
+  `LapSource` (the laps of one activity), `ActivitySource` for activity-only sources · garmin-mcp: DataSource over a local garmin_mcp server · mcp: minimal MCP client (stdio, Streamable HTTP)
 - coros-mcp: ActivitySource over COROS's official remote MCP server (rides from FIT files) · coros-auth: Coros OAuth (PKCE, token in ~/.config/coach/coros.json) · fit: FIT file decoding (Garmin FIT SDK)
 - sync: incremental + backfill from a DataSource into the DB (upserts; tables `weigh_ins`, `acclimation`, `exercise_sets`: 20
-  strength activities a round, "[]" = checked, none) · sync.sources: rides from activity-only sources (`activities-only!`, `coros!`), merged with the same ride on Garmin
+  strength activities a round, "[]" = checked, none; `activity_laps`: 40 a sync, last of all, newest first; COROS laps come with the FIT file, and go to the same ride on Garmin if that has none but automatic ones) · sync.sources: rides from activity-only sources (`activities-only!`, `coros!`), merged with the same ride on Garmin
 - db: SQLite schema/queries; raw source JSON kept on every row
 - metrics: pure TSS/NP/IF/CTL/ATL/TSB, power curve/eFTP/cycling VO2 max etc. · analysis: glue between db and metrics, API queries, eFTP stored as bike FTP (source "estimate")
 - overview: everything behind the dashboard start page (/api/overview)
@@ -57,6 +62,15 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   `CycleSource`/`get_menstrual_calendar_data`, parser `garmin-mcp/cycle-rows` guesses the undocumented shape), `sync!`, `overview` (Today card and Day page), `days` (calendar), `summary` (Trends, `/api/cycle/summary`: stats, history rows, `symptom-map` by cycle day, phase days, patterns; shown as tiles, a bar per cycle with the usual 21–35 band, a symptom heatmap and HRV/RHR by phase). Everything is
   off unless female + tracking on. Evidence says no phase-based periodization: the planner's `cycle-rules` (added to the system prompt only when the
   data has `menstrual_cycle`) adapt to logged symptoms and individual readiness, not to the phase alone
+- strength (cljc): the strength program (S31, pure): `exercises` (25 ids with movement, step, equipment), `phases` from the weeks to the goal,
+  `target` (next time's sets, repetitions and weight from the logs), `error` and `warnings` of a program, `with-details` (what of Claude's answer
+  counts as changed) · strength-sports: pure, the app's own suggestion and its science per main sport · strength-session: pure, the session being
+  written down · exercise-texts: the words of each exercise · strength-data: their DB glue. Tables `strength_programs` (`writing`, `failed`, `proposed`,
+  `active`, `accepted`, `ended`; a change of the program is a row with `change_of`) and `strength_logs` (the id comes from the phone, so a
+  log sent twice is one). Weights are worked out from the logs on reading; only what the athlete set by hand is stored (`:set_at`). A log ticks off
+  the day's planned gym session, and log and recording of a day are one entry (`logs-of-activities`). `planned-letters` says which planned
+  session is A or B, `planner-context` is what the week planner gets · strength-plan: Claude's proposal or change (task `strength_plan`);
+  exercises outside the list or without the equipment are left out, those marked always in stay
 - gear (cljc): wear of bikes, their parts and shoes (S24, pure): the items to add with their published ranges, `next-check`, `learned` (weights
   1, 2 and 1/2), `gear-for` (the default of an activity's day), `things-for` (the other things it counts for) · gear-data: its DB glue. Tables `gear`, `gear_parts` (a replacement ends a row and
   starts the next), `activity_gear` (stored per activity, so another default never changes old ones), `activity_things` (any number of other things
@@ -166,7 +180,7 @@ later step could break are in [conventions.md](conventions.md); the decisions an
     Mapterhorn the elevation tiles around all summits of the requested squares (never chosen by tracks within a square);
     Claude the names of the summits reached, when the athlete asks for a year's review; tracks never leave the machine
 - routes: the route builder's API (S26, `/api/routes…`): `find!` a way through the athlete's points, `find-loop!` one round trip per direction,
-  saved routes (table `routes`), `learn!` the athlete's own time factor from recorded activities. A way with straight parts is put together
+  saved routes (table `routes`), `send!` one through `push`, `learn!` the athlete's own time factor from recorded activities. A way with straight parts is put together
   here: `route/stretches`, the engine for the parts along paths, `peaks/heights` (Mapterhorn's tiles, in memory) for the straight ones
 - routing: the engine, BRouter 1.7.10 as a process of its own on 127.0.0.1 (128 MB for its work, about 320 MB in all, two routes at a time, one for
   each running app, stops after 10 idle minutes). Program and 5° squares of roads in shared/brouter/, fetched at the first use and after the
@@ -174,10 +188,11 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   profile by the *sum* of its parameters, so they get one number, `setting`; some pairs of points find no way until the end is nudged some 20 m
   (`nudged`); its log holds coordinates and is thrown away
   - privacy: brouter.de sees which square a route needs (its size is asked for before the athlete is) and downloads, OpenFreeMap (vector map, in the browser) and the other grounds the area looked at,
-    Mapterhorn that and the tiles straight parts cross; a planned route goes nowhere, nor to Claude
+    Mapterhorn that and the tiles straight parts cross; a planned route goes only to Garmin or COROS, when the athlete sends it, never to Claude
 - repeats: pure, a recording as a line (a point every 20 m), the climbs on it, where another recording follows a known climb or route
 - efforts: pure, splits, best efforts, records and how they improved, similar activities, times at the same heart rate
-- looking-back: DB glue for both. `update!` looks at every recording once per `repeats/version`, and again when its sport is corrected (after each sync, in the background,
+- laps: pure, a watch's laps in one shape (Garmin, FIT), the fast ones of an interval session, whether two sessions are the same one
+- looking-back: DB glue for all three. `update!` looks at every recording once per `repeats/version`, and again when its sport is corrected (after each sync, in the background,
   `api.jobs/looking-back-soon!`); then `name-places!`. Tables: `places` (climbs and routes; `name` is the athlete's, `map_name` the
   map's as JSON), the times each was done, the best efforts and the records left out: see "looking back" in `db/ddl`. All but the
   athlete's names, hidden places and left-out records can be worked out again
@@ -211,7 +226,7 @@ later step could break are in [conventions.md](conventions.md); the decisions an
 - cljc flyover: pure, the flight as a function of the film's time: `route` prepares the GPS stream (ends hidden, resampled, a smoothed camera
   path, its highlights), `clear-view` keeps mountains out of the camera's sight, `at` says for a second where the camera is, how far the
   athlete has come and which labels show
-- views/compare: "How it compares" and the splits on an activity's page. views/looking-back (`#/looking-back?tab=activities|repeats|records|years`,
+- views/compare: "How it compares", the splits and the laps on an activity's page. views/looking-back (`#/looking-back?tab=activities|repeats|records|years`,
   `&place=<id>` a climb or route): the tabs are in views/looking_back/, with parts for what they share (`place-name`)
 - cljc years: pure, this year against earlier ones
 - video: any drawing that depends on the time saved as an MP4, frame by frame (`record!`: WebCodecs and mediabunny, in
@@ -239,6 +254,10 @@ later step could break are in [conventions.md](conventions.md); the decisions an
 - cljc sky: pure, the night sky behind the 3D globe (sidereal time, precession, camera frame, galactic coords); data in resources/public/sky/ (`make sky`)
 - cljc peak-density: pure, which peaks the map draws at a zoom (prominence bands: 1500 m at the world view, 1000 m from zoom 3, 500 m at 5 … all at zoom 10); the 3D
   map's layers are made from its `tiers`
+- strength-page: the state of the Strength page (`#/strength`, under More) and its actions `[:strength op …]`. The open session and logs not yet
+  sent are kept in localStorage (`strength-live`, `strength-outbox`) and sent on opening the page or when the connection is back · views/strength:
+  its views; the page's class is `strength-page`, as `.chip.strength` exists · views/figure: the moving figure (`stage`, `still`, `controls`,
+  `notes`), used for any move in `resources/public/figures/` (own code, format in docs/figures.md)
 - views/gear: the Gear page (`#/gear`, under More) with its dialogs (`[:ui :gear]`), `today-card` when something is due, and `chooser`, the bike or
   shoes of an activity, inside `views/feedback`
 - views/stretching: the Stretching page (`#/stretching`, under More): overview, routine (`?r=`, planned `&w=`), stretch (`?s=`) and guided mode;

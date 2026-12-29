@@ -4,25 +4,23 @@ Read this first after a break. Rewritten at the end of every step, and kept to a
 
 ## Where it stands
 
-The app is at v1.30.0, released and on the server since 2026-12-29. All steps up to S17, the wiki, are in v1.29.0. New in v1.30.0: the older training rules researched again, with new limits for the threshold gap and the long run; own sessions in the plan (S25); flyover videos of an activity (S20); animations of any time frame (S18); looking back at past activities, with repeated climbs and routes, records and a search (S28); a route builder for road, gravel, hiking and trail running (S26); wear of bikes, shoes and other gear (S24); better Claude models while the credit of a Max plan lasts (S30). Merged since, not released: an animation saved as a video (S19).
+The app is at v1.31.0, released and on the server since 2026-12-29. All steps up to S17, the wiki, are in v1.29.0. New in v1.30.0: the older training rules researched again, with new limits for the threshold gap and the long run; own sessions in the plan (S25); flyover videos of an activity (S20); animations of any time frame (S18); looking back at past activities, with repeated climbs and routes, records and a search (S28); a route builder for road, gravel, hiking and trail running (S26); wear of bikes, shoes and other gear (S24); better Claude models while the credit of a Max plan lasts (S30). New in v1.31.0, the same day: an animation saved as a video (S19), laps from the watch, with the same interval session before (S29), and sending a planned route to Garmin or COROS (S27).
 
 M1, the year in review (S1 to S8), is built and released. Its checks on the phone are open, so `m1` is not tagged yet. S9 to S17 came after it without a milestone of their own: training rules and plans for every main sport, the first interview, triathlon, the wiki. The next milestone is not drafted.
 
 ## Next action
 
-1. The checks below, on the server's v1.30.0. Then the user approves, and `m1` is tagged.
-2. v1.30.0 is released and on the server (2026-12-29). Releases and server updates are asked for separately.
+1. The checks below, on the server's v1.31.0. Then the user approves, and `m1` is tagged.
+2. v1.31.0 is released and on the server (2026-12-29). Releases and server updates are asked for separately.
 3. All sports chosen 2026-12-23 have plans. Once a real sample exists, split multisport watch recordings in a small separate step.
    Sending swims to Garmin is a small step of its own, after a session was sent once to a real account.
-4. S29, laps from the watch and the comparison with the last same interval session: needs a plan of its own. The app doesn't store laps yet.
-5. S27, sending a planned route to Garmin or COROS: needs a plan of its own, as it writes to them.
-6. Draft the next milestone with the user (documents only, approved like a plan).
+4. Draft the next milestone with the user (documents only, approved like a plan).
 
 ## Not yet checked
 
 Installation on Linux and Windows ARM computers remains untested. The GitHub workflow runs on neither ARM platform.
 
-v1.30.0: the full smoke test ran in Chromium, not in Chrome (the user's choice). Not tried: a way or loop along real roads, the memory of the server while the route engine runs (about 1.3 GB is available, the engine needs about 320 MB).
+v1.30.0 and v1.31.0: the smoke test ran in Chromium, not in Chrome (the user's choice); for v1.31.0 every page and the new features, not every button again. Not tried: a way or loop along real roads, the memory of the server while the route engine runs (about 1.3 GB is available, the engine needs about 320 MB).
 
 The user, on the phone (one sitting):
 
@@ -31,7 +29,8 @@ The user, on the phone (one sitting):
 - Saving the picture from the home-screen app and from a desktop, and sharing it from the phone.
 - The Map tab: does the heat show sooner, and does a pinch right after a drag look right?
 - One coach's note: is the shorter form (since v1.21.1) good?
-- "Send to device" once to Garmin and once to COROS. It was never tried against real accounts; only the user presses it.
+- "Send to device" for a workout, once to Garmin and once to COROS. It was never tried against real accounts; only the user presses it.
+- A route to COROS, and the same route to Garmin a second time (the earlier course should go). The first one reached the user's Garmin watch (2026-12-29).
 
 The other athlete:
 
@@ -64,6 +63,8 @@ Claude, after the release:
   phone. The README's plan pictures need retaking on the user's computer (`docs/img/README.md`).
 - S24: a real sync with gear set up, from Garmin and from COROS, and a ride that both recorded; the page in Safari and Firefox.
 - S28: the pages in Safari and on a real phone; naming after a real sync, as Overpass is often busy; the first run on the server's slower machine.
+- S29: a real session made with the lap button alone; laps from a real COROS file, and of a ride that both recorded; the first syncs that load
+  the old laps, 40 at a time; the page in Safari and on a real phone.
 - S26: the route builder on a real phone, in Safari and on Windows; the engine's memory (about 320 MB) and the road downloads on the server; climbing
   and time against real rides.
 - S30: the switch on the server, off until the user claimed the credit for the organization of the app's key: what a month with it costs, and

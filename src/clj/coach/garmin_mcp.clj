@@ -3,9 +3,11 @@
   Read-only is enforced twice: the server only registers the tools in
   `read-tools` (GARMIN_ENABLED_TOOLS), and `call` refuses anything else.
   The one exception is a planned workout the athlete sends to the watch:
-  `call-write` and a separate server for `write-tools` (coach.push)."
+  `call-write` and a separate server for `write-tools` (coach.push). Planned
+  routes go through coach.garmin-courses, in the same pinned environment."
   (:require [clojure.string :as str]
             [coach.fit :as fit]
+            [coach.laps :as laps]
             [coach.mcp :as mcp]
             [coach.paths :as paths]
             [coach.source :as source])
@@ -52,7 +54,7 @@
 
 (defn server-cmd
   "Command line for one of the pinned server's executables
-  (\"garmin-mcp\" or \"garmin-mcp-auth\")."
+  (\"garmin-mcp\", \"garmin-mcp-auth\", or \"python\" with its packages)."
   [exe & args]
   (into [(uvx-path) "--python" "3.12" "--from" server-ref exe] args))
 
@@ -486,6 +488,12 @@
     (Thread/sleep (long delay-ms))
     (let [res (call client "get_activity_exercise_sets" {"activity_id" activity-id})]
       {:summary (exercise-summary res) :raw res}))
+
+  source/LapSource
+  (fetch-laps [_ {:keys [id start_time_gmt]}]
+    (Thread/sleep (long delay-ms))
+    (let [res (call client "get_activity_splits" {"activity_id" id})]
+      {:laps (laps/from-garmin res start_time_gmt) :raw res}))
 
   source/CycleSource
   (fetch-cycle [_ start-date end-date]

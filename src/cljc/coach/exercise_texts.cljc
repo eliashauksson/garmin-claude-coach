@@ -1,7 +1,7 @@
 (ns coach.exercise-texts
-  "What the app says about each exercise of coach.strength: its name, what it trains, how it is done, what it should feel
-  like, common mistakes with their remedy, and an easier version. A mistake's :id is the pose that shows it on the figure
-  (resources/public/figures/strength.js, held together by coach.figures-test). Shown by coach.views.figure."
+  "What the app says about each exercise of coach.strength: its name, what it trains, how it is done, what it should
+  feel like, common mistakes with their remedy, and an easier version. A mistake's :id is the pose that shows it on the
+  figure (resources/public/figures/strength.js, held together by coach.figures-test). Shown by coach.views.figure."
   (:require [coach.i18n :refer [tk]]))
 
 (def texts

@@ -6,12 +6,13 @@
   message, per-second data from the records. Read-only twice over: `call`
   refuses anything outside `read-tools`, and the only other request is the
   download of a FIT file from Coros's own storage. The one exception is a
-  planned workout the athlete sends to the bike computer: `call-write`
-  (coach.push), limited to `write-tools`."
+  planned workout or route the athlete sends to the bike computer:
+  `call-write` (coach.push), limited to `write-tools`."
   (:require [clojure.string :as str]
             [coach.coros-auth :as coros-auth]
             [coach.fit :as fit]
             [coach.i18n :refer [t]]
+            [coach.laps :as laps]
             [coach.mcp :as mcp]
             [coach.source :as source])
   (:import (java.net URI)
@@ -21,7 +22,7 @@
 
 (def read-tools #{"querySportRecords" "queryActivityFitFileDownloadUrls"})
 
-(def write-tools #{"createScheduledWorkout" "updateScheduledWorkout"})
+(def write-tools #{"createScheduledWorkout" "updateScheduledWorkout" "uploadRouteFile"})
 
 (def epoch
   "The earliest date the first sync looks back to (Coros watches came out in 2016)."
@@ -60,7 +61,7 @@
   (call-in read-tools client tool args))
 
 (defn call-write
-  "Calls one of `write-tools` (a workout the athlete sends)."
+  "Calls one of `write-tools` (a workout or route the athlete sends)."
   [client tool args]
   (call-in write-tools client tool args))
 
@@ -250,7 +251,8 @@
                                      {:kind :coros :answer (str answer)})))
           msgs   (fit/decode (download url))]
       {:activity (activity-row summary msgs)
-       :stream   (fit/records->stream (get msgs "record") {:zero-means-none zero-means-none})})))
+       :stream   (fit/records->stream (get msgs "record") {:zero-means-none zero-means-none})
+       :laps     {:laps (laps/from-fit msgs) :raw (vec (get msgs "lap"))}})))
 
 (defn connect!
   "A connected MCP client with the stored login (no source around it)."

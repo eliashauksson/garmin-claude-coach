@@ -333,7 +333,7 @@
     :items
     [{:id "best-efforts" :name (tk "Best efforts and records") :src :app
       :what (tk "Your fastest 1, 5 and 10 km, half marathon and climbing, your best power on the bike, and your longest activities.")
-      :how (tk "The fastest stretch anywhere in an activity counts, not only from its start. Stops count too, as in a race. A climbing record is the fastest stretch that ends so many metres higher than it began. Flat parts and descents on the way take their time but add no metres.")
+      :how (tk "The fastest stretch anywhere in an activity counts, not only from its start. Stops count too, as in a race. A climbing record is the fastest stretch that ends so many metres higher than it began. Flat parts and descents on the way take their time but add no metres. The longest time leaves breaks out.")
       :read (tk "Under an activity you see what it was worth on that day. A record beaten since still says so. An activity gets a place once you have at least five others to compare it with.")
       :see ["repeat-climbs" "power-curve"]
       :more {:formula (tk "For distances and climbing: the shortest time between two points of the recording that far apart, or with the second that many metres higher than the first.")
@@ -377,7 +377,23 @@
       :read (tk "Tap one to see it in the charts and on the map. Compare pieces with similar climbing.")
       :more {:formula (tk "Pace = time of the piece ÷ its length. Its heart rate is the average over that time.")
              :limits (tk "The last piece is often shorter. Stops count in the time of a piece.")
-             :used (tk "Only shown to you.")}}]}
+             :used (tk "Only shown to you.")}}
+     {:id "laps" :name (tk "Laps") :src :app
+      :what (tk "The laps your watch recorded: those of a workout, or those you pressed yourself.")
+      :how (tk "They come from Garmin or COROS as recorded. Automatic laps, such as one every kilometre, only repeat the splits, so they aren't shown.")
+      :read (tk "Small differences between the fast laps mean that you paced them well. Tap a lap to see it in the charts and on the map.")
+      :see ["splits" "same-session"]
+      :more {:formula (tk "If the watch had a workout, it says which laps were fast. Otherwise the app takes every second lap when each is at least 12 % quicker than those beside it. It needs at least three.")
+             :limits (tk "Laps you pressed can be read wrongly, for example when a break is as long as a fast lap. Older activities get their laps bit by bit, over a day or two. Rides from COROS that were stored earlier have none.")
+             :used (tk "Only shown to you. The coach doesn't use them to plan.")}}
+     {:id "same-session" :name (tk "The same interval session") :src :app
+      :what (tk "The last times you did an interval session like this one, up to five.")
+      :how (tk "Two sessions count as the same when their fast laps are equally long, within 8 %, and their number differs by one at most. So 5 × 1 km and 6 × 1 km are compared, 3 × 1 km and 8 × 1 km are not.")
+      :read (tk "Faster at the same heart rate, or as fast at a lower one, is progress. Hills, heat and tired legs change a single session.")
+      :see ["laps" "similar-activities"]
+      :more {:formula (tk "Pace = time of all fast laps ÷ their distance. The heart rate is their average, weighted by time.")
+             :limits (tk "The breaks between the fast laps aren't compared. A pyramid, with laps of different lengths, has no such comparison, nor have e-bike rides.")
+             :used (tk "Only shown to you. The coach doesn't use them to plan.")}}]}
 
    {:id "thresholds" :title (tk "Thresholds")
     :intro (tk "The personal values the app scores your activities with. The line under an activity shows the ones it used.")

@@ -18,7 +18,9 @@
 (defn- now "The page's state." [] (get-in @(:state @app) [:ui :strength]))
 (defn- set-now! [f & args] (apply swap! (:state @app) update-in [:ui :strength] f args))
 (defn- data [] (get-in @(:state @app) [:data url]))
-(defn- go! [view] ((:go! @app) (str "#/strength" (when view (str "?view=" view)))))
+(defn- go! [view]
+  ((:go! @app) (str "#/strength" (when view (str "?view=" view))))
+  (js/window.scrollTo 0 0))
 
 (defn- stored [k]
   (try (some-> (.getItem js/localStorage k) reader/read-string) (catch :default _ nil)))
@@ -194,7 +196,8 @@
     :finish   (finish!)
     :throw-away (when (js/confirm (t "Throw away what you wrote down for this session?"))
                   (live! (constantly nil)) (go! nil))
-    :correct  (do (live! (constantly (session/reopen (first args) (get-in (data) [:program :equipment])))) (go! "after"))
+    :correct  (do (live! (constantly (session/reopen (first args) (get-in (data) [:program :equipment]))))
+                  (go! "after"))
     :delete-log (when (js/confirm (t "Delete this log?"))
                   (request! "DELETE" (str "/logs/" (first args)) nil nil))
     :send-again (do (outbox! update (first args) dissoc :error) (flush!))
