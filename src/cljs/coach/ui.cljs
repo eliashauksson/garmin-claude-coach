@@ -285,6 +285,7 @@
    :chat       [[:path {:d "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"}]]
    :history    [[:path {:d "M3 12a9 9 0 1 0 3-6.7L3 8"}] [:path {:d "M3 3v5h5M12 7v5l3 2"}]]
    :wrench     [[:path {:d "M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9l-3.8 3.8z"}]]
+   :fork       [[:path {:d "M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21v-7M17 14c-2 0-3-2-3-5s1-6 3-6v11z"}]]
    :mountain   [[:path {:d "m8 3 4 8 5-5 5 15H2L8 3z"}]]
    ;; the route builder
    :gravel-bike [[:circle {:cx 5.5 :cy 15.5 :r 3.5}] [:circle {:cx 18.5 :cy 15.5 :r 3.5}]
@@ -299,6 +300,8 @@
    :send       [[:path {:d "M12 15V3M7.5 7.5L12 3l4.5 4.5M5 13v7h14v-7"}]]
    :pencil     [[:path {:d "M4 20h4L19 9l-4-4L4 16zM13 7l4 4"}]]
    :fit        [[:path {:d "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"}]]
+   :chevron-up   [[:path {:d "m6 15 6-6 6 6"}]]
+   :chevron-down [[:path {:d "m6 9 6 6 6-6"}]]
    :plus       [[:path {:d "M12 5v14M5 12h14"}]]
    :minus      [[:path {:d "M5 12h14"}]]
    :layers     [[:path {:d "m12 3 9 5-9 5-9-5z"}] [:path {:d "m3 12.5 9 5 9-5"}] [:path {:d "m3 17 9 5 9-5"}]]
@@ -395,8 +398,8 @@
     (js/setTimeout (fn [] (.then (.. js/document -fonts -ready) #(.scrollIntoView node #js {:block block}))) 0)))
 
 (defn back-link
-  "The way back from a page: \"← More\" for one opened from the More tab, or `label` to `href`."
-  ([] (back-link "#/more" (t "← More")))
+  "The way back from a page: \"← More\" for one opened from the More tab (hidden while the page is in the menu), or `label` to `href`."
+  ([] (update (back-link "#/more" (t "← More")) 1 assoc :class "to-more"))
   ([href label] [:a.back {:href href} label]))
 
 (defn card

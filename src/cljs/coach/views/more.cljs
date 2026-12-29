@@ -1,8 +1,10 @@
 (ns coach.views.more
-  "The More tab: a list of the pages that aren't daily ones, each with a line
-  saying what it holds."
+  "The More tab: a list of the pages that aren't in the menu, each with a line
+  saying what it holds. The athlete arranges them (coach.layout, coach.views.arrange)."
   (:require [coach.i18n :refer [t]]
+            [coach.layout :as layout]
             [coach.ui :as ui]
+            [coach.views.arrange :as arrange]
             [coach.views.settings :as settings]))
 
 (defn row
@@ -14,32 +16,25 @@
    [:span.more-text [:b title] [:span.sub sub]]
    [:span.more-chevron {:aria-hidden "true"} "›"]])
 
-(defn view [{:keys [sync instance]}]
-  [:div {:style {:display "contents"}}
-   [:div.page-head [:div.title [:h1 (t "More")]]]
-   (when instance
-     (ui/card {} [:div (t "This is {0}'s dashboard." instance)]))
-   [:div.more-list
-    (row {:href "#/athlete" :icon :heart :accent "--blue" :tint "--tint-blue" :title (t "Athlete")
-          :sub (t "Your goal race, availability and history for the coach")})
-    (row {:href "#/peaks" :icon :mountain :accent "--green" :tint "--tint-green" :title (t "Peaks")
-          :sub (t "The summits you have reached")})
-    (row {:href "#/looking-back" :icon :history :accent "--blue" :tint "--tint-blue" :title (t "Looking back")
-          :sub (t "Past activities, climbs and routes you repeat, records, and the years")})
-    (row {:href "#/strength" :icon :sport-strength :accent "--purple" :tint "--tint-purple" :title (t "Strength")
-          :sub (t "Your program, every exercise as a moving figure, and what you lifted")})
-    (row {:href "#/gear" :icon :wrench :accent "--amber" :tint "--tint-amber" :title (t "Gear")
-          :sub (t "Use of your bikes, shoes, other gear and their parts")})
-    (row {:href "#/stretching" :icon :stretch :accent "--fam-swim" :tint "--chip-swim-bg" :title (t "Stretching")
-          :sub (t "Short routines for your sport, each stretch shown and explained")})
-    (row {:href "#/year" :icon :nav-calendar :accent "--pink" :tint "--chip-ski-bg" :title (t "Year in review")
-          :sub (t "Your hours, sports, biggest days and streaks, card by card")})
-    (row {:href "#/animations" :icon :play :accent "--amber" :tint "--tint-amber" :title (t "Animations")
-          :sub (t "Your routes in motion, for any time frame")})
-    (row {:href "#/wiki" :icon :nav-metrics :accent "--purple" :tint "--tint-purple" :title (t "Wiki")
-          :sub (t "The numbers, how a training is built and the principles behind it")})
-    (row {:href "#/settings" :icon :nav-settings :accent "--text-2" :tint "--surface-2" :title (t "Settings")
-          :sub (t "Language, appearance, Garmin, Coros and backups")})
-    (when (settings/admin? sync)
-      (row {:href "#/settings?tab=claude" :icon :bolt :accent "--amber" :tint "--tint-amber"
-            :title (t "Claude & API costs") :sub (t "Models and delivery per task, and what the requests cost")}))]])
+(defn- page-row [id]
+  (let [{:keys [title sub] :as page} (first (filter #(= id (:id %)) layout/pages))]
+    (row (assoc page :title (t title) :sub (t sub)))))
+
+(defn view [{:keys [sync instance route] {{:keys [menu more]} :pages} :layout :as s}]
+  (if (arrange/editing? route)
+    (arrange/pages-view s)
+    [:div {:style {:display "contents"}}
+     [:div.page-head [:div.title [:h1 (t "More")]] (arrange/edit-link "#/more?edit=1")]
+     (when instance
+       (ui/card {} [:div (t "This is {0}'s dashboard." instance)]))
+     [:div.more-list
+      ;; the pages of the menu that a phone's bar has no room for
+      (when-let [ids (seq (drop layout/phone-room menu))]
+        [:div.more-list.phone-only {:replicant/key "menu"} (map page-row ids)])
+      (map page-row more)
+      (row {:href "#/settings" :icon :nav-settings :accent "--text-2" :tint "--surface-2" :title (t "Settings")
+            :sub (t "Language, appearance, Garmin, Coros and backups")})
+      (when (settings/admin? sync)
+        (row {:href "#/settings?tab=claude" :icon :bolt :accent "--amber" :tint "--tint-amber"
+              :title (t "Claude & API costs")
+              :sub (t "Models and delivery per task, and what the requests cost")}))]]))
