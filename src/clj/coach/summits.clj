@@ -109,6 +109,12 @@
         end #(long (Math/ceil (/ (double %) tile-deg)))]
     (set (for [la (range (idx s) (end n)) lo (range (idx w) (end e))] (str la ":" lo)))))
 
+(defn tile-bbox
+  "[south west north east] of a tile, from its key."
+  [k]
+  (let [[la lo] (map parse-long (str/split k #":"))]
+    (mapv #(* tile-deg %) [la lo (inc la) (inc lo)])))
+
 (defn tiles-of-square
   "The 16 tile keys of a square."
   [k]

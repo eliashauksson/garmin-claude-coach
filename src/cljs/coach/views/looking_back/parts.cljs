@@ -52,12 +52,33 @@
                                 (some->> up_m js/Math.round ui/thousands (t "{0} m up"))
                                 (when (and up_m (= "climb" kind)) (str (ui/fixed (/ up_m distance_m 0.01) 1) " %"))])))
 
+(defn- map-words
+  "The name the map gives a place (coach.naming) in words."
+  [{:keys [form from via to near]}]
+  (case form
+    "climb-from" (t "{0} from {1}" to from)
+    "climb-to"   (t "Climb to {0}" to)
+    "climb-near" (t "Climb near {0}" near)
+    "loop"       (t "Loop {0} – {1}" from via)
+    "back"       (t "{0} – {1} and back" from via)
+    "way"        (str/join " – " (remove nil? [from via to]))
+    "loop-from"  (t "Loop from {0}" from)
+    "back-from"  (t "Out and back from {0}" from)
+    "way-from"   (t "Route from {0}" from)
+    nil))
+
+(defn named? "Whether the athlete or the map has a name for a place."
+  [{:keys [name map_name]}] (boolean (or name map_name)))
+
 (defn place-name
-  "What a place is called: the athlete's name for it, or what it is."
-  [{:keys [name kind distance_m]}]
-  (cond name             name
-        (= "climb" kind) (t "Climb of {0} km" (ui/fixed (/ distance_m 1000) 1))
-        :else            (t "Route of {0} km" (ui/fixed (/ distance_m 1000) 1))))
+  "What a place is called: the athlete's name for it, that of the map, or what it is. One that shares its name with
+  another says how long it is."
+  [{:keys [name kind distance_m map_name same_name]}]
+  (cond name                 name
+        (map-words map_name) (cond-> (map-words map_name)
+                               same_name (str ", " (ui/fixed (/ distance_m 1000) 1) " km"))
+        (= "climb" kind)     (t "Climb of {0} km" (ui/fixed (/ distance_m 1000) 1))
+        :else                (t "Route of {0} km" (ui/fixed (/ distance_m 1000) 1))))
 
 (defn speed-text
   "Metres per second as the family is used to: 5:10 /km or 28.4 km/h."

@@ -108,7 +108,8 @@
   "The climbs, routes and best efforts of the new activities (coach.looking-back), in the background: the first time
   it goes through the whole history."
   [ds]
-  (future (try (looking-back/update! ds)
+  (future (try (when (looking-back/update! ds)
+                 (looking-back/name-places! ds))
                (catch Throwable e (println "Looking back failed:" (ex-message e))))))
 
 (defn run-job!

@@ -31,7 +31,9 @@
       (and (= 1 rank) beaten) (apply t "Your record until {0}: {1}, {2}." (ui/date-long (:date beaten)) what)
       (= 1 rank)              (apply t "New record: {0}, {1}." what)
       (and place (<= (:rank place) 3))
-      (t (rank-names (:rank place)) (or (:name place) (if (= "climb" (:kind place)) (t "this climb") (t "this route"))))
+      (t (rank-names (:rank place)) (cond (parts/named? place)      (parts/place-name place)
+                                          (= "climb" (:kind place)) (t "this climb")
+                                          :else                     (t "this route")))
       (= 2 rank)              (apply t "Your second best: {0}, {1}." what)
       (= 3 rank)              (apply t "Your third best: {0}, {1}." what)
       :else                   (usual-form similar))))
@@ -225,7 +227,7 @@
                      [:tr.click {:replicant/key i :class (when (= i row) "on") :tabindex 0
                                  :on {:click (pick i) :keydown [[:on-enter-key (first (pick i))]]}}
                       [:td [:b (cond (not climbs?) (split-label r (:split_m d) (= i (dec (count rows))))
-                                     (:name place) (:name place)
+                                     (parts/named? place) (parts/place-name place)
                                      :else         (t "at km {0}" (ui/fixed (/ from 1000) 1)))]]
                       (when climbs? [:td (str (ui/km (- to from)) " km")])
                       [:td.bar-col [:div.cmp-bar {:class family

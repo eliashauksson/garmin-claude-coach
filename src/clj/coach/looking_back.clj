@@ -3,13 +3,16 @@
   each sync) and answers what the activity page and More › Looking back ask. The rules are in `coach.repeats` and
   `coach.efforts`.
 
-  Every recording is looked at once per `repeats/version`. Nothing here leaves the machine."
+  Every recording is looked at once per `repeats/version`. `name-places!` names the climbs and routes after the map; for
+  that Overpass is asked for whole map tiles (`coach.map-names`), and nothing else leaves the machine."
   (:require [clojure.data.json :as json]
             [clojure.string :as str]
             [coach.context :as context]
             [coach.db :as db]
             [coach.efforts :as efforts]
             [coach.i18n :as i18n]
+            [coach.map-names :as map-names]
+            [coach.naming :as naming]
             [coach.repeats :as repeats]
             [coach.season :as season]
             [coach.sport :as sport]
@@ -49,6 +52,8 @@
 
 ;; ---------------------------------------------------------------------------
 ;; Finding climbs and routes
+
+(def ^:private listed-from "A climb or route is listed once it was done this many times." 3)
 
 (def ^:private gap-steps "Into how many even steps the way is cut to lay two times side by side." 40)
 
@@ -125,7 +130,8 @@
       (when (and (not= cut [0 (dec (count (:lat line)))]) (>= (inc (- j i)) (* 0.8 full_points)))
         (let [climb     (repeats/part line cut)
               [s n w e] (repeats/box climb)]
-          (jdbc/execute! ds ["UPDATE places SET points = ?, south = ?, north = ?, west = ?, east = ?, data = ? WHERE id = ?"
+          (jdbc/execute! ds ["UPDATE places SET map_version = NULL, points = ?, south = ?, north = ?, west = ?,
+                              east = ?, data = ? WHERE id = ?"
                              (count (:lat climb)) s n w e (pack-line climb) id])
           (time-climb! ds line-for id climb (lines-near ds family [s n w e])))))))
 
@@ -249,10 +255,24 @@
             (if (= :again @running) (recur (+ n (count todo))) (+ n (count todo)))))
         (finally (reset! running nil))))))
 
+(defn name-places!
+  "Names the climbs and routes that are listed after the places on the map around them (`coach.naming`). What the
+  athlete called one stays. Without the internet they keep the names they had and are tried again the next time.
+  Returns how many it named."
+  [ds]
+  (reduce (fn [n {:keys [id kind] :as p}]
+            (let [{:keys [line]} (with-line p)
+                  words ((if (= "climb" kind) naming/climb naming/route) line (map-names/around (box-of p)))]
+              (jdbc/execute! ds ["UPDATE places SET map_name = ?, map_version = ? WHERE id = ? AND points = ?"
+                                 (some-> words json/write-str) naming/version id (:points p)])
+              (inc n)))
+          0
+          (db/query ds ["SELECT * FROM places p WHERE (map_version IS NULL OR map_version < ?)
+                           AND (SELECT COUNT(*) FROM place_efforts e WHERE e.place_id = p.id) >= ? ORDER BY id"
+                        naming/version listed-from])))
+
 ;; ---------------------------------------------------------------------------
 ;; Places
-
-(def ^:private listed-from "A climb or route is listed once it was done this many times." 3)
 
 (defn- thumbnail
   "A track for a small picture: about 60 points at most."
@@ -275,7 +295,7 @@
        (map #(update % :along (fn [s] (some-> s json/read-str))))
        (group-by :place_id)))
 
-(defn- summary [{:keys [id kind family name hidden line]} times]
+(defn- summary [{:keys [id kind family name map_name same_name hidden line]} times]
   (let [n    (count (:lat line))
         best (apply min-key :sec times)]
     {:id id :kind kind :family family :name name :hidden (= 1 hidden)
@@ -289,10 +309,19 @@
      :since      (:date (first times))
      ;; what the athlete called the outing helps to tell it from others until it has a name
      :outing     (:name (peek times))
+     :map_name   (some-> map_name (json/read-str :key-fn keyword))
+     :same_name  (= 1 same_name)
      :track      (thumbnail (place-line line))}))
 
+(def ^:private places-sql
+  "The places; same_name: whether the map gives another one of the sport the same name."
+  "SELECT p.*, p.name IS NULL AND EXISTS (SELECT 1 FROM places o WHERE o.id <> p.id AND o.name IS NULL
+                                            AND o.map_name = p.map_name AND o.kind = p.kind AND o.family = p.family)
+              AS same_name
+   FROM places p")
+
 (defn- place-row [ds id]
-  (when-let [p (first (db/query ds ["SELECT * FROM places WHERE id = ?" id]))]
+  (when-let [p (first (db/query ds [(str places-sql " WHERE p.id = ?") id]))]
     (with-line p)))
 
 (defn places
@@ -300,7 +329,7 @@
   [ds]
   (let [by-place (efforts-of ds)]
     {:updating (updating?)
-     :places   (->> (db/query ds ["SELECT * FROM places"])
+     :places   (->> (db/query ds [places-sql])
                     (keep (fn [{:keys [id] :as p}]
                             (let [times (vec (by-place id))]
                               (when (>= (count times) listed-from)
@@ -532,7 +561,7 @@
                                         places))]]
          {:from (or (dist-at start) (* i repeats/step-m)) :to (or (dist-at end) (* j repeats/step-m))
           :start start :sec sec :hr hr :up (repeats/gain line stretch)
-          :place (some-> place (select-keys [:id :name]))})))
+          :place (some-> place (select-keys [:id :kind :name :map_name :same_name :distance_m]))})))
 
 (defn- split-length [sport] (case (sport/family sport) "bike" 5000 ("run" "hike" "ski") 1000 nil))
 

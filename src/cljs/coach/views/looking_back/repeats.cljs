@@ -21,7 +21,7 @@
    [:span.look-text
     [:b (parts/place-name place)]
     [:span.sub (t (:label (ui/family-by-id family))) " · " (parts/place-size place)]
-    (when-not (:name place) [:span.sub (t "Last in: {0}" outing)])]
+    (when-not (parts/named? place) [:span.sub (t "Last in: {0}" outing)])]
    [:span.look-nums
     [:span [:b count] " " [:span.sub (t "times")]]
     [:span [:b (ui/hms (:sec best))] " " [:span.sub (t "best")]]
@@ -240,18 +240,22 @@
 
 (defn- name-form
   "The heading with its buttons, or the field for a name while `editing` holds one."
-  [{:keys [id name] :as place} editing]
+  [{:keys [id] :as place} editing]
   (if editing
-    [:form.look-name {:on {:submit [[:prevent-default] (change! id {:name editing}) [:set-in-ui :place-names id nil]]}}
+    [:form.look-name {:on {:submit [[:prevent-default]
+                                    ;; the map's name, left as it is, stays the map's
+                                    (when (not= editing (parts/place-name place)) (change! id {:name editing}))
+                                    [:set-in-ui :place-names id nil]]}}
      [:input {:value editing :maxlength 80 :aria-label (t "Name") :placeholder (parts/place-name (dissoc place :name))
               :replicant/on-mount (fn [{:replicant/keys [node]}] (.focus node))
               :on {:input [[:set-in-ui :place-names id :event/target-value]]}}]
      [:button.btn-ink {:type "submit"} (t "Save")]
-     [:button.link {:type "button" :on {:click [[:set-in-ui :place-names id nil]]}} (t "Cancel")]]
+     [:button.link {:type "button" :on {:click [[:set-in-ui :place-names id nil]]}} (t "Cancel")]
+     (when (:map_name place) [:div.sub (t "Empty the field to go back to the name from the map.")])]
     [:div.page-head
      [:div.title [:h1 (parts/place-name place)]]
-     [:button.link {:on {:click [[:set-in-ui :place-names id (or name "")]]}}
-      (if name (t "Rename") (t "Give it a name"))]
+     [:button.link {:on {:click [[:set-in-ui :place-names id (if (parts/named? place) (parts/place-name place) "")]]}}
+      (if (parts/named? place) (t "Rename") (t "Give it a name"))]
      [:button.link {:on {:click [(change! id {:hidden (not (:hidden place))})]}}
       (if (:hidden place) (t "Show it again") (t "Hide"))]]))
 

@@ -2,6 +2,7 @@
   (:require [clojure.test :refer [deftest is testing]]
             [coach.db :as db]
             [coach.looking-back :as looking-back]
+            [coach.map-names :as map-names]
             [coach.repeats :as repeats]
             [coach.sync.sources :as sources]
             [coach.test-tracks :as tracks]
@@ -135,6 +136,35 @@
     (is (= [nil false] ((juxt :name :hidden) (looking-back/place ds id today))))
     (is (thrown? Exception (looking-back/change-place! ds id {:name (apply str (repeat 81 "x"))})))
     (is (thrown? Exception (looking-back/change-place! ds 999 {:name "x"})))))
+
+(deftest the-map-names-a-place-until-the-athlete-does
+  (let [ds    (temp-ds)
+        ;; at the bottom and the top of the made-up hill
+        spot  (fn [kind name x y] {:kind kind :name name :lat (+ 46.0 (/ y 111194.9))
+                                   :lon (+ 8.0 (/ x (* 111194.9 (Math/cos (Math/toRadians 46.0)))))})
+        map*  [(spot "village" "Aldorf" 800 0) (spot "pass" "Falkenpass" 2000 1000)]
+        climb (fn [] (first (of-kind "climb" (:places (looking-back/places ds)))))]
+    (hill-runs ds)
+    (is (nil? (:map_name (climb))))
+    (testing "without the internet it stays as it is and is tried again"
+      (with-redefs [map-names/around (fn [_] (throw (ex-info "busy" {})))]
+        (is (thrown? Exception (looking-back/name-places! ds))))
+      (is (nil? (:map_name (climb)))))
+    (with-redefs [map-names/around (constantly map*)]
+      (is (= 2 (looking-back/name-places! ds)) "the climb and the route")
+      (is (= 0 (looking-back/name-places! ds)) "once is enough"))
+    (is (= {:form "climb-from" :to "Falkenpass" :from "Aldorf"} (:map_name (climb))))
+    (looking-back/change-place! ds (:id (climb)) {:name "Home hill"})
+    (is (= ["Home hill" "Falkenpass"] [(:name (climb)) (:to (:map_name (climb)))]))
+    (looking-back/change-place! ds (:id (climb)) {:name ""})
+    (is (= [nil "Falkenpass"] [(:name (climb)) (:to (:map_name (climb)))]) "back to the map's")
+    (testing "two with the same name are told apart"
+      (is (false? (:same_name (climb))))
+      (jdbc/execute! ds ["INSERT INTO places (kind, family, map_name, points, full_points, south, north, west, east,
+                                              data, created_at)
+                          SELECT kind, family, map_name, points, full_points, south, north, west, east, data, created_at
+                          FROM places WHERE id = ?" (:id (climb))])
+      (is (true? (:same_name (climb)))))))
 
 (deftest a-dropped-activity-leaves-nothing-behind
   (let [ds (temp-ds)]

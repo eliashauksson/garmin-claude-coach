@@ -430,6 +430,20 @@
       lon  REAL NOT NULL,
       ele  REAL,
       name TEXT NOT NULL)"
+   ;; names on the map for the climbs and routes an athlete repeats (coach.map-names), per 0.25° tile
+   "CREATE TABLE IF NOT EXISTS map_names (
+      id   TEXT PRIMARY KEY,
+      tile TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      name TEXT NOT NULL,
+      lat  REAL NOT NULL,
+      lon  REAL NOT NULL,
+      ele  REAL)"
+   "CREATE INDEX IF NOT EXISTS map_names_pos ON map_names(lat, lon)"
+   "CREATE TABLE IF NOT EXISTS map_name_tiles (
+      tile          TEXT PRIMARY KEY,
+      query_version INTEGER NOT NULL,
+      fetched_at    TEXT NOT NULL)"
    "CREATE INDEX IF NOT EXISTS official_peaks_pos ON official_peaks(lat, lon)"
    "CREATE TABLE IF NOT EXISTS peak_links (
       donor_id INTEGER PRIMARY KEY,
@@ -498,6 +512,10 @@
    ;; its climbs and routes were looked for with
    ["activity_metrics" "efforts" "TEXT"]
    ["activity_metrics" "efforts_checked" "INTEGER"]
+   ;; what the map calls a climb or route (coach.naming's answer as JSON), and the naming/version that
+   ;; asked; `name` is the athlete's own
+   ["places" "map_name" "TEXT"]
+   ["places" "map_version" "INTEGER"]
    ;; the cycle log's yes/no tags (mood, sex, discharge, other) as a JSON list
    ["cycle_log" "tags" "TEXT"]
    ;; the day she marked as the last bleeding day of a period

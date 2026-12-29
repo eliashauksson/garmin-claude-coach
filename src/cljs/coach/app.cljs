@@ -792,7 +792,7 @@
 
 (defn dispatch [event-data actions]
   (let [ev (:replicant/dom-event event-data)]
-    (doseq [action actions]
+    (doseq [action actions :when action]
       (case (first action)
         :open-vital     (open-vital! ev (second action))
         :prevent-default (.preventDefault ev) ; a form sent by its actions instead
