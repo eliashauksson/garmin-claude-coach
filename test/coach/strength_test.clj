@@ -1,0 +1,163 @@
+(ns coach.strength-test
+  "The rules of a strength program. The expected values are worked out by hand from docs/plans/s31-plan.md."
+  (:require [clojure.test :refer [are deftest is testing]]
+            [coach.strength :as strength]))
+
+(defn- split [weeks & [ongoing?]]
+  (mapv (juxt :id :from :to) (strength/phases weeks ongoing?)))
+
+(deftest the-weeks-follow-the-goal
+  (is (= [[:learn 1 4] [:heavy1 5 10] [:heavy2 11 16] [:keep 17 20]] (split 20)) "the plan's example")
+  (is (= [[:learn 1 4] [:heavy1 5 7] [:heavy2 8 9] [:keep 10 12]] (split 12)) "a near goal shortens the heavy part")
+  (is (= [[:learn 1 4] [:keep 5 6]] (split 6)) "too near for anything heavy")
+  (is (= [[:learn 1 3]] (split 3)))
+  (is (= [[:learn 1 4] [:heavy1 5 8] [:heavy2 9 12]] (split 12 true)) "without a dated goal nothing is kept for")
+  (is (= [[:learn 1 4] [:heavy1 5 10] [:heavy2 11 16] [:keep 17 26]] (split 26)) "10 weeks of keeping are allowed")
+  (is (= [[:learn 1 4] [:heavy1 5 10] [:heavy2 11 16] [:keep 17 19] [:heavy1 20 23] [:heavy2 24 26] [:keep 27 30]]
+         (split 30)) "more than that: a second heavy block")
+  (testing "every length up to the longest"
+    (doseq [weeks (range 1 (inc strength/max-weeks))
+            :let [ps (strength/phases weeks) length #(inc (- (:to %) (:from %)))]]
+      (is (= (range 1 (inc weeks)) (mapcat #(range (:from %) (inc (:to %))) ps)) "each week once, in order")
+      (is (every? #(<= (length %) 10) (filter #(= :keep (:id %)) ps)) "never more than 10 weeks of keeping")
+      (when (>= weeks 15)
+        (is (<= 8 (reduce + (map length (take-while #(not= :keep (:id %)) (rest ps)))) 12) "8 to 12 heavy weeks")
+        (is (= :keep (:id (last ps))) "the goal is met rested")))))
+
+(deftest sessions-and-repetitions-per-phase
+  (let [ps (strength/phases 20)]
+    (are [week reps per-week] (= [reps per-week]
+                                 [(strength/reps-in "gym" ps week)
+                                  (strength/per-week 20 (strength/phase-of ps week))])
+      1 10 2, 4 10 2, 5 6 2, 10 6 2, 11 4 2, 16 4 2, 17 4 1, 20 4 1, 21 4 1)
+    (is (= [10 8 6 6] (map #(strength/reps-in "dumbbells" ps %) [1 5 11 17])))
+    (is (nil? (strength/reps-in "none" ps 5))))
+  (is (= 10 (strength/reps-in "gym" (strength/phases 6) 6)) "keeping what was learned")
+  (is (= 1 (strength/per-week 3 (strength/phase-of (strength/phases 3) 1))) "right before a goal"))
+
+(defn- log
+  "A logged session: planned sets × reps at kg, then what was done as [reps kg left]."
+  [sets reps kg & done]
+  {:at "2027-01-10T10:00:00Z" :plan {:sets sets :reps reps :kg kg}
+   :sets (mapv (fn [[r k l]] (cond-> {:reps r :kg k} l (assoc :left l))) done)})
+
+(def ^:private squat {:exercise "squat" :sets 3 :reps 6 :kg 50})
+
+(defn- next-time
+  "[sets reps kg change] for `entry` in a phase of `reps` after `logs`, the newest first."
+  [entry reps & logs]
+  ((juxt :sets :reps :kg :change) (strength/target entry {:equipment "gym" :reps reps :logs logs})))
+
+(deftest the-next-weight
+  (testing "without a log"
+    (is (= [3 6 50 :start] (next-time squat 6)))
+    (is (= [3 6 nil :find] (next-time (dissoc squat :kg) 6))))
+  (testing "all repetitions done"
+    (is (= [3 6 62.5 :up] (next-time squat 6 (log 3 6 60 [6 60 nil] [6 60 nil] [6 60 nil]))) "left unknown")
+    (is (= [3 6 62.5 :up] (next-time squat 6 (log 3 6 60 [6 60 4] [6 60 3] [6 60 2]))) "2 left in the last set")
+    (is (= [3 6 60 :close] (next-time squat 6 (log 3 6 60 [6 60 3] [6 60 2] [6 60 1]))) "1 left")
+    (is (= [3 6 57.5 :up] (next-time squat 6 (log 3 6 60 [6 55 nil] [6 55 nil] [6 55 nil]))) "lighter than planned")
+    (is (= [3 6 62.5 :up] (next-time squat 6 (log 3 6 60 [8 40 nil] [6 60 nil] [6 60 nil] [6 60 nil])))
+        "a set to warm up doesn't count")
+    (is (= [3 6 62.5 :up] (next-time squat 6 (log 3 6 60 [6 60 nil] [6 60 nil] [6 60 nil] [3 70 nil])))
+        "nor does a heavy one on top")
+    (is (= [3 6 67.5 :up] (next-time squat 6 (log 3 6 nil [6 65 nil] [6 65 nil] [6 65 nil]))) "weight found by trying"))
+  (testing "missed"
+    (is (= [3 6 60 :missed] (next-time squat 6 (log 3 6 60 [6 60 0] [5 60 0] [4 60 0]))) "the same again")
+    (is (= [3 6 60 :missed] (next-time squat 6 (log 3 6 60 [6 60 nil] [6 60 nil]))) "a set left out")
+    (is (= [3 6 95 :less] (next-time squat 6 (log 3 6 100 [5 100 0] [5 100 0] [5 100 0]) (log 3 6 100 [5 100 0])))
+        "twice: 5% less")
+    (is (= [3 6 17.5 :less] (next-time squat 6 (log 3 6 20 [5 20 0]) (log 3 6 20 [5 20 0]))) "rounded down to a step")
+    (is (= [3 6 100 :missed] (next-time squat 6 (log 3 6 100 [5 100 0]) (log 3 6 95 [5 95 0]))) "at another weight")
+    (is (= [3 6 100 :missed] (next-time squat 6 (log 3 6 100 [5 100 0])
+                                        (log 3 6 100 [6 100 1] [6 100 1] [6 100 1]))) "only once in a row"))
+  (testing "a new phase: weight × (1 + limit/30) = new weight × (1 + (repetitions + 2)/30), rounded down to a step"
+    ;; 60 × 1.4 / 1.2667 = 66.3; 60 × 42 / 36 = 70.0; 60 × 38 / 36 = 63.3
+    (is (= [3 6 65 :phase] (next-time squat 6 (log 3 10 60 [10 60 nil] [10 60 nil] [10 60 nil]))))
+    (is (= [3 4 70 :phase] (next-time squat 4 (log 3 10 60 [10 60 4] [10 60 4] [10 60 4]))) "never more than 2 left")
+    (is (= [3 4 62.5 :phase] (next-time squat 4 (log 3 10 60 [10 60 0] [9 60 0] [8 60 0]))) "from what was managed")
+    ;; 80 × 36 / 42 = 68.6
+    (is (= [3 10 67.5 :phase] (next-time squat 10 (log 3 4 80 [4 80 2] [4 80 2] [4 80 2]))) "a new program: lighter")))
+
+(deftest sets-repetitions-and-hands-on
+  (let [plank {:exercise "plank" :sets 3 :reps 30} pullup {:exercise "pullup" :sets 3 :reps 5}
+        held  (log 3 6 60 [6 60 2] [6 60 2] [6 60 2])]
+    (is (= [3 35 nil :up] (next-time plank 6 (log 3 30 nil [30 nil] [30 nil] [30 nil]))) "seconds in fives")
+    (is (= [3 60 nil :top] (next-time plank 6 (log 3 60 nil [60 nil] [60 nil] [60 nil]))))
+    (is (= [3 6 nil :up] (next-time pullup 6 (log 3 5 nil [5 nil] [5 nil] [5 nil]))) "the phase is for heavy ones only")
+    (is (= [3 5 nil :missed] (next-time pullup 6 (log 3 5 nil [5 nil] [4 nil] [3 nil]))))
+    (is (= [3 20 nil :top] (next-time pullup 6 (log 3 20 nil [20 nil] [20 nil] [20 nil]))))
+    (is (= 2 (:sets (strength/target squat {:equipment "gym" :reps 4 :keep? true}))) "two sets while keeping")
+    (testing "what the athlete set by hand counts until the next log"
+      (is (= [3 6 40 :start] (next-time (assoc squat :kg 40 :set_at "2027-01-11T08:00:00Z") 6 held)))
+      (is (= [3 6 62.5 :up] (next-time (assoc squat :kg 40 :set_at "2027-01-09T08:00:00Z") 6 held))))
+    (testing "without equipment only the repetitions grow"
+      (is (= {:sets 3 :reps 11 :kg nil :change :up}
+             (strength/target {:exercise "split" :sets 3 :reps 10}
+                              {:equipment "none" :reps nil :logs [(log 3 10 nil [10 nil] [10 nil] [10 nil])]}))))
+    (testing "an exercise of the athlete's own"
+      (let [swing {:exercise "own" :name "Kettlebell swing" :sets 3 :reps 12}]
+        (is (= [3 13 nil :up] (next-time swing 6 (log 3 12 nil [12 nil] [12 nil] [12 nil]))))
+        (is (= [3 12 18.5 :up] (next-time swing 6 (log 3 12 nil [12 16 nil] [12 16 nil] [12 16 nil])))
+            "weight counts once there was some")))))
+
+(deftest legs-rest-before-the-goal
+  (are [exercise days rests?] (= rests? (strength/rests? {:exercise exercise} "gym" days))
+    "squat" 10 true, "squat" 0 true, "squat" 11 false, "squat" nil false, "squat" -1 false
+    "calf" 5 true, "pullup" 5 false, "plank" 5 false, "airsquat" 5 false)
+  (is (false? (strength/rests? {:exercise "split"} "none" 5)) "nothing heavy about it without weights"))
+
+(def ^:private good
+  {:A [squat {:exercise "rdl" :sets 3 :reps 6 :kg 50} {:exercise "plank" :sets 2 :reps 30}]
+   :B [{:exercise "split" :sets 3 :reps 6} {:exercise "own" :name "Swing" :sets 3 :reps 12}]})
+
+(deftest what-a-program-must-look-like
+  (is (nil? (strength/error good)))
+  (is (= [] (strength/warnings good "gym")))
+  (are [sessions] (string? (strength/error sessions))
+    (assoc good :B [])
+    (dissoc good :B)
+    (update good :A conj squat)
+    (update good :B conj {:exercise "own" :name " swing " :sets 1 :reps 1})
+    (update good :A conj {:exercise "flying" :sets 3 :reps 6})
+    (update good :A conj {:exercise "own" :name "" :sets 3 :reps 6})
+    (assoc-in good [:A 0 :sets] 0)
+    (assoc-in good [:A 0 :sets] 7)
+    (assoc-in good [:A 0 :reps] 51)
+    (assoc-in good [:A 0 :reps] 6.5)
+    (assoc-in good [:A 0 :kg] -5)
+    (assoc-in good [:A 0 :kg] "50")
+    (assoc good :A (mapv #(hash-map :exercise % :sets 1 :reps 5) (take 9 (keys strength/exercises)))))
+  (is (nil? (strength/error (assoc-in good [:A 2 :reps] 90))) "seconds may be more than repetitions")
+  (testing "warnings"
+    (is (= 1 (count (strength/warnings good "dumbbells"))) "no barbell at home")
+    (is (= 3 (count (strength/warnings {:A [{:exercise "pushup" :sets 3 :reps 10}]
+                                        :B [{:exercise "row" :sets 3 :reps 8}]} "gym"))) "no knees, hips or trunk")
+    (is (= 1 (count (strength/warnings (assoc good :A (mapv #(assoc % :sets 6) (concat (:A good) (:B good)))) "gym")))
+        "too long")))
+
+(deftest minutes-of-a-session
+  ;; 8 to warm up, 3 + 3 sets of 3 min and 2 of 1.7
+  (is (= 29 (strength/minutes (:A good)))))
+
+(deftest what-is-always-in-stays
+  (let [before (assoc-in good [:A 1 :pin] true)
+        pinned (get-in before [:A 1])]
+    (is (= [squat pinned] (:A (strength/with-pinned before {:A [squat] :B (:B good)}))) "put back when left out")
+    (is (= [pinned] (:A (strength/with-pinned before {:A [{:exercise "rdl" :sets 1 :reps 6 :kg 20}] :B (:B good)})))
+        "unchanged when kept")
+    (is (= (:B good) (:B (strength/with-pinned before {:A [squat] :B (:B good)}))))))
+
+(deftest what-was-set-by-hand-is-remembered
+  (let [before (assoc-in good [:A 0 :set_at] "2027-01-11T08:00:00Z")]
+    (is (= "2027-01-11T08:00:00Z" (get-in (strength/with-details before good) [:A 0 :set_at])))
+    (is (nil? (get-in (strength/with-details before (assoc-in good [:A 0 :kg] 40)) [:A 0 :set_at]))
+        "another weight is Claude's proposal")))
+
+(deftest every-exercise-is-complete
+  (doseq [[id {:keys [move with]}] strength/exercises]
+    (is (and move (seq with) (every? strength/equipment-ids with)) id))
+  (doseq [equipment strength/equipment-ids]
+    (is (empty? (strength/warnings {:A (for [id (strength/offered equipment)] {:exercise id :sets 0})
+                                    :B []} equipment))
+        (str "a whole program is possible with " equipment))))

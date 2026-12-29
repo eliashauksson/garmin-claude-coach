@@ -5,54 +5,54 @@
   (:require [coach.i18n :refer [tk]]))
 
 (def stretches
-  "id (`stretching/stretches`) -> :name, :area where you feel it, :how in steps, :feel, :mistakes with :show, the state
-  of the figure that shows it (moves.js), and :easier."
+  "id (`stretching/stretches`) -> :name, what it :works on, :how in steps, :feel, :mistakes, with an :id where
+  the figure shows it (resources/public/figures/stretches.js), and :easier."
   {"calf_straight"
-   {:name (tk "Calf stretch, straight knee") :area (tk "Calf")
+   {:name (tk "Calf stretch, straight knee") :works (tk "Calf")
     :how [(tk "Stand facing a wall with your hands on it.")
           (tk "Step one foot well back and keep that knee straight.")
           (tk "Press the back heel down and lean forward from the ankle.")]
     :feel (tk "A steady pull in the upper, thick part of the back leg's calf.")
-    :mistakes [{:what (tk "The back heel lifts.")
-                :fix (tk "Take a shorter step back until the heel stays down.") :show "heel"}
+    :mistakes [{:id "heel" :what (tk "The back heel lifts.")
+                :fix (tk "Take a shorter step back until the heel stays down.")}
                {:what (tk "The back foot turns out.")
                 :fix (tk "Point the toes straight at the wall.")}]
     :easier (tk "Stand closer to the wall.")}
    "calf_bent"
-   {:name (tk "Calf stretch, bent knee") :area (tk "Lower calf")
+   {:name (tk "Calf stretch, bent knee") :works (tk "Lower calf")
     :how [(tk "Start as in the straight-knee stretch, with a shorter step.")
           (tk "Bend the back knee and keep the heel down.")
           (tk "Move the knee forward over the toes.")]
     :feel (tk "A deeper, lower pull, just above the Achilles tendon.")
-    :mistakes [{:what (tk "The knee falls inwards.")
-                :fix (tk "Guide it over the second toe.") :show "cave"}
+    :mistakes [{:id "cave" :what (tk "The knee falls inwards.")
+                :fix (tk "Guide it over the second toe.")}
                {:what (tk "You push into sharp pain at the tendon.")
                 :fix (tk "Ease off. A stretch pulls, it never stings.")}]
     :easier (tk "Bend the knee less.")}
    "hip_flexor"
-   {:name (tk "Half-kneeling hip flexor stretch") :area (tk "Front of the hip")
+   {:name (tk "Half-kneeling hip flexor stretch") :works (tk "Front of the hip")
     :how [(tk "Kneel on one knee with the other foot in front.")
           (tk "Tighten the buttock of the kneeling side and tuck your tailbone under.")
           (tk "Shift your weight a little forward and stay tall.")]
     :feel (tk "A pull at the front of the hip and the top of the thigh on the kneeling side.")
-    :mistakes [{:what (tk "The lower back arches.")
-                :fix (tk "Tuck the tailbone first, then move forward. A few centimetres are enough.") :show "arch"}
+    :mistakes [{:id "arch" :what (tk "The lower back arches.")
+                :fix (tk "Tuck the tailbone first, then move forward. A few centimetres are enough.")}
                {:what (tk "The knee hurts on the floor.")
                 :fix (tk "Put a folded towel under it.")}]
     :easier (tk "Hold on to a chair and only tuck the tailbone.")}
    "quad_stand"
-   {:name (tk "Standing quad stretch") :area (tk "Front of the thigh")
+   {:name (tk "Standing quad stretch") :works (tk "Front of the thigh")
     :how [(tk "Stand next to a wall or chair and hold on with one hand.")
           (tk "Bend the other knee and take hold of the ankle behind you.")
           (tk "Draw the heel towards your buttock and tuck your tailbone under.")]
     :feel (tk "A pull along the front of the thigh, from the hip to above the knee.")
-    :mistakes [{:what (tk "The knee moves forward or out to the side.")
-                :fix (tk "Keep both knees next to each other, pointing to the floor.") :show "knee"}
-               {:what (tk "The lower back arches.")
-                :fix (tk "Tighten your belly and the buttock of that leg.") :show "arch"}]
+    :mistakes [{:id "knee" :what (tk "The knee moves forward or out to the side.")
+                :fix (tk "Keep both knees next to each other, pointing to the floor.")}
+               {:id "arch" :what (tk "The lower back arches.")
+                :fix (tk "Tighten your belly and the buttock of that leg.")}]
     :easier (tk "Loop a towel around the ankle, or lie on your side.")}
    "ankle_front"
-   {:name (tk "Front of the ankles") :area (tk "Front of the ankles")
+   {:name (tk "Front of the ankles") :works (tk "Front of the ankles")
     :how [(tk "Kneel with the tops of your feet flat on the mat.")
           (tk "Sit back slowly towards your heels.")
           (tk "Keep your weight on your hands or thighs as long as you need to.")]
@@ -63,18 +63,18 @@
                 :fix (tk "Put a cushion between your heels and buttocks, or stop here.")}]
     :easier (tk "Put a rolled towel under your ankles.")}
    "hamstring_strap"
-   {:name (tk "Hamstring stretch with a strap") :area (tk "Back of the thigh")
+   {:name (tk "Hamstring stretch with a strap") :works (tk "Back of the thigh")
     :how [(tk "Lie on your back with a strap or towel around one foot.")
           (tk "Raise that leg with the knee almost straight.")
           (tk "Pull until you feel the stretch and let the other leg rest on the floor.")]
     :feel (tk "A pull in the middle of the back of the thigh.")
-    :mistakes [{:what (tk "The buttocks lift off the floor.")
-                :fix (tk "Lower the leg until they lie flat again.") :show "hips"}
+    :mistakes [{:id "hips" :what (tk "The buttocks lift off the floor.")
+                :fix (tk "Lower the leg until they lie flat again.")}
                {:what (tk "Tingling in the foot or a pull behind the knee.")
                 :fix (tk "Relax the foot and bend the knee slightly.")}]
     :easier (tk "Bend the leg that lies on the floor.")}
    "figure_four"
-   {:name (tk "Figure four on your back") :area (tk "Buttock")
+   {:name (tk "Figure four on your back") :works (tk "Buttock")
     :how [(tk "Lie on your back with both knees bent.")
           (tk "Rest one ankle on the other thigh, just above the knee.")
           (tk "Hold the lower thigh with both hands and draw it towards you.")]
@@ -85,16 +85,16 @@
                 :fix (tk "Keep the crossed foot flexed and pull less.")}]
     :easier (tk "Leave the lower foot on the floor and push the crossed knee gently away.")}
    "adductor_rock"
-   {:name (tk "Inner thigh rock on all fours") :area (tk "Inner thigh")
+   {:name (tk "Inner thigh rock on all fours") :works (tk "Inner thigh")
     :how [(tk "Start on hands and knees and stretch one leg out to the side, foot flat.")
           (tk "Move your hips slowly back towards your heel.")
           (tk "Come forward again and repeat.")]
     :feel (tk "A pull on the inside of the straight leg as you move back.")
-    :mistakes [{:what (tk "The back rounds.")
-                :fix (tk "Stop moving back as soon as it does.") :show "round"}]
+    :mistakes [{:id "round" :what (tk "The back rounds.")
+                :fix (tk "Stop moving back as soon as it does.")}]
     :easier (tk "Make the movement smaller.")}
    "child_reach"
-   {:name (tk "Child's pose with a side reach") :area (tk "Side of the back")
+   {:name (tk "Child's pose with a side reach") :works (tk "Side of the back")
     :how [(tk "Kneel, sit back towards your heels and stretch your arms out in front.")
           (tk "Walk both hands to one side.")
           (tk "Breathe into the long side of your ribs.")]
@@ -105,7 +105,7 @@
                 :fix (tk "Put a cushion between your heels and buttocks.")}]
     :easier (tk "Rest your forehead on a cushion.")}
    "open_book"
-   {:name (tk "Open book") :area (tk "Upper back and chest")
+   {:name (tk "Open book") :works (tk "Upper back and chest")
     :how [(tk "Lie on your side with knees bent and arms stretched out in front.")
           (tk "Open the upper arm in a wide arc to the other side and follow it with your eyes.")
           (tk "Breathe out, stay for a moment and return.")]
@@ -116,7 +116,7 @@
                 :fix (tk "Turn from the ribs. The arm need not touch.")}]
     :easier (tk "Rest your hand on your ribs instead of stretching the arm.")}
    "chest_door"
-   {:name (tk "Chest stretch at a door frame") :area (tk "Chest")
+   {:name (tk "Chest stretch at a door frame") :works (tk "Chest")
     :how [(tk "Place your forearm on a door frame, elbow at shoulder height.")
           (tk "Step forward with the leg of the same side.")
           (tk "Turn your chest gently away from the arm.")]
@@ -127,16 +127,16 @@
                 :fix (tk "Lower the elbow a little.")}]
     :easier (tk "Turn less.")}
    "shoulder_cross"
-   {:name (tk "Arm across the chest") :area (tk "Back of the shoulder")
+   {:name (tk "Arm across the chest") :works (tk "Back of the shoulder")
     :how [(tk "Bring one arm across your chest.")
           (tk "Hold it above the elbow with the other hand.")
           (tk "Draw it closer and keep the shoulder low.")]
     :feel (tk "A pull at the back of the shoulder.")
-    :mistakes [{:what (tk "The body turns along.")
-                :fix (tk "Keep your chest facing forward.") :show "turn"}]
+    :mistakes [{:id "turn" :what (tk "The body turns along.")
+                :fix (tk "Keep your chest facing forward.")}]
     :easier (tk "Hold the arm lower.")}
    "cat_cow"
-   {:name (tk "Cat and cow") :area (tk "Spine")
+   {:name (tk "Cat and cow") :works (tk "Spine")
     :how [(tk "Start on hands and knees, hands under your shoulders.")
           (tk "Breathe out and round your back from the tailbone to the head.")
           (tk "Breathe in and let the belly sink while you look forward.")]
@@ -147,18 +147,18 @@
                 :fix (tk "Push the floor away.")}]
     :easier (tk "Make the movement smaller.")}
    "ankle_rock"
-   {:name (tk "Knee to wall") :area (tk "Ankle")
+   {:name (tk "Knee to wall") :works (tk "Ankle")
     :how [(tk "Kneel in front of a wall with one foot a hand's width away from it.")
           (tk "Push the knee forward until it touches the wall, heel down.")
           (tk "Go back and repeat.")]
     :feel (tk "Movement in the front of the ankle and a light pull in the lower calf.")
-    :mistakes [{:what (tk "The heel lifts.")
-                :fix (tk "Move the foot closer to the wall.") :show "heel"}
+    :mistakes [{:id "heel" :what (tk "The heel lifts.")
+                :fix (tk "Move the foot closer to the wall.")}
                {:what (tk "The knee falls inwards.")
                 :fix (tk "Guide it over the second toe.")}]
     :easier (tk "Move the foot closer to the wall.")}
    "lunge_turn"
-   {:name (tk "Lunge with a turn") :area (tk "Hips and upper back")
+   {:name (tk "Lunge with a turn") :works (tk "Hips and upper back")
     :how [(tk "Take a long step forward and lower the back knee.")
           (tk "Put both hands on the floor inside the front foot.")
           (tk "Open the arm next to the front leg towards the ceiling, then lower it.")]

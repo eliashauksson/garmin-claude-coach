@@ -64,8 +64,8 @@
   (is (= (set (keys stretching/stiff-areas)) (set (keys texts/stiff-areas))))
   (is (= (set (keys main-sport/sports)) (set (keys stretching/by-sport)) (set (keys texts/sports))))
   (is (set/subset? (set (mapcat :props (vals stretching/stretches))) (set (keys texts/props))))
-  (doseq [[id {:keys [name area how feel mistakes easier]}] texts/stretches]
-    (is (not-any? str/blank? [name area feel easier]) id)
+  (doseq [[id {:keys [name works how feel mistakes easier]}] texts/stretches]
+    (is (not-any? str/blank? [name works feel easier]) id)
     (is (= 3 (count how)) id)
     (is (seq mistakes) id)
     (is (every? #(and (:what %) (:fix %)) mistakes) id))

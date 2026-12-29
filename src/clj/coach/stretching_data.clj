@@ -27,7 +27,7 @@
 (defn- line [id]
   (let [{:keys [steps] :as routine} (stretching/routines id)]
     (str "- " id ": " (texts/routines id) ", " (name (:when routine)) ", " (stretching/minutes steps) " min ("
-         (str/lower-case (str/join ", " (map #(:area (texts/stretches (:stretch %))) steps))) ")")))
+         (str/lower-case (str/join ", " (map #(:works (texts/stretches (:stretch %))) steps))) ")")))
 
 (defn guide
   "Added to the request for a week of an athlete of main sport `main`."
