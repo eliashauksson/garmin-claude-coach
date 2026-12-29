@@ -106,3 +106,8 @@ phone's size. The rules broken on purpose, each caught.
 
 **The user's first try (2026-12-29)** failed before it reached Garmin: starting the script broke on a wrong type for its log file. The tests had
 stood in for the start itself. Now one starts the script as a process and one goes from the button to Garmin's library.
+
+**The user's second try, 2026-12-29:** "great it works now. I received it on my watch." The queue message is right. COROS and sending again
+weren't tried for real.
+
+**Stopped at:** finishing. `main` (S19) merged in, architecture and limits written. Next: interface text, README and guide by Codex, two reviews.

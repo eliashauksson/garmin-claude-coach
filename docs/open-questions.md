@@ -99,3 +99,5 @@ Findings outside a step's scope, ideas a review left, measurements for later. Mo
 - Peak bagging (both found by S28's review, not new): after "load history" the old activities wait for the next sync before their
   summits are looked for (`jobs/run-history!` starts only looking back), and `peaks/fetch-box!` takes an Overpass answer that ran out
   of time (HTTP 200 with a `remark`) for a complete one. `map-names/fetch!` checks it. Do the same for the summit names?
+- The smoke test has two gaps (found before v1.30.0): `sweep.js` doesn't know the pages Gear, Looking back, Animations and Routes, and `serve.sh`
+  promises an app without downloads, but naming climbs asks Overpass. Add the pages, and switch the naming off there?

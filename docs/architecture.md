@@ -21,6 +21,11 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   a new global `atom` that holds an athlete's data must too
 - push: sends one planned workout to Garmin Connect (upload + schedule) or the COROS schedule, on the athlete's button press only; Garmin on its own
   write-only server (`garmin-mcp/write-tools`, refused while a sync runs), COROS via `coros-mcp/call-write`; remembers what was sent so resending replaces it
+  · a saved route (S27, `garmin-route!`, `coros-route!`): a private Garmin course queued for the device (state `course-device`), the earlier
+  one deleted after the new one arrived; a GPX in COROS's route library, where an earlier copy stays
+- garmin-courses: runs `resources/garmin/courses.py` in the pinned garmin_mcp's environment (uvx) with the athlete's login: JSON lines, four commands
+  (devices, create, delete, queue). Needed as garmin_mcp loses a course's heights and can't queue one · device-course: pure, a route as Garmin's
+  course and COROS's GPX, thinned
 - device-workout: pure, a planned session's blocks as a Garmin workout / COROS course, and `sendable`
 - source: `DataSource` protocol (read-only), `HealthSource` (sleep breathing history, weigh-ins, acclimation, strength sets),
   `ActivitySource` for activity-only sources · garmin-mcp: DataSource over a local garmin_mcp server · mcp: minimal MCP client (stdio, Streamable HTTP)
@@ -162,7 +167,7 @@ later step could break are in [conventions.md](conventions.md); the decisions an
     Mapterhorn the elevation tiles around all summits of the requested squares (never chosen by tracks within a square);
     Claude the names of the summits reached, when the athlete asks for a year's review; tracks never leave the machine
 - routes: the route builder's API (S26, `/api/routes…`): `find!` a way through the athlete's points, `find-loop!` one round trip per direction,
-  saved routes (table `routes`), `learn!` the athlete's own time factor from recorded activities. A way with straight parts is put together
+  saved routes (table `routes`), `send!` one through `push`, `learn!` the athlete's own time factor from recorded activities. A way with straight parts is put together
   here: `route/stretches`, the engine for the parts along paths, `peaks/heights` (Mapterhorn's tiles, in memory) for the straight ones
 - routing: the engine, BRouter 1.7.10 as a process of its own on 127.0.0.1 (128 MB for its work, about 320 MB in all, two routes at a time, one for
   each running app, stops after 10 idle minutes). Program and 5° squares of roads in shared/brouter/, fetched at the first use and after the
@@ -224,6 +229,9 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   lines are baked onto canvases of their own, so a frame costs only the new ones. With reduced motion only the end shows
 - motion-map: the fifth, Place by place: the map (OpenStreetMap tiles, drawn here and not by Leaflet), the routes and the
   camera's flights from place to place, each on its canvas (`motion/flight-view` is the path)
+- motion-film: an animation saved as a video. The scenes of motion-canvas and motion-map draw on a hidden stage of fixed size, and each picture
+  is put together with title and totals on the film's canvas, which the page shows meanwhile; state under `[:ui :film]`
+- cljc hidden: pure, the areas around starts and finishes that a film of Place by place leaves empty
 - cljc motion: pure, the animations' timing: what is drawn after some seconds, how bright a line is, the counters
 - cljc cities: pure, 238 cities with their names in three languages, and the great-circle maths One way needs.
 - motion-globe: the globe under One way: land, borders and countries' names from resources/public/world.json

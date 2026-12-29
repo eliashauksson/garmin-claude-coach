@@ -16,6 +16,7 @@
             [coach.ui :as ui]))
 
 (def ^:private nearest-zoom 15)
+(def ^:private ground-alpha "How strong the map is behind the routes; app.css has the same for the page." 0.6)
 (def ^:private tail "How long the bright end of a running line is, in pixels." 34)
 
 (defn- mix [a b f] (+ a (* f (- b a))))
@@ -51,33 +52,68 @@
 ;; ---------------------------------------------------------------------------
 ;; The ground
 
-;; the map tiles asked for since the page was loaded, {"z/x/y" image}, and the scene that plays
-(defonce ^:private tiles (js/Map.))
-(def ^:private most-tiles "The oldest go beyond this many; the browser keeps its own copies." 1500)
-(defonce ^:private failed (js/Map.)) ; {"z/x/y" when it failed}
-(def ^:private pause-ms "A tile that failed isn't asked for again before this." 30000)
-(defonce ^:private playing #js {:scene nil})
+(defn- darkened
+  "A canvas with the tile's `image` in the dark of the animations. A tile has few colours, so each is worked out once."
+  [^js image ^js known]
+  (let [canvas (js/document.createElement "canvas")
+        side   (.-naturalWidth image)
+        ctx    (do (set! (.-width canvas) side) (set! (.-height canvas) side) (.getContext canvas "2d"))
+        _      (.drawImage ctx image 0 0)
+        pixels (.getImageData ctx 0 0 side side)
+        ^js v  (.-data pixels)]
+    (loop [i 0]
+      (when (< i (.-length v))
+        (let [r (aget v i) g (aget v (+ i 1)) b (aget v (+ i 2))
+              k (+ (* 65536 r) (* 256 g) b)
+              ^js c (or (.get known k) (let [c (into-array (motion/dark [r g b]))] (.set known k c) c))]
+          (aset v i (aget c 0)) (aset v (+ i 1) (aget c 1)) (aset v (+ i 2) (aget c 2))
+          (recur (+ i 4)))))
+    (.putImageData ctx pixels 0 0)
+    canvas))
 
-(defn- loaded? [^js image] (and image (.-complete image) (pos? (.-naturalWidth image))))
+;; the map tiles asked for since the page was loaded, {"z/x/y" #js {:canvas}}, their colours, and the scene that plays
+(defonce ^:private tiles (js/Map.))
+(defonce ^:private colours (js/Map.))
+(def ^:private most-tiles "The oldest go beyond this many, 80 MB; the browser keeps its own copies." 300)
+(defonce ^:private failed (js/Map.)) ; {"z/x/y" #js {:at :times}}
+(def ^:private pause-ms "A tile that failed isn't asked for again before this; for a film sooner." 30000)
+(defonce ^:private playing #js {:scene nil})
 
 (defn- arrived! "Has the scene draw its map again with the new tile." []
   (when-let [^js scene (.-scene playing)]
     (set! (.-drawn scene) nil)
     ;; without this an animation that is over would stay without it
-    (when (and (>= (.-s scene) (.-total scene)) (not (.-stopped scene))) ((.-frame scene) scene))))
+    (when (and (not (.-sharp scene)) (>= (.-s scene) (.-total scene)) (not (.-stopped scene)))
+      ((.-frame scene) scene))))
 
-(defn- tile! "The image of a tile, asked for on the first use; nil while it can't be had."
+(defn- may-ask? [k]
+  (let [^js last-time (.get failed k)]
+    (or (nil? last-time)
+        (> (- (js/Date.now) (.-at last-time)) (if (some-> ^js (.-scene playing) .-sharp) 1000 pause-ms)))))
+
+(defn- tile! "The canvas of a tile, asked for on the first use; nil until it is there."
   [z x y]
   (let [k (str z "/" x "/" y)]
-    (or (.get tiles k)
-        (when (> (- (js/Date.now) (or (.get failed k) 0)) pause-ms)
-          (let [image (js/Image.)]
-            (set! (.-onload image) arrived!)
-            (set! (.-onerror image) (fn [_] (.delete tiles k) (.set failed k (js/Date.now))))
-            (when (>= (.-size tiles) most-tiles) (.delete tiles (.-value (.next (.keys tiles)))))
-            (set! (.-src image) (str "https://tile.openstreetmap.org/" k ".png"))
-            (.set tiles k image)
-            image)))))
+    (if-let [^js tile (.get tiles k)]
+      (.-canvas tile)
+      (when (may-ask? k)
+        (let [image (js/Image.) tile #js {:canvas nil}]
+          (set! (.-onload image) (fn []
+                                   (set! (.-canvas tile) (darkened image colours))
+                                   (.delete failed k)
+                                   (arrived!)))
+          (set! (.-onerror image) (fn [_]
+                                    (.delete tiles k)
+                                    (.set failed k #js {:at    (js/Date.now)
+                                                        :times (inc (or (some-> ^js (.get failed k) .-times) 0))})))
+          (when (>= (.-size tiles) most-tiles) (.delete tiles (.-value (.next (.keys tiles)))))
+          ;; without it the browser won't let us read the pixels
+          (set! (.-crossOrigin image) "anonymous")
+          (set! (.-src image) (str "https://tile.openstreetmap.org/" k ".png"))
+          (.set tiles k tile)
+          nil)))))
+
+(defn- there "The canvas of a tile that has come." [z x y] (some-> ^js (.get tiles (str z "/" x "/" y)) .-canvas))
 
 (defn- each-tile
   "Calls `f` with x, y and the place and side on the picture of every tile of the level `z` that `view` shows."
@@ -101,31 +137,48 @@
   (each-tile scene view z (fn [x y _ _ _] (tile! z x y))))
 
 (defn- draw-tiles!
-  "Draws the tiles of the level `z`. `fill?` asks for missing ones and puts a piece of a coarser one in their place."
+  "Draws the tiles of the level `z`. `fill?` asks for missing ones and puts a piece of a coarser one in their place.
+  A film, which waits for them, asks for all it shows and counts the missing."
   [^js scene view z fill?]
-  (let [^js ctx (.-ground scene)]
+  (let [^js ctx (.-ground scene)
+        ask?    (or fill? (.-sharp scene))]
     (each-tile
      scene view z
      (fn [x y left top side]
-       (let [image (if fill? (tile! z x y) (.get tiles (str z "/" x "/" y)))
-             put!  (fn [image sx sy s] (.drawImage ctx image sx sy s s left top (+ side 0.5) (+ side 0.5)))]
+       (let [tile (if ask? (tile! z x y) (there z x y))
+             put! (fn [tile sx sy s] (.drawImage ctx tile sx sy s s left top (+ side 0.5) (+ side 0.5)))]
+         (when (and ask? (not tile))
+           (.push (.-missing scene) (str z "/" x "/" y)))
          (cond
-           (loaded? image) (put! image 0 0 256)
+           tile  (put! tile 0 0 256)
            fill? (loop [up 1]
                    (when (<= up z)
                      (let [k     (js/Math.pow 2 up)
-                           above (.get tiles (str (- z up) "/" (js/Math.floor (/ x k)) "/" (js/Math.floor (/ y k))))]
-                       (if (loaded? above)
+                           above (there (- z up) (js/Math.floor (/ x k)) (js/Math.floor (/ y k)))]
+                       (if above
                          (put! above (* (/ 256 k) (mod x k)) (* (/ 256 k) (mod y k)) (/ 256 k))
                          (recur (inc up))))))))))))
 
+(defn missing
+  "How many tiles the picture still lacks. One that failed is asked for again with the next frame after its pause.
+  Throws when that didn't help twice."
+  [^js scene]
+  (let [^js keys (.-missing scene)]
+    (when (.some keys #(<= 3 (or (some-> ^js (.get failed %) .-times) 0)))
+      (throw (js/Error. (t "Part of the map could not be loaded."))))
+    (when (.some keys #(and (not (.has tiles %)) (may-ask? %))) (set! (.-drawn scene) nil))
+    (.-length keys)))
+
+(defn forgive! "Forgets which tiles failed, for a new try." [] (.clear failed))
+
 (defn- ground!
-  "Draws the map for `view`. In a flight `ends` are the two views it connects: near them their own finer tiles, which
-  are there already, come through, so that neither start nor landing is a jump."
+  "Draws the map for `view`. In a flight `ends` are the two views it connects: near them their own finer tiles come
+  through as far as they are there (a film waits for them), so that neither start nor landing is a jump."
   [^js scene view ends]
   (let [^js ctx (.-ground scene)]
     (when-not (= [view ends] (.-drawn scene))
       (set! (.-drawn scene) [view ends])
+      (set! (.-missing scene) #js [])
       (.clearRect ctx 0 0 (.-w scene) (.-h scene))
       (set! (.-globalAlpha ctx) 1)
       (if ends
@@ -171,7 +224,7 @@
                        (.push cut (if (zero? i) 1 0))
                        (.push xs x)
                        (.push ys y)))
-                   (track/decode line))))
+                   (if (string? line) (track/decode line) line))))
          #js {:xs xs :ys ys :way way :cut cut :len (aget way (dec (.-length way))) :done 0
               :color ((.-colours scene) (keyword family))})))))
 
@@ -209,8 +262,8 @@
         (let [place   (nth (.-places scene) k)
               ^js all (routes scene place)
               lengths (sort (map (fn [^js route] (.-len route)) all))
-              longest (max 1e-9 (last lengths))
-              haste   (motion/haste longest (max 1e-9 (nth lengths (quot (count lengths) 2))))
+              longest (max 1e-9 (or (last lengths) 0)) ; none where a film hides them all
+              haste   (motion/haste longest (max 1e-9 (nth lengths (quot (count lengths) 2) 0)))
               origin  (vec (mercator! (first (:start place)) (second (:start place)) #js [0 0]))]
           (aset cache k (merge {:routes all :origin origin :longest longest :haste haste :way (reduce + lengths)}
                                (camera scene all origin longest haste)))))))
@@ -224,13 +277,13 @@
 (defn- aim!
   "Has the context count in pixels of the world from `origin`, for a camera at `view`. Gives how much larger it draws."
   [^js scene ^js ctx [ox oy] {:keys [x y zoom]}]
-  (let [scale (js/Math.pow 2 zoom) ratio (mc/pixel-ratio) k (* scale ratio)]
+  (let [scale (js/Math.pow 2 zoom) ratio (mc/pixel-ratio scene) k (* scale ratio)]
     (.setTransform ctx k 0 0 k (* ratio (+ (/ (.-w scene) 2) (* scale (- ox x))))
                    (* ratio (+ (/ (.-h scene) 2) (* scale (- oy y)))))
     scale))
 
-(defn- level! "Has the context count in the picture's own pixels again." [^js ctx]
-  (let [ratio (mc/pixel-ratio)] (.setTransform ctx ratio 0 0 ratio 0 0)))
+(defn- level! "Has the context count in the picture's own pixels again." [scene ^js ctx]
+  (let [ratio (mc/pixel-ratio scene)] (.setTransform ctx ratio 0 0 ratio 0 0)))
 
 (defn- piece!
   "Adds the route's line from `from` to `to` pixels after its start to the path, and leaves the end in `out`."
@@ -296,7 +349,12 @@
                       (when (> to (.-done route))
                         (line! lines route (.-done route) to alpha (/ width scale) out)
                         (set! (.-done route) to)))))
-    (level! lines)))
+    (level! scene lines)))
+
+(defn- move! "Shows `lines` `x`, `y` pixels beside their place and `k` times as large, from the middle."
+  [^js scene x y k]
+  (set! (.-shift scene) #js [x y k])
+  (set! (.. scene -lines -canvas -style -transform) (str "translate(" x "px," y "px) scale(" k ")")))
 
 (def ^:private bake-step "`lines` is drawn anew after the camera has risen by so much of a zoom level." 0.25)
 
@@ -314,9 +372,7 @@
     (let [baked (.-baked scene)
           world (js/Math.pow 2 zoom)
           k     (js/Math.pow 2 (- zoom (:zoom baked)))]
-      (set! (.. scene -lines -canvas -style -transform)
-            (str "translate(" (* world (- (:x baked) (:x view))) "px," (* world (- (:y baked) (:y view)))
-                 "px) scale(" k ")")))
+      (move! scene (* world (- (:x baked) (:x view))) (* world (- (:y baked) (:y view))) k))
     view))
 
 (defn- draw-on!
@@ -341,7 +397,7 @@
                             (set! (.-globalAlpha heads) 1)
                             (set! (.-fillStyle heads) "#fff")
                             (dot! heads (aget out 0) (aget out 1) (/ (mix 1.6 3.5 few) scale)))))))
-      (level! heads))))
+      (level! scene heads))))
 
 ;; ---------------------------------------------------------------------------
 ;; The pictures: a place `k`, a flight from it [:from k], or `:all`, the map with every place
@@ -385,12 +441,12 @@
     (set! (.-view scene) view)
     (set! (.-spots scene) (spots scene view))
     (clear! scene lines)
-    (set! (.. lines -canvas -style -transform) "")
+    (move! scene 0 0 1)
     (dotimes [k (count (.-places scene))]
       (let [{:keys [origin routes]} (prepared scene k)
             scale (aim! scene lines origin view)]
         (.forEach ^js routes (fn [^js route] (line! lines route 0 (.-len route) 0.4 (/ 1 scale) out)))))
-    (level! lines)))
+    (level! scene lines)))
 
 (defn- enter! "Makes the picture `k` the scene's, unless it is already." [^js scene k]
   (when-not (= k (.-now scene))
@@ -491,22 +547,23 @@
     (fetch-ahead! scene)
     (enter! scene (cond ending :all flight [:from place] :else place))
     ;; in a flight `heads` has the finished lines, on the map with all places they come in softly
-    (set! (.. scene -lines -canvas -style -opacity) (cond flight 0 ending (clamp (* 4 ending)) :else 1))
+    (set! (.-shown scene) (cond flight 0 ending (clamp (* 4 ending)) :else 1))
+    (set! (.. scene -lines -canvas -style -opacity) (.-shown scene))
     (when ending (ground! scene (.-view scene) nil))
     (cond
       flight
       (do (fly! scene place flight)
           (let [next-k (after scene place)]
-            (mc/put! (.-box scene)
-                     {:now (if (= :all next-k) (t "{0} places" (count places)) (place-text places next-k))})))
+            ((.-tell scene)
+             {:now (if (= :all next-k) (t "{0} places" (count places)) (place-text places next-k))})))
 
       place
       (let [{:keys [routes way] :as ready} (prepared scene place)
             _     (draw-on! scene ready part)
             ;; the counters go with the lines
             share (if (>= part 1) 1 (/ (reduce + (map (fn [^js route] (.-done route)) routes)) (max 1e-9 way)))]
-        (mc/put! (.-box scene)
-                 (assoc (mc/totals (update (counts scene place share) :sessions js/Math.floor))
+        ((.-tell scene)
+         (assoc (mc/totals (update (counts scene place share) :sessions js/Math.floor))
                         :now (if (next places) (place-text places place) (or (:name (first places)) "")))))
 
       :else
@@ -515,8 +572,8 @@
             share (min 1 (* 2 ending))]
         (spots! scene ending)
         ;; the places that had no turn of their own are counted here
-        (mc/put! (.-box scene)
-                 (assoc (mc/totals (update (merge-with #(mix %1 %2 share) (nth (.-sums scene) shown) total)
+        ((.-tell scene)
+         (assoc (mc/totals (update (merge-with #(mix %1 %2 share) (nth (.-sums scene) shown) total)
                                            :sessions js/Math.floor))
                         :now (t "{0} places" (count places))))))))
 
@@ -524,9 +581,10 @@
   "Gives the scene the page's size; its picture is drawn anew."
   [^js scene]
   (let [^js node (.-node scene) w (.-clientWidth node) h (.-clientHeight node)]
-    (js/Object.assign scene #js {:w w :h h :now nil :drawn nil :all nil :prepared #js []})
+    (js/Object.assign scene #js {:w w :h h :now nil :drawn nil :all nil :prepared #js []
+                                 :missing #js [] :shift #js [0 0 1] :shown 1})
     (doseq [[k ^js canvas] (js/Object.entries (.-canvases scene))]
-      (aset scene k (mc/sized-canvas! canvas w h (mc/pixel-ratio))))
+      (aset scene k (mc/sized-canvas! canvas w h (mc/pixel-ratio scene))))
     ;; a flight needs the picture it leaves
     (let [{:keys [place flight]} (motion/at-place (.-table scene) (.-s scene))]
       (when (and flight (pos? w) (pos? h))
@@ -541,7 +599,18 @@
         (set! (.-__canvases node) all)
         all)))
 
-(defn- scene! [^js node {:keys [answer]}]
+(defn compose!
+  "Draws the scene as the page shows it, its three canvases in one, on `ctx`, `x`, `y` from its corner."
+  [^js scene ^js ctx x y]
+  (let [w (.-w scene) h (.-h scene) [dx dy k] (.-shift scene)]
+    (set! (.-globalAlpha ctx) ground-alpha)
+    (.drawImage ctx (.. scene -ground -canvas) x y w h)
+    (set! (.-globalAlpha ctx) (.-shown scene))
+    (.drawImage ctx (.. scene -lines -canvas) (+ x dx (* 0.5 w (- 1 k))) (+ y dy (* 0.5 h (- 1 k))) (* k w) (* k h))
+    (set! (.-globalAlpha ctx) 1)
+    (.drawImage ctx (.. scene -heads -canvas) x y w h)))
+
+(defn scene! "Place by place on `node`, an element of a class that gives its canvases their place." [^js node {:keys [answer]}]
   (let [places  (:places answer)
         table   (motion/timetable (map :sessions places))
         colours (mc/colours node)

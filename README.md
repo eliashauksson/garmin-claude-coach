@@ -239,6 +239,8 @@ recoveries, cool-down) with its targets, and four mornings with what the app sug
   or one you pick. You see the countries and cities you'd have passed.
 - **Place by place** starts all routes of your most frequent place at once, on the map. The camera pulls back as they
   grow, then flies to the next place.
+- **Save video** makes an upright MP4 (720 × 1280) of any of them, in your browser and without uploading it. In Place by
+  place, the areas around your starts and finishes stay empty until you switch that off.
 
 ### 🔧 Gear
 

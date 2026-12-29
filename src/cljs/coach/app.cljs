@@ -3,6 +3,7 @@
             [coach.flyover-map :as flyover-map]
             [coach.heat :as heat]
             [coach.i18n :as i18n :refer [t]]
+            [coach.motion-film :as motion-film]
             [coach.own :as own]
             [coach.route-page :as route-page]
             [coach.ui :as ui]
@@ -778,6 +779,8 @@
    :route             route-page/handle
    :route-key         (on-enter (fn [_] (route-page/handle [:name-save])))
    :flyover           flyover-map/command!
+   :film              motion-film/command!
+   :film-state        (fn [[changes]] (swap! state update-in [:ui :film] merge changes))
    :flyover-state     (fn [[changes]] (swap! state update-in [:ui :flyover] merge changes))
    ;; another film: what the one before was doing no longer holds
    :flyover-option    (fn [[k v]] (swap! state update-in [:ui :flyover]
@@ -901,10 +904,11 @@
 
 (defn- enter-route
   "The state on `route`. Coming to the Map tab from elsewhere (or loading it) puts its settings back to
-  their defaults, plus what the link there asked for (`:heat-next`). A flyover begins with its own."
+  their defaults, plus what the link there asked for (`:heat-next`). A flyover begins with its own, and a film of an
+  animation is of what was on the page."
   [s route]
   ;; an open gear dialog, too, doesn't wait elsewhere
-  (cond-> (-> (assoc s :route route) (update :ui dissoc :flyover :gear))
+  (cond-> (-> (assoc s :route route) (update :ui dissoc :flyover :film :gear))
     (and (= :map (:page route)) (not= :map (get-in s [:route :page])))
     (update :ui (fn [ui]
                   (-> (apply dissoc ui :heat-next (keys heatmap/defaults))

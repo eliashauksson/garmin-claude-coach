@@ -1507,6 +1507,13 @@ nav.seg a.on { background: var(--ink); color: var(--on-ink); }
 .motion-title span { color: var(--text-2); }
 .motion-side { flex: 1 1 260px; max-width: 420px; display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
 .motion-side p { margin: 0; }
+/* saving it as a video: the film takes the stage while it is made */
+.motion-saving { --story-accent: var(--blue); width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.motion-saving .story-switch { padding: 0; text-align: left; color: var(--text); }
+.motion-buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+.motion-stage.filming { padding: 0; overflow: hidden; height: auto; min-height: 0; max-width: 428px; aspect-ratio: 9 / 16; }
+.motion-film-box { position: relative; flex: 1 1 0px; min-height: 0; display: flex; justify-content: center; }
+.motion-film { width: 100%; height: 100%; }
 /* One way: the globe from edge to edge, fading out above and below */
 .motion-stage, .story { --globe-sea: #14243a; --globe-land: #31435c; --globe-edge: #5b7190; }
 .motion .motion-globe { width: calc(100% + 40px); max-width: none; margin: -14px -20px 0; -webkit-mask-image: linear-gradient(transparent, #000 9%, #000 91%, transparent); mask-image: linear-gradient(transparent, #000 9%, #000 91%, transparent); }
@@ -1514,7 +1521,7 @@ nav.seg a.on { background: var(--ink); color: var(--on-ink); }
 .motion-map { position: relative; flex: 1 1 0px; min-height: 0; margin: -14px -20px 0; }
 .motion-map-node { position: absolute; inset: 0; overflow: hidden; -webkit-mask-image: linear-gradient(transparent, #000 16%, #000 82%, transparent); mask-image: linear-gradient(transparent, #000 16%, #000 82%, transparent); }
 .motion-map-node canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-.motion-map-node .motion-ground { opacity: .6; filter: invert(1) hue-rotate(180deg) grayscale(.8) brightness(.8) contrast(1.05); }
+.motion-map-node .motion-ground { opacity: .6; } /* its tiles are darkened in motion_map.cljs, `ground-alpha` is the same .6 */
 .motion-credit { position: absolute; right: 20px; bottom: 0; z-index: 1; font-size: 11px; color: var(--text-3); }
 .motion-credit a { color: inherit; }
 /* --- Flyover of an activity (views/flyover.cljs), on the year in review's dark screen ----------------------- */
