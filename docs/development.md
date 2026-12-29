@@ -103,6 +103,14 @@ failed, with its cost. The state is in `claude-models.edn` in the app folder.
 The namespaces and the data flow are described in [architecture.md](architecture.md), the rules of the
 code in [conventions.md](conventions.md). The first specification is [coach-dashboard-spec.md](../coach-dashboard-spec.md).
 
+### The animations' globe
+The land on the globe of the animation One way is a grid of dots, `resources/public/land.json`, made from Natural Earth's
+1:110 m land (public domain). Making it again needs three npm packages the app doesn't use, so do it in an empty folder:
+```
+npm install d3-geo topojson-client world-atlas
+node <this repository>/dev/land_data.mjs <this repository>/resources/public/land.json
+```
+
 ## How it is developed
 In small steps with Claude Code. Each is planned and approved first, built with its tests, reviewed by OpenAI's Codex and by a
 subagent that sees only the plan and the change, and merged only after approval. The rules are in

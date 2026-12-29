@@ -159,3 +159,19 @@ has no `:src`, so the count of 59 stays. No other existing test changes.
   picture.
 
 ## Execute notes
+- `motion/sampled` became `track/evenly`, which `shape` uses too. `motion/running` adds the totals up once, so that no
+  frame goes through all activities.
+- A time frame never begins before 1 January of the first activity's year and never ends after today: a mistyped date
+  would give centuries of empty groups.
+- The page's address has `p=` for the ready time frames; `from` and `to` only stand in it for own dates.
+- The last lines fade during the ending. `state` returns exactly 1 at the end: the seconds don't add up exactly, and One
+  way names its city only there.
+- Added after seeing the pictures of one week: `motion/few` makes the lines stronger when there are few, and the globe comes up
+  to ten times nearer for a short distance, with the start city's name beside the line.
+- Measured on made-up data: twelve years (2,859 activities) 0.65 to 0.83 s and 209 kB gzipped, one year 0.07 s, 615 in a
+  year 0.18 to 0.28 s, one week 0.01 s. Frames in Chromium at 390 x 844: median 17 ms for all four, at most 50 ms.
+- Each new rule was broken once in memory; the tests caught all of them. The full suite passed (553 tests).
+
+**Where it stopped (2026-12-29):** the user has the pictures and a film for a look. Still to do: his changes; README, user
+guide and their picture; the final review (his computer with Codex, or `/code-review high` here: his choice); the test from a
+clean checkout; his approval of the merge.
