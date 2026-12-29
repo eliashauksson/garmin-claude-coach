@@ -1,7 +1,6 @@
-**Draft, not approved.**
-
 # S26 plan: Route builder
 
+Approved by user: 2026-12-29 ("Build it as planned")
 Planned by: Opus 5.6, 2026-12-29. S18 to S20, S24 and S25 belong to other branches; S21 to S23 are left free. Sending a route to
 the watch is a step of its own, S27, right after this one.
 
