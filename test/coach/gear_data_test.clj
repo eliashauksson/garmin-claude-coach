@@ -82,7 +82,11 @@
     (testing "deleted: its activities have none"
       (gear-data/delete! ds 1)
       (is (nil? (gear-named ds "Red")))
-      (is (= {5 2, 6 nil} (assigned ds))))))
+      (is (= {1 nil, 3 nil, 5 2, 6 nil} (assigned ds)))
+      (gear-data/change! ds 2 {:default true})
+      (jdbc/execute! ds ["UPDATE gear SET default_from = ?" (day -10)])
+      (gear-data/assign-new! ds)
+      (is (= {1 nil, 3 nil, 5 2, 6 nil, 7 2} (assigned ds)) "the next sync doesn't give them to the default"))))
 
 (deftest a-default-from-yesterday-still-holds-for-a-late-sync
   (let [ds (temp-ds)]
@@ -200,7 +204,8 @@
 (deftest an-older-database-gets-the-tables
   (let [ds (temp-ds)]
     (db/upsert-activities! ds [(activity 1 -1 "cycling" 10)])
-    (doseq [table ["gear" "gear_parts" "activity_gear"]] (jdbc/execute! ds [(str "DROP TABLE " table)]))
+    (doseq [table ["gear" "gear_parts" "activity_gear" "activity_things"]]
+      (jdbc/execute! ds [(str "DROP TABLE " table)]))
     (let [before (db/query ds ["SELECT * FROM activities"])]
       (db/migrate! ds)
       (is (= before (db/query ds ["SELECT * FROM activities"])))
@@ -224,3 +229,76 @@
     (is (= 0.0 (get-in (send :put "/api/activities/1/gear" {:gear_id nil}) [1 :gear 0 :km])))
     (is (= [400 {:error "Enter a name."}] (send :post "/api/gear" {:kind "bike" :name "" :use "road"})))
     (is (= 400 (first (send :post "/api/gear-parts/77/check"))))))
+
+;; ---------------------------------------------------------------------------
+;; Other things, and parts of any gear
+
+(deftest a-thing-counts-besides-the-bike
+  (let [ds (temp-ds)]
+    (db/upsert-activities! ds [(activity 1 -5 "road_biking" 100 7200) (activity 2 -4 "running" 10)
+                               (activity 3 -3 "virtual_ride" 30) (activity 4 -2 "e_bike_fitness" 20)])
+    (gear-data/add! ds {:kind "bike" :name "Red" :use "road" :from (day -10) :default true})
+    (gear-data/add! ds {:kind "other" :name "Helmet" :use "bike" :km 500 :from (day -10) :default true})
+    (gear-data/add! ds {:kind "other" :name "Strap" :use "any" :unit "hours" :km 3 :from (day -10)})
+    (is (= 620.0 (:used (part-of ds "Helmet"))) "500 + 100 + 20: with an e-bike, not indoors, besides the bike")
+    (is (= 100.0 (:km (gear-named ds "Red"))) "the bike keeps its ride")
+    (is (= 8.0 (:used (part-of ds "Strap"))) "3 h + 2 h + 1 h + 1 h + 1 h, whatever the sport")
+    (testing "only the one that counts by itself gets new activities"
+      (db/upsert-activities! ds [(activity 5 0 "cycling" 40)])
+      (gear-data/assign-new! ds)
+      (is (= [660.0 8.0] (map #(:used (part-of ds %)) ["Helmet" "Strap"]))))
+    (testing "tapped off, it stays off after the next sync; tapped on, it counts"
+      (gear-data/choose! ds 5 2 false)
+      (gear-data/choose! ds 5 3 true)
+      (gear-data/assign-new! ds)
+      (is (= [620.0 9.0] (map #(:used (part-of ds %)) ["Helmet" "Strap"])))
+      (is (= [{:id 5 :gear_id 1 :things [3]}] (gear-data/with-gear ds [{:id 5}]))))
+    (testing "two things count side by side, and one stops without the other"
+      (gear-data/change! ds 3 {:default true})
+      (is (= [true true true] (map :default (:gear (overview ds)))))
+      (gear-data/change! ds 2 {:default false})
+      (is (= [true false true] (map :default (:gear (overview ds))))))
+    (testing "a helmet wasn't on a run"
+      (is (thrown-with-msg? clojure.lang.ExceptionInfo #"doesn't fit" (gear-data/choose! ds 2 2 true))))
+    (gear-data/delete! ds 2)
+    (is (empty? (db/query ds ["SELECT * FROM activity_things WHERE gear_id = 2"])))))
+
+(deftest a-default-set-again-keeps-its-start
+  (let [ds (temp-ds)]
+    (gear-data/add! ds {:kind "bike" :name "Red" :use "road" :default true})
+    (jdbc/execute! ds ["UPDATE gear SET default_from = ?" (day -10)])
+    (gear-data/change! ds 1 {:default true})
+    (db/upsert-activities! ds [(activity 1 -1 "cycling" 10)])
+    (gear-data/assign-new! ds)
+    (is (= {1 1} (assigned ds)) "yesterday's ride, synced today")))
+
+(deftest a-thing-in-days-and-its-own-parts
+  (let [ds    (temp-ds)
+        parts (fn [name] (map (juxt :name :unit :used) (:parts (gear-named ds name))))]
+    (gear-data/add! ds {:kind "other" :name "Battery" :use "any" :unit "days" :from (day -40)})
+    (is (= [["Battery" "days" 40]] (parts "Battery")))
+    (gear-data/add-part! ds 1 {:name "Contacts" :unit "days" :since (day -7)})
+    (gear-data/add-part! ds 1 {:name "Charge" :job true :unit "hours" :km 5})
+    (is (= [["Battery" "days" 40] ["Contacts" "days" 7] ["Charge" "hours" 5.0]] (parts "Battery")))
+    (testing "shoes can have parts too, and the pair stays first after a replacement"
+      (gear-data/add! ds {:kind "shoes" :name "Shoe" :use "road" :km 700})
+      (gear-data/add-part! ds 2 {:name "Laces" :km 20})
+      (gear-data/replace! ds (:id (part-of ds "Shoe")) {:worn true :model "New"})
+      (is (= ["shoes" nil] (map :item (:parts (gear-named ds "Shoe"))))))
+    (testing "the list is for bikes, and the thing itself can't be taken away or added"
+      (is (thrown? clojure.lang.ExceptionInfo (gear-data/add-part! ds 1 {:item "chain"})))
+      (is (thrown? clojure.lang.ExceptionInfo (gear-data/add-part! ds 1 {:item "whole"})))
+      (is (thrown? clojure.lang.ExceptionInfo (gear-data/add-part! ds 1 {:name "x" :unit "miles"})))
+      (is (thrown? clojure.lang.ExceptionInfo (gear-data/delete-part! ds 1))))))
+
+(deftest a-thing-teaches-only-its-like
+  (let [ds  (temp-ds)
+        rng (fn [name] ((juxt :low :high) (part-of ds name)))]
+    (doseq [[name model unit] [["Skis" "Glide" "km"] ["Spare skis" "glide" "km"] ["Backpack" "Pack" "km"]
+                               ["Timed" "Glide" "hours"]]]
+      (gear-data/add! ds {:kind "other" :name name :use "ski" :model model :unit unit :km 400}))
+    (gear-data/replace! ds 1 {:worn true :model "Other brand"})
+    (is (= [320 480] (rng "Skis")) "400 km minus and plus 20%, though the new one is another model")
+    (is (= [320 480] (rng "Spare skis")) "the same model")
+    (is (= [nil nil] (rng "Backpack")) "nothing in common with skis")
+    (is (= [nil nil] (rng "Timed")) "km say nothing about hours")))

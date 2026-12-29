@@ -25,7 +25,7 @@
     (row {:href "#/peaks" :icon :mountain :accent "--green" :tint "--tint-green" :title (t "Peaks")
           :sub (t "The summits you have reached")})
     (row {:href "#/gear" :icon :wrench :accent "--amber" :tint "--tint-amber" :title (t "Gear")
-          :sub (t "Kilometres on your bikes, their parts and your shoes")})
+          :sub (t "How far your bikes, shoes, other things and their parts have gone")})
     (row {:href "#/year" :icon :nav-calendar :accent "--pink" :tint "--chip-ski-bg" :title (t "Year in review")
           :sub (t "Your hours, sports, biggest days and streaks, card by card")})
     (row {:href "#/wiki" :icon :nav-metrics :accent "--purple" :tint "--tint-purple" :title (t "Wiki")

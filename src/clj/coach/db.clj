@@ -336,8 +336,8 @@
    "CREATE UNIQUE INDEX IF NOT EXISTS summits_peak_activity ON summits(peak_id, activity_id)
       WHERE activity_id IS NOT NULL"
    "CREATE INDEX IF NOT EXISTS summits_activity ON summits(activity_id)"
-   ;; bikes and shoes (coach.gear-data). base_km: before the app counts. default_from/_to: the dates between which new
-   ;; activities get it (coach.gear/gear-for)
+   ;; bikes, shoes and other things (coach.gear-data). base_km: before the app counts. default_from/_to: the dates
+   ;; between which new activities get it (coach.gear/gear-for)
    "CREATE TABLE IF NOT EXISTS gear (
       id           INTEGER PRIMARY KEY AUTOINCREMENT,
       kind         TEXT NOT NULL,
@@ -348,9 +348,9 @@
       default_to   TEXT,
       retired_at   TEXT,
       created_at   TEXT NOT NULL)"
-   ;; a bike's parts and jobs; a pair of shoes is one part of its gear. A replaced part, or a job done, ends its row
-   ;; (ended_at) and starts a new one. item: coach.gear/items, or null for one with a name of the athlete's. low/high:
-   ;; the athlete's own range. started_at/ended_at: local date and time, as activities have them
+   ;; parts and jobs; a pair of shoes, or another thing itself, is one part of its gear. base_km is in the row's
+   ;; unit. A replaced part, or a job done, ends its row (ended_at) and starts a new one. item:
+   ;; coach.gear/items, or null for one with a name of the athlete's. low/high: the athlete's own range. started_at/ended_at: local date and time, as activities have them
    "CREATE TABLE IF NOT EXISTS gear_parts (
       id         INTEGER PRIMARY KEY AUTOINCREMENT,
       gear_id    INTEGER NOT NULL,
@@ -372,7 +372,14 @@
       activity_id INTEGER PRIMARY KEY,
       gear_id     INTEGER,
       by_hand     INTEGER NOT NULL DEFAULT 0)"
-   "CREATE INDEX IF NOT EXISTS activity_gear_gear ON activity_gear(gear_id)"])
+   "CREATE INDEX IF NOT EXISTS activity_gear_gear ON activity_gear(gear_id)"
+   ;; other things (gear of kind other) an activity was done with, any number; used 0: the athlete said it wasn't
+   "CREATE TABLE IF NOT EXISTS activity_things (
+      activity_id INTEGER NOT NULL,
+      gear_id     INTEGER NOT NULL,
+      used        INTEGER NOT NULL DEFAULT 1,
+      PRIMARY KEY (activity_id, gear_id))"
+   "CREATE INDEX IF NOT EXISTS activity_things_gear ON activity_things(gear_id)"])
 
 (def ^:private peaks-ddl
   "The shared peaks database (coach.peaks): the same for every athlete of an install; what an athlete

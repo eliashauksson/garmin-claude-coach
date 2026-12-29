@@ -512,7 +512,7 @@
                                           (ok (peaks/summary ds))))}]])
 
 (defn- gear-routes
-  "Bikes, their parts and shoes (coach.gear-data). Each change answers with the whole list."
+  "Bikes, shoes, other things and their parts (coach.gear-data). Each change answers with the whole list."
   [ds]
   (let [answer  (fn [_] (ok (gear-data/overview ds (season/today))))
         by-id   (fn [req] (parse-long (get-in req [:path-params :id])))
@@ -528,7 +528,9 @@
      ["/gear-parts/:id/check" {:post (changes #(gear-data/check! ds (by-id %)))}]
      ;; a part replaced, a job done: the count starts again
      ["/gear-parts/:id/replace" {:post (changes #(gear-data/replace! ds (by-id %) (body %)))}]
-     ["/activities/:id/gear" {:put (changes #(gear-data/choose! ds (by-id %) (:gear_id (body %))))}]]))
+     ["/activities/:id/gear" {:put (changes (fn [req]
+                                                (let [{:keys [gear_id used]} (body req)]
+                                                  (gear-data/choose! ds (by-id req) gear_id used))))}]]))
 
 (defn- cycle-routes
   "Sex and cycle tracking (Settings): the choices, the phases per day, the athlete's own log."

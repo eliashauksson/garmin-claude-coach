@@ -1,6 +1,6 @@
 (ns coach.views.gear
-  "The Gear page (More): bikes with their parts and jobs, and shoes, how worn each is and when to look at it again
-  (coach.gear). Also the card on Today when something is due, and the choice of gear for one activity."
+  "The Gear page (More): bikes, shoes and other things with their parts and jobs, how worn each is and when to
+  look at it again (coach.gear). Also the card on Today when something is due, and the choice of gear for one activity."
   (:require [clojure.string :as str]
             [coach.gear :as gear]
             [coach.i18n :refer [t]]
@@ -23,27 +23,31 @@
 ;; ---------------------------------------------------------------------------
 ;; Words
 
-(defn- unit-of [unit] (if (= "days" unit) (t "days") "km"))
+(defn- unit-of [unit] (case unit "days" (t "days") "hours" (t "hours") "km"))
 (defn- amount [n unit] (str (ui/thousands n) " " (unit-of unit)))
 
-(defn- item-label [{:keys [item name]}] (if item (t (:label (gear/item item))) name))
+(defn- item-label [{:keys [item name]}] (if (and item (not= "whole" item)) (t (:label (gear/item item))) name))
 
 (defn- part-title
-  "A part's name; a pair of shoes goes by its model."
-  [{:keys [item model] :as part}]
-  (if (= "shoes" item) model (item-label part)))
+  "A part's name; a pair of shoes, or another thing itself, goes by its model."
+  [{:keys [model] :as part}]
+  (if (and (gear/itself? part) (not (str/blank? model))) model (item-label part)))
 
-(defn- goes-here [kind] (if (= "bike" kind) (t "New rides go here") (t "New runs and hikes go here")))
+(defn- goes-here [kind]
+  (case kind
+    "bike"  (t "New rides go here")
+    "shoes" (t "New runs and hikes go here")
+    (t "New activities count by themselves")))
 
 (defn- why
   "Why the range isn't the published one: what the athlete wore out before."
-  [{:keys [learned published]} use-label]
+  [{:keys [learned published unit]} use-label]
   (when (seq learned)
     (str (when-let [[low high] published]
            (str (t "Usually {0} to {1} km." (ui/thousands low) (ui/thousands high)) " "))
          (t "Yours is based on what you wore out before ({0}): {1}." (t use-label)
             (str/join ", " (for [{:keys [km same?]} learned]
-                             (str (ui/thousands km) " km" (when-not same? (str " (" (t "another model") ")")))))))))
+                             (str (amount km unit) (when-not same? (str " (" (t "another model") ")")))))))))
 
 ;; ---------------------------------------------------------------------------
 ;; A part
@@ -57,7 +61,8 @@
        (if-let [{:keys [ended_on]} (first before)]
          (t "Last done {0}, {1} ago" (ui/date-short ended_on) (amount used unit))
          (t "Not done yet, {0} so far" (amount used unit)))
-       (list [:b (t "Counting")] " · " (amount used unit) " · " (t "gets a range once one has worn out")))]
+       (list [:b (t "Counting")] " · " (amount used unit) " · "
+             (t "gets a range once one has worn out, or set one under Details")))]
     (let [at (str (* 100 (/ low high)) "%")]
       (list
        [:div.gear-bar {:replicant/key "bar" :role "img"
@@ -99,11 +104,11 @@
        [:button.btn-ghost {:replicant/key "replaced" :type "button" :on {:click [(open :replace id {:model model})]}}
         (t "Replaced")]))))
 
-(defn- part-row [{:keys [state due job high model item] :as part} g]
+(defn- part-row [{:keys [state due job high model] :as part} g]
   [:div.gear-part {:replicant/key (:id part) :class state}
    [:div.gear-row
     [:div [:h3 (part-title part)]
-     (when (and (not (str/blank? model)) (not= "shoes" item)) [:div.sub model])]
+     (when-not (or (str/blank? model) (gear/itself? part)) [:div.sub model])]
     [:button.link {:type "button" :aria-label (t "Details of {0}" (part-title part))
                    :on {:click [(open :part (:id part))]}}
      (t "Details")]]
@@ -135,7 +140,11 @@
       [:option {:replicant/key v :value v :selected (= v value)} text])]])
 
 (defn- use-choice [kind value]
-  (choice (t "Used for") value (for [[id label] (gear/uses kind)] [id (t label)]) (put :use)))
+  (choice (if (= "other" kind) (t "Goes with") (t "Used for")) value
+          (for [[id label] (gear/uses kind)] [id (t label)]) (put :use)))
+
+(defn- unit-choice [value]
+  (choice (t "Counted in") value (for [u ["km" "hours" "days"]] [u (unit-of u)]) (put :unit)))
 
 (defn- upcoming
   "The next checks if the part stays good each time, also now when one is due."
@@ -143,7 +152,7 @@
   (let [after #(gear/next-check [low high] %)]
     (take 5 (iterate after (if due (after used) next)))))
 
-(defn- part-dialog [{:keys [low high unit used job own last_check before started_on item] :as part} g ui-state]
+(defn- part-dialog [{:keys [low high unit used job own last_check before started_on] :as part} g ui-state]
   (let [text   (fn [k v] (str (get ui-state k (or v ""))))
         lo     (number-of (text :low low))
         hi     (number-of (text :high high))
@@ -170,10 +179,10 @@
                      (str (if (str/blank? model) (item-label part) model) ": " (amount used (:unit part)) ", "
                           (if worn (t "worn out") (t "not worn out, so not counted"))))])]])
             [:div.gear-two
-             (number (if (= "days" unit) (t "First check at (days)") (t "First check at (km)")) :low low)
-             (number (if (= "days" unit) (t "Range ends at (days)") (t "Range ends at (km)")) :high high)]
+             (number (t "First check at ({0})" (unit-of unit)) :low low)
+             (number (t "Range ends at ({0})" (unit-of unit)) :high high)]
             (when job
-              (choice (t "Counted in") unit [["km" "km"] ["days" (t "days")]] (put :unit)))
+              (unit-choice unit))
             [:p.sub (cond (not valid?) (t "The end of the range must be higher than the first check.")
                           own          (t "You set this range yourself. Empty both fields to go back to the app's own.")
                           high         (t "You can set your own.")
@@ -187,13 +196,13 @@
                                             close]}}
               (t "Save")]
              (answers part close)
-             (when-not (= "shoes" item)
+             (when-not (gear/itself? part)
                [:button.btn-ghost {:type "button" :on {:click [[:api "DELETE" (part-url part) nil] close]}}
                 (t "Remove")])])))
 
-(defn- replace-dialog [{:keys [used unit item] :as part} g models {:keys [model]}]
+(defn- replace-dialog [{:keys [used unit] :as part} g models {:keys [model]}]
   (let [answer (fn [worn] [[:api "POST" (part-url part "replace") {:worn worn :model model}] close])]
-    (dialog (t "{0} replaced" (if (= "shoes" item) (:name g) (item-label part)))
+    (dialog (t "{0} replaced" (if (gear/itself? part) (:name g) (item-label part)))
             [:p (t "The old one lasted {0}. Was it worn out?" (amount used unit))]
             [:p.sub (t "Only worn-out gear teaches the app, not a lost shoe or a cut tyre.")]
             (field (t "What is the new one? (make or model)")
@@ -203,83 +212,105 @@
              [:button.btn-ink {:type "button" :on {:click (answer true)}} (t "Yes, worn out")]
              [:button.btn-ghost {:type "button" :on {:click (answer false)}} (t "No, another reason")]])))
 
-(defn- add-part-dialog [g models {:keys [item name model km since job]}]
-  (let [has    (into #{} (map :item) (:parts g))
+(defn- add-part-dialog [g models {:keys [item name model km since job unit]}]
+  (let [bike?  (= "bike" (:kind g))
+        item   (if bike? item "own")
+        has    (into #{} (map :item) (:parts g))
         entry  (gear/item item)
         own?   (= "own" item)
-        days?  (= "days" (:unit entry))
+        unit   (if own? (or unit "km") (:unit entry "km"))
+        days?  (= "days" unit)
+        job?   (if own? (= "job" job) (:job? entry))
         pick   (fn [id label]
                  [:button.pill {:replicant/key id :type "button" :class (when (= id item) "on")
                                 :aria-pressed (= id item) :on {:click [[:set-in-ui :gear :item id]]}} label])
         group  (fn [jobs?]
-                 [:div.pills (for [{:keys [id label job? shoes?]} gear/items
-                                   :when (and (not shoes?) (= jobs? (boolean job?)) (not (has id)))]
+                 [:div.pills (for [{:keys [id label job? itself?]} gear/items
+                                   :when (and (not itself?) (= jobs? (boolean job?)) (not (has id)))]
                                (pick id (t label)))])
         ready? (or entry (and own? (not (str/blank? name))))]
     (dialog (t "Add to {0}" (:name g))
             [:p.sub (t "Add only what you want to follow.")]
-            [:h3 (t "Parts")] (group false)
-            [:h3 (t "Jobs")] (group true)
-            [:div.pills (pick "own" (t "Something else"))]
+            (when bike?
+              (list [:h3 {:replicant/key "h1"} (t "Parts")] (group false)
+                    [:h3 {:replicant/key "h2"} (t "Jobs")] (group true)
+                    [:h3 {:replicant/key "h3"} (t "Not on the list?")]
+                    [:div.pills (pick "own" (t "Type your own"))]))
             (when item
               [:div.gear-fields {:replicant/key "fields"}
                (when own?
                  (list (field (t "Name") {:value (or name "") :maxlength 80
-                                          :placeholder (t "e.g. bottom bracket, wash the bike")
+                                          :placeholder (if bike? (t "e.g. bottom bracket, wash the bike")
+                                                           (t "e.g. laces, straps, wash it"))
                                           :on {:input [(put :name)]}})
                        (choice (t "What it is") (or job "part") [["part" (t "a part that wears out")]
                                                                  ["job" (t "a job to do again and again")]]
-                               (put :job))))
-               (when-not (or (:job? entry) (and own? (= "job" job)))
+                               (put :job))
+                       (unit-choice unit)))
+               (when-not job?
                  (list (field (t "Make or model (optional)")
                               {:value (or model "") :maxlength 80 :list "gear-models" :on {:input [(put :model)]}})
                        [:datalist#gear-models {:replicant/key "models"}
                         (for [m models] [:option {:replicant/key m :value m}])]))
                (if days?
-                 (field (t "Last done on") {:type "date" :max (ui/iso-today) :value (or since (ui/iso-today))
-                                            :on {:input [(put :since)]}})
-                 (number-field (if (or (:job? entry) (and own? (= "job" job)))
-                                 (t "Km since it was last done")
-                                 (t "Km on it so far"))
+                 (field (if job? (t "Last done on") (t "In use since"))
+                        {:type "date" :max (ui/iso-today) :value (or since (ui/iso-today)) :on {:input [(put :since)]}})
+                 (number-field (if job?
+                                 (t "Since it was last done ({0})" (unit-of unit))
+                                 (t "Used so far ({0})" (unit-of unit)))
                                :km {:km km}))])
             [:div.gear-buttons
              [:button.btn-ink {:type "button" :disabled (not ready?)
                                :on {:click [[:api "POST" (str url "/" (:id g) "/parts")
                                              (cond-> {:model model :km (max 0 (or (number-of km) 0))}
-                                               own?       (assoc :name name :job (= "job" job))
+                                               own?       (assoc :name name :job job? :unit unit)
                                                entry      (assoc :item item)
                                                days?      (assoc :since (if (str/blank? since) (ui/iso-today) since)))]
                                             close]}}
               (t "Add")]])))
 
-(defn- add-dialog [all models {:keys [kind use name model km from default]}]
+(defn- add-dialog [all models {:keys [kind use name model km from default unit]}]
   (let [kind     (or kind "bike")
         use      (if (gear/use-label kind use) use (ffirst (gear/uses kind)))
-        default? (if (nil? default) (not-any? #(and (= kind (:kind %)) (:default %)) all) (= "yes" default))]
-    (dialog (t "Add a bike or shoes")
+        thing?   (= "other" kind)
+        unit     (if thing? (or unit "km") "km")
+        default? (if (nil? default)
+                   (or thing? (not-any? #(and (= kind (:kind %)) (:default %)) all))
+                   (= "yes" default))]
+    (dialog (t "Add gear")
             [:div.gear-two
-             (choice (t "What") kind [["bike" (t "Bike")] ["shoes" (t "Shoes")]] (put :kind))
+             (choice (t "What") kind [["bike" (t "Bike")] ["shoes" (t "Shoes")] ["other" (t "Something else")]]
+                     (put :kind))
              (use-choice kind use)]
             (field (t "Name") {:value (or name "") :maxlength 80 :on {:input [(put :name)]}
-                               :placeholder (if (= "bike" kind) (t "e.g. winter bike") (t "e.g. trail shoes"))})
-            (when (= "shoes" kind)
+                               :placeholder (case kind
+                                              "bike"  (t "e.g. winter bike")
+                                              "shoes" (t "e.g. trail shoes")
+                                              (t "e.g. skis, backpack, heart rate strap"))})
+            (when thing? (unit-choice unit))
+            (when (not= "bike" kind)
               (list (field (t "Make or model (optional)")
                            {:value (or model "") :maxlength 80 :list "gear-models" :on {:input [(put :model)]}})
                     [:datalist#gear-models {:replicant/key "models"}
                      (for [m models] [:option {:replicant/key m :value m}])]))
             [:div.gear-two
-             (number-field (t "Km so far") :km {:km km})
-             (field (t "Count recorded activities from") {:type "date" :max (ui/iso-today)
+             (when-not (= "days" unit)
+               (number-field (if thing? (t "Used so far ({0})" (unit-of unit)) (t "Km so far")) :km {:km km}))
+             (field (if (= "days" unit) (t "In use since") (t "Count recorded activities from"))
+                    {:type "date" :max (ui/iso-today)
                                                           :value (or from (ui/iso-today))
                                                           :on {:input [(put :from)]}})]
-            [:p.sub (t "Activities since that day that have no gear yet are added. Type in the kilometres from before it.")]
+            (when-not (= "days" unit)
+              [:p.sub (if thing?
+                        (t "Activities since that day are added. Type in what came before it.")
+                        (t "Activities since that day that have no gear yet are added. Type in the kilometres from before it."))])
             [:label.gear-check
              [:input {:type "checkbox" :checked default? :on {:change [[:set-in-ui :gear :default (if default? "no" "yes")]]}}]
              (goes-here kind)]
             [:div.gear-buttons
              [:button.btn-ink {:type "button" :disabled (str/blank? name)
                                :on {:click [[:api "POST" url {:kind kind :use use :name name :default default?
-                                                              :model (when (= "shoes" kind) model)
+                                                              :unit unit :model (when (not= "bike" kind) model)
                                                               :km (max 0 (or (number-of km) 0))
                                                               :from (if (str/blank? from) (ui/iso-today) from)}]
                                             close]}}
@@ -320,21 +351,30 @@
 ;; The page
 
 (defn- gear-card [{:keys [id kind use km hours default parts] :as g}]
-  (let [bike? (= "bike" kind)
-        pair  (first parts)]
+  (let [bike?  (= "bike" kind)
+        thing? (= "other" kind)
+        itself (first (filter gear/itself? parts))]
     [:section.card.gear-card {:replicant/key id}
      [:div.gear-row
       [:h2 (:name g)]
-      [:span.chip {:class (if bike? "bike" "run")} (if default (goes-here kind) (t (gear/use-label kind use)))]]
-     [:div.big (ui/thousands (if bike? km (:used pair)))
-      [:small (str "km" (cond bike? (when (>= hours 1) (str " · " (ui/thousands hours) " h"))
-                              (seq (:before pair)) (str " · " (t "pair no. {0}" (inc (count (:before pair)))))))]]
+      [:span.chip {:class (case kind "bike" "bike" "shoes" "run" "other")}
+       (if (and default (not thing?)) (goes-here kind) (t (gear/use-label kind use)))]]
+     [:div.big (ui/thousands (if bike? km (:used itself)))
+      [:small (str (unit-of (:unit itself)) (cond bike? (when (>= hours 1) (str " · " (ui/thousands hours) " h"))
+                              (seq (:before itself))
+                              (str " · " (if thing?
+                                           (t "no. {0}" (inc (count (:before itself))))
+                                           (t "pair no. {0}" (inc (count (:before itself))))))))]]
+     (when thing?
+       [:div.sub (if default (goes-here kind) (t "Counts only the activities you choose it for"))])
      (for [p parts] (part-row p g))
      (when (empty? parts) [:p.sub (t "Nothing added yet. Add only what you want to follow.")])
      [:div.gear-buttons
-      (when bike?
-        [:button.btn-ghost {:type "button" :on {:click [(open :add-part id)]}} (t "Add part or job")])
-      (when-not default
+      [:button.btn-ghost {:type "button" :on {:click [(open :add-part id)]}} (t "Add part or job")]
+      (when thing?
+        [:button.btn-ghost {:type "button" :on {:click [[:api "PUT" (str url "/" id) {:default (not default)}]]}}
+         (if default (t "Stop counting by itself") (t "Count new activities by themselves"))])
+      (when-not (or default thing?)
         [:button.btn-ghost {:type "button" :on {:click [[:api "PUT" (str url "/" id) {:default true}]]}}
          (if bike? (t "Use for new rides") (t "Use for new runs and hikes"))])
       [:button.btn-ghost {:type "button" :on {:click [(open :edit id)]}} (t "Edit")]]]))
@@ -343,7 +383,7 @@
   (let [d       (get data url)
         in-use  (remove :retired (:gear d))
         retired (filter :retired (:gear d))
-        add     [:button.btn-ink {:type "button" :on {:click [(open :add nil)]}} (t "Add a bike or shoes")]]
+        add     [:button.btn-ink {:type "button" :on {:click [(open :add nil)]}} (t "Add gear")]]
     [:div {:style {:display "contents"}}
      (ui/back-link)
      [:div.page-head [:div.title [:h1 (t "Gear") " " (ui/info "gear-wear")]] (when (seq in-use) add)]
@@ -352,7 +392,7 @@
        (list
         (when (empty? in-use)
           (ui/card {}
-                   [:p (t "Add your bikes and shoes. New rides and runs then count towards them, and the app tells you when to check a chain or a pair of shoes.")]
+                   [:p (t "Add your bikes, your shoes or anything else you use. New activities then count towards them, and the app tells you when to check something.")]
                    [:div.gear-buttons add]))
         (when (seq in-use) [:div.gear-cards {:replicant/key "cards"} (map gear-card in-use)])
         (when (seq retired)
@@ -374,23 +414,39 @@
                     :right [:a.link {:href "#/gear"} (t "Gear")]})
      (for [[p g] due]
        [:div.gear-part {:replicant/key (:id p) :class (:state p)}
-        [:h3 (if (= "shoes" (:item p)) (:name g) (item-label p))]
-        [:div.sub (if (= "shoes" (:item p)) (:model p) (:name g))]
+        [:h3 (if (gear/itself? p) (:name g) (item-label p))]
+        [:div.sub (if (gear/itself? p) (:model p) (:name g))]
         (meter p)
         [:div.gear-buttons (answers p)]])
      (when (= :replace (get-in ui-state [:gear :dialog])) (open-dialog d (:gear ui-state)))]))
 
+(defn- choice-row [label pills]
+  [:div.fb-row {:replicant/key label}
+   [:span.fb-lab label]
+   [:div.pills
+    (for [{:keys [k text on? body activity]} pills]
+      [:button.pill {:replicant/key k :type "button" :class (when on? "on") :aria-pressed (boolean on?)
+                     :on {:click [[:api "PUT" (str "/api/activities/" activity "/gear") body]]}}
+       text])]])
+
 (defn chooser
-  "Which bike or shoes activity `a` was done with, to tap another; nil when there are none for its sport."
-  [d {:keys [id sport gear_id]}]
-  (let [kind (gear/kind sport)
-        all  (filter #(and (= kind (:kind %)) (or (not (:retired %)) (= gear_id (:id %)))) (:gear d))]
-    (when (seq all)
-      [:div.fb-row {:replicant/key "gear"}
-       [:span.fb-lab (if (= "bike" kind) (t "Which bike?") (t "Which shoes?"))]
-       [:div.pills
-        (for [[gid label] (conj (mapv (juxt :id :name) all) [nil (t "None of these")])]
-          [:button.pill {:replicant/key (or gid "none") :type "button" :class (when (= gid gear_id) "on")
-                         :aria-pressed (= gid gear_id)
-                         :on {:click [[:api "PUT" (str "/api/activities/" id "/gear") {:gear_id gid}]]}}
-           label])]])))
+  "Which bike or shoes activity `a` was done with, to tap another, and which other things, each to tap on or off; only
+  what the athlete has for its sport."
+  [d {:keys [id sport gear_id things]}]
+  (let [kind   (gear/kind sport)
+        chosen (set things)
+        mine   (fn [g used?] (or used? (not (:retired g))))
+        main   (filter #(and (= kind (:kind %)) (mine % (= gear_id (:id %)))) (:gear d))
+        others (filter #(and (= "other" (:kind %)) (or (chosen (:id %)) (gear/thing-fits? (:use %) sport))
+                             (mine % (chosen (:id %))))
+                       (:gear d))]
+    (list
+     (when (seq main)
+       (choice-row (if (= "bike" kind) (t "Which bike?") (t "Which shoes?"))
+                   (for [[gid label] (conj (mapv (juxt :id :name) main) [nil (t "None of these")])]
+                     {:k (or gid "none") :text label :on? (= gid gear_id) :body {:gear_id gid} :activity id})))
+     (when (seq others)
+       (choice-row (t "Also used:")
+                   (for [g others :let [on? (chosen (:id g))]]
+                     {:k (:id g) :text (:name g) :on? on? :activity id
+                      :body {:gear_id (:id g) :used (not on?)}}))))))

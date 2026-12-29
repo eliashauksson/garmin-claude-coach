@@ -78,7 +78,7 @@
       id)))
 
 (defn drop-activity! [ds id]
-  (doseq [t ["activity_streams" "activity_metrics" "activity_gear"]]
+  (doseq [t ["activity_streams" "activity_metrics" "activity_gear" "activity_things"]]
     (next.jdbc/execute! ds [(str "DELETE FROM " t " WHERE activity_id = ?") id]))
   (next.jdbc/execute! ds ["DELETE FROM activities WHERE id = ?" id]))
 
@@ -101,6 +101,7 @@
                              ["UPDATE OR IGNORE activity_feedback SET activity_id = ? WHERE activity_id = ?" new old])
          (next.jdbc/execute! ds ["DELETE FROM activity_feedback WHERE activity_id = ?" old])
          (next.jdbc/execute! ds ["UPDATE OR IGNORE activity_gear SET activity_id = ? WHERE activity_id = ?" new old])
+         (next.jdbc/execute! ds ["UPDATE OR IGNORE activity_things SET activity_id = ? WHERE activity_id = ?" new old])
          (drop-activity! ds old)
          new)))))
 

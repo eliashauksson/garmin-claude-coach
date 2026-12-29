@@ -263,6 +263,7 @@
     (db/save-stream! ds (inc big) {:t [0 1] :hr [140 141]} nil)
     (analysis/save-feedback! ds (inc big) {:rpe 6})
     (jdbc/execute! ds ["INSERT INTO activity_gear (activity_id, gear_id, by_hand) VALUES (?, 7, 1)" (inc big)])
+    (jdbc/execute! ds ["INSERT INTO activity_things (activity_id, gear_id) VALUES (?, 8)" (inc big)])
     (let [new-id (sources/local-id "2025-06-14T17:12:24")]
       (is (= #{(:id garmin-copy) new-id} (set (sources/relink-stored! ds))))
       (is (= [(:id garmin-copy) new-id] (ids ds)) "the double is gone, the other renumbered")
@@ -270,5 +271,6 @@
       (is (= [140 141] (:hr (db/load-stream ds new-id))))
       (is (= 6 (:rpe (first (db/query ds ["SELECT rpe FROM activity_feedback WHERE activity_id = ?" new-id])))))
       (is (= [{:activity_id new-id :gear_id 7 :by_hand 1}] (db/query ds ["SELECT * FROM activity_gear"])))
+      (is (= [{:activity_id new-id :gear_id 8 :used 1}] (db/query ds ["SELECT * FROM activity_things"])))
       (is (empty? (db/query ds ["SELECT * FROM activity_streams WHERE activity_id > ?" 9007199254740991])))
       (is (= 2 (count (db/query ds ["SELECT * FROM source_activities WHERE source = 'coros'"])))))))

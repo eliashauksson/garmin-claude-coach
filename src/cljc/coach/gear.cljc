@@ -1,16 +1,19 @@
 (ns coach.gear
-  "Pure. Wear of bikes, their parts and shoes: what can be followed, from which use on it should be checked, when the
-  next check comes, and what the athlete's worn-out gear teaches about the next one. Its DB glue is coach.gear-data."
+  "Pure. Wear of bikes, shoes, other things and their parts: what can be followed, from which use on it should be
+  checked, when the next check comes, and what the athlete's worn-out gear teaches about the next one. Its DB glue
+  is coach.gear-data."
   (:require [clojure.string :as str]
             [coach.i18n :refer [tk]]
             [coach.sport :as sport]))
 
 (def items
-  "What the athlete can add to a bike, and shoes. :range: from where on to check it and where it ends, in :unit (km
-  unless given); without one it is only counted. The ranges are published ones: chain (Cycling Weekly), wax (Silca),
-  sealant (BikeRadar), shoes (training-principles.md). A :job? is done again and again and wears nothing out."
+  "What the athlete can add to a bike, and what a gear is itself (:itself?): a pair of shoes, or another thing. :range:
+  from where on to check it and where it ends, in :unit (km unless given); without one it is only counted. The
+  ranges are published ones: chain (Cycling Weekly), wax (Silca), sealant (BikeRadar), shoes
+  (training-principles.md). A :job? is done again and again and wears nothing out."
   [{:id "shoes"       :label (tk "Shoes")         :range [600 800] :hint (tk "look at the sole and the midsole")
-    :shoes? true}
+    :itself? true}
+   {:id "whole"       :label (tk "Something else") :itself? true}
    {:id "chain"       :label (tk "Chain")         :range [3000 5000] :hint (tk "measure it with a chain checker")}
    {:id "cassette"    :label (tk "Cassette")}
    {:id "tyre-front"  :label (tk "Front tyre")}
@@ -22,12 +25,23 @@
     :hint (tk "see if it is still liquid")}
    {:id "service"     :label (tk "Bike service")  :job? true}])
 
+(def units "What a part's use can be counted in." #{"km" "hours" "days"})
+
 (def item "An item's entry by its id." (into {} (map (juxt :id identity)) items))
 
+(defn itself? "Whether a part is the gear itself, not a part of it." [part]
+  (boolean (:itself? (item (:item part)))))
+
+(defn default? "Whether new activities go to this gear now." [{:keys [default_from default_to]}]
+  (boolean (and default_from (nil? default_to))))
+
 (def uses
-  "What a bike or a pair of shoes is for: only gear with the same use teaches about each other."
+  "What a bike or a pair of shoes is for: only gear with the same use teaches about each other. For another thing, the
+  activities it goes with."
   {"bike"  [["road" (tk "Road")] ["gravel" (tk "Gravel")] ["mtb" (tk "Mountain bike")] ["other" (tk "Other")]]
-   "shoes" [["road" (tk "Road")] ["trail" (tk "Trail")] ["hiking" (tk "Hiking")] ["other" (tk "Other")]]})
+   "shoes" [["road" (tk "Road")] ["trail" (tk "Trail")] ["hiking" (tk "Hiking")] ["other" (tk "Other")]]
+   "other" [["any" (tk "All activities")] ["bike" (tk "Rides")] ["run" (tk "Runs")] ["hike" (tk "Hikes")]
+            ["foot" (tk "Runs and hikes")] ["ski" (tk "Skiing")] ["swim" (tk "Swims")] ["strength" (tk "Strength")]]})
 
 (defn use-label "The English label of a use." [kind use]
   (some (fn [[id label]] (when (= id use) label)) (uses kind)))
@@ -43,26 +57,51 @@
     ("run" "hike") "shoes"
     nil))
 
+(defn- indoors? [sport-key] (boolean (re-find #"indoor|virtual" (str/lower-case (str sport-key)))))
+(defn- walk? [sport-key] (boolean (re-find #"walk" (str/lower-case (str sport-key)))))
+
 (defn default-kind
   "Whose default a new activity gets, \"bike\" or \"shoes\", or nil: an e-bike is another bike, a ride indoors wears a
   chain but no tyres, and a walk is done in any shoes. The athlete can still choose one (`kind`)."
   [sport-key]
-  (let [k (str/lower-case (str sport-key))
-        g (kind k)]
-    (when-not (or (and (= "bike" g) (or (not (sport/unassisted-ride? k)) (re-find #"indoor|virtual" k)))
-                  (and (= "shoes" g) (re-find #"walk" k)))
+  (let [g (kind sport-key)]
+    (when-not (or (and (= "bike" g) (or (not (sport/unassisted-ride? sport-key)) (indoors? sport-key)))
+                  (and (= "shoes" g) (walk? sport-key)))
       g)))
 
+(defn thing-fits?
+  "Whether another thing with `use` (`uses`) can have been part of an activity."
+  [use sport-key]
+  (let [family (sport/family sport-key)]
+    (case use
+      "any"  true
+      "foot" (contains? #{"run" "hike"} family)
+      (= use family))))
+
+(defn thing-counts?
+  "Whether a new activity counts for it by itself, once that is switched on: what fits, but no ride indoors and no walk
+  unless it goes with every activity."
+  [use sport-key]
+  (and (thing-fits? use sport-key)
+       (or (= "any" use) (not (or (indoors? sport-key) (walk? sport-key))))))
+
+(defn- default-on?
+  "Whether a gear was given to new activities on `date`: from its :default_from up to, not including, its :default_to
+  (dates; nil: still)."
+  [{:keys [default_from default_to]} date]
+  (boolean (and default_from (<= (compare default_from date) 0)
+                (or (nil? default_to) (neg? (compare date default_to))))))
+
 (defn gear-for
-  "The gear a new activity gets: the default of its kind on that day, or nil. A default holds from its :default_from
-  up to, not including, its :default_to (dates; nil: still)."
+  "The bike or shoes a new activity gets: the default of its kind on that day, or nil."
   [{:keys [sport date]} gears]
   (when-let [k (default-kind sport)]
-    (some (fn [{:keys [default_from default_to] :as g}]
-            (when (and default_from (= k (:kind g)) (<= (compare default_from date) 0)
-                       (or (nil? default_to) (neg? (compare date default_to))))
-              g))
-          gears)))
+    (some #(when (and (= k (:kind %)) (default-on? % date)) %) gears)))
+
+(defn things-for
+  "The other things a new activity counts for: any number of them."
+  [{:keys [sport date]} gears]
+  (filter #(and (= "other" (:kind %)) (thing-counts? (:use %) sport) (default-on? % date)) gears))
 
 ;; ---------------------------------------------------------------------------
 ;; Wear
