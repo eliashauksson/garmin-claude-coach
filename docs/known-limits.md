@@ -30,6 +30,7 @@ What is accepted as it is, each with its reason. Moved out of `STATUS.md` on 202
   are drawn). Climbing and time were not compared with real rides.
 - Route builder: in deep valleys only some directions give a round trip. A surface OpenStreetMap doesn't name is assumed from the kind of way,
   and shown so. A straight line isn't checked for cliffs, water or private ground, and its time counts it as natural ground, a guess.
+- Route builder: a route across the date line (180° longitude, some islands of Fiji) is measured the wrong way round the earth.
 - Restoring a backup needs a browser that sends `Sec-Fetch-Site` (Safari from 16.4, 2023): only such a page gets the token.
 - The 3D map was checked without terrain tiles and with software graphics; how the snapped summits sit on the terrain was not.
 - The year's best cycling power was compared with the activities on made-up data only: no stored ride has power, so the card

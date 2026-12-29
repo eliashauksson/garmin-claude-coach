@@ -34,6 +34,7 @@
   (fn [f]
     (reset! asked [])
     (reset! @#'routes/found {})
+    (reset! @#'routes/loops [])
     (reset! @#'routes/factors {})
     (with-redefs [routing/answer straight routing/missing (constantly []) routing/squares (constantly [])
                   routing/roads (constantly {})]
@@ -147,6 +148,9 @@
       (testing "what isn't a point"
         (doseq [p [[7.0 46.1 true true] [7.0]]]
           (is (= 400 (first (send :post "/find" (assoc draft :points [[7.0 46.0] p])))))))
+      (testing "a height missing in between is said too"
+        (with-redefs [peaks/heights (fn [places] (assoc (vec (repeat (count places) 800.0)) 3 nil))]
+          (is (get-in (send :post "/find" (merge draft way)) [1 :figures :no_heights]))))
       (reset! gone true)
       (testing "the terrain can't be reached: the way is there, and says so"
         (let [{:keys [line figures]} (second (send :post "/find" (merge draft way)))]
@@ -168,6 +172,15 @@
         (is (:closed l))
         (is (< 7.0 (apply min (map first (rest (:points l))))) "all of it east of the start")
         (is (zero? (:twice l)))))
+    (testing "saved as it was shown: its dead ends stay cut off"
+      (let [spur (fn [p s [a b & more]] (straight p s (into [a b (update b 1 + 0.01) b] more)))] ; 1.1 km out and back
+        (with-redefs [routing/answer spur]
+          (let [l       (ask 39 90)
+                question (select-keys l [:sport :pref :flat :closed :points])
+                again   (second (send :post "/find" question))
+                {:keys [id]} (second (send :post "" (assoc question :name "Loop")))]
+            (is (= (:line l) (:line again) (:line (second (send :get (str "/saved/" id))))))
+            (is (= (:figures l) (:figures again)))))))
     (testing "where every way back is the way there, nothing is shown"
       (with-redefs [routing/answer (fn [p s [a b c d _]] (straight p s [a b c d c b a]))]
         (is (nil? (ask 41 0))))

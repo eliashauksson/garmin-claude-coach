@@ -73,17 +73,17 @@
 (defn- check-status! [^HttpResponse resp]
   (case (.statusCode resp)
     200 resp
-    404 (throw (problem (i18n/t "There are no roads to download for this place.") {:kind :no-road}))
-    (throw (problem (i18n/t "The server with the roads answered HTTP {0}. Try again later." (.statusCode resp))))))
+    404 (throw (problem (i18n/t "No roads or paths are available to download for this area.") {:kind :no-road}))
+    (throw (problem (i18n/t "The server for roads and paths returned HTTP {0}. Try again later." (.statusCode resp))))))
 
 (defn- offline
   "Runs `f`; no connection becomes a sentence for the athlete."
   [f]
   (try (f)
        (catch java.net.ConnectException _
-         (throw (problem (i18n/t "The server with the roads can't be reached. Is there an internet connection?"))))
+         (throw (problem (i18n/t "Can't reach the server for roads and paths. Check your internet connection."))))
        (catch java.net.http.HttpTimeoutException _
-         (throw (problem (i18n/t "The server with the roads can't be reached. Is there an internet connection?"))))))
+         (throw (problem (i18n/t "Can't reach the server for roads and paths. Check your internet connection."))))))
 
 (def ^:private spare-bytes "Left free on the disk after a download." (* 200 1024 1024))
 
@@ -101,7 +101,7 @@
             size (content-length resp)]
         (when (< (.getUsableSpace (.getParentFile target)) (+ size spare-bytes))
           (.close ^InputStream (.body ^HttpResponse resp))
-          (throw (problem (i18n/t "There isn't enough space on the disk: {0} MB are needed."
+          (throw (problem (i18n/t "Not enough disk space. You need {0} MB."
                                   (quot (+ size spare-bytes) 1000000)))))
         (with-open [in ^InputStream (.body ^HttpResponse resp) out (io/output-stream part)]
           (loop [done 0]
@@ -112,14 +112,14 @@
                 (.update digest buf 0 n)
                 (recur (+ done n))))))
         (when (and (pos? size) (not= size (.length part)))
-          (throw (problem (i18n/t "The download was cut off. Try again."))))
+          (throw (problem (i18n/t "The download was interrupted. Try again."))))
         (let [sha (apply str (map #(format "%02x" %) (.digest digest)))]
           (when check (check sha))
           (move! part target)
           sha))
       (catch java.io.IOException e
         (println "Download failed:" url "-" (str e))
-        (throw (problem (i18n/t "The download was cut off. Try again."))))
+        (throw (problem (i18n/t "The download was interrupted. Try again."))))
       (finally (.delete part)))))
 
 (defn- unpack!
@@ -153,7 +153,7 @@
                          (fn [sha]
                            (when-not (= sha program-sha256)
                              (println "BRouter's download has the checksum" sha "instead of" program-sha256)
-                             (throw (problem (i18n/t "The downloaded routing program isn't the expected one, so it wasn't used."))))))
+                             (throw (problem (i18n/t "The downloaded program didn't match the expected version of BRouter, so the app didn't use it."))))))
               (unpack! zip)
               (finally (.delete zip)))))))))
 
@@ -251,7 +251,7 @@
       (cond (answers? port)                       e
             (and (alive? e) (< n 150))            (do (Thread/sleep 100) (recur (inc n)))
             :else (do (stop!)
-                      (throw (problem (i18n/t "The routing program didn't start. Try again, or restart the app."))))))))
+                      (throw (problem (i18n/t "BRouter didn't start. Try again or restart the app."))))))))
 
 (defn- used!
   "The running engine, started when it isn't, and noted as just used."
@@ -296,15 +296,18 @@
              (try (ask-once (used!) profile setting points)
                   (catch java.io.IOException e
                     (println "Routing engine:" (str e))
-                    (throw (problem (i18n/t "The routing program stopped. Try again, or restart the app."))))))))
+                    (throw (problem (i18n/t "BRouter stopped. Try again or restart the app."))))))))
     (finally (.release turns))))
 
 (defn- nudged
   "The points, 20 to 40 m further north. Now and then BRouter finds no way between two particular places, where it does
-  find one from just beside them."
+  find one from just beside them. A round trip still ends where it starts."
   [points]
   [points
-   (update (vec points) (dec (count points)) (fn [[x y]] [x (+ y 0.0002)]))
+   (let [end (peek (vec points)) beside (fn [[x y :as p]] (if (= p end) [x (+ y 0.0002)] p))]
+     (if (= end (first points))
+       (mapv beside points)
+       (conj (pop (vec points)) (beside end))))
    (mapv (fn [[x y]] [x (+ y 0.0004)]) points)])
 
 (defn- refusal
@@ -314,11 +317,11 @@
     #"not mapped"
     (problem (i18n/t "There is no road or path for this sport near there.") {:kind :no-road})
     #"(?i)timeout|killed|watchdog"
-    (problem (i18n/t "This took too long. Set the points closer together.") {:kind :too-long})
+    (problem (i18n/t "Calculating the route took too long. Place the points closer together.") {:kind :too-long})
     #"island|no track found"
-    (problem (i18n/t "No way through for this sport. Move the point, or undo.") {:kind :no-way})
+    (problem (i18n/t "No route through here for your sport. Move the point or undo the last change.") {:kind :no-way})
     (do (println "Routing engine:" (str/trim (subs text 0 (min 200 (count text)))))
-        (problem (i18n/t "The routing program couldn't work this out. Move the point, or undo.") {:kind :other}))))
+        (problem (i18n/t "BRouter couldn't calculate the route. Move the point or undo the last change.") {:kind :other}))))
 
 (defn answer
   "BRouter's answer (GeoJSON, keys as strings) for a way through `points` ([lon lat]) with a profile and its setting
@@ -409,7 +412,7 @@
       (println "Roads of" square "not downloaded:" (ex-message e))
       (swap! loading assoc square {:error (if (instance? clojure.lang.ExceptionInfo e)
                                             (ex-message e)
-                                            (i18n/t "The download was cut off. Try again."))}))))
+                                            (i18n/t "The download was interrupted. Try again."))}))))
 
 (defn load-squares!
   "Downloads these squares in the background, one after the other, also those already here. Returns at once."

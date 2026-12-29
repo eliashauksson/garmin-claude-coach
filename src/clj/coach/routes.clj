@@ -113,27 +113,39 @@
 ;; ---------------------------------------------------------------------------
 ;; Finding
 
-(defonce ^:private found (atom {})) ; {[roads question] line}: undo, redo and saving ask for the same again
+(defonce ^:private found (atom {})) ; {question line}: undo, redo and saving ask for the same again
 (def ^:private most-found 60)
 
-(defn- path-through [{:keys [sport pref flat]} stops]
-  (let [q [(:profile (route/sports sport)) (route/setting sport pref flat) stops]
-        k [(routing/roads) q]] ; roads loaded again can give another way
-    (or (@found k)
-        (let [line (route/line (apply routing/answer q))]
-          (when (< (count line) 2) (wrong (i18n/t "No way through for this sport. Move the point, or undo.")))
+(defonce ^:private loops (atom [])) ; [[k line]], newest last: a loop is shown without its dead ends, so it is saved so
+(def ^:private most-loops 40)
+
+(defn- question
+  "What a way along paths depends on. Roads loaded again can give another one."
+  [{:keys [sport pref flat]} stops]
+  [(routing/roads) (:profile (route/sports sport)) (route/setting sport pref flat) stops])
+
+(defn- keep-loop! [settings {:keys [points line]}]
+  (let [k (question settings (conj points (first points)))]
+    (swap! loops #(vec (take-last most-loops (conj % [k line]))))))
+
+(defn- path-through [settings stops]
+  (let [k (question settings stops)]
+    (or (some (fn [[loop-k line]] (when (= k loop-k) line)) (rseq @loops))
+        (@found k)
+        (let [line (route/line (apply routing/answer (rest k)))]
+          (when (< (count line) 2) (wrong (i18n/t "No route through here for your sport. Move the point or undo the last change.")))
           (swap! found #(assoc (if (>= (count %) most-found) {} %) k line))
           line))))
 
 (def ^:private terrain-wait-ms 10000)
 
 (defn- heights
-  "The terrain's heights at the places; all nil when its server can't be reached (`missing!` is told)."
+  "The terrain's heights at the places; nil where they can't be had (`missing!` is told)."
   [missing! places]
   (let [asked (future (try (peaks/heights places)
                            (catch Exception e (println "Heights for a route not loaded:" (str e)))))
         hs    (deref asked terrain-wait-ms nil)]
-    (when-not (some identity hs) (missing!))
+    (when-not (and hs (every? some? hs)) (missing!))
     (or hs (vec (repeat (count places) nil)))))
 
 (defn- with-figures [{:keys [sport]} line] [line (route/measure sport line)])
@@ -203,6 +215,7 @@
                      (* r (if l (-> (/ goal (max 1.0 (get-in l [:figures :distance]))) (max 0.5) (min 1.7)) 0.85))
                      best)
               {:loop (when (and best (route/fits? goal (get-in best [:figures :distance]) (:twice best)))
+                       (keep-loop! settings best)
                        (let [d (assoc settings :closed true :points (:points best))]
                          (merge d (select-keys best [:off :twice]) (shown d (:line best) (:figures best)))))})))))))
 

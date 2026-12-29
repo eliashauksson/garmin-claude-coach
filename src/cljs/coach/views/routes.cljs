@@ -69,20 +69,20 @@
            [:b (js/Math.round (* 100 (/ m total))) "%"]])]
        (when (:no_heights figures)
          [:div.route-unsure
-          (t "The heights of the straight part couldn't be loaded. Climbing and time leave them out.")])
+          (t "The app couldn't load elevations along the straight line. It calculated climbing and time without those elevations.")])
        (when (> assumed 150)
          [:div.route-unsure
-          (t "For {0} km the map doesn't say what the surface is. It is assumed from the kind of way, and dashed on the map."
+          (t "The map has no surface information for {0} km. Dashed lines show where the app estimates the surface from the type of road or path."
              (km assumed))])])
     (let [started? (seq (:points (:now history)))]
       [:div.route-empty {:replicant/key "empty"}
-       [:b (cond finding? (t "Looking for the way…") started? (t "Now tap where you want to go.")
+       [:b (cond finding? (t "Finding a route…") started? (t "Now tap where you want to go.")
                  :else (t "Tap the map to set the start."))]
        [:p (if started?
              (if straight?
-               (t "Each tap adds a point, joined by a straight line.")
-               (t "Each tap adds a point. The route follows roads and paths that suit the sport."))
-             (t "Or open a saved route, or let the app suggest a loop."))]])))
+               (t "Each tap adds a point. A dashed purple straight line connects it to the previous point. It ignores paths, water and cliffs. No one checks whether you can walk or ride there.")
+               (t "Each tap adds a point. The route follows roads and paths that suit your sport."))
+             (t "You can also open a saved route or ask the app to suggest a loop."))]])))
 
 (defn- beeline
   "Offers a straight line to the points `is`."
@@ -108,12 +108,12 @@
           failed  (some :error states)
           mb      (reduce + (keep :mb need))]
       [:div.route-need {:replicant/key "need" :role "status"}
-       [:b (t "The roads here are not downloaded yet")]
+       [:b (t "Roads and paths for this area haven't been downloaded yet")]
        (if (seq busy)
          (list [:p (t "Downloading: {0}%" (js/Math.round (/ (reduce + (map :percent busy)) (count busy))))]
                [:progress {:max 100 :value (/ (reduce + (map :percent busy)) (count busy))}])
          (list
-          [:p (t "The app finds routes itself. For that it needs the roads and paths of this part of the world, once: {0} MB."
+          [:p (t "The app finds your route itself and never sends it anywhere. For that it needs this area's roads and paths from OpenStreetMap, a one-time download of {0} MB."
                  (if (pos? mb) mb "?"))]
           (when failed [:p.route-error failed])
           [:button.btn-ink {:type "button" :on {:click [[:route :download (mapv :square need)]]}}
@@ -178,8 +178,8 @@
       (pick (t label) pref (map-indexed vector steps) [:route :pref])
       (pick (t "Climbing") flat [[false (tk "Normal")] [true (tk "Avoid climbs")]] [:route :flat])]
      [:p.sub (if (seq points)
-               (t "Starts at the green S. Tap the map to start somewhere else.")
-               (t "Tap the map to choose where the loop starts."))]
+               (t "The loop starts at the green S. Tap the map to move the start.")
+               (t "Tap the map to set the start of the loop."))]
      [:button.btn-ink {:type "button" :disabled (or (empty? points) (boolean busy?)) :on {:click [[:route :suggest]]}}
       (cond busy? (t "Looking for loops…") (seq shown) (t "Suggest again") :else (t "Suggest loops"))]
      (need-card s)
@@ -195,8 +195,8 @@
       (when (and loops (not busy?) (not need) (not error) (< (count shown) 3))
         [:p.sub {:replicant/key "few"}
          (if (empty? shown)
-           (t "No loop of about this length fits here. Try another length or direction, or another start.")
-           (t "More loops of about this length don't fit here."))])]]))
+           (t "We couldn't find a loop here for your chosen length and direction. Try changing the length, direction or start point.")
+           (t "We couldn't find any more loops here for your chosen length and direction."))])]]))
 
 (defn- name-form [{:keys [naming]}]
   (let [{:keys [value busy? error]} naming]
@@ -291,7 +291,7 @@
     (let [n    (count (:h profile))
           here (when (and here (< here n)) here)
           p    {:profile profile :here here}]
-      [:section.route-profile {:replicant/key "profile" :aria-label (t "Height profile")}
+      [:section.route-profile {:replicant/key "profile" :aria-label (t "Elevation profile")}
        [:div.route-profile-head
         (if here
           (let [k (nth (:kinds profile) (max 1 here)) g (js/Math.round (route/slope profile here))]
@@ -299,11 +299,11 @@
                   [:span [:b (climb (nth (:h profile) here)) " m"]]
                   [:span [:b (when (pos? g) "+") g "%"] " " (t "slope")]
                   [:span (t (grounds (route/ground-of k))) (when (route/assumed? k) (str ", " (t "assumed")))]))
-          (list [:span (t "High point") " " [:b (climb (:high figures)) " m"]]
-                [:span (t "Down") " " [:b (climb (:down figures)) " m"]]
+          (list [:span (t "Highest point") " " [:b (climb (:high figures)) " m"]]
+                [:span (t "Descent") " " [:b (climb (:down figures)) " m"]]
                 [:span (t "On main roads") " " [:b (km (:main_roads figures)) " km"]]))]
        [:svg.route-chart
-        {:role "img" :aria-label (t "Height along the route, with the surface below")
+        {:role "img" :aria-label (t "Elevation along the route, with the surface shown below")
          :data-version (hash p)
          :on {:pointermove (fn [e] (page/handle [:here (pointed-at e n)]))
               :pointerdown (fn [e] (page/handle [:here (pointed-at e n)]))
@@ -336,7 +336,7 @@
                                       (when-not @swiped? (page/handle [:low (not (low?))]))
                                       (vreset! swiped? false)))))
 
-(defn- panel [{:keys [tab low? history found naming] :as s}]
+(defn- panel [{:keys [tab low? history naming] :as s}]
   (let [tab (or tab "draw")]
     [:section.route-panel {:class (remove nil? [tab (when low? "low") (when (and naming (not (:id naming))) "naming")])
                            :aria-label (t "Route builder")}
@@ -358,9 +358,9 @@
        (and naming (not (:id naming))) (name-form s)
        :else
        [:div.route-acts
-        [:button.btn-ink {:type "button" :disabled (not found)
+        [:button.btn-ink {:type "button" :disabled (not (page/current? s))
                           :on {:click [[:route :name nil (page/title s)]]}} (t "Save route")]
-        [:button.btn {:type "button" :disabled (not found) :title (t "Download the route as a GPX file")
+        [:button.btn {:type "button" :disabled (not (page/current? s)) :title (t "Download route as GPX")
                       :on {:click [[:route :gpx]]}} "GPX"]])]))
 
 (defn- tools [{:keys [history straight? tab]}]
@@ -370,8 +370,8 @@
      (button :redo (tk "Redo") [:route :redo] {:off? (empty? future)})
      (when-not (= "loop" tab)
        (button :straight (tk "Straight line instead of paths") [:route :straight] {:on straight?}))
-     (button :turn (tk "Turn the route around") [:route :turn] {:off? (< n 2)})
-     (button :loop (tk "Back to the start") [:route :close] {:off? (or (< n 2) (:closed now))})
+     (button :turn (tk "Reverse the route") [:route :turn] {:off? (< n 2)})
+     (button :loop (tk "End route at start") [:route :close] {:off? (or (< n 2) (:closed now))})
      (button :bin (tk "Clear the route") [:route :clear] {:off? (zero? n)})]))
 
 (defn- views [{:keys [gravel? solid? menu? found]}]
@@ -379,7 +379,7 @@
    (button :plus (tk "Zoom in") [:route :zoom 1])
    (button :minus (tk "Zoom out") [:route :zoom -1])
    (button :fit (tk "Show the whole route") [:route :fit] {:off? (not found)})
-   (button :rough (tk "Show all gravel") [:route :gravel] {:on gravel?})
+   (button :rough (tk "Show all unpaved paths") [:route :gravel] {:on gravel?})
    (button "3D" (tk "3D view") [:route :solid] {:on solid?})
    (button :layers (tk "Maps and roads") [:route :menu] {:on menu?})])
 
@@ -393,18 +393,18 @@
    (ui/seg ground
            (into [["map" (tk "Roads and paths")]] (remove (comp #{"dark" "light"} first)) (heatmap/grounds map-key))
            [:route :ground] {:soft? true})
-   [:b (t "Downloaded roads")]
+   [:b (t "Downloaded roads and paths")]
    (if (empty? squares)
-     [:p.sub (t "None yet. The app asks before it downloads any.")]
+     [:p.sub (t "None yet. The app shows you the download size and asks for your approval first.")]
      (for [{:keys [square mb from percent] failed :error} squares]
        [:div.route-square {:replicant/key square}
         [:span [:b square] [:span.sub (str (when mb (str mb " MB")) (when from (str " · " (ui/date-short from))))]]
         (if percent
           [:span.sub (str percent "%")]
-          [:button.btn {:type "button" :on {:click [[:route :download [square]]]}} (t "Load again")])
+          [:button.btn {:type "button" :on {:click [[:route :download [square]]]}} (t "Download again")])
         (when failed [:div.route-error failed])]))
    (when error [:div.route-error error])
-   [:p.sub (t "Each square is 5° wide and named after its south-west corner. Load one again when roads have changed. The roads come from OpenStreetMap, the ways are found by BRouter on the computer the app runs on. Your route is sent nowhere.")]])
+   [:p.sub (t "Each square is 5° wide and named after its south-west corner. Roads and paths come from OpenStreetMap. Each square downloads once, after you approve the download size. If roads or paths change, download the square again to update it. BRouter finds your route on the computer running the app. Your route is never sent anywhere.")]])
 
 (defn- last-start
   "Where the newest activity with GPS began, [lon lat]."

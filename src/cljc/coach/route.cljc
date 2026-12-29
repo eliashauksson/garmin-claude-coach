@@ -36,14 +36,16 @@
         (str/split (or s "") #"\s+")))
 
 (defn ground
-  "[ground assumed?] of a way: from `surface`, else from the track's grade, else assumed from the kind of way. An
-  ordinary road without a surface is paved, and that is safe to say."
+  "[ground assumed?] of a way: from `surface`, else from the track's grade, else from the kind of way. That is a guess,
+  except for streets and main roads: without a surface on the map they are paved."
   [{:strs [surface tracktype highway]}]
   (cond
     surface   [(cond (paved surface) 0 (gravel surface) 1 :else 2) false]
     tracktype [(case tracktype "grade1" 0 ("grade2" "grade3") 1 2) false]
     :else     [(case highway "track" 1 ("path" "bridleway") 2 0)
-               (contains? #{"track" "path" "bridleway" "service" "footway" "pedestrian"} highway)]))
+               (contains? #{"track" "path" "bridleway" "service" "footway" "pedestrian" "cycleway" "unclassified" "road"
+                            "steps"}
+                          highway)]))
 
 (defn kind
   "The kind of a way (see the namespace) from its tags."

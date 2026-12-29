@@ -143,7 +143,12 @@
         (testing "no way between two places: also tried from just beside them"
           (is (= ["7.500000,46.950000" "7.500000,46.950200" "7.500000,46.950400"]
                  (map #(second (str/split % #"%7C")) (take-last 3 (log)))))
-          (is (= {"features" []} (routing/answer "bike" 0 [[9.0 46.9] [7.5 46.1]])) "which can help"))))))
+          (is (= {"features" []} (routing/answer "bike" 0 [[9.0 46.9] [7.5 46.1]])) "which can help"))
+        (testing "a round trip still ends where it starts"
+          (error-of #(routing/answer "bike" 0 [[8.3 46.9] [7.5 46.95] [8.3 46.9]]))
+          (let [tried (map #(str/split (second (re-find #"lonlats=(.*)" %)) #"%7C") (take-last 3 (log)))]
+            (is (= 3 (count (distinct tried))))
+            (is (every? #(= (first %) (last %)) tried))))))))
 
 (deftest the-program-is-checked
   (let [zip (release-zip) seen (atom [])]
@@ -152,7 +157,7 @@
         (with-redefs-fn {#'routing/program-url (str url "b.zip")}
           (fn []
             (testing "another checksum: refused, nothing is kept"
-              (is (re-find #"isn't the expected one" (ex-message (error-of #(#'routing/install!)))))
+              (is (re-find #"didn't match the expected version" (ex-message (error-of #(#'routing/install!)))))
               (is (empty? (filter #(.isFile ^File %) (remove #(str/ends-with? (str %) ".lock") (file-seq (in-dir)))))))
             (with-redefs [routing/program-sha256 (sha256 zip)]
               (#'routing/install!)
@@ -185,7 +190,7 @@
               (is (= 3000000 (.length (in-dir "brouter" "squares" "E5_N45.rd5"))))))
           (testing "one that doesn't exist (the open sea) says so and can be tried again"
             (let [e (error-of #(routing/offer ["W30_N10"]))]
-              (is (re-find #"no roads to download" (ex-message e)))
+              (is (re-find #"No roads or paths are available" (ex-message e)))
               (is (= :no-road (:kind (ex-data e))) "so the page offers a straight line"))
             (routing/load-squares! ["W30_N10"])
             (is (wait-for #(:error (last (routing/squares)))))
@@ -195,7 +200,7 @@
               (fn []
                 (routing/load-squares! ["E10_N45"])
                 (is (wait-for (fn [] (some #(and (= "E10_N45" (:square %))
-                                                 (re-find #"enough space" (str (:error %))))
+                                                 (re-find #"enough disk space" (str (:error %))))
                                            (routing/squares)))))))
             (is (= ["E5_N45.rd5"] (map #(.getName ^File %) (.listFiles (in-dir "brouter" "squares")))))))))))
 

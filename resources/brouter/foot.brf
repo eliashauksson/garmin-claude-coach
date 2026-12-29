@@ -91,11 +91,9 @@ assign wayfactor
                                                              1.05
                                               10000
 
-assign noaccess access=private|no
-assign footaccess
-    switch not foot= not foot=no|private|use_sidepath
-    switch or bicycle=yes|designated|permissive|dismount signed true
-                     not noaccess
+# closed to all, unless it says that walkers may: neither leave for bicycles nor a signed trail opens it
+assign footaccess switch not foot= not foot=no|private|use_sidepath
+                                   not access=private|no
 
 # T4 and above needs hands, a head for heights and mountain experience: never suggested
 assign hardfactor

@@ -36,6 +36,8 @@
                          "highway=path"                                   [2 true]
                          "highway=service"                                [0 true]
                          "highway=footway"                                [0 true]
+                         "highway=cycleway"                               [0 true]
+                         "highway=unclassified"                           [0 true]
                          "highway=tertiary"                               [0 false]
                          "reversedirection=yes highway=residential"       [0 false]}]
     (is (= expected (route/ground (route/tags ts))) ts))
