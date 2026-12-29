@@ -6,6 +6,7 @@
             [coach.motion-film :as motion-film]
             [coach.own :as own]
             [coach.route-page :as route-page]
+            [coach.strength-page :as strength-page]
             [coach.ui :as ui]
             [coach.views.activity :as activity]
             [coach.views.animations :as animations]
@@ -27,6 +28,7 @@
             [coach.views.season :as season]
             [coach.views.settings :as settings]
             [coach.views.status :as status]
+            [coach.views.strength :as strength]
             [coach.views.today :as today]
             [coach.views.trends :as trends]
             [coach.views.wiki :as wiki]
@@ -58,6 +60,7 @@
       "map"        {:page (if (= "routes" (second segs)) :routes :map) :params params}
       "peaks"      {:page :peaks :params params}
       "gear"       {:page :gear :params {}}
+      "strength"   {:page :strength :params params}
       "year"       {:page :year :params params}
       "looking-back" {:page :looking-back :params params}
       "animations" {:page :animations :params params}
@@ -95,6 +98,7 @@
     :routes     routes/urls
     :peaks      [peaks/url peaks/squares-url]
     :gear       [gear/url]
+    :strength   [strength/url]
     :year       (year/urls route)
     :looking-back (looking-back/urls route)
     :animations (animations/urls route)
@@ -777,6 +781,9 @@
    :scroll-top        (fn [_] (js/window.scrollTo 0 0))
    :back              back!
    :route             route-page/handle
+   :strength          strength-page/handle
+   :scroll-to-stage   (fn [_] (some-> (js/document.querySelector ".fig-stage")
+                                      (.scrollIntoView #js {:behavior "smooth" :block "center"})))
    :route-key         (on-enter (fn [_] (route-page/handle [:name-save])))
    :flyover           flyover-map/command!
    :film              motion-film/command!
@@ -859,7 +866,7 @@
                  (:activity :flyover :day :workout) :plan
                  :coach :today
                  :routes :map
-                 (:metrics :wiki :settings :athlete :peaks :gear :year :looking-back :animations) :more
+                 (:metrics :wiki :settings :athlete :peaks :gear :strength :year :looking-back :animations) :more
                  page)]
     [:div.shell
      [:nav.side {:aria-label (t "Main")}
@@ -895,6 +902,7 @@
         :wiki       (wiki/view s)
         :peaks      (peaks/view s)
         :gear       (gear/view s)
+        :strength   (strength/view s)
         :year       (year/view s)
         :looking-back (looking-back/view s)
         :animations (animations/view s))]]))
@@ -908,7 +916,9 @@
   animation is of what was on the page."
   [s route]
   ;; an open gear dialog, too, doesn't wait elsewhere
-  (cond-> (-> (assoc s :route route) (update :ui dissoc :flyover :film :gear))
+  (cond-> (-> (assoc s :route route) (update :ui dissoc :flyover :film :gear)
+              ;; nor the mistake a figure shows, an old error or an exercise being edited
+              (update-in [:ui :strength] dissoc :fig :error :edit :adding))
     (and (= :map (:page route)) (not= :map (get-in s [:route :page])))
     (update :ui (fn [ui]
                   (-> (apply dissoc ui :heat-next (keys heatmap/defaults))
@@ -918,7 +928,8 @@
   (let [before (get-in @state [:route :page])
         route  (parse-route (.-hash js/location))]
     (swap! state enter-route route)
-    (when (and (= :routes (:page route)) (not= :routes before)) (route-page/enter!)))
+    (when (and (= :routes (:page route)) (not= :routes before)) (route-page/enter!))
+    (when (= :strength (:page route)) (strength-page/enter!)))
   (load-route!))
 
 (defn ^:dev/after-load reload! [] (render!))
@@ -935,6 +946,7 @@
                               (get-in @state [:route :params :vital]) (handle [:set-param :vital nil]))))
   (calendar/install! state fetch!)
   (route-page/install! state)
+  (strength-page/install! state {:refresh! refresh! :go! set-hash!})
   (apply-theme!)
   (set! (.. js/document -documentElement -lang) @i18n/lang)
   (load-lang!)

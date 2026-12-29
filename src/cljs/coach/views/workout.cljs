@@ -141,6 +141,12 @@
          [:div.sub (str/join " · " (remove str/blank? [(ui/date-long (:date w)) (:slot w) (plan/amount w)]))]
          (let [p (status-pill w) sp (when-not (:own w) (send-panel w (get-in ui [:send (:id w)])))]
            (when (or p sp) [:div.pills {:style {:margin-top "8px"}} p sp]))]
+        ;; which session of the strength program it is (coach.strength-data)
+        (when-let [l (:strength_session w)]
+          [:div {:replicant/key "strength"}
+           (ui/card {:tint "purple"}
+                    [:p [:b (t "Session {0} of your strength program" l)]]
+                    [:div [:a.btn-ink.inline {:href "#/strength"} (t "Open the session")]])])
         (if (:own w)
           [:div {:replicant/key "own"} (own-section w (get-in ui [:own (:id w)]))]
           [:div.row {:replicant/key "body"}

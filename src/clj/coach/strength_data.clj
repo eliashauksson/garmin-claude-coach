@@ -315,7 +315,7 @@
   [entries {:keys [equipment reps phase days-left]} logs]
   (vec (for [e entries :let [ls (of-exercise logs e)]]
          (cond-> (assoc e :target (strength/target e {:equipment equipment :reps reps :keep? (= :keep phase) :logs ls}))
-           (seq ls) (assoc :last (select-keys (first ls) [:date :sets]))
+           (seq ls) (assoc :last (first ls))
            (strength/rests? e equipment days-left) (assoc :rest true)))))
 
 (defn- next-letter
@@ -383,7 +383,7 @@
                                    (filter #(letters (:id %)))
                                    (mapv #(assoc (select-keys % [:id :date :slot]) :session (letters (:id %)))))]
                  {:program (merge (select-keys p [:id :equipment :sessions :start_monday :weeks :goal_date :goal_name])
-                                  (select-keys day [:week :phase :phases :per_week])
+                                  (select-keys day [:week :phase :phases :per_week :reps])
                                   {:warnings (strength/warnings (:sessions p) (:equipment p))
                                    :new_weeks (when-let [w (new-weeks p today)]
                                                 (assoc w :phases (strength/phases (:weeks w) (nil? (:goal_date w)))))})
