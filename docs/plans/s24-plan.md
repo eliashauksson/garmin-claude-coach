@@ -1,8 +1,6 @@
-**Draft, not approved.**
-
 # S24 plan: Wear of bikes and shoes
 
-Planned by: Opus 5.6, 2026-12-29. S18 to S20 belong to other branches; S21 to S23 are left free for plans under way elsewhere.
+Planned by: Opus 5.6, 2026-12-29. Approved by the user: 2026-12-29. S18 to S20 belong to other branches; S21 to S23 are left free for plans under way elsewhere.
 
 ## Goal
 A page **Gear** under More. The athlete adds bikes and shoes. Every new ride or run counts towards one of them by itself. A bike
