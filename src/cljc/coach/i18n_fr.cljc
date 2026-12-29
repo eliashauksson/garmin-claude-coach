@@ -4353,7 +4353,7 @@
    "Tu tiens les étirements le soir, après ta dernière séance. Étirer un muscle plus de 60 secondes lui coûte juste après 4–7.5% de sa force, donc le matin tu ne fais que bouger."
    "You need: {0}." "Il te faut : {0}."
    "You push into sharp pain at the tendon." "Tu forces malgré une douleur vive au tendon."
-   "Your changes hold for every {0} routine from now on." "Tes changements valent désormais pour chaque routine «{0}»."
+   "Your changes hold for every {0} routine from now on." "Tes changements valent désormais pour chaque routine « {0} »."
    "a mat" "un tapis"
    "a strap or towel" "une sangle ou une serviette"
    "a wall or door frame" "un mur ou un cadre de porte"
