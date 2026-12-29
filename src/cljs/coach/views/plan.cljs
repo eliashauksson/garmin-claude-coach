@@ -310,8 +310,8 @@
     (list
      (when p [:div.sub {:replicant/key "season-line"} (season-line (:season p) (:race (get data season-url)))])
      (when-let [e (get errors plan-url)] [:div.error (t "Could not load: {0}" e)])
-     (when p (coach-card (get data signals-url) (get data adjust-url) (:workouts p) ui-state))
      (when p (own/add-card ui-state (get-in route [:params :own])))
+     (when p (coach-card (get data signals-url) (get data adjust-url) (:workouts p) ui-state))
      (when p
        (for [[wk prop] (map vector (:weeks p) props)]
          [:div {:replicant/key (:monday wk)}

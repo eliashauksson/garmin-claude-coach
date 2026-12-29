@@ -108,8 +108,8 @@
                 (bar {:label (t "Training load (TSS)") :done (Math/round done-tss)
                       :target tss_target :unit ""})]
                (when (pos? more)
-                 [:div.own-time [:span.extra-tag (t "+ extra {0} h" (ui/hm (* 60 more)))]
-                  [:span.sub (t "Not in the time above, but in the load.")]]))))))
+                 [:div.own-time [:span.extra-tag (t "+ extra {0}" (ui/hm (* 60 more)))]
+                  [:span.sub (t "Not in the time above. It counts in the load once it's done.")]]))))))
 
 ;; ---------------------------------------------------------------------------
 ;; Last activity

@@ -135,7 +135,7 @@
      (when-let [e (get errors url)] [:div.error (t "Could not load: {0}" e)])
      (when w
        (list
-        [:div.workout-head {:replicant/key "head" :class (str "st-" (ui/session-status w))}
+        [:div.workout-head {:replicant/key "head" :class [(str "st-" (ui/session-status w)) (when (:own w) "own")]}
          [:div (plan/session-chip (:session_id w)) (when (:own w) (list " " (ui/extra-tag)))]
          [:h1 (if (:own w) (ui/workout-name w) (:title w))]
          [:div.sub (str/join " · " (remove str/blank? [(ui/date-long (:date w)) (:slot w) (plan/amount w)]))]

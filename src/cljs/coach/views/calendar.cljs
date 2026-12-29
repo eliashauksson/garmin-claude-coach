@@ -216,13 +216,14 @@
      (if (and (empty? acts) (empty? todo))
        [:div.sub (if future? (t "Nothing planned yet") (t "Rest week"))]
        [:div.cal-sums
-        (let [of-plan (fn [secs] (str (ui/hm secs) (when (and (pos? plan-s) (not= plan-s secs))
-                                                     (str " / " (ui/hm plan-s)))))]
+        (let [of         (fn [secs all]
+                           (str (ui/hm secs) (when (and (pos? all) (not= all secs)) (str " / " (ui/hm all)))))
+              extra-done (reduce + 0 (keep ui/active-secs extra))]
           (if (pos? extra-s)
             (list (row (t "Total duration") (ui/hm total))
-                  (row (t "Planned") (of-plan (- total (reduce + 0 (keep ui/active-secs extra)))))
-                  (row (t "Extra") (ui/hm extra-s)))
-            (row (t "Total duration") (of-plan total))))
+                  (row (t "Planned") (of (- total extra-done) plan-s))
+                  (row (t "Extra") (of extra-done extra-s)))
+            (row (t "Total duration") (of total plan-s))))
         (when (pos? tss) (row "TSS" (js/Math.round tss)))
         (for [[f sec] fams]
           (row (t (:label f)) (ui/hm sec) (:color f) (js/Math.round (* 100 (/ sec (max total 1))))))

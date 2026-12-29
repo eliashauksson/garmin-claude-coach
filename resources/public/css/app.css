@@ -351,6 +351,7 @@ main.full > div > .error { padding: 12px 16px; } /* the page's own, heatmap/view
 
 /* a planned session's header: the status bar of the calendar's cards at its side */
 .workout-head { --bar: var(--st-planned); border-left: var(--bar-w) solid var(--bar); padding-left: 14px; }
+.workout-head.own { --bar: var(--purple); }
 .workout-head.st-done { --bar: var(--st-done); } .workout-head.st-off { --bar: var(--st-off); }
 .workout-head.st-missed { --bar: var(--st-missed); } .workout-head.st-skipped { --bar: var(--text-3); }
 
@@ -486,10 +487,11 @@ button.pill { border: 0; cursor: pointer; font: inherit; font-size: 12px; font-w
 .proposal { border-top: 1px solid var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 10px; }
 .own-add, .own-time { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .own-time { font-size: 13px; font-weight: 600; color: var(--text-2); }
+.own-add .pill { background: var(--surface); box-shadow: var(--shadow-card); padding: 8px 14px; }
 .own-form { display: flex; flex-direction: column; gap: 14px; margin-top: 12px; }
 .own-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
 .own-fields label { display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; font-size: 12px; font-weight: 600; color: var(--text-2); min-width: 0; }
-.own-fields input, .own-fields select { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; font-weight: 500; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--text); }
+.own-fields input, .own-fields select { width: 100%; height: 42px; box-sizing: border-box; font: inherit; font-size: 16px; font-weight: 500; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--text); }
 .wk-day .chip.extra { box-shadow: inset 0 0 0 2px var(--purple); }
 .plan-edit { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; font-size: 12px; color: var(--text-2); }
 .plan-edit input { width: 70px; font: inherit; padding: 4px 6px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--text); }

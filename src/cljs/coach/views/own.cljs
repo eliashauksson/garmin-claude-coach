@@ -60,13 +60,13 @@
         (when note [:span.sub note])])]))
 
 (defn time-line
-  "\"Planned 4:15 h + extra 2:00 h\", nil without anything extra."
+  "\"Planned 4h 15m + extra 2h\", nil without anything extra."
   [workouts extra]
   (let [more (own/extra-min workouts extra ui/active-secs)]
     (when (pos? more)
       [:div.own-time {:replicant/key "own-time"}
-       [:span (t "Planned {0} h" (ui/hm (* 60 (own/planned-min workouts))))]
-       [:span.extra-tag (t "+ extra {0} h" (ui/hm (* 60 more)))]])))
+       [:span (t "Planned {0}" (ui/hm (* 60 (own/planned-min workouts))))]
+       [:span.extra-tag (t "+ extra {0}" (ui/hm (* 60 more)))]])))
 
 (defn extra-row
   "A recorded extra activity in the Plan page's week."

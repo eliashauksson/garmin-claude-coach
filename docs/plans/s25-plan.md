@@ -87,3 +87,18 @@ Not tried: how good Claude's suggestions are. That needs a key and a real week.
 ## Out of scope
 
 - Moving planned sessions (the next step). Recurring own sessions. Structure (intervals) for own sessions. Sending them to a watch.
+
+## Execute notes
+
+- **No new columns in `planned_workouts`.** The ID of an own session (`OWN_RIDE_EASY`) carries sport and effort; the only
+  new table is `activity_plan`, the athlete's corrections.
+- **A correction is looked up only where one exists.** Tests whose sessions have no ID showed that "no correction"
+  matched a session without an ID.
+- **The form lies above the coach's card**, so that it is in reach on a phone when a day page opens it.
+- **Checked:** lint 0 warnings, `make build` 0 warnings, all tests. On a made-up runner in Chromium with a stand-in for
+  Claude: add, suggestion, accept, edit, correct an activity both ways, remove; German, French, phone width; no errors in
+  the console. Week and adjustment requests of a runner without anything extra are identical to `main`'s, byte for byte.
+- **Not checked:** a real answer from Claude to the new signals.
+
+**Where it stopped (2026-12-29):** built, waiting for the user's look. Then: the review, `reviewer`, the documents
+(README, user guide, architecture, conventions, known limits), the merge.
