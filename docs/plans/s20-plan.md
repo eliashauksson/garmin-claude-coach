@@ -1,8 +1,7 @@
-**Draft, not approved.**
-
 # S20 plan: Flyover of an activity
 
 Planned by: Opus 5.6, 2026-12-29
+Approved by user: 2026-12-29 ("Approve, hide start and finish")
 
 ## Goal
 A button **Flyover** on the page of every activity with a GPS track. It opens a full-screen 3D view: the camera comes down to
