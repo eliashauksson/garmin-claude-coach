@@ -115,4 +115,4 @@ straight, flat stretch ridden there and back got lost when the line was thinned;
 the route to another one; COROS counted any unknown or empty answer as sent, and ran beside a sync; a lost connection didn't always say that
 the route may have arrived. The choice of device and "is this the saved route" are now pure and tested (`coach.route-draft`).
 
-**Stopped at:** ready to merge, waits for the user's yes.
+**Merged** on the user's yes, 2026-12-29.

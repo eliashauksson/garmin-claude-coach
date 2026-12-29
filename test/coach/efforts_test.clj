@@ -130,6 +130,7 @@
     (is (= 250 (v "bike" "p1200" {:sport "virtual_ride" :power {"1200" 250}})))
     (is (nil? (v "bike" "far" {:sport "virtual_ride" :distance_m 40000})))
     (is (= 3600 (v "bike" "long" {:sport "virtual_ride" :duration_s 3600})))
+    (is (= 3300 (v "bike" "long" {:sport "cycling" :duration_s 3600 :moving_s 3300})) "without breaks, as in the list")
     (is (nil? (v "bike" "far" {:sport "e_biking" :distance_m 90000})))))
 
 (deftest similar-activities

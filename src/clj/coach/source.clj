@@ -44,7 +44,7 @@
     [{:id :date …}], enough to tell which ones are new.")
   (fetch-full-activity [this summary]
     "One activity in full: {:activity row (coach.db columns, with :raw)
-    :stream columnar stream or nil}."))
+    :stream columnar stream or nil, :laps {:laps :raw} as from fetch-laps}."))
 
 (defprotocol HealthSource
   "Metrics only some watches and athletes have (read-only). A source without them just doesn't implement this."
@@ -58,6 +58,12 @@
   (fetch-exercise-sets [this activity-id]
     "A strength activity's exercises: {:summary [{:exercise :sets :reps :max_kg}] :raw}, the summary empty
     when the watch recorded no recognised exercise."))
+
+(defprotocol LapSource
+  "A source that is asked for the laps of an activity on its own (read-only)."
+  (fetch-laps [this activity]
+    "{:laps :raw} of a stored `activity` {:id :start_time_gmt}: its laps (coach.laps), [] without any, and the answer
+    they were read from."))
 
 (defprotocol CycleSource
   "Menstrual cycle days from the watch's app (read-only, only asked for when the athlete turned cycle tracking on)."

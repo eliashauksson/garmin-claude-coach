@@ -145,6 +145,8 @@ three years, and two days chosen to compare (made-up data)">
 
 - **At the end of every activity**: your best efforts in it, how it ranks on a route or climb you have done before, and your
   pace and heart rate against similar activities. Splits per kilometre and per climb open in the charts and on the map.
+- **Your intervals, lap by lap.** The laps from your watch show how even the fast ones were, and how they compare with the
+  last times you did the same session.
 - **Your climbs and routes, found by themselves.** Do one three times and it gets its own page: every time, two days
   side by side, and your times at the same heart rate. The app names it after the map, such as the pass or place at the top or
   the village at the start. You can rename or hide it at any time.

@@ -7,6 +7,7 @@
   routes go through coach.garmin-courses, in the same pinned environment."
   (:require [clojure.string :as str]
             [coach.fit :as fit]
+            [coach.laps :as laps]
             [coach.mcp :as mcp]
             [coach.paths :as paths]
             [coach.source :as source])
@@ -487,6 +488,12 @@
     (Thread/sleep (long delay-ms))
     (let [res (call client "get_activity_exercise_sets" {"activity_id" activity-id})]
       {:summary (exercise-summary res) :raw res}))
+
+  source/LapSource
+  (fetch-laps [_ {:keys [id start_time_gmt]}]
+    (Thread/sleep (long delay-ms))
+    (let [res (call client "get_activity_splits" {"activity_id" id})]
+      {:laps (laps/from-garmin res start_time_gmt) :raw res}))
 
   source/CycleSource
   (fetch-cycle [_ start-date end-date]
