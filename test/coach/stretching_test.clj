@@ -58,6 +58,22 @@
          (map (juxt :stretch :set :side)
               (stretching/parts [{:stretch "calf_straight" :hold 35 :sets 2} {:stretch "cat_cow" :sets 1}])))))
 
+(deftest guided-mode
+  (let [now (juxt :i :ready? :left)
+        p   (stretching/start [{:stretch "calf_straight" :hold 35 :sets 1} {:stretch "cat_cow" :sets 1}])]
+    (testing "10 s to get ready, 35 s each side, then ten movements of 4 s: 45 + 45 + 50 s"
+      (is (= [[0 true 10] [0 true 1] [0 false 35] [0 false 1] [1 true 10] [2 true 10] [2 false 1]]
+             (map #(now (stretching/advance p %)) [0 9 10 44 45 90 139])))
+      (is (:done? (stretching/advance p 140)))
+      (is (:done? (stretching/advance p 5000)))
+      (is (= [0 1/14 1/2 1] (map #(stretching/progress (stretching/advance p %)) [0 10 70 140]))))
+    (testing "a pause stands still"
+      (is (= [0 true 10] (now (stretching/advance (assoc p :paused? true) 60)))))
+    (testing "back and next"
+      (is (= [1 true 10] (now (stretching/go-to p 1))))
+      (is (= [0 true 10] (now (stretching/go-to p -1))))
+      (is (:done? (stretching/go-to p 3))))))
+
 (deftest every-stretch-and-routine-has-its-words
   (is (= (set (keys stretching/stretches)) (set (keys texts/stretches))))
   (is (= (set (keys stretching/routines)) (set (keys texts/routines))))

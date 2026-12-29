@@ -28,6 +28,8 @@
           :sub (t "Past activities, climbs and routes you repeat, records, and the years")})
     (row {:href "#/gear" :icon :wrench :accent "--amber" :tint "--tint-amber" :title (t "Gear")
           :sub (t "Use of your bikes, shoes, other gear and their parts")})
+    (row {:href "#/stretching" :icon :stretch :accent "--fam-swim" :tint "--chip-swim-bg" :title (t "Stretching")
+          :sub (t "Short routines for your sport, each stretch shown and explained")})
     (row {:href "#/year" :icon :nav-calendar :accent "--pink" :tint "--chip-ski-bg" :title (t "Year in review")
           :sub (t "Your hours, sports, biggest days and streaks, card by card")})
     (row {:href "#/animations" :icon :play :accent "--amber" :tint "--tint-amber" :title (t "Animations")

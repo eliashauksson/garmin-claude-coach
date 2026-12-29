@@ -183,58 +183,58 @@
 
 (def ^:private triathlon
   {:why (tk "One routine takes the most useful stretches of the three sports, to save time.")
-   :evidence [{:grade "C" :text (tk "No stretching trial with triathletes or duathletes was found. The routine is put together from the single sports.")}]})
+   :evidence [{:grade :c :text (tk "No stretching trial with triathletes or duathletes was found. The routine is put together from the single sports.")}]})
 
 (def sports
-  "Main sport -> :why its routine, and the :evidence with its limits; :grade as in the training principles."
+  "Main sport -> :why its routine, and the :evidence with its limits; :grade as in the wiki."
   {:running
    {:why (tk "Calves, hips and the backs of the thighs carry most of the work in running. For a goal in the hills, the routine adds the ankles and the front of the thighs.")
     :evidence
-    [{:grade "C" :text (tk "Which muscles to stretch comes from coaching practice. No trial that compares routines for runners was found.")}
-     {:grade "A" :text (tk "Stretching wasn't shown to prevent running injuries (6 trials with 5130 people, most of them soldiers).")
+    [{:grade :c :text (tk "Which muscles to stretch comes from coaching practice. No trial that compares routines for runners was found.")}
+     {:grade :a :text (tk "Stretching wasn't shown to prevent running injuries (6 trials with 5130 people, most of them soldiers).")
       :url (doi "10.1002/14651858.CD001256.pub2")}
-     {:grade "B" :text (tk "Stretching before a run didn't change running economy (15 small studies). Little is known about months of stretching.")
+     {:grade :b :text (tk "Stretching before a run didn't change running economy (15 small studies). Little is known about months of stretching.")
       :url (doi "10.1186/s40798-025-00859-0")}
-     {:grade "B" :text (tk "Three weeks of hip flexor stretches improved the range of stiff hips, but people ran the same way (20 people).")
+     {:grade :b :text (tk "Three weeks of hip flexor stretches improved the range of stiff hips, but people ran the same way (20 people).")
       :url (doi "10.1519/JSC.0000000000002586")}
-     {:grade "A" :text (tk "Calf stretches add about 2 to 3° at the ankle (5 trials). It is unclear whether you notice it.")
+     {:grade :a :text (tk "Calf stretches add about 2 to 3° at the ankle (5 trials). It is unclear whether you notice it.")
       :url (doi "10.1136/bjsm.2006.029348")}]}
    :mountain
    {:why (tk "Steep ground bends the ankle further, and descents load the front of the thighs.")
     :evidence
-    [{:grade "C" :text (tk "No stretching trial with hikers, mountaineers or ski tourers was found. The choice is coaching practice.")}
-     {:grade "B" :text (tk "A review for trail runners calls the evidence on stretching against overuse injuries conflicting.")
+    [{:grade :c :text (tk "No stretching trial with hikers, mountaineers or ski tourers was found. The choice is coaching practice.")}
+     {:grade :b :text (tk "A review for trail runners calls the evidence on stretching against overuse injuries conflicting.")
       :url (doi "10.1016/j.asmr.2021.09.032")}
-     {:grade "B" :text (tk "Gentle stretching is the usual way to end a muscle cramp on the way.")
+     {:grade :b :text (tk "Gentle stretching is the usual way to end a muscle cramp on the way.")
       :url (doi "10.4085/1062-6050-0696.20")}]}
    :cycling
    {:why (tk "On the bike your hips stay bent and your upper back rounded, so the routine opens both.")
     :evidence
-    [{:grade "C" :text (tk "No trial that tests a stretching routine for cyclists was found. The choice is coaching practice.")}
-     {:grade "B" :text (tk "Cyclists with looser hamstrings sit on the bike the same way (96 riders), so hamstrings aren't in this routine.")
+    [{:grade :c :text (tk "No trial that tests a stretching routine for cyclists was found. The choice is coaching practice.")}
+     {:grade :b :text (tk "Cyclists with looser hamstrings sit on the bike the same way (96 riders), so hamstrings aren't in this routine.")
       :url (doi "10.2478/v10078-011-0035-8")}
-     {:grade "B" :text (tk "Riders with back pain bend their lower back more on the bike, and lower handlebars add to it (8 studies). A check of your position comes before stretching.")
+     {:grade :b :text (tk "Riders with back pain bend their lower back more on the bike, and lower handlebars add to it (8 studies). A check of your position comes before stretching.")
       :url (doi "10.1177/1941738116676260")}]}
    :swimming
    {:why (tk "The routine works on the shoulders, chest and upper back, and on ankles that point well for the kick.")
     :evidence
-    [{:grade "B" :text (tk "Strength and stretching together improved the shoulder posture of swimmers, stretching alone the range (11 studies, mostly of low quality). Less pain wasn't shown.")
+    [{:grade :b :text (tk "Strength and stretching together improved the shoulder posture of swimmers, stretching alone the range (11 studies, mostly of low quality). Less pain wasn't shown.")
       :url (doi "10.3390/ejihpe12060044")}
-     {:grade "B" :text (tk "Taped, stiffer ankles slowed the underwater kick. Stretching them once didn't make swimmers faster (10 swimmers).")
+     {:grade :b :text (tk "Taped, stiffer ankles slowed the underwater kick. Stretching them once didn't make swimmers faster (10 swimmers).")
       :url (doi "10.3389/fspor.2022.948034")}
-     {:grade "C" :text (tk "Strength for the back of the shoulder matters at least as much.")}]}
+     {:grade :c :text (tk "Strength for the back of the shoulder matters at least as much.")}]}
    :triathlon triathlon
    :duathlon triathlon})
 
 (def general
   "What is known about stretching in any sport."
-  [{:grade "A" :text (tk "Stretching makes you more flexible, stiff people most. Gains level off at about 10 minutes a week per muscle (189 studies).")
+  [{:grade :a :text (tk "Stretching makes you more flexible, stiff people most. Gains level off at about 10 minutes a week per muscle (189 studies).")
     :url (doi "10.1007/s40279-024-02143-9")}
-   {:grade "B" :text (tk "Experts don't recommend it as a general protection against injuries, for faster recovery or for a better posture (20 experts, 2025).")
+   {:grade :b :text (tk "Experts don't recommend it as a general protection against injuries, for faster recovery or for a better posture (20 experts, 2025).")
     :url (doi "10.1016/j.jshs.2025.101067")}
-   {:grade "A" :text (tk "It wasn't shown to reduce sore muscles after training (11 small trials, very low certainty).")
+   {:grade :a :text (tk "It wasn't shown to reduce sore muscles after training (11 small trials, very low certainty).")
     :url (doi "10.3389/fphys.2021.677581")}
-   {:grade "A" :text (tk "Stretching a muscle for more than 60 seconds costs 4 to 7.5% of its strength right afterwards. That is why long holds are in the evening, after your training.")
+   {:grade :a :text (tk "Stretching a muscle for more than 60 seconds costs 4 to 7.5% of its strength right afterwards. That is why long holds are in the evening, after your training.")
     :url (doi "10.3389/fphys.2019.01468")}
-   {:grade "A" :text (tk "Strength training makes you about as flexible as stretching (11 trials).")
+   {:grade :a :text (tk "Strength training makes you about as flexible as stretching (11 trials).")
     :url (doi "10.3390/healthcare9040427")}])

@@ -6,6 +6,7 @@
             [coach.motion-film :as motion-film]
             [coach.own :as own]
             [coach.route-page :as route-page]
+            [coach.stretch-player :as stretch-player]
             [coach.ui :as ui]
             [coach.views.activity :as activity]
             [coach.views.animations :as animations]
@@ -27,6 +28,7 @@
             [coach.views.season :as season]
             [coach.views.settings :as settings]
             [coach.views.status :as status]
+            [coach.views.stretching :as stretching]
             [coach.views.today :as today]
             [coach.views.trends :as trends]
             [coach.views.wiki :as wiki]
@@ -58,6 +60,7 @@
       "map"        {:page (if (= "routes" (second segs)) :routes :map) :params params}
       "peaks"      {:page :peaks :params params}
       "gear"       {:page :gear :params {}}
+      "stretching" {:page :stretching :params params}
       "year"       {:page :year :params params}
       "looking-back" {:page :looking-back :params params}
       "animations" {:page :animations :params params}
@@ -95,6 +98,7 @@
     :routes     routes/urls
     :peaks      [peaks/url peaks/squares-url]
     :gear       [gear/url]
+    :stretching (stretching/urls route)
     :year       (year/urls route)
     :looking-back (looking-back/urls route)
     :animations (animations/urls route)
@@ -722,6 +726,7 @@
    :api               api-action!
    :send-workout      send-workout!
    :own-save          own-save!
+   :stretch-play      stretch-player/command!
    :own-close         own-close!
    :own-remove        own-remove!
    :sync              (fn [_] (start-sync!))
@@ -859,7 +864,7 @@
                  (:activity :flyover :day :workout) :plan
                  :coach :today
                  :routes :map
-                 (:metrics :wiki :settings :athlete :peaks :gear :year :looking-back :animations) :more
+                 (:metrics :wiki :settings :athlete :peaks :gear :stretching :year :looking-back :animations) :more
                  page)]
     [:div.shell
      [:nav.side {:aria-label (t "Main")}
@@ -895,6 +900,7 @@
         :wiki       (wiki/view s)
         :peaks      (peaks/view s)
         :gear       (gear/view s)
+        :stretching (stretching/view s)
         :year       (year/view s)
         :looking-back (looking-back/view s)
         :animations (animations/view s))]]))
@@ -907,8 +913,8 @@
   their defaults, plus what the link there asked for (`:heat-next`). A flyover begins with its own, and a film of an
   animation is of what was on the page."
   [s route]
-  ;; an open gear dialog, too, doesn't wait elsewhere
-  (cond-> (-> (assoc s :route route) (update :ui dissoc :flyover :film :gear))
+  ;; an open gear dialog and a guided stretching routine, too, don't wait elsewhere
+  (cond-> (-> (assoc s :route route) (update :ui dissoc :flyover :film :gear :stretch-play :stretch-mistake))
     (and (= :map (:page route)) (not= :map (get-in s [:route :page])))
     (update :ui (fn [ui]
                   (-> (apply dissoc ui :heat-next (keys heatmap/defaults))
@@ -935,6 +941,7 @@
                               (get-in @state [:route :params :vital]) (handle [:set-param :vital nil]))))
   (calendar/install! state fetch!)
   (route-page/install! state)
+  (stretch-player/install! state api!)
   (apply-theme!)
   (set! (.. js/document -documentElement -lang) @i18n/lang)
   (load-lang!)

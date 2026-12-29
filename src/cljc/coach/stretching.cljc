@@ -169,3 +169,30 @@
   (reduce + 0 (map #(+ change-s (:secs %)) (parts steps))))
 
 (defn minutes [steps] (Math/round (/ (seconds steps) 60.0)))
+
+;; ---------------------------------------------------------------------------
+;; The guided mode: {:parts :i :ready? :left :paused? :done?}. Before each part there is `change-s` to get into position.
+
+(defn- part-at [p i] (assoc p :i i :ready? true :left change-s))
+
+(defn start [steps] (part-at {:parts (parts steps)} 0))
+
+(defn go-to "Part `i`, or the end after the last one. Before the first there is none." [{:keys [parts] :as p} i]
+  (if (< i (count parts)) (part-at p (max 0 i)) (assoc p :done? true)))
+
+(defn advance
+  "The guided mode `secs` later; a phone that slept in between catches up."
+  [{:keys [parts i ready? left paused? done?] :as p} secs]
+  (cond
+    (or paused? done?) p
+    (< secs left)      (assoc p :left (- left secs))
+    ready?             (recur (assoc p :ready? false :left (:secs (nth parts i))) (- secs left))
+    :else              (recur (go-to p (inc i)) (- secs left))))
+
+(defn progress "How much of the guided mode is over, 0 to 1." [{:keys [parts i ready? left done?]}]
+  (if done?
+    1
+    (let [of   #(+ change-s (:secs %))
+          over (reduce + (map of (take i parts)))
+          part (nth parts i)]
+      (/ (+ over (if ready? (- change-s left) (+ change-s (- (:secs part) left)))) (reduce + (map of parts))))))

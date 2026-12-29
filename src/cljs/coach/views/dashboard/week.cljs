@@ -6,6 +6,7 @@
             [coach.i18n :refer [t]]
             [coach.own :as own]
             [coach.ui :as ui]
+            [coach.views.stretching :as stretching]
             [coach.views.workout :as workout]))
 
 (def readiness-url "/api/plan/readiness")
@@ -25,8 +26,8 @@
 
 (defn today-card
   "Today's planned sessions with readiness suggestions; when there are none,
-  tomorrow's first session."
-  [check {:keys [workouts]} today]
+  tomorrow's first session. Today's stretching routine too."
+  [check {:keys [workouts stretches]} today]
   (when check
     (let [tomorrow (ui/add-days today 1)
           next-w   (first (filter #(and (= tomorrow (:date %)) (active? %)) workouts))]
@@ -34,6 +35,7 @@
              (ui/card {:class "today-card"}
                (ui/label-row {:icon :bolt :accent "--blue" :tint "--tint-blue" :soft? true :label (t "Today")})
                (workout/planned-today check)
+               (map stretching/line (filter #(= today (:date %)) stretches))
                (when (and (empty? (:workouts check)) next-w)
                  [:div.divider
                   [:div.lab (t "Tomorrow")]
