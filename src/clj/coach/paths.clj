@@ -336,9 +336,10 @@
           (.getName d))))
 
 (defn- data-dir-of
-  "The data folder of the athlete `name` (nil: the first), wherever their own settings put it."
+  "The data folder of the athlete `name` (nil: the first), wherever their own settings put it. Read anew for an
+  athlete this process doesn't serve, as their own app may move it meanwhile."
   ^File [name]
-  (context/with-athlete name data-dir))
+  (context/with-athlete name #(or @data-dir* (configured-data-dir))))
 
 (defn athletes
   "Every athlete on this install, for comparing costs: [{:name nil-or-instance
@@ -352,12 +353,16 @@
          {:name n :data-dir dir :current current})))
 
 (defn unreadable-folder
-  "A folder of an athlete that is there but can't be listed: `athletes` leaves its athlete out. nil without one."
+  "A folder of an athlete that is there but can't be listed, or that their settings name and that isn't there (a disk
+  not mounted): `athletes` leaves its athlete out. nil without one."
   ^File []
-  (some (fn [^File d] (when (and (.exists d) (nil? (.listFiles d))) d))
-        (concat [(app-file "athletes")]
-                (map #(app-file "athletes" %) (extra-athletes))
-                (map data-dir-of (cons nil (extra-athletes))))))
+  (let [names (cons nil (extra-athletes))
+        named (keep (fn [n] (when (context/with-athlete n #(:data-dir (read-config))) (data-dir-of n))) names)]
+    (or (some (fn [^File d] (when-not (.exists d) d)) named)
+        (some (fn [^File d] (when (and (.exists d) (nil? (.listFiles d))) d))
+              (concat [(app-file "athletes")]
+                      (map #(app-file "athletes" %) (extra-athletes))
+                      (map data-dir-of names))))))
 
 ;; ---------------------------------------------------------------------------
 ;; One app per data folder

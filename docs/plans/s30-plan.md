@@ -117,3 +117,5 @@ $90), Pro plans, buying credit, turning a reached limit into cheaper models.
   was left out of the sum (`paths/athletes`, `paths/unreadable-folder`); tokens without a known price counted as free; 1 + 63.01 + 25.99 came to less than
   90; a choice on a page from before the credit ran out was lost (the page now sends `with_credit`); two saves at once shared a temporary file; no
   test asked from the second athlete; the card said "every task" although own choices stay.
+- **The `reviewer` on those fixes**, as they touch per-athlete state: with one process per athlete, another athlete's folder was remembered and not read anew after a
+  move; a folder named in the settings but missing (a disk not mounted) didn't count as unreadable; the tests left out both and the first athlete's folder. Fixed.
