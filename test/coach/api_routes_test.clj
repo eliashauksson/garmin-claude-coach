@@ -37,6 +37,8 @@
     [:post "/api/coach/chat"] [:put "/api/activities/:id/feedback"] [:post "/api/activities/:id/debrief"]
     [:post "/api/peaks/squares"] [:delete "/api/peaks/squares/:square"]
     [:post "/api/peak-bags"] [:delete "/api/peak-bags/:id"]
+    [:patch "/api/looking-back/places/:id"]
+    [:put "/api/looking-back/records/:record/:id"] [:delete "/api/looking-back/records/:record/:id"]
     [:put "/api/profile"] [:delete "/api/cycle"] [:put "/api/cycle/log/:date"]
     [:post "/api/claude/check"] [:post "/api/claude/test"]
     [:put "/api/map-keys"] [:put "/api/lang"] [:post "/api/history"] [:post "/api/sync"]
@@ -88,7 +90,8 @@
                          #'coach-app/set-pending!    #(swap! seen conj %)
                          #'peaks/request-world!      (note :world)
                          #'peaks/stop-world!         (note :stop-world)
-                         #'jobs/peaks-soon!          (note :peaks)}
+                         #'jobs/peaks-soon!          (note :peaks)
+                         #'jobs/looking-back-soon!   (note :looking-back)}
           #(f send seen))
         (finally (reset! api/started-athletes before)
                  (run! #(context/with-athlete % token/reset-cache!) (conj athletes nil)))))))

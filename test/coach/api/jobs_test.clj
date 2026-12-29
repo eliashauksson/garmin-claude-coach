@@ -64,6 +64,7 @@
     (with-redefs [auth/connected?              (constantly true)
                   jobs/run-job!                (fn [_ _ _ after!] (reset! after after!))
                   jobs/peaks-soon!             (constantly nil)
+                  jobs/looking-back-soon!      (constantly nil)
                   jobs/notes-soon!             (constantly nil)
                   readiness-estimate/refit!    (constantly nil)
                   load-model/update!           (constantly nil)

@@ -12,6 +12,7 @@
             [coach.db :as db]
             [coach.debrief :as debrief]
             [coach.load-model :as load-model]
+            [coach.looking-back :as looking-back]
             [coach.paths :as paths]
             [coach.peaks :as peaks]
             [coach.planner :as planner]
@@ -103,6 +104,13 @@
     (future (try (peaks/world-work!)
                  (catch Throwable e (println "World peaks failed:" (ex-message e)))))))
 
+(defn looking-back-soon!
+  "The climbs, routes and best efforts of the new activities (coach.looking-back), in the background: the first time
+  it goes through the whole history."
+  [ds]
+  (future (try (looking-back/update! ds)
+               (catch Throwable e (println "Looking back failed:" (ex-message e))))))
+
 (defn run-job!
   "Runs `f` with a Garmin source in the background unless a sync or history
   load is already running (one Garmin session at a time), and records the
@@ -158,6 +166,7 @@
              (swap! sync-state assoc :running false :job nil
                     :finished_at (or (:finished_at r) (str (java.time.Instant/now))))
              (peaks-soon! ds)
+             (looking-back-soon! ds)
              (notes-soon! ds)))))
       @sync-state)))
 
@@ -178,6 +187,7 @@
                 (try (load-model/update! ds)
                      (catch Throwable e (println "Training load refit failed:" (ex-message e))))
                 (peaks-soon! ds)
+                (looking-back-soon! ds)
                 (notes-soon! ds)
                 (cond
                   (costs/credits-out ds) (assoc result :plan_check_skipped "no Claude credits")

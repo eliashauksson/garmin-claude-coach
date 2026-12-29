@@ -1,0 +1,220 @@
+(ns coach.looking-back-test
+  (:require [clojure.test :refer [deftest is testing]]
+            [coach.db :as db]
+            [coach.looking-back :as looking-back]
+            [coach.repeats :as repeats]
+            [coach.sync.sources :as sources]
+            [coach.test-tracks :as tracks]
+            [coach.year-data :as year-data]
+            [next.jdbc :as jdbc]))
+
+(def ^:private today "2026-06-30")
+(defn- near? [a b tolerance] (<= (Math/abs (double (- a b))) tolerance))
+
+(defn- temp-ds []
+  (let [f (java.io.File/createTempFile "coach-looking-back" ".db")]
+    (.deleteOnExit f)
+    (doto (db/datasource (str f)) db/migrate!)))
+
+(defn- save!
+  "Stores an activity of `date` along `road`, with its recording."
+  [ds id date road opts & [m]]
+  (let [stream (tracks/recording road (merge {:seed id} opts))
+        sec    (peek (:t stream))]
+    (db/upsert-activities! ds [(merge {:id id :date date :start_time_local (str date " 08:00:00") :sport "running"
+                                       :name (str "Run " id) :distance_m (tracks/length road) :duration_s sec
+                                       :moving_s sec :elev_gain_m 200 :avg_hr (:hr opts 140) :raw {}} m)])
+    (db/save-stream! ds id stream nil)
+    (db/upsert-metrics! ds [{:activity_id id}])))
+
+(def ^:private there-and-over tracks/over-the-hill)
+(def ^:private from-south tracks/from-the-south)
+
+(defn- hill-runs
+  "Four runs over the hill: 1, 3 and 4 the same route, 2 from another road."
+  [ds]
+  (save! ds 1 "2026-01-10" there-and-over {:speed 3})
+  (save! ds 2 "2026-02-10" from-south {:speed 2.5 :noise 3 :hr 130})
+  (save! ds 3 "2026-03-10" there-and-over {:speed 4 :noise 3 :hr 150})
+  (save! ds 4 "2026-04-10" there-and-over {:speed 3.5 :noise 3 :hr 150})
+  (looking-back/update! ds))
+
+(defn- of-kind [kind r] (filter #(= kind (:kind %)) r))
+
+(deftest climbs-and-routes-are-found
+  (let [ds (temp-ds)]
+    (is (= 4 (hill-runs ds)))
+    (let [{:keys [places updating]} (looking-back/places ds)
+          [climb & more]  (of-kind "climb" places)
+          [route & more2] (of-kind "route" places)]
+      (is (false? updating))
+      (is (= [nil nil] [more more2]))
+      (is (= 4 (:count climb)))
+      (is (= 3 (:count route)))
+      (is (near? (:distance_m climb) 2000 110))
+      (is (near? (:up_m climb) 160 6))
+      (is (= [3 "2026-03-10"] ((juxt :activity_id :date) (:best climb))))
+      (is (= [4 "2026-04-10"] ((juxt :activity_id :date) (:last climb))))
+      (testing "distance ÷ speed"
+        (is (near? (get-in climb [:best :sec]) (/ (:distance_m climb) 4) 25))
+        (is (near? (get-in route [:best :sec]) (/ 5000 4) 2)))
+      (testing "one of them with all its times"
+        (let [p (looking-back/place ds (:id climb) today)]
+          (is (= [1 2 3 4] (map :activity_id (:efforts p))))
+          (is (= [140 130 150 150] (map (comp #(Math/round (double %)) :hr) (:efforts p))))
+          (testing "the time halfway up is half the time"
+            (doseq [{:keys [along sec]} (:efforts p)]
+              (is (= 41 (count along)))
+              (is (near? (peek along) sec 0.1))
+              (is (near? (along 20) (/ sec 2) 15))))
+          (is (nil? (:usual_hr p)) "no resting heart rate, no estimate")
+          (db/upsert-wellness! ds [{:date "2026-06-01" :rhr 50 :raw {}}])
+          (let [p (looking-back/place ds (:id climb) today)]
+            (is (near? (:usual_hr p) 150 0.1))
+            (is (near? (:fair (second (:efforts p))) (* 0.8 (:sec (second (:efforts p)))) 1)))))
+      (is (nil? (looking-back/place ds 999 today))))))
+
+(deftest looking-twice-changes-nothing-and-a-new-version-looks-again
+  (let [ds     (temp-ds)
+        tables (fn [] [(db/query ds ["SELECT id, kind, name, hidden, points FROM places ORDER BY id"])
+                       (db/query ds ["SELECT * FROM place_efforts ORDER BY place_id, activity_id"])])
+        _      (hill-runs ds)
+        before (tables)]
+    (is (= 0 (looking-back/update! ds)))
+    (is (= before (tables)))
+    (let [climb (:id (first (of-kind "climb" (:places (looking-back/places ds)))))]
+      (looking-back/change-place! ds climb {:name " Home hill "})
+      (with-redefs [repeats/version (inc repeats/version)]
+        (is (= 4 (looking-back/update! ds)))
+        (testing "a named place keeps its name and number"
+          (let [[p & more] (of-kind "climb" (:places (looking-back/places ds)))]
+            (is (nil? more))
+            (is (= [climb "Home hill" 4] ((juxt :id :name :count) p)))))
+        (is (= 1 (count (of-kind "route" (:places (looking-back/places ds))))))
+        (is (= 0 (looking-back/update! ds)))))))
+
+(deftest a-later-road-trims-the-climb
+  ;; the first two came up a longer way, 400 m more at the bottom
+  (let [ds       (temp-ds)
+        long-way (concat [[600 -300 470]] tracks/hill [[2000 2000 640]])]
+    (save! ds 1 "2026-01-10" long-way {:speed 3})
+    (save! ds 2 "2026-02-10" long-way {:speed 3 :noise 3})
+    (looking-back/update! ds)
+    (let [points #(:points (first (db/query ds ["SELECT points FROM places WHERE kind = 'climb'"])))
+          before (points)]
+      (save! ds 3 "2026-03-10" from-south {:speed 3 :noise 3})
+      (looking-back/update! ds)
+      (is (< (points) (- before 10)))
+      (is (= [3] (map :count (of-kind "climb" (:places (looking-back/places ds))))) "all three count"))))
+
+(deftest naming-and-hiding
+  (let [ds (temp-ds)
+        _  (hill-runs ds)
+        id (:id (first (of-kind "climb" (:places (looking-back/places ds)))))]
+    (looking-back/change-place! ds id {:name "Home hill"})
+    (looking-back/change-place! ds id {:hidden true})
+    (is (= ["Home hill" true] ((juxt :name :hidden) (looking-back/place ds id today))))
+    (is (empty? (of-kind "climb" (:places (looking-back/compared ds 4)))) "hidden on the activity page")
+    (looking-back/change-place! ds id {:name "" :hidden false})
+    (is (= [nil false] ((juxt :name :hidden) (looking-back/place ds id today))))
+    (is (thrown? Exception (looking-back/change-place! ds id {:name (apply str (repeat 81 "x"))})))
+    (is (thrown? Exception (looking-back/change-place! ds 999 {:name "x"})))))
+
+(deftest a-dropped-activity-leaves-nothing-behind
+  (let [ds (temp-ds)]
+    (hill-runs ds)
+    (looking-back/leave-out! ds 3 "d1000" true)
+    (sources/drop-activity! ds 3)
+    (is (= [0 0 0] (for [t ["activity_lines" "place_efforts" "record_exclusions"]]
+                     (:n (first (db/query ds [(str "SELECT count(*) AS n FROM " t " WHERE activity_id = 3")]))))))))
+
+(deftest the-records-of-a-sport
+  (let [ds (temp-ds)]
+    (hill-runs ds)
+    (let [five  (fn [r] (:history (first (filter #(= "d1000" (:id %)) (:records r)))))
+          times (fn [year] (map (juxt :id #(Math/round (double (:value %))))
+                                (five (looking-back/records ds "run" year))))]
+      (is (= [[1 333] [3 250]] (times nil)) "1,000 m ÷ speed")
+      (is (= [] (times 2025)))
+      (testing "left out, and back"
+        (looking-back/leave-out! ds 3 "d1000" true)
+        (is (= [[1 333] [4 286]] (times nil)))
+        (is (= [{:id 3 :date "2026-03-10" :name "Run 3" :record "d1000"}]
+               (:left_out (looking-back/records ds "run" nil))))
+        (looking-back/leave-out! ds 3 "d1000" false)
+        (is (= [[1 333] [3 250]] (times nil))))
+      (is (thrown? Exception (looking-back/leave-out! ds 3 "nonsense" true)))
+      (is (= ["run"] (:families (looking-back/records ds nil nil))))
+      (is (= [2026] (:years (looking-back/records ds nil nil)))))))
+
+(deftest one-activity-against-the-others
+  (let [ds (temp-ds)]
+    (save! ds 90 "2025-02-01" [[0 9000 500] [4000 9000 500]] {:speed 3})
+    (hill-runs ds)
+    (let [r     (looking-back/compared ds 4)
+          route (first (of-kind "route" (:places r)))]
+      (testing "its rank on the route: 3.5 m/s after 3 and 4 m/s"
+        (is (= [2 3 3 false] [(:rank route) (:count route) (get-in route [:best :activity_id]) (:record_then route)])))
+      (testing "splits and climbs"
+        (is (= 5 (count (:splits r))))
+        (is (near? (reduce + (map :sec (:splits r))) (/ 5000 3.5) 1))
+        (is (= 1 (count (:climbs r))))
+        (is (near? (:from (first (:climbs r))) 2000 120))
+        (is (= (:id (first (of-kind "climb" (:places r)))) (get-in r [:climbs 0 :place :id]))))
+      (testing "the year up to that day, and the same days a year before"
+        (is (near? (get-in r [:year :this :km]) (+ 15 (/ (tracks/length from-south) 1000)) 0.01))
+        (is (nil? (get-in r [:year :before])) "2025 isn't whole: the records begin in it")
+        (is (= 1 (get-in r [:year :week :n])))))
+    (is (nil? (looking-back/compared ds 999)))))
+
+(deftest finding-activities-again
+  (let [ds (temp-ds)]
+    (hill-runs ds)
+    (save! ds 5 "2025-06-28" [[0 0 400] [30000 0 900]] {:speed 8}
+           {:sport "cycling" :name "Zürich Ride" :elev_gain_m 500})
+    (jdbc/execute! ds ["INSERT INTO activity_feedback (activity_id, note, updated_at) VALUES (2, 'Left knee sore', 'x')"])
+    (let [ids (fn [m] (map :id (:activities (looking-back/search ds m today))))]
+      (is (= [4 3 2 1 5] (ids {})))
+      (is (= [5] (ids {:q "zurich"})))
+      (is (= [2] (ids {:q "KNEE run"})))
+      (is (= [] (ids {:q "knee ride"})))
+      (is (= [5] (ids {:family "bike"})))
+      (is (= [3 2] (ids {:from "2026-02-10" :to "2026-03-10"})))
+      (is (= [5] (ids {:min_km 20})))
+      (is (= [5] (ids {:min_up 201})))
+      (is (= [5 1 2 3 4] (ids {:sort "old"})))
+      (is (= 5 (first (ids {:sort "km"}))))
+      (is (= [4 3] (ids {:n 2}))))
+    (let [r (looking-back/search ds {:n 1 :family "run"} today)]
+      (is (= 4 (:count r)) "all of them, not only those shown")
+      (is (near? (:distance_m r) (+ 15000 (tracks/length from-south)) 0.1))
+      (is (= [5] (map :id (:year_ago r))) "three days either side of the day a year ago"))
+    (is (empty? (:year_ago (looking-back/search ds {} "2026-07-05"))))))
+
+(deftest the-years-add-up-as-in-the-year-in-review
+  (let [ds (temp-ds)]
+    (hill-runs ds)
+    (save! ds 5 "2026-04-10" [[0 0 400] [30000 0 900]] {:speed 8} {:sport "cycling"})
+    (let [days   (:days (looking-back/years ds))
+          totals (:totals (year-data/summary ds 2026 today))
+          sum    (fn [i] (reduce + (map #(nth % i) days)))]
+      (is (= 5 (count days)) "a day with a run and a ride has two rows")
+      (is (= (:sessions totals) (sum 5)))
+      (is (near? (:km totals) (sum 3) 0.1))
+      (is (near? (:hours totals) (/ (sum 2) 3600.0) 0.1)))))
+
+(deftest an-old-database-opens
+  (let [f  (java.io.File/createTempFile "coach-old" ".db")
+        ds (db/datasource (str f))]
+    (.deleteOnExit f)
+    (db/migrate! ds)
+    (save! ds 1 "2026-01-10" there-and-over {:speed 3})
+    ;; as before this step: none of its tables and columns
+    (doseq [t ["activity_lines" "places" "place_efforts" "record_exclusions"]]
+      (jdbc/execute! ds [(str "DROP TABLE " t)]))
+    (doseq [c ["efforts" "efforts_checked"]] (jdbc/execute! ds [(str "ALTER TABLE activity_metrics DROP COLUMN " c)]))
+    (let [rows   #(db/query ds ["SELECT * FROM activities"])
+          before (rows)]
+      (db/migrate! ds)
+      (is (= before (rows)))
+      (is (= 1 (looking-back/update! ds))))))

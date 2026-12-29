@@ -335,7 +335,48 @@
       created_at  TEXT NOT NULL)"
    "CREATE UNIQUE INDEX IF NOT EXISTS summits_peak_activity ON summits(peak_id, activity_id)
       WHERE activity_id IS NOT NULL"
-   "CREATE INDEX IF NOT EXISTS summits_activity ON summits(activity_id)"])
+   "CREATE INDEX IF NOT EXISTS summits_activity ON summits(activity_id)"
+   ;; looking back (coach.looking-back). All of it is worked out from the recordings again when a rule changes
+   ;; (repeats/version), only a place's name and hidden and the exclusions are the athlete's.
+   ;; a recording as a line of points 20 m apart (coach.repeats), packed
+   "CREATE TABLE IF NOT EXISTS activity_lines (
+      activity_id INTEGER PRIMARY KEY,
+      family      TEXT NOT NULL,
+      points      INTEGER NOT NULL,
+      south REAL NOT NULL, north REAL NOT NULL, west REAL NOT NULL, east REAL NOT NULL,
+      data        BLOB NOT NULL)"
+   ;; a climb or a route done twice or more. full_points: how long the climb was before it was trimmed to what the
+   ;; recordings share
+   "CREATE TABLE IF NOT EXISTS places (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      kind        TEXT NOT NULL,
+      family      TEXT NOT NULL,
+      name        TEXT,
+      hidden      INTEGER NOT NULL DEFAULT 0,
+      points      INTEGER NOT NULL,
+      full_points INTEGER NOT NULL,
+      south REAL NOT NULL, north REAL NOT NULL, west REAL NOT NULL, east REAL NOT NULL,
+      data        BLOB NOT NULL,
+      created_at  TEXT NOT NULL)"
+   ;; one time on a place. first_point, last_point: where on the activity's line; along: the seconds at even steps on
+   ;; the way as JSON, null where a loop was started elsewhere
+   "CREATE TABLE IF NOT EXISTS place_efforts (
+      place_id    INTEGER NOT NULL,
+      activity_id INTEGER NOT NULL,
+      first_point INTEGER NOT NULL,
+      last_point  INTEGER NOT NULL,
+      start_s     REAL NOT NULL,
+      sec         REAL NOT NULL,
+      hr          REAL,
+      along       TEXT,
+      PRIMARY KEY (place_id, activity_id, first_point))"
+   "CREATE INDEX IF NOT EXISTS place_efforts_activity ON place_efforts(activity_id)"
+   ;; a record (an :id of coach.efforts/kinds) that isn't real, left out by the athlete
+   "CREATE TABLE IF NOT EXISTS record_exclusions (
+      activity_id INTEGER NOT NULL,
+      record      TEXT NOT NULL,
+      created_at  TEXT NOT NULL,
+      PRIMARY KEY (activity_id, record))"])
 
 (def ^:private peaks-ddl
   "The shared peaks database (coach.peaks): the same for every athlete of an install; what an athlete
@@ -448,6 +489,10 @@
    ["activity_metrics" "track" "TEXT"]
    ;; the coach.summits detector version that last looked at the activity (peak bagging)
    ["activity_metrics" "summits_checked" "INTEGER"]
+   ;; the fastest distances and climbs in it (coach.efforts/best) as JSON, and the coach.repeats version they and
+   ;; its climbs and routes were looked for with
+   ["activity_metrics" "efforts" "TEXT"]
+   ["activity_metrics" "efforts_checked" "INTEGER"]
    ;; the cycle log's yes/no tags (mood, sex, discharge, other) as a JSON list
    ["cycle_log" "tags" "TEXT"]
    ;; the day she marked as the last bleeding day of a period
@@ -597,6 +642,9 @@
 (defn- gunzip ^String [^bytes b]
   (with-open [gz (GZIPInputStream. (ByteArrayInputStream. b))]
     (String. (.readAllBytes gz) "UTF-8")))
+
+(defn pack "Data as gzipped JSON, for a BLOB." ^bytes [x] (gzip (json/write-str x)))
+(defn unpack "What `pack` packed, with keyword keys." [b] (some-> b gunzip (json/read-str :key-fn keyword)))
 
 (defn save-stream!
   "Stores a stream, or a marker row (0 samples) with `error` so it isn't
