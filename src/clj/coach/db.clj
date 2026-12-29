@@ -167,6 +167,11 @@
       created_at   TEXT NOT NULL,
       updated_at   TEXT NOT NULL)"
    "CREATE INDEX IF NOT EXISTS planned_workouts_date ON planned_workouts(date)"
+   ;; the athlete's word on what an activity was: that planned workout, or an extra one (NULL); without a row the
+   ;; app matches (coach.plan/with-done)
+   "CREATE TABLE IF NOT EXISTS activity_plan (
+      activity_id INTEGER PRIMARY KEY,
+      workout_id  INTEGER)"
    "CREATE TABLE IF NOT EXISTS activity_feedback (
       activity_id   INTEGER PRIMARY KEY,
       rpe           INTEGER,

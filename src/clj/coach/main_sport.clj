@@ -161,13 +161,15 @@ For open water name no place and no water temperature; put the safety rules of O
     :volume-full (tk "Your {0} min of riding are more than {1}% and more than 20 min above {2} min of riding in the week with more total training time across all sports out of your last two full weeks (Triathlon / Duathlon: Replaces in GENERAL).")
     :share      (tk "This {0} min ride accounts for more than 35% of your {1} min across all race disciplines this week (Triathlon / Duathlon: Replaces in GENERAL).")
     :untested   (tk "You have {0} hard rides. Keep to {1} a week until you test your aerobic threshold (AeT) on the bike (Triathlon / Duathlon: Replaces in GENERAL).")
-    :ads        (tk "On the bike, the gap between your aerobic and lactate thresholds is {0}% (ADS). Build your aerobic base first. Skip rides in Z3–Z5 (Triathlon / Duathlon: Replaces in GENERAL).")}
+    :ads        (tk "On the bike, the gap between your aerobic and lactate thresholds is {0}% (ADS). Build your aerobic base first. Skip rides in Z3–Z5 (Triathlon / Duathlon: Replaces in GENERAL).")
+    :gap        (tk "You have {0} hard rides. Keep to {1} a week: on the bike, the gap between your aerobic and lactate thresholds is {2}% (Triathlon / Duathlon: Replaces in GENERAL).")}
    :running
    {:volume-full (tk "Your {0} min of running are more than {1}% above {2} min of running in the week with more total training time across all sports out of your last two full weeks (Triathlon / Duathlon: Replaces in GENERAL).")
     :share      (tk "This {0} min run accounts for more than 35% of your {1} min across all race disciplines this week (Triathlon / Duathlon: Replaces in GENERAL).")
     :run-limit  (tk "This {0} min run exceeds this week's limit of {1} min. Your race distance sets a limit of {2} min. With three or more runs in a full week, lower it to half of your {3} min of running if that's less. If 30% of your running time is higher than the resulting limit, use 30% instead (Triathlon / Duathlon: Replaces in GENERAL).")
     :untested   (tk "You have {0} hard runs. Keep to {1} a week until you test your aerobic threshold (AeT) while running (Triathlon / Duathlon: Replaces in GENERAL).")
-    :ads        (tk "In running, the gap between your aerobic and lactate thresholds is {0}% (ADS). Build your aerobic base first. Skip runs in Z3–Z5. Keep hard efforts to strides, hill sprints and strength work (Triathlon / Duathlon: Replaces in GENERAL).")}})
+    :ads        (tk "In running, the gap between your aerobic and lactate thresholds is {0}% (ADS). Build your aerobic base first. Skip runs in Z3–Z5. Keep hard efforts to strides, hill sprints and strength work (Triathlon / Duathlon: Replaces in GENERAL).")
+    :gap        (tk "You have {0} hard runs. Keep to {1} a week: in running, the gap between your aerobic and lactate thresholds is {2}% (Triathlon / Duathlon: Replaces in GENERAL).")}})
 
 (defn- combined
   "The entry of a sport of several in `sports`: triathlon, or without the swim duathlon."
@@ -238,7 +240,9 @@ For open water name no place and no water temperature; put the safety rules of O
     :steady-kind :run
     :sessions #{"REC" "EASY" "EASY_ST" "HILL_SPRINT" "DOWNHILL" "LONG" "B2B" "LONG_RP" "RACE_PACE" "TEMPO" "THR" "VO2"
                 "HILL_REP" "RACE_SIM" "AET_TEST" "LT_TEST" "HIKE" "RIDE" "GYM_LOWER" "GYM_UPPER" "GYM_MAINT"}
-    :long-limit (fn [endurance _] (* 0.35 endurance))
+    ;; with one or two runs a week half of it can't be kept
+    :long-limit (fn [endurance runs]
+                  (max (if (< runs 3) 90 (min 180 (* 1/2 endurance))) (* 35/100 endurance)))
     :long-from-min 75
     :total "run_min"
     :longest "longest_run"
@@ -271,7 +275,7 @@ ski tour - are never planned"
      :volume-build (tk "Running time {0} min is more than +{1}% over the {2} min of the last week before recovery (Running: Progression).")
      :volume-full (tk "Running time {0} min is more than +{1}% over {2} min, the higher of your last two full weeks (Running: Progression).")
      :cap        (tk "Long run {0} min is over the {1} min cap (Running: Progression).")
-     :share      (tk "Long run {0} min is more than 35% of the week's {1} min endurance time (Load & recovery).")
+     :share      (tk "Long run {0} min is over the limit of {2} min: half of the week's {1} min endurance time but at most 3 h, 90 min with one or two runs a week, or 35% if that is more (Running: ROAD).")
      :untested   (tk "{0} hard sessions; the limit is {1} a week until the aerobic threshold (AeT) is tested (ADS).")
      :rest-day   (tk "No rest day (Load & recovery: at least one a week; a recovery run alone counts).")
      :bad-sleep  (tk "Short or poor sleep: move morning runs to the evening, or rest")

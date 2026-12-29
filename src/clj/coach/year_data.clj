@@ -119,5 +119,5 @@
                      :running  (year/running span (vo2 ds span) (predictions ds span))
                      :zones    (year/zones acts acts-before)
                      :recovery (year/recovery span (wellness ds span) (if before (wellness ds before) []))
-                     :coach    (year/coach (plan/workouts ds (:from span) (:to span) today) acts
+                     :coach    (year/coach (remove :own (plan/workouts ds (:from span) (:to span) today)) acts
                                            (coach-counts ds span))})))))

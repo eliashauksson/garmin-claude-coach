@@ -4,7 +4,6 @@
   the usual adjustment (coach.planner/propose-adjustment!), which the athlete starts and reviews."
   (:require [clojure.data.json :as json]
             [clojure.string :as str]
-            [coach.adapt :as adapt]
             [coach.athlete :as athlete]
             [coach.claude :as claude]
             [coach.debrief :as debrief]
@@ -55,10 +54,9 @@ Output fields: `reply` (your answer) and `adjust_note`.")
     (-> (planner/context ds monday)
         (dissoc :proposed_previous_week)
         (assoc :plan_next_two_weeks
-               (mapv #(select-keys % fields)
-                     (plan/workouts ds today (season/add-days monday 13)))
+               (plan/request-rows (plan/workouts ds today (season/add-days monday 13)) fields)
                :signals (mapv #(select-keys % [:severity :message :principle])
-                              (adapt/signals (planner/adapt-inputs ds today)))
+                              (planner/open-signals ds today))
                :coach_notes (debrief/recent ds today 14 6)))))
 
 (defn request-messages

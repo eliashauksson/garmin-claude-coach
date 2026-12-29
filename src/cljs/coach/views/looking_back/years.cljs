@@ -86,9 +86,11 @@
                     [:div.lab.card-title (t "Up to today's date")]
                     (parts/bars (for [[year color] (map vector shown colors) :let [v (so-far year)]]
                                   {:label (str year) :value v :text (text measure v) :color color}))
-                    [:div.sub (t "Counted from 1 January to {0} in every year" (ui/day-month (ui/parse-date (ui/iso-today))))])
+                    [:div.sub (t "Counted from 1 January to {0} in every year"
+                                 (ui/day-month (ui/parse-date (ui/iso-today))))])
            (ui/card {:flex "1 1 340px"}
                     [:div.lab.card-title (t "Biggest months")]
                     (parts/bars (for [[month v] (years/biggest-months days family measure 5)]
-                                  {:label (str (ui/months (dec (js/parseInt (subs month 5) 10))) " " (subs month 0 4))
+                                  {:label (str (ui/months (dec (js/parseInt (subs month 5) 10)))
+                                               " " (subs month 0 4))
                                    :value v :text (text measure v)})))]))))))

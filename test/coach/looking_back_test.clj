@@ -107,6 +107,22 @@
       (is (< (points) (- before 10)))
       (is (= [3] (map :count (of-kind "climb" (:places (looking-back/places ds))))) "all three count"))))
 
+(deftest a-lift-up-a-known-climb-is-no-time-on-it
+  (let [ds (temp-ds)]
+    (hill-runs ds)
+    ;; 160 m up in 200 s
+    (save! ds 5 "2026-05-10" from-south {:speed 10})
+    (looking-back/update! ds)
+    (let [climb (first (of-kind "climb" (:places (looking-back/places ds))))]
+      (is (= [4 4] [(:count climb) (:activity_id (:last climb))])))))
+
+(deftest twice-is-not-yet-a-place
+  (let [ds (temp-ds)
+        _  (hill-runs ds)
+        id (:id (first (of-kind "route" (:places (looking-back/places ds)))))]
+    (jdbc/execute! ds ["DELETE FROM place_efforts WHERE place_id = ? AND activity_id = 1" id])
+    (is (empty? (of-kind "route" (:places (looking-back/places ds)))) "two times are left")))
+
 (deftest naming-and-hiding
   (let [ds (temp-ds)
         _  (hill-runs ds)

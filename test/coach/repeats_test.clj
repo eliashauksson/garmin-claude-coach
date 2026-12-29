@@ -36,6 +36,8 @@
     (let [found? (fn [km up] (boolean (seq (repeats/climbs (line [[0 0 500] [(* 1000 km) 0 (+ 500 up)]] {:speed 4})))))]
       (is (= [true false] [(found? 2 90) (found? 2 70)]))
       (is (= [true false] [(found? 3 100) (found? 4 100)]))))
+  (testing "two short ramps with 4 km of flat road between them: 2.5 % on average"
+    (is (empty? (repeats/climbs (line [[0 0 500] [400 0 560] [4400 0 560] [4800 0 620]] {:speed 4})))))
   (testing "a dip of 20 m ends it, a smaller one doesn't"
     (let [climbs (fn [dip] (count (repeats/climbs (line [[0 0 500] [1500 0 620] [2000 0 (- 620 dip)]
                                                          [3500 0 (- 740 dip)]] {:speed 4}))))]
@@ -60,6 +62,7 @@
   (let [none? (fn [road] (empty? (repeats/passes climb (line road {:speed 4 :noise 3}))))]
     (is (none? (reverse tracks/over-the-hill)) "the way down")
     (is (none? [[1000 0 500] [2000 0 580] [3000 0 640]]) "turned off halfway")
+    (is (none? [[1000 0 500] [1300 0 520] [1400 70 530] [2000 70 575] [2000 1000 660]]) "the middle on another road")
     (is (none? (map (fn [[x y z]] [(+ x 130) (- y 130) z]) tracks/hill)) "a parallel road")))
 
 (deftest hill-repeats-count-each-time

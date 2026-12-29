@@ -250,7 +250,7 @@
     (when (comparable? activity)
       (let [g    (climb-per-km activity)
             like (filterv (fn [a]
-                            (and (comparable? a) (not= (:id a) (:id activity))
+                            (and (comparable? a)
                                  (= (repeats/family (:sport a)) (repeats/family (:sport activity)))
                                  (<= (compare since (:date a)) 0) (neg? (compare (:date a) (:date activity)))
                                  (< (abs (dec (/ (:distance_m a) (double (:distance_m activity))))) similar-length)

@@ -57,7 +57,7 @@
              (check (conj ok-week (w 0 "MTN_EASY" 30 0)) {:prev nil})))))
   (testing "hard sessions, ADS, Transition and strength by the flags"
     (is (has? (check (conj ok-week (w 1 "MTN_VO2" 50 300))) "2 hard sessions; the limit is 1 a week until"))
-    (is (has? (check ok-week {:settings {:aet_tested 1 :lt_hr 170 :easy_hr_max 140}}) "AeT-LT gap is 18% (ADS)"))
+    (is (has? (check ok-week {:settings {:aet_tested 1 :lt_hr 170 :easy_hr_max 140}}) "AeT-LT gap is 17.7% (ADS)"))
     (is (has? (check ok-week {:phase "Transition"}) "No hard sessions in Transition"))
     (is (has? (check (rest ok-week)) "No strength session"))
     (is (has? (check (conj ok-week (w 5 "MTN_LT_TEST" 60 500 "PM"))) "consecutive"))

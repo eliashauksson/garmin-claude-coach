@@ -7,7 +7,8 @@
             [coach.fit :as fit]
             [coach.mcp :as mcp]
             [coach.source :as source]
-            [coach.sync.sources :as sources])
+            [coach.sync.sources :as sources]
+            [next.jdbc :as jdbc])
   (:import (java.time Instant)))
 
 (def records-text
@@ -261,11 +262,16 @@
     (db/save-stream! ds big {:t [0 1] :hr [130 131]} nil)
     (db/save-stream! ds (inc big) {:t [0 1] :hr [140 141]} nil)
     (analysis/save-feedback! ds (inc big) {:rpe 6})
+    (doseq [[id w] [[big 3] [(inc big) nil]]]
+      (jdbc/execute! ds ["INSERT INTO activity_plan (activity_id, workout_id) VALUES (?, ?)" id w]))
     (let [new-id (sources/local-id "2025-06-14T17:12:24")]
       (is (= #{(:id garmin-copy) new-id} (set (sources/relink-stored! ds))))
       (is (= [(:id garmin-copy) new-id] (ids ds)) "the double is gone, the other renumbered")
       (is (= [130 131] (:hr (db/load-stream ds (:id garmin-copy)))))
       (is (= [140 141] (:hr (db/load-stream ds new-id))))
+      (is (= {(:id garmin-copy) 3 new-id nil}
+             (into {} (map (juxt :activity_id :workout_id)) (db/query ds ["SELECT * FROM activity_plan"])))
+          "what the athlete said they were moves along")
       (is (= 6 (:rpe (first (db/query ds ["SELECT rpe FROM activity_feedback WHERE activity_id = ?" new-id])))))
       (is (empty? (db/query ds ["SELECT * FROM activity_streams WHERE activity_id > ?" 9007199254740991])))
       (is (= 2 (count (db/query ds ["SELECT * FROM source_activities WHERE source = 'coros'"])))))))
