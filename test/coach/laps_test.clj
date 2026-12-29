@@ -83,6 +83,37 @@
       (is (= 4 (n (concat [(lap 2000 700)] (map #(if (= "work" (:kind %)) (dissoc % :kind) %) (reps "rest")))))))
     (is (= 4 (n (reps "rest"))))))
 
+(deftest workouts-as-garmin-sends-them
+  ;; shapes seen on a real account, the numbers made up: the fast laps are ACTIVE, the breaks RECOVERY
+  (let [read (fn [& rows]
+               (laps/session (laps/from-garmin {:laps (for [[kind sec m step] rows]
+                                                        {:intensity_type kind :duration_seconds sec :distance_meters m
+                                                         :workout_step_index step})} nil)))
+        told (juxt :n :by :size)
+        warm ["WARMUP" 600 1600 0]
+        cool ["COOLDOWN" 600 1500 4]
+        reps (fn [n fast rest*] (apply concat (repeat n [fast rest*])))]
+    (testing "breaks as long as the fast laps, in seconds"
+      (is (= [6 :sec 120.0] (told (apply read (concat [warm] (map (fn [[k s m i] d] [k s (+ m d) i])
+                                                                  (reps 6 ["ACTIVE" 120 500 1] ["RECOVERY" 120 150 2])
+                                                                  (cycle [0 0 9 0])) [cool]))))))
+    (testing "breaks run nearly as fast: the names count, not the pace"
+      (is (= [5 :m 1000.0]
+             (told (apply read (concat [warm] (reps 5 ["ACTIVE" 240 1000 1] ["RECOVERY" 105 400 2]) [cool]))))))
+    (testing "the rest of the workout skipped: laps of a second or two"
+      (is (= [4 :m 400.0]
+             (told (apply read (concat [warm] (reps 3 ["ACTIVE" 100 400 1] ["RECOVERY" 110 200 2])
+                                       [["ACTIVE" 100 400 1] ["RECOVERY" 70 90 2]]
+                                       (reps 2 ["ACTIVE" 1 2 4] ["RECOVERY" 1 1 5]) [["COOLDOWN" 60 100 7]]))))))
+    (testing "planned in minutes, though the metres are nearly the same too"
+      (is (= [4 :sec 240.0]
+             (told (apply read (concat [warm] (mapcat (fn [m] [["ACTIVE" 240 m 1] ["RECOVERY" 180 350 2]])
+                                                      [1000 1004 997 1002]) [cool]))))))
+    (testing "planned in metres"
+      (is (= [4 :m 1000.0]
+             (told (apply read (concat [warm] (mapcat (fn [s] [["ACTIVE" s 1000 1] ["RECOVERY" 180 350 2]])
+                                                      [240 240.3 239.8 240.1]) [cool]))))))))
+
 (deftest the-lap-button
   (let [n     (comp :n laps/session)
         ;; slow laps at 300 s per km, the fast ones `by` times as fast
@@ -91,6 +122,11 @@
     (is (nil? (n (times 1.115))))
     (is (= 6 (n (cons (lap 200 240) (mapcat (fn [_] [(lap 0 20) (lap 100 95)]) (range 7)))))
         "standing at the wall between")
+    (testing "the button pressed twice by mistake"
+      (is (= 4 (n (concat [(lap 2000 700)] (interleave (repeat 2 (lap 1000 240)) (repeat (lap 400 180))) [(lap 4 1)]
+                          (interleave (repeat 2 (lap 1000 240)) (repeat (lap 400 180))))))))
+    (testing "breaks that take as long as the fast laps"
+      (is (= 5 (n (cons (lap 2000 700) (mapcat (fn [_] [(lap 500 120) (lap 150 120)]) (range 5)))))))
     (testing "a hill up and down again in laps of about a kilometre"
       (is (nil? (n (map lap (cycle [1000 1020 990]) [360 270 360 270 360 270 360])))))))
 

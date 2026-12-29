@@ -90,4 +90,9 @@ reported as counts. If the watch names its laps otherwise than expected, I come 
   wasn't compared with the known climbs, and cutting could make two of them alike), and "Longest time" counted breaks. `repeats/version` is 3: every
   database looks through its activities once more. Names stay,
   and hidden places too, but for a hidden copy of a climb that is still in the list.
-- **Where it stopped:** next the trial (about 40 activities, counts only), then the user's look on their own data, new pictures.
+- **The trial on real laps** (2026-12-29, read only, counts only): 40 of the newest activities and, agreed separately, 15 that looked like intervals. All
+  loaded; lap times add up to the activity within 5 s in all 55; no ordinary activity was taken for intervals. Garmin calls the fast laps of a
+  workout ACTIVE and the breaks RECOVERY, and calls many ordinary laps INTERVAL. Of 12 real sessions 7 were read right at first. Missed: 3 with breaks
+  as long as the fast laps. Wrong: 2 whose last steps were skipped, which leaves laps of a second. Also one planned in minutes was told in metres.
+  `coach.laps` now covers all of these, with tests in the same shapes. Not among the 55: a session made with the lap button alone.
+- **Where it stopped:** next the changed rules on the saved answers, a preview with the user's own laps for their look, new pictures.

@@ -12,7 +12,8 @@
 ;; Reading them
 
 (def ^:private kinds
-  "Garmin's names and the numbers of a FIT file. ACTIVE (0) says nothing: every lap outside a workout has it."
+  "Garmin's names and the numbers of a FIT file. ACTIVE (0) alone says nothing: laps outside a workout have it too.
+  INTERVAL is what Garmin calls many ordinary laps; the fast ones of a workout are ACTIVE (`named`)."
   {"WARMUP" "warmup" "INTERVAL" "work" "RECOVERY" "rest" "REST" "rest" "COOLDOWN" "cooldown"
    5 "work" 4 "rest" 1 "rest" 2 "warmup" 3 "cooldown"})
 
@@ -62,6 +63,8 @@
 (def ^:private quicker "A lap the athlete pressed is a fast one when this much quicker than those beside it." 1.12)
 (def ^:private alike "How much equally long laps, and the laps of the same session, may differ in length." 0.08)
 (def ^:private auto-alike "Automatic laps are as long as each other to this much." 0.01)
+(def ^:private by-watch "Laps that the watch ends by itself are as long as each other to this much." 0.002)
+(def ^:private skipped-s "Shorter laps come from skipping steps of a workout or pressing twice." 5)
 (def ^:private fewest "Fewer fast laps are no interval session." 3)
 
 (defn- median [xs] (nth (sort xs) (quot (count xs) 2)))
@@ -80,11 +83,13 @@
              [k {:size mid :off off}])))
 
 (defn- told-by
-  "Whether a session is told in metres or in seconds. Metres, unless they vary by more than a stretch measured by
-  GPS does and clearly more than the times."
+  "Whether a session is told in metres or in seconds. Metres, unless the times are equal as only the watch ends them
+  and the metres aren't, or the metres vary by more than a stretch measured by GPS does and clearly more than the
+  times."
   [{:keys [m sec]}]
   (cond (nil? m) (when sec :sec)
-        (and sec (> (:off m) (max 0.01 (* 2 (:off sec))))) :sec
+        (and sec (or (<= (:off sec) by-watch (:off m))
+                     (> (:off m) (max 0.01 (* 2 (:off sec)))))) :sec
         :else :m))
 
 (defn automatic?
@@ -124,26 +129,32 @@
     (when (seq runs)
       (let [best (apply max-key count (reverse runs))
             all  (map laps (range (first best) (inc (peek best))))]
-        ;; automatic laps up and down a hill: the slow ones are as long as the fast ones
-        (when (empty? (lengths all 0.03)) (mapv laps best))))))
+        ;; automatic laps up and down a hill: the slow ones are as many metres long as the fast ones
+        (when-not (:m (lengths all 0.03)) (mapv laps best))))))
 
 (defn- named
-  "The laps of a workout that the watch calls work. Outside a workout Garmin can call every lap that, so there must be
-  rests too, or a warm-up or cool-down and a step of its own for each."
+  "The fast laps of a workout by the watch's own words. With rests these are the laps it calls work, else those without
+  a kind beside the ones that have one. Without rests there must be a warm-up or cool-down and a step of its own for
+  each, as outside a workout Garmin can call every lap work."
   [laps]
-  (let [kind  (set (map :kind laps))
-        work  (filterv (comp #{"work"} :kind) (joined laps))
-        steps (map :step work)]
-    (when (and (seq work)
-               (or (kind "rest")
-                   (and (or (kind "warmup") (kind "cooldown")) (every? some? steps) (apply distinct? steps))))
-      work)))
+  (let [kind   (set (map :kind laps))
+        laps   (joined laps)
+        work   (filterv (comp #{"work"} :kind) laps)
+        beside (vec (keep (fn [[a b c]] (when (and b (nil? (:kind b)) (or (:kind a) (:kind c))) b))
+                          (partition 3 1 (concat [nil] laps [nil]))))
+        steps  (map :step work)]
+    (cond (and (kind "rest") (seq work)) work
+          (kind "rest")                  beside
+          (and (seq work) (or (kind "warmup") (kind "cooldown")) (every? some? steps) (apply distinct? steps)) work)))
 
 (defn fast
   "The fast laps of an interval session, at least three, or nil. The watch's own word counts where it had a workout."
   [laps]
-  (let [laps  (vec laps)
-        found (or (named laps) (when-not (automatic? laps) (pressed laps)))]
+  (let [long?  #(>= (:sec %) skipped-s)
+        laps   (vec laps)
+        found  (if-let [work (seq (named laps))]
+                 (filterv long? work)
+                 (when-not (automatic? laps) (pressed (filterv long? laps))))]
     (when (>= (count found) fewest) found)))
 
 (defn marked
