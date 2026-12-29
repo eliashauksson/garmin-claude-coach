@@ -817,3 +817,14 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - **Checks:** full tests, lint and a build without warnings from a clean checkout; the rules broken on purpose, each caught. The page in Chromium in three languages and
     at a phone's width, and on the user's computer with their own laps.
   - **Not checked:** laps pressed only by hand on a real session; real laps from COROS; Safari and a real phone; the German and French texts by a native speaker.
+- S27 (a planned route to the watch): approved 2026-12-29. 765 tests before S29 came in. Three new columns in `routes`, one script, no new library.
+  - **Built:** "Send to device" for a saved route: a private course in Garmin Connect with its heights, queued for the device, or a file in the route library of
+    the COROS app. Garmin through a small script of our own with four commands (`coach.garmin-courses`), as the pinned connector loses the heights and can't queue a course.
+    Plan: `docs/plans/s27-plan.md`.
+  - **Decided** (user): one press goes as far as the device; one test course in their account before building (made, checked and deleted again).
+  - **Tried for real** (user): the first press failed before it reached Garmin (a wrong type in the start of the script, which the tests had stood in for); the second
+    brought the route to the watch.
+  - **Reviews:** Codex 10 findings, the `reviewer` 7, then 6 on the fixes; all fixed. The most important: a straight, flat stretch ridden there and back got lost when the
+    line was thinned; a route could go to another device than the one shown; COROS counted an unclear answer as sent. The last fixes were tested, not reviewed again.
+  - **Checks:** full tests, lint and a build without warnings from a clean checkout; the rules broken on purpose, each caught; the page in Chromium with stand-ins.
+  - **Not checked:** COROS for real, sending the same route again for real, a real phone, Safari. The README's picture doesn't show the new button yet.

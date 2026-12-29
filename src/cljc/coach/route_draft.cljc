@@ -24,6 +24,25 @@
 (defn redo [{:keys [now past future] :as h}]
   (if (seq future) {:now (peek future) :past (conj past now) :future (pop future)} h))
 
+(defn question "What the way depends on." [draft] (select-keys draft [:sport :pref :flat :closed :points]))
+
+(defn- size [{:keys [figures]}] (mapv #(Math/round (double (get figures % 0))) [:distance :up]))
+
+(defn saved-id
+  "The one of the `saved` routes that is the `draft` with the way `found`, or nil: the draft remembers as what it was
+  saved or opened (`:as`), and its length and climbing are the same (after a reload the way is looked for again, perhaps
+  on newer roads)."
+  [{[id as] :as :as draft} found saved]
+  (when (and id found (= as (question draft))
+             (some #(and (= id (:id %)) (= (size %) (size found))) saved))
+    id))
+
+(defn device-for
+  "The device a route goes to when the athlete presses Send (`device` nil), has picked one, or wants to pick (0): the
+  one the page shows, which another tab may have changed on the server since. COROS has none."
+  [service device services]
+  (when (= "garmin" service) (or device (get-in services [:garmin :device :id]))))
+
 (defn add-point [draft p] (update draft :points conj p))
 
 (defn straight? "Whether the way to this point is a straight line." [p] (true? (nth p 2 nil)))
