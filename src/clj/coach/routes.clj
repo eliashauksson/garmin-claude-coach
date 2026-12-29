@@ -118,7 +118,7 @@
   (let [q [(:profile (route/sports sport)) (route/setting sport pref flat) stops]]
     (or (@found q)
         (let [line (route/line (apply routing/answer q))]
-          (when (< (count line) 2) (wrong (i18n/t "No way through for this sport. Move the point, or undo.")))
+          (when (< (count line) 2) (wrong (i18n/t "No route through here for your sport. Move the point or undo the last change.")))
           (swap! found #(assoc (if (>= (count %) most-found) {} %) q line))
           line))))
 

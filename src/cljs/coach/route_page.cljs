@@ -120,7 +120,7 @@
 
 (defn- bend! [f]
   (change! f)
-  (note! (t "Point added on the line. Drag it to change the way.")))
+  (note! (t "Point added on the line. Drag it to change the route.")))
 
 (defn- drop-loops! [] (set-now! dissoc :loops))
 
@@ -134,7 +134,7 @@
 (defn- straight! []
   (set-now! update :straight? not)
   (note! (if (:straight? (now))
-           (t "The next points are joined by a straight line, whatever is there.")
+           (t "A dashed purple straight line will connect the next points. It ignores paths, water and cliffs.")
            (t "The next points follow roads and paths again."))))
 
 (defn blocked
@@ -323,7 +323,7 @@
    :gravel    #(do (set-now! update :gravel? not)
                    (when (:gravel? (now))
                      (note!
-                      (t "Unpaved ways are orange, from close up. Dashed: assumed, the map has no surface for them."))))
+                      (t "Zoom in to see unpaved roads and paths in orange. Dashed: assumed, the map doesn't give the surface."))))
    :solid     #(set-now! update :solid? not)
    :menu      #(set-now! update :menu? not)
    :ground    (fn [v] (set-now! assoc :ground v))
