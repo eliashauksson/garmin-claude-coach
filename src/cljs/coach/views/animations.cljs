@@ -55,10 +55,15 @@
 (defn- film-button [class what label & [file]]
   [:button {:replicant/key what :type "button" :class class :on {:click [[:film what file]]}} label])
 
+(defn- save-button [key]
+  [:button.btn-ghost {:replicant/key "save" :type "button"
+                      :on {:click [[:film-state {:phase "saving" :done 0 :error nil :file nil :key key}]]}}
+   (t "Save video")])
+
 (defn- saving
   "What is under the film while it is made, and else the button that starts it. `film` is [:ui :film], `key` what is on
   the page now."
-  [{:keys [phase done error file]} kind hide? key]
+  [{:keys [phase done error file can-save?] :as film} kind answer hide? key]
   [:div.motion-saving {:replicant/key "saving"}
    (if (= "saving" phase)
      (list [:div.flyover-progress {:replicant/key "bar" :role "progressbar" :aria-valuenow (str done)
@@ -74,19 +79,18 @@
          [:span.map-switch {:aria-hidden "true"}]])
       (when error [:p.error {:replicant/key "error" :role "alert"} error])
       (cond
-        (not (motion-film/possible?))
+        (or (false? can-save?) (not (motion-film/possible?)))
         [:p {:replicant/key "hint"} (t "This browser can't save videos. Try Chrome or Safari.")]
 
         file
         (list [:p {:replicant/key "hint"} (t "Your video is ready.")]
               [:div.motion-buttons {:replicant/key "buttons"}
                (when @can-share? (film-button "btn-ghost" "share" (t "Share video") file))
-               (film-button "btn-ink" "download" (t "Download") file)])
+               (film-button "btn-ink" "download" (t "Download") file)
+               ;; a sync has brought new activities since
+               (when (not= answer (:answer film)) (save-button key))])
 
-        :else
-        [:button.btn-ghost {:replicant/key "save" :type "button"
-                            :on {:click [[:film-state {:phase "saving" :done 0 :error nil :file nil :key key}]]}}
-         (t "Save video")])))])
+        :else (save-button key))))])
 
 (defn view [{:keys [route data errors ui]}]
   (let [{:keys [period from to]} (time-frame route)
@@ -140,4 +144,4 @@
          (when-not (or (motion-canvas/still?) (= "saving" (:phase film)))
            [:button.btn-ink {:replicant/key "again" :type "button" :on {:click [[:set-ui :animation-run (inc run)]]}}
             (t "Play again")])
-         (saving film kind hide? key)]])]))
+         (saving film kind answer hide? key)]])]))

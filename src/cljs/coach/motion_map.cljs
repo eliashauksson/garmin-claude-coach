@@ -160,18 +160,20 @@
                          (recur (inc up))))))))))))
 
 (defn missing
-  "How many tiles the picture still lacks. Throws when one can't be had."
+  "How many tiles the picture still lacks. One that failed is asked for again with the next frame after its pause.
+  Throws when that didn't help twice."
   [^js scene]
   (let [^js keys (.-missing scene)]
     (when (.some keys #(<= 3 (or (some-> ^js (.get failed %) .-times) 0)))
       (throw (js/Error. (t "Part of the map could not be loaded."))))
+    (when (.some keys #(and (not (.has tiles %)) (may-ask? %))) (set! (.-drawn scene) nil))
     (.-length keys)))
 
 (defn forgive! "Forgets which tiles failed, for a new try." [] (.clear failed))
 
 (defn- ground!
-  "Draws the map for `view`. In a flight `ends` are the two views it connects: near them their own finer tiles, which
-  are there already, come through, so that neither start nor landing is a jump."
+  "Draws the map for `view`. In a flight `ends` are the two views it connects: near them their own finer tiles come
+  through as far as they are there (a film waits for them), so that neither start nor landing is a jump."
   [^js scene view ends]
   (let [^js ctx (.-ground scene)]
     (when-not (= [view ends] (.-drawn scene))

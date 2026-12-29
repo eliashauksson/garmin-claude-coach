@@ -69,10 +69,15 @@ Saving from the year in review's cards (a past year can be picked as own dates),
 ## Execute notes
 - The empty circles come from a fixed grid of 300 m (`coach.hidden`), not from the starts moved by a random distance: with GPS a few metres apart, starts from one
   door would get several circles, and their overlap would point at it. The start is at least 150 m from the circle's edge, and all routes stay
-  out of it, also those that only pass. One limit: a door at the border of two cells can get either circle in different films.
+  out of it, also those that only pass. One limit: a door up to 100 m from the border of two cells can get either circle in films of different time frames.
 - The film ends with 1.5 s of its last picture, so 17.7 s for the four and 60 s for Place by place in a made-up year.
 - Measured in Chromium with software graphics, the map's tiles from the disk: 6 to 15 s to save a short film (15 MB), 43 s for Place by place (46 MB).
 - `motion_map` keeps at most 300 darkened tiles, before 1,500 images: they are pixels in memory now.
 
+- **Final review** (the reviewer and Codex, 2026-12-29), fixed: a tile that failed wasn't asked for again, and the film stopped after 30 s; a film
+  ended by another start city began again by itself; the empty areas didn't reach across the 180th meridian; new activities from a sync left
+  only the old film to download; a browser without an encoder for this size says so. Missing tests for a second start in a place. The
+  guide promised more than 150 m around a start.
+
 **Where it stopped (2026-12-29):** built and tried on made-up data; the user on his own data: "the animations look good". README, user guide and conventions
-are written. Still to do: the reviews, the test from a clean checkout and his approval of the merge.
+are written. Reviewed. Still to do: the test from a clean checkout and his approval of the merge.

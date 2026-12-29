@@ -27,8 +27,8 @@ What is accepted as it is, each with its reason. Moved out of `STATUS.md` on 202
 - One way's pins stand up on the globe, so they hide behind the line where it runs due north or south.
 - The borders on One way's globe are Natural Earth's, which show who controls an area, not who claims it.
 - Place by place: starts on both sides of the 180th meridian are framed as if they were a world apart.
-- A film of Place by place hides where in its 300 m cell a start is, not the cell. A door at a cell's border can get either circle in films of
-  different time frames, which together narrow it down.
+- A film of Place by place hides where in its 300 m cell a start is, not the cell. A door up to 100 m from a cell's border can get either circle in
+  films of different time frames; both together narrow it down to a strip of about 200 x 400 m.
 - Saving an animation as a video was tried in Chrome on a computer; a phone, Safari and Firefox were not.
 - The animations ran smoothly in Chromium at a phone's size, on a computer. A real phone may be slower: `motion/max-layers` limits Layers;
   Place by place with 2,500 routes in one place drops to about 10 frames a second for moments.

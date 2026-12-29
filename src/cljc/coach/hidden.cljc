@@ -15,6 +15,9 @@
 (defn- rad [deg] (* deg (/ #?(:clj Math/PI :cljs js/Math.PI) 180)))
 (defn- shrink "How much shorter a degree of longitude is at `lat`." [lat] (max 0.01 (Math/cos (rad lat))))
 
+(defn- turn "A difference of longitudes the short way round." [d]
+  (cond (> d 180) (- d 360) (< d -180) (+ d 360) :else d))
+
 (defn middle "The middle [lat lon] of the cell the point lies in." [[lat lon]]
   (let [centre (fn [x step] (* step (+ 0.5 (Math/floor (/ x step)))))
         lat*   (centre lat (/ cell-m degree-m))]
@@ -22,9 +25,9 @@
 
 ;; The areas by the squares of 0.01° they touch, so that a point is only compared with those near it
 
-(defn- squares "The squares the box touches." [lat0 lat1 lon0 lon1]
+(defn- squares "The squares the box touches; those beyond the 180th meridian are the ones on its other side." [lat0 lat1 lon0 lon1]
   (let [square (fn [x] (long (Math/floor (* 100 x))))]
-    (for [i (range (square lat0) (inc (square lat1))) j (range (square lon0) (inc (square lon1)))] [i j])))
+    (for [i (range (square lat0) (inc (square lat1))) j (range (square lon0) (inc (square lon1)))] [i (mod j 36000)])))
 
 (defn- add-area [index [lat lon :as area]]
   (let [dlat (/ radius-m degree-m) dlon (/ dlat (shrink lat))]
@@ -36,14 +39,15 @@
 
 (defn- area-of "The middle of the area that covers the point; nil without one." [index p]
   (when-let [near (seq (areas-near index p p))]
-    (let [best (apply min-key #(track/metres-between p %) near)]
-      (when (<= (track/metres-between p best) covered-m) best))))
+    (let [far  (fn [[lat lon]] (track/metres-between p [lat (- (second p) (turn (- (second p) lon)))]))
+          best (apply min-key far near)]
+      (when (<= (far best) covered-m) best))))
 
 (defn- inside
   "The part [from to] of the way from `a` to `b` that is in the area; nil without one."
   [[la1 lo1] [la2 lo2] [lat lon]]
   (let [k  (shrink lat)
-        x  (fn [lo] (* degree-m k (- lo lon))) y (fn [la] (* degree-m (- la lat)))
+        x  (fn [lo] (* degree-m k (+ (turn (- lo1 lon)) (- lo lo1)))) y (fn [la] (* degree-m (- la lat)))
         x1 (x lo1) y1 (y la1) dx (- (x lo2) x1) dy (- (y la2) y1)
         ;; |a + t (b - a)| = radius
         a  (+ (* dx dx) (* dy dy)) b (+ (* x1 dx) (* y1 dy)) c (- (+ (* x1 x1) (* y1 y1)) (* radius-m radius-m))
@@ -77,8 +81,12 @@
   `:lines` become points; one of which nothing is left goes. A place's `:start` is then the middle of its area.
   The totals stay."
   [places]
-  (let [places (mapv (fn [place]
-                       (update place :routes (partial mapv (fn [r] (update r :lines (partial mapv track/decode))))))
+  (let [;; in one piece across the 180th meridian, as the map draws them
+        points (fn [[_ lon] line]
+                 (mapv (fn [[la lo]] [la (+ lo (- (turn (- lo lon)) (- lo lon)))]) (track/decode line)))
+        places (mapv (fn [{:keys [start] :as place}]
+                       (let [decoded (fn [route] (update route :lines (partial mapv #(points start %))))]
+                         (update place :routes (partial mapv decoded))))
                      places)
         lines  (map :lines (mapcat :routes places))
         ends   (concat (map :start places) (map ffirst lines) (map (comp peek peek) lines))

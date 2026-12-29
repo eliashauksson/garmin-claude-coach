@@ -50,6 +50,22 @@
                                              [47.1 8.1]]))])
           ends (map ffirst (map :lines (:routes (first hid))))]
       (is (every? #(< 398 (track/metres-between (:start (first hid)) %) 402) ends))))
+  (testing "another door 200 to 500 m away has its 150 m around it too, in the first one's area or its own"
+    (doseq [m (range 200 500 10)
+            :let [[lat lon] (hidden/middle [47.0 8.0])
+                  door  [(+ lat (km (/ m 1000.0))) lon]
+                  hid   (hidden/hide [(place [[lat lon] [47.1 8.1]] [door [47.1 7.9]]
+                                             [[47.05 7.95] [lat lon] door [47.05 8.05]])])]]
+      (is (every? #(>= (track/metres-between % door) 149) (mapcat between (mapcat lines-of hid))) (str m " m"))))
+  (testing "on both sides of the 180th meridian it is the same area"
+    (let [[hid] (hidden/hide [(place [[-17.0 179.9999] [-17.03 179.9999]]
+                                     [[-17.03 -179.9999] [-17.0 -179.9999] [-16.97 -179.9999] [-16.97 179.99]])])
+          near  (fn [[lat lon]] (Math/hypot (* 111195 (- lat -17.0)) (* 111195 (Math/cos (Math/toRadians 17))
+                                                                       (- (mod lon 360) 180))))]
+      (is (= 2 (count (:routes hid))))
+      (is (every? #(>= (near %) 149) (mapcat between (lines-of hid))))
+      (is (every? #(< (abs (- (second %) 179.9999)) 0.02) (mapcat identity (lines-of hid)))
+          "one piece, not round the world")))
   (testing "a route within the area goes, its place and the totals stay"
     (is (= [{:sessions 1 :km 10.0 :routes []}]
            (map #(dissoc % :start) (hidden/hide [(place [[47.0 8.0] [47.001 8.0]])])))))

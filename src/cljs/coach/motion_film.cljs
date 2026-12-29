@@ -29,7 +29,9 @@
 
 (defn- frame-of [kind] (get frames kind (:else frames)))
 
-(defn possible? "Does this browser have an encoder? Whether it takes the film's size shows when saving." []
+(defn possible?
+  "Does this browser have an encoder? Whether it takes the film's size is only asked when saving: that needs a library."
+  []
   (exists? js/VideoEncoder))
 
 (defn- tell! [changes] (@heat/action-handler [:film-state changes]))
@@ -148,7 +150,7 @@
     (set! (.-scene film) nil)))
 
 (defn- make! [^js film]
-  (let [{:keys [kind key] :as props} (.-props film)
+  (let [{:keys [kind key answer] :as props} (.-props film)
         shown (volatile! 0)]
     (set! (.-scene film) (scene! (.-node film) film props))
     (when (= "places" kind) (motion-map/forgive!))
@@ -162,7 +164,10 @@
                                         (when (and (not= percent @shown) (not (.-cancelled film)))
                                           (vreset! shown percent)
                                           (tell! {:done percent}))))})
-        (.then (fn [file] (when file (tell! {:phase "ready" :file file :key key})))))))
+        (.then (fn [file]
+                 (when file
+                   (set! (.-done film) true)
+                   (tell! {:phase "ready" :file file :key key :answer answer})))))))
 
 (defn- mount! [^js node props]
   (let [canvas #(js/Object.assign (js/document.createElement "canvas") #js {:width (* sharp %1) :height (* sharp %2)})
@@ -175,25 +180,37 @@
     (set! (.-className picture) "motion-film")
     (.append node picture)
     (set! (.-__film node) film)
-    (-> (js/Promise.all #js [(canvas-text/load-fonts) (when (= "way" (:kind props)) @globe/loaded)])
-        (.then #(when-not (.-cancelled film) (make! film)))
+    (-> (js/Promise.all #js [(video/supported? (* sharp width) (* sharp height)) (canvas-text/load-fonts)
+                             (when (= "way" (:kind props)) @globe/loaded)])
+        (.then (fn [[can-save?]]
+                 (cond (.-cancelled film) nil
+                       can-save?          (make! film)
+                       :else              (tell! {:phase nil :can-save? false}))))
         (.catch (fn [^js e]
                   (when-not (.-cancelled film)
                     (js/console.error "Video not saved" e)
                     (tell! {:phase nil :error (t "The video could not be saved: {0}" (.-message e))}))))
         (.finally #(end! film)))))
 
+(defn- leave!
+  "Ends a film that goes from the page unfinished (another start city, an answer that failed), and says so: else it
+  would begin again by itself as soon as the page is as it was."
+  [^js film]
+  (when-not (or (.-done film) (.-cancelled film)) (js/setTimeout #(tell! {:phase nil}) 0))
+  (end! film))
+
 (defn view
   "Makes the film while it is on the page. `props`: the `:kind` and `:answer` as for `motion-canvas/view`, the city One
   way begins in (`:start`), whether Place by place leaves the areas around starts and finishes empty (`:hide?`), the
-  `:title`, the `:dates` in words, `:from` and `:to`, and a `:key`, which the finished film keeps."
+  `:title`, the `:dates` in words, `:from` and `:to`, and a `:key`, which the
+  finished film keeps, as it does the answer."
   [{:keys [title] :as props}]
   [:div.motion-film-box
    {:replicant/key "film" :role "img" :aria-label title
     :replicant/on-render (fn [{:replicant/keys [life-cycle node]}]
                            (case life-cycle
                              :replicant.life-cycle/mount   (mount! node props)
-                             :replicant.life-cycle/unmount (some-> ^js node .-__film end!)
+                             :replicant.life-cycle/unmount (some-> ^js node .-__film leave!)
                              nil))}])
 
 (defn command! "cancel; `file` is the finished film for download and share." [[what file]]
