@@ -1,0 +1,60 @@
+Approved by the user on 2026-12-29, with all three recommended choices. Building starts after the strength (S31) and stretching (S32) are merged.
+
+# S37 plan: Strength & mobility, easier to use
+
+Planned by: Opus 5.6, 2026-12-29. Research: https://claude.ai/artifact/TcApjPNGx83Ry1YjMgQtDs
+
+## Goal
+
+You can follow a session without watching the phone, fit it into a short day, and change one thing for today without changing your program.
+
+**What you will see**
+
+1. **One menu entry, "Strength & mobility"**, with both parts, the week's goal and what comes next.
+2. **Sounds** at each change of side or stretch, when a hold begins, and at the end of a rest. A switch turns them off.
+3. **"Only today"** in the gym: swap an exercise for one with the same movement, or skip it. The program stays.
+4. **A short version** of every session and evening routine.
+5. **Warm-up sets** before the first heavy exercise.
+6. **A goal for the week**, such as "1 of 2 strength, 2 of 3 stretching". No streak, nothing turns red.
+7. **Time to change position** in stretching: 5, 10, 15 or 20 seconds (10 today).
+
+## Decided by the user (2026-12-29): the recommended option each time
+
+1. **One entry or two?** *Recommended:* one entry, with two kinds of session inside. Or: two entries as now.
+2. **Stretching while you lift twice a week.** *Recommended:* two or three routines instead of four, as strength training improves flexibility about as much. Or: stay at four.
+3. **Voice as well as sounds?** *Recommended:* sounds only, first. A voice in three languages differs from phone to phone.
+
+## Approach
+
+- **Short versions, worked out with today's data.** An evening routine with one round instead of two takes 8 to 10 minutes instead of 13 to 15. The morning routine (7 minutes) stays as it is. A strength session keeps its first two exercises with all sets: session A for runners takes about 26 minutes instead of 38. What is left out keeps its weight for next time, as the log already does.
+- **Warm-up sets** come from the day's weight: about 50% × 5, then 75% × 3, rounded to the plates (my judgement; the studies disagree on how much warm-up sets help). They are shown, not logged, and don't count for the next weight. None without a weight.
+- **Only today:** the open session changes, not the program. The swapped exercise uses its own earlier log, or starts with "find your weight".
+- **Sounds** are made in the browser, without files. A phone allows them only after a tap, so "Start" switches them on. Stays off on a silent phone.
+- **The week's goal** counts what the plan holds and what is ticked off. It changes no load, no rule and no warning.
+- **The entry:** the page list of the menu editor (S36) gets one entry in place of two; a menu someone already saved must keep working. The old addresses go on working.
+- **Weekly plan (only with choice 2):** one line in the stretching rules of `training-principles.md`.
+- **Storage:** sounds and change time per athlete, in the backup. No table changes expected.
+
+## Tests
+
+| Test | Expected value from |
+|---|---|
+| Length of each short version | holds × sides + change time, by hand |
+| Warm-up weights | a table by hand, rounded to 2.5 kg |
+| A swap for today leaves the program and the other exercise's weight alone | hand-written session |
+| A skipped exercise keeps its next weight | hand-written log |
+| One sound per change, none while paused or switched off | hand-written routine |
+| The week's goal changes no warning, load or minutes | the same week with and without it |
+| A saved menu with the two old entries | hand-written menu |
+
+## Done when
+
+Lint, tests and `make build` pass without warnings; page check in three languages at phone width, light and dark; your look; both reviews. **Sound must be tried on your real phone**, as it can't be checked in the cloud.
+
+## Out of scope
+
+Sending exercises to a watch, controls on the lock screen, voice, mobility test, films, recovery map. The gentler restart after a break and the screen staying on are asked separately, with the strength merge.
+
+## Execute notes
+
+2026-12-29: not started. S31 and S32 are not in `main` yet; S36's page list (`src/cljc/coach/layout.cljc`) is.
