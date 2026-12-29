@@ -35,10 +35,10 @@ Choosing exercises:
 - What the athlete wants counts more than your preference; where it works against the goal, do it and say so.
 
 Numbers:
-- `reps`: seconds for exercises with `seconds`, per side with `per_side`. For exercises with `heavy` write 10: the app sets
-  them by phase.
-- `kg`: of one dumbbell with `each_dumbbell`, else the total. Only from what the athlete has lifted; otherwise 0, and the
-  athlete finds the weight in the first session. Never estimate it from body weight or sex. In a change, repeat the
+- `reps`: seconds for exercises with `seconds`, per side with `per_side`. For exercises with `heavy` write 10: the app
+  sets them by phase.
+- `kg`: of one dumbbell with `each_dumbbell`, else the total. Only from what the athlete has lifted; otherwise 0, and
+  the athlete finds the weight in the first session. Never estimate it from body weight or sex. In a change, repeat the
   weight in `program`.
 - `equipment`: the given one, unless `athlete_words` say they train with something else.
 
@@ -167,8 +167,8 @@ Texts, to the athlete (\"you\"), in plain words:
       (data/fail-proposal! ds id (or (ex-message e) (str (class e)))))))
 
 (defn ask!
-  "Starts a proposal in the background: a new program for `equipment`, or with `change?` a change of the active one after
-  the athlete's `note`. Returns its id."
+  "Starts a proposal in the background: a new program for `equipment`, or with `change?` a change of the active one
+  after the athlete's `note`. Returns its id."
   [ds {:keys [equipment note change?]} today]
   (let [note   (some-> note str str/trim not-empty (#(subs % 0 (min max-note (count %)))))
         active (when change? (data/active ds))]

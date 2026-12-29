@@ -310,3 +310,31 @@
         (is (<= 400 (first (send-json app :put "/api/claude/credit" {:on "yes"}))))
         (is (true? (:on (:credit (second (get-json app "/api/ai-settings")))))))
       (finally (.delete file)))))
+
+(deftest strength-test
+  (let [app    (api/app (temp-ds))
+        send   (fn [method uri body] (second (send-json app method (str "/api/strength" uri) body)))
+        page   #(second (get-json app "/api/strength"))]
+    (is (nil? (:program (page))))
+    (testing "the app's own suggestion needs no Claude and counts only once it is accepted"
+      (let [{:keys [proposal program]} (send :post "/proposals" {:equipment "gym" :suggested true})]
+        (is (= "proposed" (:status proposal)))
+        (is (nil? program))
+        (is (= (:id proposal) (:id (:program (send :post (str "/programs/" (:id proposal) "/accept") {})))))
+        (is (nil? (:proposal (page))))))
+    (let [{:keys [id sessions]} (:program (page))
+          squat (first (:A sessions))
+          log   {:date (str (java.time.LocalDate/now)) :session "A"
+                 :exercises [{:exercise "squat" :plan {:sets 1 :reps 10 :kg 40} :sets [{:reps 10 :kg 40 :left 2}]}]}]
+      (testing "an edit and a log answer with the page as it then is"
+        (is (= [5] (->> {:sessions (assoc sessions :A [(assoc squat :sets 5)])}
+                        (send :put (str "/programs/" id)) :program :sessions :A (map :sets))))
+        (is (= [["log-one-1" "A"]] (map (juxt :id :session) (:logs (send :put "/logs/log-one-1" log)))))
+        (is (= 1 (count (:logs (send :put "/logs/log-one-1" log)))) "sent twice after a lost answer, it is one log")
+        (is (empty? (:logs (send :delete "/logs/log-one-1" nil)))))
+      (testing "what makes no sense is refused with a sentence, and nothing changes"
+        (let [[status body] (send-json app :put (str "/api/strength/programs/" id) {:sessions {:A [] :B []}})]
+          (is (<= 400 status 499))
+          (is (string? (:error body))))
+        (is (= 1 (count (get-in (page) [:program :sessions :A])))))
+      (is (nil? (:program (send :delete (str "/programs/" id) nil)))))))

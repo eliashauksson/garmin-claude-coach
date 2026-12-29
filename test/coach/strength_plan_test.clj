@@ -1,7 +1,7 @@
 (ns coach.strength-plan-test
   "Claude's answers as programs: what is let through, what stays the athlete's."
   (:require [clojure.string :as str]
-            [clojure.test :refer [deftest is testing]]
+            [clojure.test :refer [deftest is]]
             [coach.athlete :as athlete]
             [coach.claude :as claude]
             [coach.db :as db]

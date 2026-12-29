@@ -1596,27 +1596,27 @@ button.fig-mistake:hover { border-color: var(--text-2); }
 .fig-mistake[aria-pressed="true"] { background: var(--tint-red); border-color: var(--red); }
 
 /* The Strength page (coach.views.strength): made for a phone in the gym, one column */
-.strength { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 560px; font-size: 15px; }
-.strength p { margin: 0; }
-.strength .sub { font-size: 14px; }
-.strength h3 { margin: 8px 0 0; font-size: 15px; font-weight: 700; }
+.strength-page { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 560px; font-size: 15px; }
+.strength-page p { margin: 0; }
+.strength-page .sub { font-size: 14px; }
+.strength-page h3 { margin: 8px 0 0; font-size: 15px; font-weight: 700; }
 .strength-card.top { border-top: var(--bar-w) solid var(--purple); }
-.strength :is(.btn-ink, .btn-ghost) { min-height: 44px; font-size: 15px; }
-.strength a.btn-ink.big { display: flex; align-items: center; justify-content: center; }
-.strength a.btn-ghost { display: inline-flex; align-items: center; text-decoration: none; }
-.strength .big { min-height: 54px; font-size: 17px; font-weight: 700; width: 100%; text-align: center; }
-.strength button.link { min-height: 36px; padding: 0; align-self: flex-start; }
-.strength [aria-pressed="true"]:not(.fig-mistake) { background: var(--ink); color: var(--on-ink); }
-.strength :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
-.strength :is(input, select, textarea) { width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text); font: inherit; font-size: 16px; }
-.strength textarea { resize: vertical; }
+.strength-page :is(.btn-ink, .btn-ghost) { min-height: 44px; font-size: 15px; }
+.strength-page a.btn-ink:not(.inline) { display: flex; align-items: center; justify-content: center; }
+.strength-page a.btn-ghost { display: inline-flex; align-items: center; text-decoration: none; }
+.strength-page .big { min-height: 54px; font-size: 17px; font-weight: 700; width: 100%; text-align: center; }
+.strength-page button.link { min-height: 36px; padding: 0; align-self: flex-start; }
+.strength-page [aria-pressed="true"]:not(.fig-mistake) { background: var(--ink); color: var(--on-ink); }
+.strength-page :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.strength-page :is(input, select, textarea) { width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text); font: inherit; font-size: 16px; }
+.strength-page textarea { resize: vertical; }
 .strength-field { display: flex; flex-direction: column; gap: 4px; font-size: 14px; font-weight: 600; }
 .strength-field :is(input, select, textarea) { font-weight: 400; }
-.strength nav.strength-tabs { display: flex; flex-wrap: nowrap; align-self: stretch; }
-.strength .strength-tabs a { flex: 1 1 auto; padding: 11px 6px; text-align: center; white-space: nowrap; }
+.strength-page nav.strength-tabs { display: flex; flex-wrap: nowrap; align-self: stretch; }
+.strength-page .strength-tabs a { flex: 1 1 auto; padding: 11px 6px; text-align: center; white-space: nowrap; }
 .strength-head .seg { flex: none; flex-wrap: nowrap; }
 .strength-head .seg button { min-width: 44px; min-height: 40px; }
-.strength button.link.block { display: block; }
+.strength-page button.link.block { display: block; }
 .strength-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .strength-row { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
 .strength-row:has(.strength-edit) { align-items: start; }
@@ -1640,7 +1640,7 @@ button.fig-mistake:hover { border-color: var(--text-2); }
 .strength-steppers.big .strength-stepper > div { grid-template-columns: 44px minmax(0, 1fr) 44px; }
 .strength-steppers.big button { height: 52px; font-size: 24px; }
 .strength-steppers.big output { font-size: 21px; }
-.strength .strength-kg input { min-height: 40px; padding: 4px; background: var(--surface); text-align: center; font-weight: 700; }
+.strength-page .strength-kg input { min-height: 40px; padding: 4px; background: var(--surface); text-align: center; font-weight: 700; }
 .strength-save { position: sticky; bottom: 12px; z-index: 5; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: var(--radius); background: var(--surface); box-shadow: 0 0 0 1px var(--line), 0 6px 24px rgba(10, 12, 16, .25); }
 @media (max-width: 760px) { .strength-save { bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 8px); } }
 .strength-weeks { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }

@@ -6,8 +6,8 @@
             [coach.strength :as strength]))
 
 (def sports
-  "Main sport -> :science for the page, and the sessions for a gym as [exercise sets repetitions why]. The repetitions of
-  the heavy ones follow the phase."
+  "Main sport -> :science for the page, and the sessions for a gym as [exercise sets repetitions why]. The repetitions
+  of the heavy ones follow the phase."
   {:running
    {:science (tk "Heavy lifting makes runners a little more economical: loads of at least 80% of the maximum helped, lighter ones showed no clear effect. In a trial with 325 new runners, those who trained hips and trunk had about a third fewer leg injuries. Trials test whole programs, so nobody knows how much each exercise adds.")
     :A [["squat" 3 10 (tk "Heavy leg work for better running economy")]

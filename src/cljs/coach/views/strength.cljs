@@ -29,7 +29,8 @@
 
 (defn exercise-name [{:keys [exercise name]}] (or name (some-> (:name (texts/texts exercise)) t)))
 
-(defn- number [x] (if (== x (js/Math.round x)) (str (js/Math.round x)) (ui/fixed x (if (== (* 10 x) (js/Math.round (* 10 x))) 1 2))))
+(defn- number [x] (if (== x (js/Math.round x)) (str (js/Math.round x))
+                      (ui/fixed x (if (== (* 10 x) (js/Math.round (* 10 x))) 1 2))))
 
 (defn- kilos [entry kg]
   (if (:each (strength/exercise entry)) (t "{0} kg each" (number kg)) (str (number kg) " kg")))
@@ -54,10 +55,12 @@
 (def ^:private phase-names
   {"learn" (tk "learn, lighter") "heavy1" (tk "heavy") "heavy2" (tk "heaviest") "keep" (tk "keep, once a week")})
 
-(def ^:private change-tags {"up" (tk "one step up") "less" (tk "5% less") "phase" (tk "new phase") "find" (tk "find your weight")})
+(def ^:private change-tags {"up" (tk "one step up") "less" (tk "5% less") "phase" (tk "new phase")
+                            "find" (tk "find your weight")})
 
 (defn- why [sport {:keys [why exercise]}]
-  (some-> (or why (some (fn [[id _ _ w]] (when (= id exercise) w)) (mapcat (sports/of (keyword sport)) strength/letters))) t))
+  (some-> (or why (some (fn [[id _ _ w]] (when (= id exercise) w))
+                        (mapcat (sports/of (keyword sport)) strength/letters))) t))
 
 (defn- letter-title [l] (t "Session {0}" (name l)))
 
@@ -127,8 +130,10 @@
         (stepper (if timed (t "Seconds") (t "Repetitions")) (:reps shown)
                  (change :reps (if timed -5 -1)) (change :reps (if timed 5 1))))
       (when weighs
-        [:label.strength-kg {:replicant/key "kg"} [:small (if (:each (strength/exercise e)) (t "Kg each") (t "Weight in kg"))]
-         [:input {:type "text" :inputmode "decimal" :value (if (:kg shown) (number (:kg shown)) "") :placeholder (t "open")
+        [:label.strength-kg {:replicant/key "kg"}
+         [:small (if (:each (strength/exercise e)) (t "Kg each") (t "Weight in kg"))]
+         [:input {:type "text" :inputmode "decimal" :value (if (:kg shown) (number (:kg shown)) "")
+                  :placeholder (t "open")
                   :on {:change [(change :kg :event/target-value)]}}]])]
      (when (and heavy weighs) [:p.sub (t "The repetitions follow the weeks of the program.")])
      [:div.strength-buttons
@@ -210,7 +215,8 @@
                            (t "For example: my knee hurts in deep squats, I have 30 minutes, I want pull-ups in it")))
              (when error [:p.error error])
              (when claude?
-               (button {:class "btn-ink" :disabled busy? :on {:click [(act :ask equipment)]}} (t "Let Claude build a program")))
+               (button {:class "btn-ink" :disabled busy? :on {:click [(act :ask equipment)]}}
+                       (t "Let Claude build a program")))
              (button {:class (if claude? "btn-ghost" "btn-ink") :disabled busy? :on {:click [(act :suggest equipment)]}}
                      (t "Start from the app's suggestion"))
              [:p.sub (if claude?
@@ -234,7 +240,8 @@
 (defn- decide [id accept-label {:keys [busy? error draft]}]
   [:div.strength-buttons {:replicant/key "decide"}
    (when error [:p.error error])
-   (button {:class "btn-ink big" :disabled (or busy? (and (= id (:id draft)) (some? (strength/error (:sessions draft)))))
+   (button {:class "btn-ink big" :disabled (or busy?
+                                               (and (= id (:id draft)) (some? (strength/error (:sessions draft)))))
             :on {:click [(act :accept id)]}} accept-label)
    (button {:class "btn-ghost" :disabled busy? :on {:click [(act :drop id)]}} (t "Turn it down"))])
 
@@ -315,18 +322,21 @@
      (panel :top
               [:div.strength-head
                [:div [:h2.fig-h (letter-title letter)]
-                [:div.sub (str/join " · " (remove nil? [(when on (ui/date-long on)) (t "about {0} min" (strength/minutes doing))
+                [:div.sub (str/join " · " (remove nil? [(when on (ui/date-long on))
+                                                        (t "about {0} min" (strength/minutes doing))
                                                         (t "Week {0} of {1}" (:week program) (:weeks program))]))]]
                (ui/seg (name letter) [["A" "A"] ["B" "B"]] [:set-in-ui :strength :session] {:soft? true})]
               (when-not on [:p.sub (t "It isn't in your week plan yet. The coach places it with the next plan; you can also do it any day.")])
               (for [{:keys [target] :as e} doing]
                 (entry-row nil e (amount e target)
                            (when-let [tag (change-tags (:change target))]
-                             [:span.strength-tag {:replicant/key "tag" :class (when (= "up" (:change target)) "new")} (t tag)])
+                             [:span.strength-tag {:replicant/key "tag" :class (when (= "up" (:change target)) "new")}
+                              (t tag)])
                            (when-let [l (:last e)]
                              [:p.sub.num {:replicant/key "last"} (t "Last time: {0}" (sets-text e (:sets l)))])))
               (when (seq rests)
-                [:p.sub (t "Left out until your goal, so that your legs are fresh: {0}" (str/join ", " (map exercise-name rests)))])
+                [:p.sub (t "Left out until your goal, so that your legs are fresh: {0}"
+                           (str/join ", " (map exercise-name rests)))])
               (when-not live
                 (list (button {:class "btn-ink big" :disabled (empty? doing) :on {:click [(act :begin letter false)]}} (t "Start in the gym"))
                       (button {:class "btn-ghost big" :disabled (empty? doing) :on {:click [(act :begin letter true)]}}
@@ -370,7 +380,8 @@
     (panel nil
              [:h2.fig-h (exercise-name e)]
              [:svg.strength-chart {:viewBox "0 0 380 96" :role "img"
-                                   :aria-label (t "{0}: from {1} to {2}" (exercise-name e) (text (first vs)) (text (last vs)))}
+                                   :aria-label (t "{0}: from {1} to {2}" (exercise-name e) (text (first vs))
+                                                  (text (last vs)))}
               [:line {:x1 8 :x2 330 :y1 76 :y2 76}]
               [:polyline {:points (str/join " " (map #(str (x %1) "," (y %2)) days vs))}]
               (map-indexed (fn [i [d v]] [:circle {:replicant/key i :cx (x d) :cy (y v) :r 4}]) (map vector days vs))
@@ -393,7 +404,8 @@
     (panel nil [:p (t "Nothing logged yet. After your first session you see your weights here.")])
     (list
      [:p.sub {:replicant/key "intro"} (t "For each exercise, the weight you held for all planned repetitions; without weight, the repetitions.")]
-     [:div.strength-charts {:replicant/key "charts"} (for [e progress] [:div {:replicant/key (exercise-name e)} (chart e)])]
+     [:div.strength-charts {:replicant/key "charts"}
+      (for [e progress] [:div {:replicant/key (exercise-name e)} (chart e)])]
      (panel nil [:h2.fig-h (t "What you did")] (map log-row logs)))))
 
 ;; ---------------------------------------------------------------------------
@@ -448,7 +460,8 @@
      [:div.strength-head {:replicant/key "head"}
       [:a.back {:href "#/strength"} (t "← Leave, keep what I did")]
       [:span.sub (t "{0} of {1}" (inc i) (count items))]]
-     [:div.strength-bar {:replicant/key "bar" :role "img" :aria-label (t "{0}% done" (js/Math.round (* 100 (session/progress live))))}
+     [:div.strength-bar {:replicant/key "bar" :role "img"
+                         :aria-label (t "{0}% done" (js/Math.round (* 100 (session/progress live))))}
       [:i {:style {:width (str (* 100 (session/progress live)) "%")}}]]
      [:h1 {:replicant/key "h"} (exercise-name it)]
      [:p.num {:replicant/key "plan"} [:b (amount it plan)]
@@ -460,11 +473,13 @@
         (button {:on {:click [(live* :longer)]}} (t "+30 s")) (button {:on {:click [(live* :go-on)]}} (t "Go on"))])
      (when d
        [:div {:replicant/key (str "fig" i)}
-        (figure/stage (merge fig {:move (:exercise it) :label (exercise-name it) :mistake-label (some-> m :what t) :height 200}))])
+        (figure/stage (merge fig {:move (:exercise it) :label (exercise-name it) :mistake-label (some-> m :what t)
+                                  :height 200}))])
      (panel nil
               [:h2.fig-h (if over? (t "All sets done") (t "Set {0} of {1}" (inc (count sets)) (:sets plan)))]
               [:div.strength-steppers.big
-               (stepper (if sides (t "{0} per side" reps-label) reps-label) (:reps now) (live* :nudge :reps -1) (live* :nudge :reps 1))
+               (stepper (if sides (t "{0} per side" reps-label) reps-label) (:reps now) (live* :nudge :reps -1)
+                        (live* :nudge :reps 1))
                (when weighs
                  (stepper (if each (t "Kg each") (t "Weight in kg")) (if (:kg now) (number (:kg now)) "–")
                           (live* :nudge :kg -1) (live* :nudge :kg 1)))]
@@ -473,24 +488,29 @@
                  [:div.strength-left
                   (for [[n label] [[0 "0"] [1 "1"] [2 "2"] [3 "3"] [4 "4+"]]]
                     (button {:aria-pressed (str (= n (:left now))) :on {:click [(live* :left n)]}} label))]])
-              (button {:class (if over? "btn-ghost big" "btn-ink big") :replicant/key "done" :disabled (not (pos? (or (:reps now) 0)))
+              (button {:class (if over? "btn-ghost big" "btn-ink big") :replicant/key "done"
+                       :disabled (not (pos? (or (:reps now) 0)))
                        :on {:click [(act :set-done)]}}
                       (if over? (t "One more set") (t "Set done")))
               [:div.strength-sets.num {:replicant/key "sets"}
-               (map-indexed (fn [j s] [:button {:replicant/key j :type "button" :aria-label (t "Correct set {0}" (inc j))
+               (map-indexed (fn [j s] [:button
+                                       {:replicant/key j :type "button" :aria-label (t "Correct set {0}" (inc j))
                                                 :on {:click [(live* :take-back j)]}} (str "✓ " (set-text it s))]) sets)
                (for [j (range (count sets) (:sets plan))] [:span {:replicant/key j} (set-text it plan)])]
               (when (seq sets) [:p.sub (t "Tap a set to correct it.")]))
      [:div.strength-buttons.wide {:replicant/key "nav"}
-      (button {:class "btn-ghost big" :disabled (zero? i) :on {:click [(live* :goto (dec i)) [:set-in-ui :strength :fig nil] [:scroll-top]]}}
+      (button {:class "btn-ghost big" :disabled (zero? i)
+               :on {:click [(live* :goto (dec i)) [:set-in-ui :strength :fig nil] [:scroll-top]]}}
               (t "Previous"))
       (if last?
         (button {:class "btn-ink big" :on {:click [(act :finish) [:scroll-top]]}} (t "Finish"))
         (button {:class (if over? "btn-ink big" "btn-ghost big")
-                 :on {:click [(live* :goto (inc i)) [:set-in-ui :strength :fig nil] [:scroll-top]]}} (t "Next exercise")))]
+                 :on {:click [(live* :goto (inc i)) [:set-in-ui :strength :fig nil] [:scroll-top]]}}
+                 (t "Next exercise")))]
      (when d
        (list [:div {:replicant/key "controls"} (figure/controls fig [:strength :fig])]
-             (figure/notes d (:mistake fig) (fn [mid] [[:set-in-ui :strength :fig :mistake mid] [:scroll-to-stage]])))))))
+             (figure/notes d (:mistake fig) (fn [mid]
+                                              [[:set-in-ui :strength :fig :mistake mid] [:scroll-to-stage]])))))))
 
 ;; ---------------------------------------------------------------------------
 ;; Afterwards
@@ -606,7 +626,7 @@
         u (:strength ui)
         {:keys [show view]} (:params route)
         live (:live u)]
-    [:div.strength {:replicant/key "strength"}
+    [:div.strength-page {:replicant/key "strength"}
      (cond
        show                                (exercise-view show u)
        (and (= view "gym") live)           (gym-view u)
@@ -621,5 +641,6 @@
         ;; without a connection the open session is still there
         (if d
           (pages view d u (not (false? (get-in sync [:setup :claude]))))
-          (when live [:a.btn-ink.inline {:replicant/key "live" :href (str "#/strength?view=" (if (:after? live) "after" "gym"))}
+          (when live [:a.btn-ink.inline {:replicant/key "live"
+                                         :href (str "#/strength?view=" (if (:after? live) "after" "gym"))}
                       (t "Go on")]))))]))
