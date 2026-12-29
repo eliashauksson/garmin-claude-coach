@@ -867,7 +867,7 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - **Checks:** full tests, lint and a build without warnings from a clean checkout; the rules broken on purpose, each caught; the page in Chromium in three languages and at a
     phone's width.
   - **Not checked:** a real program from Claude, a real phone, Safari, the German and French texts by a native speaker. The storage in the browser has no automatic test.
-- S32 (stretching routines): approved 2026-12-29. TESTS tests. One new table (`stretch_prefs`), no new library.
+- S32 (stretching routines): approved 2026-12-29. 892 tests. One new table (`stretch_prefs`), no new library.
   - **Built:** the weekly suggestions bring short stretching routines, mornings and evenings, accepted one by one and shown on Plan, Today, the day and the calendar; the page
     Stretching under More: 15 stretches with a moving figure, how to do them, what to feel and common mistakes; routines per main sport that the athlete changes ("Always include",
     taking out, stiff places); a guided mode with a clock. A routine is no session: no load, never missed, never sent to a watch. Plan: `docs/plans/s32-plan.md`.
