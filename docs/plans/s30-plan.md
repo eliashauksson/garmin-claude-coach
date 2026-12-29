@@ -97,3 +97,11 @@ Each new rule is broken once to see its test fail.
 
 Reading the plan or the credit from Anthropic (no such way is documented), other amounts (Ultra has $200: it works, but the app stops at
 $90), Pro plans, buying credit, turning a reached limit into cheaper models.
+
+## Execute notes
+
+- `ai-settings/save!` stores a line and effort only when they differ from those in use: the page sends all fields, so changing the
+  delivery while the credit lasts would otherwise have turned the credit's model into a choice. A choice made in place of the credit's
+  model is marked `own`, so that choosing the default's model then sticks. "Reset to recommended" clears it.
+- When a task runs on the credit's model, its row says "With the Max credit. Afterwards: Opus 5.6 · medium."
+- Codex is missing in this cloud session: Claude wrote the interface text and the documents.

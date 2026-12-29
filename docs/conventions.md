@@ -22,6 +22,8 @@ namespace works is in [architecture.md](architecture.md).
 - Claude never changes anything by itself: proposals and edits are stored and applied only when the athlete accepts.
 - Every Claude call goes through `claude/request` or its batches, so it is logged with its cost. A new task gets an
   entry in `ai-settings/tasks` and `defaults`.
+- `ai-settings/all` is what the athlete chose or the default, `in-use` what a request gets now, with the better models while the
+  Max credit lasts (`costs/credit`). Requests ask `for-task`. A choice made by hand always wins.
 - Tasks and saved choices name a line of models ("opus"), never a version. The app moves to a line's newest model by
   itself, after a test request (`models/check!`), and never leaves a bundled one. A new line needs an entry in
   `models/lines`, a new model a price in `costs/prices` (until then its cost is an estimate); a release bundles the
