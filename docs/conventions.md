@@ -128,6 +128,10 @@ namespace works is in [architecture.md](architecture.md).
   state again), also out of the camera's path; its distance and climbing are the activity's own totals. A
   highlight in the hidden part is left out, and the next best is never shown as the fastest or highest.
 - The credits of Esri and Mapterhorn stand in every frame of a film. Everything saved as a video goes through `coach.video`.
+- A film of Place by place leaves out what lies within 400 m of the middle of any area with a start or finish (`coach.hidden`), until the athlete
+  switches that off (page state). The areas come from a fixed grid: never around a start itself, or several starts from one door would give it
+  away. Camera, dots and flights use the area's middle too.
+- Tiles of openstreetmap.org are only asked for what is in the picture and for the next second, also while filming, and the film shows its credit in every frame.
 
 ## Kept in step by hand
 Rules that exist more than once, with no test that holds all the copies together:

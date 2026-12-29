@@ -4,26 +4,25 @@ Read this first after a break. Rewritten at the end of every step, and kept to a
 
 ## Where it stands
 
-The app is at v1.29.0, released and on the server since 2026-12-25. All steps up to S17, the wiki, are merged. Merged since, not released: the older training rules researched again, with new limits for the threshold gap and the long run; own sessions in the plan (S25); flyover videos of an activity (S20); animations of any time frame (S18); looking back at past activities, with repeated climbs and routes, records and a search (S28); a route builder for road, gravel, hiking and trail running (S26); wear of bikes, shoes and other gear (S24); better Claude models while the credit of a Max plan lasts (S30).
+The app is at v1.30.0, released and on the server since 2026-12-29. All steps up to S17, the wiki, are in v1.29.0. New in v1.30.0: the older training rules researched again, with new limits for the threshold gap and the long run; own sessions in the plan (S25); flyover videos of an activity (S20); animations of any time frame (S18); looking back at past activities, with repeated climbs and routes, records and a search (S28); a route builder for road, gravel, hiking and trail running (S26); wear of bikes, shoes and other gear (S24); better Claude models while the credit of a Max plan lasts (S30). Merged since, not released: an animation saved as a video (S19).
 
 M1, the year in review (S1 to S8), is built and released. Its checks on the phone are open, so `m1` is not tagged yet. S9 to S17 came after it without a milestone of their own: training rules and plans for every main sport, the first interview, triathlon, the wiki. The next milestone is not drafted.
 
 ## Next action
 
-1. The checks below, on the server's v1.29.0. Then the user approves, and `m1` is tagged.
-2. v1.29.0 is released and on the server (2026-12-25). Releases and server updates are asked for separately.
+1. The checks below, on the server's v1.30.0. Then the user approves, and `m1` is tagged.
+2. v1.30.0 is released and on the server (2026-12-29). Releases and server updates are asked for separately.
 3. All sports chosen 2026-12-23 have plans. Once a real sample exists, split multisport watch recordings in a small separate step.
    Sending swims to Garmin is a small step of its own, after a session was sent once to a real account.
-4. S19, saving an animation as a video with `coach.video/record!`: needs a plan of its own.
-5. S29, laps from the watch and the comparison with the last same interval session: needs a plan of its own. The app doesn't store laps yet.
-6. S27, sending a planned route to Garmin or COROS: needs a plan of its own, as it writes to them.
-7. Draft the next milestone with the user (documents only, approved like a plan).
+4. S29, laps from the watch and the comparison with the last same interval session: needs a plan of its own. The app doesn't store laps yet.
+5. S27, sending a planned route to Garmin or COROS: needs a plan of its own, as it writes to them.
+6. Draft the next milestone with the user (documents only, approved like a plan).
 
 ## Not yet checked
 
 Installation on Linux and Windows ARM computers remains untested. The GitHub workflow runs on neither ARM platform.
 
-v1.29.0: the full smoke test didn't run before this release (the user skipped it). S17's short page check had run in Chromium. Run the full one, in Chrome, before the next release.
+v1.30.0: the full smoke test ran in Chromium, not in Chrome (the user's choice). Not tried: a way or loop along real roads, the memory of the server while the route engine runs (about 1.3 GB is available, the engine needs about 320 MB).
 
 The user, on the phone (one sitting):
 
@@ -58,6 +57,7 @@ Claude, after the release:
 - S9: a real weekly plan and a real adjustment under the new rules.
 - The rules of 2026-12-29 (threshold gap, long run, general and running rules): a real weekly plan under them.
 - S20: playing and saving a flyover on a phone and in Safari, on the server (HTTPS); how long saving takes there.
+- S19: saving an animation as a video on a phone, in Safari and Firefox; a sync that ends meanwhile.
 - S18: Place by place and One way on a real phone and in Safari; a finished sync while an animation runs; the picture of the year in review
   (`docs/img/year.jpg`) lacks the five new cards and needs retaking on the user's computer.
 - S25: a real answer from Claude after an own session was added, moved and removed, and after unplanned training; the form in Safari and on a

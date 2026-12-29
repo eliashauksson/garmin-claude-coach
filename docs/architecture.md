@@ -224,6 +224,9 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   lines are baked onto canvases of their own, so a frame costs only the new ones. With reduced motion only the end shows
 - motion-map: the fifth, Place by place: the map (OpenStreetMap tiles, drawn here and not by Leaflet), the routes and the
   camera's flights from place to place, each on its canvas (`motion/flight-view` is the path)
+- motion-film: an animation saved as a video. The scenes of motion-canvas and motion-map draw on a hidden stage of fixed size, and each picture
+  is put together with title and totals on the film's canvas, which the page shows meanwhile; state under `[:ui :film]`
+- cljc hidden: pure, the areas around starts and finishes that a film of Place by place leaves empty
 - cljc motion: pure, the animations' timing: what is drawn after some seconds, how bright a line is, the counters
 - cljc cities: pure, 238 cities with their names in three languages, and the great-circle maths One way needs.
 - motion-globe: the globe under One way: land, borders and countries' names from resources/public/world.json
