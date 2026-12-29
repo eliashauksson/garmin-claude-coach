@@ -43,3 +43,4 @@ change. Finish in the same step, before its merge.
 | `flyover.jpg` | three moments of a flyover in portrait: the climb, the highest point, the whole route | S20 |
 | `animations.jpg` | four animations of a year at phone size, side by side: Tangle, Layers, One way, Place by place | S18 |
 | `year.jpg` | four cards of the year in review at phone size, side by side: totals, tracks, fitness, summary | S8 |
+| `route.jpg` | The route builder: a gravel round trip drawn by hand near Belp, made-up points, roads © OpenStreetMap | 2026-12-29 |

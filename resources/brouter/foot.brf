@@ -1,0 +1,118 @@
+# Hiking and trail running, for the route builder (coach.routing).
+# Written for this app; the access rules follow BRouter's hiking-mountain.brf
+# (https://github.com/abrensch/brouter, MIT License, see LICENSE-brouter.txt).
+#
+# A number is how long a metre of that way "feels". BRouter needs 1 for the best way there is, so `scale` lifts
+# every number, and the cost of climbing with them.
+
+---context:global
+
+# One number for all three settings (why: bike.brf). Hundreds: 0 hiking, 1 trail running. Tens: 0 direct, 1 balanced,
+# 2 signed trails (hiking) or mostly trails (running). Ones: 1 avoids climbs.
+assign setting = 10 # %setting% | sport, preference and climbing, see above | number
+
+assign validForFoot = true
+assign turnInstructionMode = 0
+
+assign running  greater setting 99
+assign rest     sub setting multiply running 100
+assign direct   lesser rest 10
+assign balanced and greater rest 9 lesser rest 20
+assign flat     equal 1 sub rest switch direct 0 switch balanced 10 20
+
+assign scale
+    switch running switch direct 1.0 switch balanced 1.57 2.43
+                   switch direct 1.0 switch balanced 1.47 2.46
+
+assign uphillcost multiply scale switch flat 14 4
+assign uphillcutoff 1.5
+assign downhillcost 0
+assign downhillcutoff 1.5
+
+---context:way
+
+assign turncost 0
+assign initialcost 0
+assign initialclassifier 0
+
+assign cycleroute or route_bicycle_icn=yes or route_bicycle_ncn=yes or route_bicycle_rcn=yes route_bicycle_lcn=yes
+assign signed or route=hiking or route_hiking_iwn=yes or route_hiking_nwn=yes or route_hiking_rwn=yes
+              or route_hiking_lwn=yes or route_hiking_=yes or route_foot_=yes or route_foot_nwn=yes
+              or route_foot_rwn=yes route_foot_lwn=yes
+
+# 0 paved, 1 gravel, 2 natural ground: the same rules as coach.route/ground
+assign paved_surface  surface=asphalt|paved|concrete|paving_stones|sett|cobblestone|metal|wood|grass_paver
+assign gravel_surface surface=gravel|fine_gravel|compacted|pebblestone|unpaved
+assign ground
+    switch paved_surface 0
+    switch gravel_surface 1
+    switch not surface= 2
+    switch tracktype=grade1 0
+    switch tracktype=grade2|grade3 1
+    switch tracktype=grade4|grade5 2
+    switch highway=track 1
+    switch highway=path|bridleway 2
+           0
+
+assign surfacefactor
+    switch direct 1
+    switch running
+        switch equal ground 0 switch balanced 1.4 2
+        switch equal ground 1 switch balanced 0.95 0.9
+                              switch balanced 0.85 0.75
+        switch equal ground 0 switch balanced 1.25 1.6
+        switch equal ground 1 switch balanced 1 0.95
+                              switch balanced 0.95 0.85
+
+assign wayfactor
+    switch highway=path|bridleway|via_ferrata switch direct 1.0 switch running switch balanced 0.75 0.55
+                                                                               switch balanced 0.9 0.8
+    switch highway=track                      switch direct 1.0 switch running switch balanced 0.9 0.8
+                                                                               1.0
+    switch highway=service                    switch direct 1.0 switch running switch balanced 1.3 1.6
+                                                                               switch balanced 1.2 1.4
+    switch highway=residential|living_street  switch direct 1.0 switch running switch balanced 1.35 1.8
+                                                                               switch balanced 1.25 1.5
+    switch highway=unclassified|road          switch direct 1.0 switch running switch balanced 1.45 2
+                                                                               switch balanced 1.35 1.7
+    switch highway=tertiary|tertiary_link     switch direct 1.3 switch running switch balanced 2.1 3
+                                                                               switch balanced 1.9 2.6
+    switch highway=secondary|secondary_link   switch direct 1.8 switch running switch balanced 3.2 5
+                                                                               switch balanced 3 4
+    switch highway=primary|primary_link       switch direct 2.4 switch running switch balanced 5 7
+                                                                               switch balanced 4.5 6
+    switch highway=trunk|trunk_link           15
+    switch highway=cycleway                   switch direct 1.1 switch running switch balanced 1.4 1.8
+                                                                               switch balanced 1.3 1.5
+    switch highway=footway|pedestrian|corridor|platform
+                                              switch direct 1.0 switch running switch balanced 1.2 1.5
+                                                                               switch balanced 1.1 1.2
+    switch highway=steps                      switch running switch balanced 1.2 1.1
+                                                             1.05
+                                              10000
+
+# closed to all, unless it says that walkers may: neither leave for bicycles nor a signed trail opens it
+assign footaccess switch not foot= not foot=no|private|use_sidepath
+                                   not access=private|no
+
+# T4 and above needs hands, a head for heights and mountain experience: never suggested
+assign hardfactor
+    switch sac_scale=alpine_hiking|demanding_alpine_hiking|difficult_alpine_hiking 10000
+    switch highway=via_ferrata 10000
+    switch sac_scale=demanding_mountain_hiking switch running 2 1.5
+           1
+
+assign costfactor
+    switch or motorroad=yes not footaccess 10000
+    max 1
+    multiply scale
+    multiply wayfactor
+    multiply surfacefactor
+    multiply hardfactor
+             switch and signed not or running direct switch balanced 0.8 0.6 1
+
+---context:node
+
+assign footaccess switch not foot= not foot=no|private
+                                   not access=private|no
+assign initialcost switch footaccess 0 1000000

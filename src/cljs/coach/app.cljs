@@ -4,6 +4,7 @@
             [coach.heat :as heat]
             [coach.i18n :as i18n :refer [t]]
             [coach.own :as own]
+            [coach.route-page :as route-page]
             [coach.ui :as ui]
             [coach.views.activity :as activity]
             [coach.views.animations :as animations]
@@ -21,6 +22,7 @@
             [coach.views.more :as more]
             [coach.views.peaks :as peaks]
             [coach.views.plan :as plan]
+            [coach.views.routes :as routes]
             [coach.views.season :as season]
             [coach.views.settings :as settings]
             [coach.views.status :as status]
@@ -52,7 +54,7 @@
                      {:page :today :params {}})
       ;; old link: the calendar is a view of the Plan page
       "calendar"   {:page :plan :params (assoc params :view "calendar")}
-      "map"        {:page :map :params params}
+      "map"        {:page (if (= "routes" (second segs)) :routes :map) :params params}
       "peaks"      {:page :peaks :params params}
       "gear"       {:page :gear :params {}}
       "year"       {:page :year :params params}
@@ -78,7 +80,8 @@
   (let [qs (str/join "&" (for [[k v] params :when (some? v)]
                            (str (name k) "=" (js/encodeURIComponent v))))]
     (str "#/" (case page :today "" :activity (str "activities/" id) :flyover (str "activities/" id "/flyover")
-              :workout (str "workouts/" id) (name page))
+              :workout (str "workouts/" id)
+              :routes "map/routes" (name page))
          (when (seq qs) (str "?" qs)))))
 
 (defn urls [{:keys [page id] :as route}]
@@ -88,6 +91,7 @@
     :flyover    [(str "/api/activities/" id "?streams=true")]
     :workout    [(workout/url id)]
     :map        [heatmap/url heatmap/peaks-url heatmap/map-keys-url]
+    :routes     routes/urls
     :peaks      [peaks/url peaks/squares-url]
     :gear       [gear/url]
     :year       (year/urls route)
@@ -760,6 +764,8 @@
    :scroll-to         scroll-to!
    :scroll-top        (fn [_] (js/window.scrollTo 0 0))
    :back              back!
+   :route             route-page/handle
+   :route-key         (on-enter (fn [_] (route-page/handle [:name-save])))
    :flyover           flyover-map/command!
    :flyover-state     (fn [[changes]] (swap! state update-in [:ui :flyover] merge changes))
    ;; another film: what the one before was doing no longer holds
@@ -814,6 +820,7 @@
                   (= :athlete-chat-key (first action))  [:athlete-chat-key ev]
                   (= :coach-chat-key (first action))    [:coach-chat-key ev]
                   (= :square-key (first action))        [:square-key ev]
+                  (= :route-key (first action))         [:route-key ev]
                   (= :on-enter-key (first action))      [:on-enter-key (second action) ev]
                   (= :garmin-login-key (first action))  [:garmin-login-key (second action) ev]
                   (= :restore-file (first action))      [:restore-file ev]
@@ -837,6 +844,7 @@
         active (case page
                  (:activity :flyover :day :workout) :plan
                  :coach :today
+                 :routes :map
                  (:metrics :wiki :settings :athlete :peaks :gear :year :looking-back :animations) :more
                  page)]
     [:div.shell
@@ -850,10 +858,10 @@
      [:main {:class (remove nil? [(when (and (seq loading) (not (and (calendar-view? s) (calendar/loaded? s)))
                                             (not (looking-back/keeps-shown? s)))
                                    "loading")
-                                 (when (= :map page) "wide")
+                                 (when (#{:map :routes} page) "wide")
                                  (when (= :plan page) "plan")
                                  (when (calendar-view? s) "cal")
-                                 (when (= :map page) "full")])}
+                                 (when (#{:map :routes} page) "full")])}
       (status/view s)
       (case page
         :day        (day/view s (first (urls route)) (:date route))
@@ -861,6 +869,7 @@
         :flyover    (flyover/view s (first (urls route)))
         :workout    (workout/view s (first (urls route)))
         :map        (heatmap/view s)
+        :routes     (routes/view s)
         :plan       (plan/view s (urls route))
         :today      (today/view s)
         :trends     (trends/view s)
@@ -891,7 +900,10 @@
                       (merge (:heat-next ui)))))))
 
 (defn on-hash! []
-  (swap! state enter-route (parse-route (.-hash js/location)))
+  (let [before (get-in @state [:route :page])
+        route  (parse-route (.-hash js/location))]
+    (swap! state enter-route route)
+    (when (and (= :routes (:page route)) (not= :routes before)) (route-page/enter!)))
   (load-route!))
 
 (defn ^:dev/after-load reload! [] (render!))
@@ -907,6 +919,7 @@
                         (cond (get-in @state [:ui :gear])              (handle [:set-in-ui :gear nil])
                               (get-in @state [:route :params :vital]) (handle [:set-param :vital nil]))))
   (calendar/install! state fetch!)
+  (route-page/install! state)
   (apply-theme!)
   (set! (.. js/document -documentElement -lang) @i18n/lang)
   (load-lang!)
