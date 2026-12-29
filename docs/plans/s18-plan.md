@@ -175,3 +175,24 @@ has no `:src`, so the count of 59 stays. No other existing test changes.
 **Where it stopped (2026-12-29):** the user has the pictures and a film for a look. Still to do: his changes; README, user
 guide and their picture; the final review (his computer with Codex, or `/code-review high` here: his choice); the test from a
 clean checkout; his approval of the merge.
+
+## Addition: Place by place (draft, not approved)
+The user asked for a fifth animation on 2026-12-29, as seen in a video: a map of the place with the most activities, all
+its routes starting at the same moment; once all are drawn it jumps to the place with the second most, until every place
+was shown. No code before he approves it. Proposed for this step, on the app's dark map.
+
+- **Places:** `track/busiest-area` again and again on what is left (starts within 50 km). It compares every start with every
+  other, so starts are first counted in cells of about 1 km. Pure, `coach.animation/places`; all routes in exactly one place.
+- **Its own answer,** `/api/animation/places?from=&to=`: for each place the number of activities, the totals and the encoded
+  lines, thinned. Like `/api/heatmap` it holds real coordinates and goes only to the athlete's own browser. It is fetched
+  only for this animation, so the other four stay without coordinates.
+- **Timing** (`coach.motion`): in a place all routes run at one pace, so a short one ends first. The longest takes the
+  place's time: 6 s for the first, less for places with few activities, at least 1.2 s. The whole stays under 60 s: beyond
+  that the smallest places share one last picture. The end zooms out to all places.
+- **Map:** Leaflet with the Map tab's dark ground and its credit, not movable, one canvas above it. The next place's tiles
+  are loaded while the one before is drawn. The view fits the middle 90 % of a place's routes, so one long ride doesn't
+  shrink all the others.
+- **Without tiles** (offline) the routes run on the dark stage.
+- **Tests:** every route in one place and the places in falling order; two starts 49 km apart together, 51 km apart not; the
+  time of a place by hand; all routes begin at 0; a short route is done at its share of the longest; the answer's limits.
+- **Privacy:** the tile servers see the areas shown, as on the Map tab; the README's table already says so.
