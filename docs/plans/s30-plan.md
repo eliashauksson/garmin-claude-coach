@@ -1,0 +1,99 @@
+**Draft, not approved.**
+
+# S30 plan: Better models while the Max credit lasts
+
+Planned by: Opus 5.6, 2026-12-29. S18 to S29 belong to other branches or are left free for them.
+
+## Goal
+
+Settings › Claude & API costs gets one switch: **"I have Claude Max or better ($100 of API credit a month)"**. It is off at
+first. On, every task uses a better model, with more effort where that helps, until $90 of the $100 is used. Then the app goes
+back to today's token-saving models by itself. Below the switch: "Better models are on. $12 of $100 used in the last 31 days."
+
+The switch is the main athlete's and counts for everyone on the server, because all share one API key and so one credit.
+
+## Which task gets what
+
+| Task | Today | With the switch on | Per request | Requests a month | Cost a month |
+|---|---|---|---|---|---|
+| Season plans | Opus, high | **Fable, high** | $0.18 → 0.36 | 1 | $0.20 → 0.40 |
+| Week plans | Opus, medium | **Fable, high** | $0.13 → 0.31 | 9, 5 as batch | $0.80 → 2.00 |
+| Plan adjustments | Opus, high | **Fable, high** | $0.15 → 0.29 | 8, 4 as batch | $0.90 → 1.80 |
+| Ask the coach | Sonnet, medium | **Opus, high** | $0.05 → 0.11 | 30 | $1.60 → 3.40 |
+| Coach's notes | Sonnet, medium | **Opus, medium** | $0.03 → 0.07 | 30, 25 as batch | $0.60 → 1.20 |
+| Athlete chat, first interview | Sonnet, medium | **Opus, high** | $0.04 → 0.10 | 5 | $0.20 → 0.50 |
+| Athlete summary | Haiku, high | **Sonnet, high** | $0.001 → 0.03 | 4 | $0.01 → 0.10 |
+| Year review | Opus, medium | **Fable, high** | $0.05 → 0.11 | rare | under $0.05 |
+| Session structure | Sonnet, medium | **Opus, medium** | $0.05 → 0.10 | once | under $0.05 |
+| Translations | Sonnet, low | Sonnet, low | $0.04 | 40 | $1.60 |
+| **Together, one active athlete** | | | | | **about $6 → $11** |
+
+So $100 covers about eight active athletes, and the way back to the saving models is a safety net that should rarely be needed.
+
+- **Where the figures come from:** prices from `costs/prices`; batch is half price. Tokens for plans, adjustments, summary,
+  translations and year review are averages of the app's own log in the trial databases (1 to 8 requests each). Those for the
+  chats, notes and structure are guesses, and so are all request counts. Effort is scaled with the page's own rough factors
+  (medium 0.75, high 1). Fable may think more or less than Opus at the same effort. The real figure can well be half or double.
+- **Why not higher than high:** Anthropic advises `high` as the start for Fable 5.2 and calls gains above it uneven. It also
+  says most work is fine on Opus 5.6. Fable for the plans is therefore a judgement, not a measured gain.
+- **Translations** stay: short texts don't need a bigger model.
+
+## Choices for the user
+
+1. **The models above,** Fable for plans. *Recommended,* since the credit easily pays for it. The other way: Opus at high effort
+   for plans too, about $9 a month in place of $11.
+
+## Approach
+
+- **State:** one shared file in the app folder, `claude-credit.edn` (`{:max true}`), beside `claude-limits.edn` and like it in
+  `.gitignore`. Read with `paths/read-edn-map`, written with `paths/replace-file!`. Missing or unreadable means off.
+- **Counting:** the costs in every athlete's `api_calls` of the last 31 days, added up (`paths/athletes`, as `costs/by-athlete`).
+  Anthropic renews the credit on the subscription's billing day, which the app can't read. No billing month is longer than 31
+  days, so this sum is never less than what the app used since the renewal, and nobody has to enter a date. After
+  a month that used up the credit, the better models come back a little late.
+- **If an athlete's database can't be read,** the sum is unknown: token-saving models. (Limits do the opposite; they must not stop
+  the coach.)
+- **Choosing:** `ai-settings/tasks` gets `:credit {:line :effort}` per task. `ai-settings/for-task`, which every request already
+  asks, returns it while the credit counts. A task whose model or effort the athlete changed by hand keeps that choice; a stored
+  choice equal to the recommended one doesn't count as changed.
+- **The $90 line** leaves room for requests under way and for batches, which are counted only when they come back.
+- **Page:** the switch and its sentence above the model table; the table shows the model in use now, marked "with credit". Two new
+  sentences: the credit must be claimed once on claude.ai for the organization the key belongs to, and the app can't see
+  credit used elsewhere. English, German, French.
+- **Route:** `PUT /api/claude/credit`, main athlete only, like `/claude/limits`.
+- **Unchanged:** the limits per athlete. In dollars they are reached about twice as fast with the better models, and the page says so.
+- **Conventions and documents:** Claude and Athletes groups, `docs/architecture.md`, `docs/server.md`, README, user guide. Nothing
+  new leaves the machine.
+
+## Risks
+
+- **Time:** Fable at high effort may take longer. Two season plans already ran into the time limit in S14. The paid trial measures
+  time and output against the limits of 10 minutes and 32,000 tokens.
+- **Refusals:** in a batch there is no fallback model. The trial sends made-up athletes with pain and illness notes.
+- **Empty credit:** if it is used up outside the app and no credit was bought, every model stops, the saving ones too. Today's
+  message and link appear then.
+- **Terms:** Anthropic's credit terms let only the account holder use credits. Whether other athletes on the server are covered is
+  not stated.
+
+## Tests
+
+- Off, missing and unreadable file: every task's model and effort as today (the present defaults).
+- On: each task gets its row of the table above, instant and batch.
+- $89.99 and $90.00 in made-up logs, spread over two athletes: better, then saving. A request 32 days old doesn't count.
+- An unreadable second database: saving models.
+- A choice made by hand stays; one stored equal to the default doesn't block the switch.
+- Another athlete can't change it (403). The limits still stop requests.
+
+Each new rule is broken once to see its test fail.
+
+## Done when
+
+- `echo '{}' | .claude/hooks/test-on-stop.sh` passes, `make build` has 0 warnings, `check_docs.py` passes.
+- A paid trial on made-up athletes, about $2: one season plan, two weeks, two adjustments and one chat answer on the new models,
+  each valid, with time and cost noted. The table's guesses are corrected from it.
+- The user has looked at Settings › Claude & API costs on made-up data: off, on, and used up.
+
+## Out of scope
+
+Reading the plan or the credit from Anthropic (no such way is documented), other amounts (Ultra has $200: it works, but the app stops at
+$90), Pro plans, buying credit, turning a reached limit into cheaper models.
