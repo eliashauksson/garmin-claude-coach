@@ -3,12 +3,14 @@
             [coach.flyover-map :as flyover-map]
             [coach.heat :as heat]
             [coach.i18n :as i18n :refer [t]]
+            [coach.layout :as layout]
             [coach.motion-film :as motion-film]
             [coach.own :as own]
             [coach.route-page :as route-page]
             [coach.ui :as ui]
             [coach.views.activity :as activity]
             [coach.views.animations :as animations]
+            [coach.views.arrange :as arrange]
             [coach.views.athlete :as athlete]
             [coach.views.calendar :as calendar]
             [coach.views.coach :as coach]
@@ -35,7 +37,14 @@
             [coach.views.year.summary :as summary]
             [replicant.dom :as r]))
 
-(defonce state (atom {:route {:page :today} :data {} :loading #{} :errors {} :ui {}}))
+(defn- arranged "The complete choice of pages and cards, from what the server or the browser kept." [saved]
+  (into {} (for [part (keys layout/parts)] [part (layout/arrange part (get saved part))])))
+
+(defonce state (atom {:route {:page :today} :data {} :loading #{} :errors {} :ui {}
+                      ;; the browser's copy only avoids a jump on load; the server's wins (load-layout!)
+                      :layout (arranged (try (js->clj (js/JSON.parse (.getItem js/localStorage "layout"))
+                                                      :keywordize-keys true)
+                                             (catch :default _ nil)))}))
 
 ;; ---------------------------------------------------------------------------
 ;; Routing (hash based: #/activities?range=90)
@@ -65,7 +74,7 @@
       "workouts"   (if-let [id (second segs)] {:page :workout :id id} {:page :plan :params {}})
       "plan"       {:page :plan :params params}
       "trends"     {:page :trends :params params}
-      "more"       {:page :more :params {}}
+      "more"       {:page :more :params params}
       "athlete"    {:page :athlete :params {}}
       "coach"      {:page :coach :params {}}
       "day"        {:page :day :date (second segs)}
@@ -451,6 +460,60 @@
   (render!))
 
 ;; ---------------------------------------------------------------------------
+;; The menu, More and Today as the athlete arranged them (coach.layout), kept on the server
+
+(defn- show-layout! [saved]
+  (let [l (arranged saved)]
+    (.setItem js/localStorage "layout" (js/JSON.stringify (clj->js l)))
+    (swap! state assoc :layout l)))
+
+(defonce ^:private layout-saves (atom {:last (js/Promise.resolve) :open 0 :sent 0}))
+
+(defn load-layout!
+  "Takes the choice the server has (another device may have changed it), unless a newer one has left here meanwhile."
+  []
+  (let [sent (:sent @layout-saves)]
+    (-> (js/fetch "/api/layout")
+        (.then #(when (.-ok %) (.json %)))
+        (.then #(when (and % (= sent (:sent @layout-saves)) (zero? (:open @layout-saves)))
+                  (show-layout! (js->clj % :keywordize-keys true))))
+        (.catch (fn [_])))))
+
+(defn- save-layout!
+  "Sends the choice for `part` (nil: the default), one after the other, so that quick taps arrive in their order."
+  [part choice]
+  (let [send (fn []
+               (-> (js/fetch "/api/layout" #js {:method "PUT" :headers #js {"Content-Type" "application/json"}
+                                                :body (js/JSON.stringify (clj->js {:part part :choice choice}))})
+                   (.then #(when-not (.-ok %) (throw (js/Error. (str "HTTP " (.-status %))))))
+                   (.then #(swap! layout-saves update :open dec))
+                   (.catch (fn [e]
+                             (swap! layout-saves update :open dec)
+                             (swap! state assoc :flash (t "Error: {0}" (.-message e)))
+                             (load-layout!)))))]
+    (swap! layout-saves #(-> % (update :open inc) (update :sent inc) (update :last (fn [p] (.then p send)))))))
+
+(defn- arrange!
+  "A tap in the lists of coach.views.arrange: two items swapped, one put into a group, or back to the default. The
+  control `what` of the item keeps the focus; at the end of a list the other arrow gets it."
+  [[part op & [a b c what]]]
+  (let [before (get-in @state [:layout part])
+        choice (case op
+                 :swap  (update before a layout/swap b c)
+                 :put   (layout/put before a b)
+                 :reset nil)
+        [id what] (case op :swap [b what] :put [a c] nil)]
+    (when (not= before choice)
+      (show-layout! (assoc (:layout @state) part choice))
+      (save-layout! part choice)
+      (when id
+        (js/requestAnimationFrame
+         (fn []
+           (let [el (fn [what] (js/document.getElementById (arrange/dom-id part id what)))
+                 at (el what)]
+             (some-> (if (some-> at .-disabled) (el (if (= :up what) :down :up)) at) .focus))))))))
+
+;; ---------------------------------------------------------------------------
 ;; Actions (Replicant dispatches data; this interprets it)
 
 ;; Each action is a function of its arguments (the rest of the action vector);
@@ -789,6 +852,7 @@
                                             (assoc (select-keys % [:shape :hide?]) k v))))
    :year-picture-save  (fn [_] (summary/download!))
    :year-picture-share (fn [_] (summary/share!))
+   :arrange           arrange!
    :set-lang          (fn [[lang]] (set-lang! lang))
    :athlete-chat-send (fn [_] (send-athlete-chat!))
    :athlete-chat-key  (on-enter (fn [_] (send-athlete-chat!)))
@@ -844,28 +908,40 @@
 ;; ---------------------------------------------------------------------------
 ;; Shell
 
-(def nav-items [[:today "#/" (i18n/tk "Today") :nav-home]
-                [:plan "#/plan" (i18n/tk "Plan") :nav-plan]
-                [:trends "#/trends" (i18n/tk "Trends") :nav-trends]
-                [:map "#/map" (i18n/tk "Map") :nav-map]
-                [:more "#/more" (i18n/tk "More") :nav-more]])
+(defn- nav-items
+  "[id href title icon] of the menu's pages, in the athlete's order between Today and More."
+  [{{{:keys [menu]} :pages} :layout}]
+  (concat [["today" "#/" (i18n/tk "Today") :nav-home]]
+          (for [id menu, {:keys [href title icon] :as page} layout/pages :when (= id (:id page))] [id href title icon])
+          [["more" "#/more" (i18n/tk "More") :nav-more]]))
+
+(defn- menu-page
+  "The id of the menu's page that `page` belongs to: its own or, when that isn't in the menu, More."
+  [page items]
+  (let [id (case page
+             (:activity :flyover :day :workout) "plan"
+             :coach   "today"
+             :routes  "map"
+             :metrics "wiki"
+             (name page))]
+    (if (some #(= id (first %)) items) id "more")))
 
 (defn- calendar-view? [{:keys [route]}]
   (and (= :plan (:page route)) (= "calendar" (plan/view-of route))))
 
 (defn view [{:keys [route loading] :as s}]
   (let [page (:page route)
-        active (case page
-                 (:activity :flyover :day :workout) :plan
-                 :coach :today
-                 :routes :map
-                 (:metrics :wiki :settings :athlete :peaks :gear :year :looking-back :animations) :more
-                 page)]
+        items  (nav-items s)
+        active (menu-page page items)
+        ;; what a phone's bar has no room for is under More there
+        beyond (set (map first (drop (inc layout/phone-room) (butlast items))))]
     [:div.shell
-     [:nav.side {:aria-label (t "Main")}
+     [:nav.side {:aria-label (t "Main") :style {:--tabs (str (- (count items) (count beyond)))}}
       [:div.brand [:span.logo] "Coach"]
-      (for [[k href label icon] nav-items]
-        [:a {:replicant/key k :href href :class (when (= k active) "active") :title (t label)
+      (for [[k href label icon] items]
+        [:a {:replicant/key k :href href :title (t label)
+             :class (remove nil? [(when (= k active) "active") (when (beyond k) "beyond")
+                                  (when (and (= "more" k) (beyond active)) "holds-active")])
              :aria-current (when (= k active) "page")
              :on {:click [[:scroll-top]]}}
          (ui/nav-icon icon) [:span (t label)]])]
@@ -938,6 +1014,7 @@
   (apply-theme!)
   (set! (.. js/document -documentElement -lang) @i18n/lang)
   (load-lang!)
+  (load-layout!)
   (.addEventListener system-dark "change" #(do (apply-theme!) (render!)))
   (on-hash!)
   ;; the loopback token, for the download link and the self-update request

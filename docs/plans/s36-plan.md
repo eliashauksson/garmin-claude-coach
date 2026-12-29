@@ -59,3 +59,11 @@ in again before it finishes; whichever comes later adds its page to the one list
 
 ## Out of scope
 Another start page than Today, several saved layouts, dragging, editing Trends or the Plan page, more new cards.
+
+## Execute notes
+- Built on 2026-12-29: `coach.layout`, `coach.layout-data`, `/api/layout`, `coach.views.arrange`. All tests pass (785); More and Today have the same cards,
+  places and sizes as before for an athlete who arranged nothing (compared with `main` in Chromium, 390 and 1280 px).
+- The edit lists are pages of their own address (`#/more?edit=1`, `#/?edit=1`), so that "back" and a reload work.
+- Fitness and form also shows the ramp rate, as on Trends.
+- **Where it stands:** waits for the user's look. Then: merge `main` in (strength, stretching and eating may be there; their pages and
+  cards go into `coach.layout`), README, user guide, architecture, new pictures, the review, a clean checkout.

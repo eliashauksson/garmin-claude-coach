@@ -298,6 +298,8 @@
    :send       [[:path {:d "M12 15V3M7.5 7.5L12 3l4.5 4.5M5 13v7h14v-7"}]]
    :pencil     [[:path {:d "M4 20h4L19 9l-4-4L4 16zM13 7l4 4"}]]
    :fit        [[:path {:d "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"}]]
+   :chevron-up   [[:path {:d "m6 15 6-6 6 6"}]]
+   :chevron-down [[:path {:d "m6 9 6 6 6-6"}]]
    :plus       [[:path {:d "M12 5v14M5 12h14"}]]
    :minus      [[:path {:d "M5 12h14"}]]
    :layers     [[:path {:d "m12 3 9 5-9 5-9-5z"}] [:path {:d "m3 12.5 9 5 9-5"}] [:path {:d "m3 17 9 5 9-5"}]]

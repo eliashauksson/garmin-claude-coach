@@ -1037,13 +1037,19 @@ a.info:hover, a.info:focus-visible { color: var(--text); }
 @media (max-width: 760px) {
   /* the main navigation is a tab bar fixed to the bottom: icon over a short label */
   nav.side { position: fixed; left: 0; right: 0; bottom: 0; top: auto; z-index: 1100; max-width: none; max-height: none;
-    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; padding: 4px 4px env(safe-area-inset-bottom);
+    display: grid; grid-template-columns: repeat(var(--tabs, 5), minmax(0, 1fr)); gap: 0; padding: 4px 4px env(safe-area-inset-bottom);
     background: var(--surface); border-top: 1px solid var(--line); overflow: visible; }
   nav.side .brand { display: none; }
   nav.side a { flex-direction: column; justify-content: center; gap: 2px; min-width: 0; min-height: 50px; padding: 6px 0;
     font-size: 10.5px; font-weight: 600; color: var(--text-3); background: none; box-shadow: none; }
   nav.side a span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  nav.side a.active { color: var(--text); background: none; box-shadow: none; }
+  nav.side a:is(.active, .holds-active) { color: var(--text); background: none; box-shadow: none; }
+  nav.side a.beyond { display: none; } /* under More instead */
+  /* the three choices of a page go below its name */
+  .arr-row:has(.seg) { flex-wrap: wrap; }
+  .arr-row:has(.seg) .more-text { flex-basis: 70%; }
+  .arr-row:has(.seg) .arr-controls { margin-left: auto; }
+  .arr-controls .seg button { padding-inline: 7px; }
   /* no tab bar above the keyboard */
   body:has(input:not([type=checkbox], [type=radio], [type=range]):focus, textarea:focus) nav.side { display: none; }
 }
@@ -1120,6 +1126,29 @@ a.back:hover { color: var(--text); }
 .more-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
 .more-text b { font-size: 15px; font-weight: 700; }
 .more-chevron { font-size: 24px; color: var(--text-3); line-height: 1; }
+@media (min-width: 761px) { .more-list.phone-only { display: none; } }
+/* "Edit" on More and Today: the lists of coach.views.arrange */
+.edit-link { text-decoration: none; min-height: 36px; }
+.edit-link svg { width: 15px; height: 15px; }
+.arr-list { border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-card); }
+.arr-row { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 16px; }
+.arr-row + .arr-row, .arr-cut + .arr-row, .arr-cut { border-top: 1px solid var(--line); }
+.arr-cut { padding: 8px 16px; background: var(--surface-2); }
+.arr-controls { display: flex; align-items: center; gap: 4px; flex: none; }
+.arr-controls .seg button { min-height: 36px; }
+.arr-move { display: grid; place-items: center; width: 40px; height: 44px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text-2); cursor: pointer; }
+.arr-move svg { width: 18px; height: 18px; }
+.arr-move:hover { background: var(--surface-2); }
+.arr-move:disabled { opacity: .25; background: none; cursor: default; }
+.arr-switch { width: 58px; height: 44px; padding: 9px 5px; border: 0; background: none; cursor: pointer; }
+.arr-switch span { display: block; position: relative; width: 48px; height: 26px; border-radius: 13px; background: var(--text-3); }
+.arr-switch span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: left .15s; }
+.arr-switch[aria-checked=true] span { background: var(--green); }
+.arr-switch[aria-checked=true] span::after { left: 25px; }
+:is(.arr-move, .arr-switch):focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+@media (prefers-reduced-motion: reduce) { .arr-switch span::after { transition: none; } }
+.form-values { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 16px; }
+.form-values > div { display: grid; gap: 6px; align-content: start; }
 /* Today: the last activity */
 .last-activity-head { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .last-activity-name { font-size: 18px; font-weight: 800; color: var(--text); text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; }
