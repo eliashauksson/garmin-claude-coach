@@ -1,0 +1,213 @@
+(ns coach.routes
+  "The route builder's server side: checks what the page sends, has coach.routing find the way, works out its figures
+  (coach.route) and keeps the routes the athlete saves. Nothing here writes to Garmin or COROS.
+
+  The time is the model's times the athlete's own factor, learned from their recorded activities. That reads many
+  streams, so it runs in the background when the page opens; until then, and with too few activities, the time is
+  the general one, and the page says which it is."
+  (:require [clojure.string :as str]
+            [coach.context :as context]
+            [coach.db :as db]
+            [coach.i18n :as i18n]
+            [coach.route :as route]
+            [coach.route-draft :as draft]
+            [coach.routing :as routing]
+            [coach.season :as season]))
+
+(defn- wrong [message] (throw (ex-info message {})))
+
+;; ---------------------------------------------------------------------------
+;; What the page sends
+
+(defn- check-point! [p]
+  (let [[lon lat] (when (sequential? p) p)]
+    (if (and (= 2 (count p)) (number? lon) (number? lat) (<= -180 lon 180) (<= -85 lat 85))
+      [(double lon) (double lat)]
+      (wrong "Not a place on earth."))))
+
+(defn- check-settings [{:keys [sport pref flat]}]
+  (when-not (route/sports sport) (wrong (str "Unknown sport: " sport)))
+  (when-not (#{0 1 2} pref) (wrong (str "Unknown preference: " pref)))
+  {:sport sport :pref pref :flat (true? flat)})
+
+(defn check
+  "The draft the page sent, checked: {:sport :pref :flat :closed :points}."
+  [{:keys [points closed] :as body}]
+  (when-not (and (sequential? points) (<= 2 (count points)))
+    (wrong (i18n/t "A route needs at least two points.")))
+  (when (> (count points) draft/max-points)
+    (wrong (i18n/t "A route can have at most {0} points." draft/max-points)))
+  (assoc (check-settings body) :closed (true? closed) :points (mapv check-point! points)))
+
+(defn- check-name! [s]
+  (or (some-> s str (str/replace #"\s+" " ") str/trim not-empty (#(subs % 0 (min 100 (count %)))))
+      (wrong (i18n/t "Give the route a name."))))
+
+;; ---------------------------------------------------------------------------
+;; The athlete's own time
+
+(def ^:private most-activities "The newest of the last year are enough for a median." 40)
+(def ^:private shortest-m 3000)
+
+(defn- modelled
+  "The model's seconds for a recorded activity, on the mean of the ground its sport is taken to be on."
+  [sport {:keys [dist alt]}]
+  (let [points (reduce (fn [out [d h]]
+                         (if (and d h (or (empty? out) (> d (first (peek out))))) (conj out [d h]) out))
+                       [] (map vector dist alt))]
+    (when (and (> (count points) 10) (> (- (first (peek points)) (ffirst points)) shortest-m))
+      (let [start            (ffirst points)
+            {:keys [step h]} (route/samples (mapv #(double (- (first %) start)) points) (mapv second points))
+            grounds          (:ground (route/sports sport))]
+        (/ (reduce + (map #(route/seconds sport step h (repeat %)) grounds)) (count grounds))))))
+
+(defn- recorded
+  "The newest activities of the sport in the last year, with a distance and a time."
+  [ds sport]
+  (let [types (:types (route/sports sport))]
+    (db/query ds (into [(str "SELECT id, coalesce(moving_s, duration_s) AS s FROM activities
+                              WHERE date >= ? AND distance_m > ? AND coalesce(moving_s, duration_s) > 0
+                              AND sport IN (" (str/join "," (repeat (count types) "?")) ")
+                              ORDER BY date DESC, id DESC LIMIT " most-activities)
+                        (season/add-days (season/today) -365) shortest-m]
+                       (sort types)))))
+
+(defn learn-factor
+  "The athlete's own factor for a sport (coach.route/own-factor)."
+  [ds sport]
+  (route/own-factor (for [{:keys [id s]} (recorded ds sport)
+                          :let [m (some->> (db/load-stream ds id) (modelled sport))]
+                          :when m]
+                      [s m])))
+
+(defonce ^:private factors (context/per-athlete-atom {})) ; {sport {:from activity-ids :factor :activities}}
+
+(defn- factor [sport] (get @factors sport {:factor 1.0 :activities 0}))
+
+(defn learn!
+  "Learns the factor of every sport whose activities are others than the last time."
+  [ds]
+  (doseq [sport (keys route/sports)
+          :let [ids (mapv :id (recorded ds sport))]
+          :when (not= ids (get-in @factors [sport :from]))]
+    (swap! factors assoc sport (assoc (learn-factor ds sport) :from ids))))
+
+(defn learn-soon! [ds]
+  (future (try (learn! ds) (catch Throwable e (println "Learning the pace for routes failed:" (ex-message e))))))
+
+(defn- with-time
+  "The figures with `:time_s`, the athlete's own time or the general one (`:own_time`)."
+  [sport figures]
+  (let [{f :factor n :activities} (factor sport)]
+    (-> figures (dissoc :seconds)
+        (assoc :time_s (* f (:seconds figures)) :own_time (>= n route/min-activities)))))
+
+;; ---------------------------------------------------------------------------
+;; Finding
+
+(defonce ^:private found (atom {})) ; {question line}: undo, redo and saving ask for the same again
+(def ^:private most-found 60)
+
+(defn- line-through [{:keys [sport pref flat]} stops]
+  (let [q [(:profile (route/sports sport)) (route/setting sport pref flat) stops]]
+    (or (@found q)
+        (let [line (route/line (apply routing/answer q))]
+          (when (< (count line) 2) (wrong (i18n/t "No way through for this sport. Move the point, or undo.")))
+          (swap! found #(assoc (if (>= (count %) most-found) {} %) q line))
+          line))))
+
+(defn- shown [{:keys [sport points]} line figures]
+  {:line line :vias (route/via-indices line points) :figures (with-time sport figures)})
+
+(defn find!
+  "The way through a draft's points: {:line :vias :figures}; {:need [{:square :mb}]} while roads are missing."
+  [body]
+  (let [d     (check body)
+        stops (draft/stops d)]
+    (if-let [need (seq (routing/missing stops))]
+      {:need (routing/offer need)}
+      (let [line (line-through d stops)]
+        (shown d line (route/measure (:sport d) line))))))
+
+(def ^:private tries "How often a loop's circle is made larger or smaller to reach the length." 3)
+
+(defn- loop-of
+  "The loop for a circle of radius `r`: its dead ends cut off, its points on what is left; nil when that is nothing."
+  [{:keys [sport] :as settings} start r direction goal]
+  (let [points (route/circle start r direction)
+        line   (route/cut-spurs (line-through settings (conj points (first points))))]
+    (when (> (count line) 2)
+      (let [f (route/measure sport line)]
+        {:points (into [(first points)] (map #(vec (take 2 (line (route/nearest line %))))) (rest points))
+         :line line :figures f :twice (route/twice line)
+         :off (/ (abs (- (:distance f) goal)) goal)}))))
+
+(defn find-loop!
+  "One round trip of about `km` from `start` towards `direction` (degrees): the draft with its way, {:loop nil} when
+  none of a good length fits there, {:need …} as `find!`."
+  [{:keys [start km direction] :as body}]
+  (let [settings   (check-settings body)
+        start      (check-point! start)
+        [low high] (:km (route/sports (:sport settings)))]
+    (when-not (and (number? km) (<= low km high)) (wrong (str "Not a length for this sport: " km)))
+    (when-not (and (number? direction) (<= 0 direction 360)) (wrong (str "Not a direction: " direction)))
+    (let [goal (* 1000.0 km)]
+      (if-let [need (seq (routing/missing (route/circle start (/ goal 7) direction)))]
+        {:need (routing/offer need)}
+        (loop [n 1 r (/ goal 8) best nil]
+          (let [l    (try (loop-of settings start r direction goal)
+                          ;; a point in a lake or on a glacier: a smaller circle may do
+                          (catch clojure.lang.ExceptionInfo e (when-not (:kind (ex-data e)) (throw e))))
+                best (if (and l (or (nil? best) (< (:off l) (:off best)))) l best)]
+            (if (and (< n tries) (or (nil? l) (> (:off l) 0.07)))
+              (recur (inc n)
+                     (* r (if l (-> (/ goal (max 1.0 (get-in l [:figures :distance]))) (max 0.5) (min 1.7)) 0.85))
+                     best)
+              {:loop (when (and best (route/fits? goal (get-in best [:figures :distance]) (:twice best)))
+                       (let [d (assoc settings :closed true :points (:points best))]
+                         (merge d (select-keys best [:off :twice]) (shown d (:line best) (:figures best)))))})))))))
+
+;; ---------------------------------------------------------------------------
+;; Saved routes
+
+(def ^:private shape-points "For the small drawing in the list." 60)
+
+(defn- in-list [{:keys [line sport] :as r}]
+  (let [every (max 1 (quot (count line) shape-points))]
+    (-> (select-keys r [:id :name :sport :pref :flat :closed :points :created_at])
+        (assoc :figures (with-time sport (:figures r))
+               :shape (mapv #(vec (take 2 %)) (concat (take-nth every line) [(peek line)]))))))
+
+(defn saved [ds] (mapv in-list (db/routes ds)))
+
+(defn overview
+  "What the page starts with: the saved routes and the roads on this machine."
+  [ds]
+  (learn-soon! ds)
+  {:routes (saved ds) :squares (routing/squares)})
+
+(defn save!
+  "Saves the draft with the way through it. Returns the overview's list and the new id."
+  [ds body]
+  (let [route-name (check-name! (:name body))
+        d          (check body)
+        line       (line-through d (draft/stops d))
+        id         (db/save-route! ds (assoc d :name route-name :line line
+                                             :figures (route/measure (:sport d) line)))]
+    {:id id :routes (saved ds)}))
+
+(defn open
+  "A saved route with its line; nil when this athlete has none with this id."
+  [ds id]
+  (when-let [{:keys [line figures] :as r} (when id (first (db/routes ds id)))]
+    (merge (select-keys r [:id :name :sport :pref :flat :closed :points]) (shown r line figures))))
+
+(defn rename! [ds id new-name]
+  (when (open ds id)
+    (db/rename-route! ds id (check-name! new-name))
+    {:routes (saved ds)}))
+
+(defn delete! [ds id]
+  (when (open ds id)
+    (db/delete-route! ds id)
+    {:routes (saved ds)}))

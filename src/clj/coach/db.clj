@@ -335,7 +335,20 @@
       created_at  TEXT NOT NULL)"
    "CREATE UNIQUE INDEX IF NOT EXISTS summits_peak_activity ON summits(peak_id, activity_id)
       WHERE activity_id IS NOT NULL"
-   "CREATE INDEX IF NOT EXISTS summits_activity ON summits(activity_id)"])
+   "CREATE INDEX IF NOT EXISTS summits_activity ON summits(activity_id)"
+   ;; routes the athlete drew and saved (coach.routes): `points` and `line` ([lon lat height kind]) and `figures`
+   ;; (coach.route/measure) are JSON, the line zipped
+   "CREATE TABLE IF NOT EXISTS routes (
+      id         INTEGER PRIMARY KEY AUTOINCREMENT,
+      name       TEXT NOT NULL,
+      sport      TEXT NOT NULL,
+      pref       INTEGER NOT NULL,
+      flat       INTEGER NOT NULL DEFAULT 0,
+      closed     INTEGER NOT NULL DEFAULT 0,
+      points     TEXT NOT NULL,
+      line       BLOB NOT NULL,
+      figures    TEXT NOT NULL,
+      created_at TEXT NOT NULL)"])
 
 (def ^:private peaks-ddl
   "The shared peaks database (coach.peaks): the same for every athlete of an install; what an athlete
@@ -614,6 +627,35 @@
   (when-let [b (:data (first (jdbc/execute! ds ["SELECT data FROM activity_streams WHERE activity_id = ?" activity-id]
                                             {:builder-fn rs/as-unqualified-lower-maps})))]
     (json/read-str (gunzip b) :key-fn keyword)))
+
+;; ---------------------------------------------------------------------------
+;; Routes the athlete saved (coach.routes)
+
+(defn save-route!
+  "Stores a route ({:name :sport :pref :flat :closed :points :line :figures}); returns its id."
+  [ds {:keys [name sport pref flat closed points line figures]}]
+  (-> (jdbc/execute-one! ds ["INSERT INTO routes (name, sport, pref, flat, closed, points, line, figures, created_at)
+                              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id"
+                             name sport pref (if flat 1 0) (if closed 1 0) (json/write-str points)
+                             (gzip (json/write-str line)) (json/write-str figures) (now)]
+                         {:builder-fn rs/as-unqualified-lower-maps})
+      :id))
+
+(defn routes
+  "The saved routes, or those with `id`, the newest first, with their lines."
+  ([ds] (routes ds nil))
+  ([ds id]
+   (mapv (fn [r]
+           (-> r
+               (update :flat pos?) (update :closed pos?)
+               (update :points json/read-str)
+               (update :line (comp json/read-str gunzip))
+               (update :figures #(json/read-str % :key-fn keyword))))
+         (jdbc/execute! ds (if id ["SELECT * FROM routes WHERE id = ?" id] ["SELECT * FROM routes ORDER BY id DESC"])
+                        {:builder-fn rs/as-unqualified-lower-maps}))))
+
+(defn rename-route! [ds id name] (jdbc/execute! ds ["UPDATE routes SET name = ? WHERE id = ?" name id]))
+(defn delete-route! [ds id] (jdbc/execute! ds ["DELETE FROM routes WHERE id = ?" id]))
 
 (defn save-intraday!
   "Stores one day's intraday series, including :raw so they can be recomputed."

@@ -37,6 +37,8 @@
     [:post "/api/coach/chat"] [:put "/api/activities/:id/feedback"] [:post "/api/activities/:id/debrief"]
     [:post "/api/peaks/squares"] [:delete "/api/peaks/squares/:square"]
     [:post "/api/peak-bags"] [:delete "/api/peak-bags/:id"]
+    [:post "/api/routes"] [:post "/api/routes/find"] [:post "/api/routes/loop"] [:post "/api/routes/squares"]
+    [:patch "/api/routes/saved/:id"] [:delete "/api/routes/saved/:id"]
     [:put "/api/profile"] [:delete "/api/cycle"] [:put "/api/cycle/log/:date"]
     [:post "/api/claude/check"] [:post "/api/claude/test"]
     [:put "/api/map-keys"] [:put "/api/lang"] [:post "/api/history"] [:post "/api/sync"]

@@ -138,7 +138,9 @@
 (defn seconds
   "How long the model takes over smoothed heights `step` metres apart; `grounds`: the ground of each piece."
   [sport step h grounds]
-  (reduce + 0.0 (map (fn [a b g] (/ step (speed sport (/ (- b a) step) g))) h (rest h) grounds)))
+  (if (pos? step)
+    (reduce + 0.0 (map (fn [a b g] (/ step (speed sport (/ (- b a) step) g))) h (rest h) grounds))
+    0.0))
 
 (defn measure
   "The figures of a line: metres (`:distance`, `:up`, `:down`, `:assumed`, `:main_roads`, and `:ground` per kind of

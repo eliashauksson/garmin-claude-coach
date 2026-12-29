@@ -87,6 +87,9 @@
   (testing "a whole degree of the meridian"
     (is (near? 111190 (peek (route/distances [[7 46 0 0] [7 47 0 0]])) 10))))
 
+(deftest a-way-of-no-length
+  (is (= [0.0 0.0 0.0] ((juxt :distance :up :seconds) (route/measure "road" [[7.0 46.0 500 0] [7.0 46.0 500 0]])))))
+
 (deftest climbing
   (testing "up 100 m, down 60 m"
     (let [hill (north 100 (concat (repeat 3 500) (range 500 600 10) (repeat 3 600) (range 600 540 -10) (repeat 3 540)))
@@ -163,7 +166,7 @@
   (is (= [0 2 6] (route/via-indices with-spur [[7.0 46.0] [7.0001 46.0099] [7.013 46.0091]])))
   (is (= [0 6 8] (route/via-indices with-spur [[7.0 46.0] [7.013 46.009] [7.0 46.0]]))
       "the end of a round trip isn't its start")
-  (is (= [0 1] (route/via-indices [a b [7.02 46.009 500 0] b a] [[7.0 46.0] [7.000005 46.009]]))
+  (is (= [0 1] (route/via-indices [a b c [7.0 46.009003 500 0] a] [[7.0 46.0] [7.0 46.009004]]))
       "passed twice, equally near to a metre: the first time"))
 
 (deftest squares-of-the-road-data
