@@ -67,9 +67,11 @@
 
 (deftest without-weights-test
   (let [squat {:exercise "squat" :sets 2 :reps 10 :target {:sets 2 :reps 10 :kg 40}}
-        start (fn [equipment] (session/begin {:id "x" :date "2026-12-29" :session "A" :entries [squat] :equipment equipment}))
+        start (fn [equipment] (session/begin {:id "x" :date "2026-12-29" :session "A" :entries [squat]
+                                                    :equipment equipment}))
         did   (fn [equipment] (session/set-done (start equipment) 0))]
-    (is (= [40 nil] (map #(get-in (did %) [:items 0 :sets 0 :kg]) ["gym" "none"])) "no weight is kept where none is used")
+    (is (= [40 nil] (map #(get-in (did %) [:items 0 :sets 0 :kg]) ["gym" "none"]))
+        "no weight is kept where none is used")
     (is (= [150000 90000] (map #(:rest-until (did %)) ["gym" "none"])) "the long rest is for lifted weight")
     (is (= [1/2 1 1] (map #(session/progress (nth (iterate (fn [s] (session/set-done s 0)) (start "gym")) %)) [1 2 3]))
         "a set more than planned isn't more than all of it")))
