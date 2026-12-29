@@ -4,7 +4,8 @@
   (:require [coach.i18n :refer [t]]
             [coach.vendor :as vendor]))
 
-(def ^:private moves "The files that add moves, after the figure itself." ["/figures/strength.js" "/figures/stretches.js"])
+(def ^:private moves "The files that add moves, after the figure itself."
+  ["/figures/strength.js" "/figures/stretches.js"])
 
 (defn- figures
   "A promise of the figure's module, with all moves known."
@@ -74,7 +75,8 @@
 
 (defn stage
   "The figure, moving. `opts`: :move, :mistake (the id of the one shown, or nil), :mistake-label, :paused?, :yaw (turned
-  to that side, nil for the usual one), :guide {:side 0 or 1, :hold?} for a guided routine, :height in px, :label for those who can't see it."
+  to that side, nil for the usual one), :guide {:side 0 or 1, :hold?} for a guided
+  routine, :height in px, :label for those who can't see it."
   [{:keys [mistake mistake-label height label] :as opts}]
   [:div.fig-stage {:style {:height (str (or height 290) "px")}}
    (canvas (assoc opts :label (t "Moving figure: {0}" label)))

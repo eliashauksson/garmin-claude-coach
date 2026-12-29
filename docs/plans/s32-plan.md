@@ -69,4 +69,4 @@ Sending to a watch, yoga classes, exercises for injuries. The notes were not che
 
 ## Where it stopped
 
-2026-12-29: built and tested on made-up data in three languages, on a phone's width and a wide screen. It sits on top of step S31, whose figure it uses, so S31 merges first. Open: the user's look, the review, a real answer from Claude with routines, a README picture. The figure and its notes come from S31's `views/figure`, which this step taught to stay on one side for the guided mode.
+2026-12-29: built and tested on made-up data in three languages, on a phone's width and a wide screen. It sits on top of step S31, whose figure it uses, so S31 merges first. The user looked at it and said it looks good. Open: the review, a real answer from Claude with routines. The figure and its notes come from S31's `views/figure`, which this step taught to stay on one side for the guided mode.

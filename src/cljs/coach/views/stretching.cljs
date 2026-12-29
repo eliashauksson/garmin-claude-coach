@@ -157,7 +157,8 @@
               [:div.stretch-routines
                (for [id (distinct (concat offered (keys stretching/routines)))]
                  [:a.stretch-routine (assoc (top {:r id}) :replicant/key id)
-                  (let [s (or (:stretch (first (stretching/steps id prefs))) "cat_cow")] (figure/still s (stretch-name s)))
+                  (let [s (or (:stretch (first (stretching/steps id prefs))) "cat_cow")]
+                    (figure/still s (stretch-name s)))
                   [:span [:b (routine-name id)]
                    [:span.sub (t (texts/times (:when (stretching/routines id)))) " · " (minutes-of id prefs) " min"]
                    (when (some #{id} offered) [:span.sub (t "Fits your sport")])]])])
@@ -263,7 +264,8 @@
         [:button.btn-ghost {:type "button" :disabled (zero? i) :on {:click [[:stretch-play :step -1]]}} (t "Back")]
         [:button.btn-ink {:type "button" :on {:click [[:stretch-play :pause]]}} (if paused? (t "Go on") (t "Pause"))]
         [:button.btn-ghost {:type "button" :on {:click [[:stretch-play :step 1]]}} (t "Next")]]
-       [:div.stretch-notes (notes stretch mistake (fn [m] [[:stretch-play :mistake m] [:scroll-to "stretch-figure"]]))]])))
+       [:div.stretch-notes
+        (notes stretch mistake (fn [m] [[:stretch-play :mistake m] [:scroll-to "stretch-figure"]]))]])))
 
 (defn view [{:keys [data errors flash route] ui-state :ui}]
   (let [d (get data url)

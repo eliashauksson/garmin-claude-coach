@@ -261,6 +261,8 @@ recoveries, cool-down) with its targets, and four mornings with what the app sug
 
 ### 🧘 Stretching
 
+<img src="docs/img/stretching.png" alt="Three phone screens: the routine Legs with its five stretches, the half-kneeling hip flexor stretch as a figure with how to do it and what to feel, and the guided routine counting down (made-up data)">
+
 - **Short routines in your week.** With each weekly plan, the coach suggests about four: three in the evening
   (about 15 minutes) and one in the morning (about 7). You accept, move or skip each one.
 - **Every stretch is shown** by a moving figure you can turn, with how to do it, what you should feel, common
