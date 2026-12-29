@@ -75,6 +75,8 @@ Sending exercises to Garmin, videos, counting repetitions, maximum tests, stretc
 - The next weight isn't stored; it is worked out from the logs on reading, so a corrected or deleted log corrects it too.
 - 25 exercises are in; the equipment is chosen for the program, not for each session.
 - The branch shares `coach.views.figure` and `docs/figures.md` with the stretching step (S32), which builds on it.
+- A look at the fixes found more: the answer "how many more" no longer counts as a changed set when the day changes, a program begins when
+  it is accepted, a full browser storage loses no log, and logs sent at the same time wait for each other.
 - After the reviews: the form for afterwards also asks how many more were possible. Without an answer, all planned sets done count as
   enough for one step up (a choice; the plan says only "2 or more left"). While Claude's change waits for a yes, the program can't be edited.
 - **Where it stopped (2026-12-29):** the user is happy with the look ("I'm happy with the page"). Both reviews are done and their findings

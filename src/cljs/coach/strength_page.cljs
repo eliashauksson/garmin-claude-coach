@@ -22,16 +22,16 @@
   ((:go! @app) (str "#/strength" (when view (str "?view=" view))))
   (js/window.scrollTo 0 0))
 
-(defonce ^:private stores? (atom true))
+(defonce ^:private outbox-kept? (atom true)) ; whether this browser holds the logs on their way
 
 (defn- stored [k]
   (try (some-> (.getItem js/localStorage k) reader/read-string) (catch :default _ nil)))
 
 (defn- store! [k v]
-  ;; a full or forbidden storage only costs the reload
+  ;; whether it is kept: in a full or forbidden storage it isn't, and lives in this page alone
   (try (if (seq v) (.setItem js/localStorage k (pr-str v)) (.removeItem js/localStorage k))
-       (reset! stores? true)
-       (catch :default _ (reset! stores? false))))
+       true
+       (catch :default _ false)))
 
 (defn- live! "Changes the open session, and keeps it." [f & args]
   (set-now! update :live #(apply f % args))
@@ -40,9 +40,9 @@
 (defn- outbox!
   "Changes the logs on their way. Another tab may have put one there, so what counts is what the browser holds."
   [f & args]
-  (let [waiting (apply f (if @stores? (stored outbox-key) (:outbox (now))) args)]
+  (let [waiting (apply f (if @outbox-kept? (stored outbox-key) (:outbox (now))) args)]
     (set-now! assoc :outbox waiting)
-    (store! outbox-key waiting)))
+    (reset! outbox-kept? (store! outbox-key waiting))))
 
 (defn- new-id []
   (if (.-randomUUID js/crypto) (.randomUUID js/crypto) ; missing where the app isn't opened over https
@@ -208,7 +208,9 @@
     ;; what is edited but not saved goes into the program first, so that Claude sees it
     :change   (save-draft! (fn [] (request! "POST" "/proposals" {:change true :note (:wish (now))}
                                             #(set-now! dissoc :wish))))
-    :accept   (save-draft! (fn [] (request! "POST" (str "/programs/" (first args) "/accept") {} #(go! nil))))
+    ;; an edit of the proposal comes along; one of the running program, made in another tab, can't
+    :accept   ((if (= (first args) (:id (:draft (now)))) save-draft! (fn [then] (set-now! dissoc :draft) (then)))
+               (fn [] (request! "POST" (str "/programs/" (first args) "/accept") {} #(go! nil))))
     :drop     (request! "DELETE" (str "/programs/" (first args)) nil #(set-now! dissoc :draft))
     :end      (when (js/confirm (t "End this program? What you logged stays."))
                 (request! "DELETE" (str "/programs/" (first args)) nil #(set-now! dissoc :draft)))
@@ -218,11 +220,13 @@
     :save     (save-draft! nil)
     :undo     (set-now! dissoc :draft :edit :adding :error)
     :begin    (apply begin! args)
-    :live     (apply live! ({:nudge session/nudge :left session/how-many-left :take-back session/take-back
-                             :goto session/goto :longer session/longer :go-on session/go-on
-                             :left-after session/left-after :write session/write :add-set session/add-set} (first args))
-                     (rest args))
-    :set-done (live! session/set-done (js/Date.now))
+    :live     (do (set-now! dissoc :error)
+                  (apply live! ({:nudge session/nudge :left session/how-many-left :take-back session/take-back
+                                 :goto session/goto :longer session/longer :go-on session/go-on
+                                 :left-after session/left-after :write session/write :add-set session/add-set}
+                                (first args))
+                         (rest args)))
+    :set-done (do (set-now! dissoc :error) (live! session/set-done (js/Date.now)))
     :day      (on-day! (first args))
     :finish   (finish!)
     :throw-away (when (js/confirm (t "Throw away what you wrote down for this session?"))

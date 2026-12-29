@@ -20,6 +20,12 @@
 
 (defn- now [] (str (Instant/now)))
 
+(defn- in-line!
+  "First in a transaction that reads before it writes. SQLite refuses such a one at once when another has written
+  meanwhile; beginning with a write, it waits its turn."
+  [tx]
+  (jdbc/execute! tx ["DELETE FROM strength_logs WHERE 0"]))
+
 (defn- fail! [msg] (throw (ex-info msg {})))
 
 (defn- iso? [s] (and (string? s) (try (LocalDate/parse s) (catch Exception _ nil))))
@@ -144,6 +150,7 @@
   new one starts this week and takes the old one's place."
   [ds id today]
   (jdbc/with-transaction [tx ds]
+    (in-line! tx)
     (let [{:keys [status change_of sessions equipment]} (program tx id)
           current (active tx)]
       (when-not (= "proposed" status) (gone!))
@@ -153,7 +160,9 @@
                                         :equipment equipment})
             (set-columns! tx id {:status "accepted"}))
         (do (when current (set-columns! tx (:id current) {:status "ended"}))
-            (set-columns! tx id (assoc (fit (season/monday today) (goal today)) :status "active")))))))
+            (set-columns! tx id (assoc (fit (season/monday today) (goal today))
+                                         ;; a program begins when it is accepted
+                                         :status "active" :created_at (now))))))))
 
 (defn drop!
   "Turns the proposal `id` down, or ends the program `id`. The logs stay."
@@ -254,6 +263,7 @@
   (let [exercises (filterv (comp seq :sets) (map log-exercise exercises))]
     (when (empty? exercises) (fail! (t "Write down at least one set.")))
     (jdbc/with-transaction [tx ds]
+      (in-line! tx)
       (let [was        (first (db/query tx ["SELECT date, program_id, workout_id FROM strength_logs WHERE id = ?" id]))
             same-day?  (= date (:date was))
             _          (when (and was (not same-day?)) (untick! tx (:workout_id was)))
@@ -272,6 +282,7 @@
 
 (defn delete-log! [ds id]
   (jdbc/with-transaction [tx ds]
+    (in-line! tx)
     (untick! tx (:workout_id (first (db/query tx ["SELECT workout_id FROM strength_logs WHERE id = ?" id]))))
     (jdbc/execute! tx ["DELETE FROM strength_logs WHERE id = ?" id])))
 
@@ -363,10 +374,14 @@
   [ds {:keys [id created_at] :as p} logs today]
   (let [mine     (filter #(= id (:program_id %)) logs)
         letter   (case (some :session mine) "A" :B :A)
-        since    (season/add-days (or (:date (first mine)) (subs created_at 0 10)) 1)
+        since    (if (seq mine)
+                   (season/add-days (:date (first mine)) 1)
+                   (str (LocalDate/ofInstant (Instant/parse created_at) (ZoneId/systemDefault))))
+        ;; on the day it was accepted, only a session ticked off afterwards is one of this program
+        ours?    #(or (seq mine) (pos? (compare (:updated_at %) created_at)))
         recorded (when-not (pos? (compare since today))
                    (->> (plan/workouts ds since today)
-                        (filter #(and (gym-session? %) (= "done" (:status %))))
+                        (filter #(and (gym-session? %) (= "done" (:status %)) (ours? %)))
                         (remove (comp (set (keep :workout_id logs)) :id))))]
     (if-let [[_ l] (peek (in-turn p letter recorded))] (other l) letter)))
 

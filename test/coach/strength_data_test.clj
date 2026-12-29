@@ -120,7 +120,12 @@
         (edit)
         (is (= 70 (get-in (data/active ds) [:sessions :A 0 :kg])))
         (data/add-proposal! ds {:status "proposed" :equipment "gym" :sessions {:A [squat] :B [plank]}})
-        (is (nil? (:error (edit))) "a new program doesn't touch the running one")))))
+        (is (nil? (:error (edit))) "a new program doesn't touch the running one")
+        (data/drop! ds (:id (data/proposal ds)))
+        (let [writing (data/add-proposal! ds {:status "writing" :change_of id :equipment "gym"})]
+          (is (thrown-with-msg? Exception #"Decide on Claude" (edit)) "Claude is still writing it")
+          (jdbc/execute! ds ["UPDATE strength_programs SET updated_at = '2026-03-01T08:00:00Z' WHERE id = ?" writing])
+          (is (nil? (:error (edit))) "one that got stuck holds nothing up"))))))
 
 (deftest legs-rest-on-the-page
   (with-athlete {:date "2026-07-18"}
@@ -246,6 +251,29 @@
         (is (= "A" ((data/planned-letters ds today) later)) "B was done on Tuesday")
         (data/save-log! ds "log-00002" (log "2026-03-03" "B" (did "squat" 10 60 3)) today)
         (is (= "A" ((data/planned-letters ds today) later)) "logged later it counts once")))))
+
+(deftest a-program-begins-when-it-is-accepted
+  (with-athlete {}
+    (fn [ds]
+      (let [day      (str (java.time.LocalDate/now))
+            proposal (data/add-proposal! ds {:status "proposed" :equipment "gym" :sessions {:A [squat] :B [plank]}})
+            done!    #(plan/update-workout! ds (gym! ds day) {:status "done"})
+            next     #(:next (data/overview ds day))]
+        (jdbc/execute! ds ["UPDATE strength_programs SET created_at = '2026-03-01T08:00:00Z'"])
+        (done!)
+        (data/accept! ds proposal day)
+        (is (= :A (next)) "a session before the yes isn't one of this program")
+        (done!)
+        (is (= :B (next)) "one later the same day is, though only the watch recorded it")))))
+
+(deftest logs-sent-at-the-same-time
+  (with-athlete {}
+    (fn [ds]
+      (started ds {:A [squat] :B [plank]})
+      (->> (range 24)
+           (mapv #(future (data/save-log! ds (str "log-000" (+ 10 %)) (log today "A" (did "squat" 10 60 3)) today)))
+           (run! deref))
+      (is (= 24 (count (data/logs ds))) "two tabs, or a sync writing: each waits its turn"))))
 
 (deftest a-log-belongs-to-the-program-it-was-begun-with
   (with-athlete {}

@@ -96,22 +96,28 @@
   (let [j (dec (count (get-in s [:items i :sets])))]
     (cond-> s (>= j 0) (update-in [:items i :sets j :left] #(when (not= n %) n)))))
 
-(defn on-day
-  "The session filled in afterwards, moved to `date`, when the program asked for `entries`. Sets the athlete has changed
-  stay; the others are filled in as planned then."
-  [s date entries]
-  (let [new   (:items (begin (assoc s :entries entries :after? true)))
-        plain (fn [{:keys [plan]}] (vec (repeat (:sets plan) (select-keys plan [:reps :kg]))))
-        mine  (filterv #(not= (:sets %) (plain %)) (:items s))
-        same  (fn [items it] (some #(when (strength/same-exercise? it %) %) items))]
-    (assoc s :date date
-           :items (into (mapv #(if-let [m (same mine %)] (assoc % :sets (:sets m)) %) new)
-                        (remove #(same new %) mine)))))
-
 (defn- clean-set [{:keys [reps kg left]}]
   (let [reps (number reps) kg (number kg)]
     (when (and reps (pos? reps))
       (cond-> {:reps (long reps) :kg (when (and kg (pos? kg)) kg)} left (assoc :left left)))))
+
+(defn on-day
+  "The session filled in afterwards, moved to `date`, when the program asked for `entries`. Sets the athlete has changed
+  stay; the others are filled in as planned then, with the answer how many more were possible."
+  [s date entries]
+  (let [new   (:items (begin (assoc s :entries entries :after? true)))
+        plain (fn [{:keys [plan]}] (vec (repeat (:sets plan) (select-keys plan [:reps :kg]))))
+        typed (fn [sets] (map #(dissoc (clean-set %) :left) sets))
+        mine  (filterv #(not= (typed (:sets %)) (typed (plain %))) (:items s))
+        same  (fn [items it] (some #(when (strength/same-exercise? it %) %) items))]
+    (assoc s :date date
+           :items (into (mapv (fn [it]
+                              (let [left (:left (peek (or (:sets (same (:items s) it)) [])))]
+                                (cond (same mine it) (assoc it :sets (:sets (same mine it)))
+                                      left           (assoc-in it [:sets (dec (count (:sets it))) :left] left)
+                                      :else          it)))
+                            new)
+                        (remove #(same new %) mine)))))
 
 (defn- done [it] (vec (keep clean-set (:sets it))))
 

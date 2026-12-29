@@ -453,7 +453,7 @@
     (for [[n label] [[0 "0"] [1 "1"] [2 "2"] [3 "3"] [4 "4+"]]]
       (button {:aria-pressed (str (= n left)) :on {:click [(action n)]}} label))]])
 
-(defn- gym-view [{:keys [live fig]}]
+(defn- gym-view [{:keys [live fig error]}]
   (let [{:keys [i items now rest-until equipment]} live
         {:keys [plan sets] :as it} (session/item live)
         {:keys [step timed sides each]} (strength/exercise it)
@@ -503,6 +503,7 @@
                                                 :on {:click [(live* :take-back j)]}} (str "✓ " (set-text it s))]) sets)
                (for [j (range (count sets) (:sets plan))] [:span {:replicant/key j} (set-text it plan)])]
               (when (seq sets) [:p.sub (t "Tap a set to correct it.")]))
+     (when error [:p.error {:replicant/key "error"} error])
      [:div.strength-buttons.wide {:replicant/key "nav"}
       (button {:class "btn-ghost big" :disabled (zero? i)
                :on {:click [(live* :goto (dec i)) [:set-in-ui :strength :fig nil] [:scroll-top]]}}

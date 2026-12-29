@@ -105,7 +105,13 @@
     (is (= [[10 50] [10 50]] (map (juxt :reps :kg) (:sets (nth (:items moved) 1)))) "as planned then")
     (is (= ["35" 40] (map :reps (:sets (nth (:items moved) 2)))) "typed sets stay")
     (is (= {:sets 2 :reps 30 :kg nil} (:plan (nth (:items moved) 2))) "against that day's plan")
-    (is (= 7 (:program_id (session/payload moved))))))
+    (is (= 7 (:program_id (session/payload moved))))
+    (testing "the answer how many more isn't a changed set, and comes along"
+      (let [sets (fn [s] (:sets (first (:items (session/on-day s "2026-12-01" [(entry "squat" 10 50)])))))]
+        (is (= [{:reps 10 :kg 50} {:reps 10 :kg 50 :left 2}] (sets (session/left-after s 0 2))))
+        (is (= [{:reps 10 :kg 50} {:reps 10 :kg 50}] (sets (-> s (session/left-after 0 2) (session/left-after 0 2))))
+            "taken back")
+        (is (= [6 6] (map :reps (sets (session/write s 0 1 :kg "55")))) "a typed weight does stay")))))
 
 (deftest how-many-more-afterwards
   (let [s (-> (session/begin {:id "one" :date "2026-12-29" :session "A" :equipment "gym" :after? true
