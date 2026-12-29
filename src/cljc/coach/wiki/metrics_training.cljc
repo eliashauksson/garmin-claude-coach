@@ -82,6 +82,11 @@
       :see ["sleep" "rhr" "hrv" "year-review" "year-fitness"]
       :more {:formula (tk "Average = sum of the measured days ÷ number of measured days.")
              :limits (tk "A few measured days can distort an average, which is why a month needs 10 of them. Another watch may measure sleep and HRV differently, so a jump on the day you changed watches says little about you.")}}
+     {:id "animations" :name (tk "Animations")
+      :what (tk "Five animations of a time frame you pick: this year, the last 12 months, everything, or your own dates. Tangle draws every route in one circle. Month by month gives each week, month or year a small drawing of its own. Layers stacks the routes by date. One way lays all your kilometres end to end across the globe. Place by place draws the routes on the map, first where you were most often. The year in review shows all five for its year.")
+      :how (tk "The numbers count every activity of the time frame, also those without GPS, which have no route to draw. Hours run from start to stop, pauses included, as in the year in review. In the first three, each route is scaled to the same size and loses its place. One way starts in the large city nearest to where most of your routes start, until you pick another. In Place by place, routes that start within 5 km of the most frequent start form one place, and the largest ones are shown one by one, for up to 90 seconds; it counts only activities with GPS. Its map tiles come from OpenStreetMap, as on the Map page.")
+      :read (tk "Bold bands are routes you repeat. Gaps in the stack are days without a route. In One way a pin is taller the longer the activity was.")
+      :see ["year-review" "period"]}
      {:id "training-status" :name (tk "Training status") :src :garmin
       :what (tk "Garmin's one-word summary of how your training is going.")
       :how (tk "From your VO₂ max trend and your training load. It depends on activities recorded with Garmin, so rides recorded only on another device are missing from it.")

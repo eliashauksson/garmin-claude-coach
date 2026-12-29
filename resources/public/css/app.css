@@ -59,14 +59,14 @@
 }
 /* Tokens made from other tokens. A var() is worked out where it is defined, so everything that sets the
    base tokens (below) must be in this selector too, or it would inherit the light theme's colours. */
-:root, .story {
+:root, .story, .motion-stage {
   --st-done: var(--green); --st-off: var(--yellow); --st-missed: var(--red); --st-planned: var(--blue);
   --fam-run: var(--blue); --fam-bike: var(--amber); --fam-hike: var(--green); --fam-ski: var(--pink); --fam-strength: var(--purple);
   --chip-strength-bg: var(--tint-purple); --chip-strength-fg: var(--purple);
 }
 /* Dark theme: set by the theme toggle, or from the system setting until one is chosen (index.html, coach.app).
-   The year story is dark in both themes. */
-:root[data-theme="dark"], .story {
+   The year story and the animations are dark in both themes. */
+:root[data-theme="dark"], .story, .motion-stage {
   color-scheme: dark;
   --page: #0f1115;
   --surface: #171a21;
@@ -1310,6 +1310,38 @@ nav.seg a { text-decoration: none; padding: 7px 12px; border-radius: var(--radiu
 nav.seg a:hover { color: var(--text); }
 nav.seg a.on { background: var(--ink); color: var(--on-ink); }
 
+/* --- Animations of a time frame (motion_canvas.cljs), on their own page and in the year story, always dark ------ */
+.motion { flex: 1 1 0px; width: 100%; min-height: 420px; display: flex; flex-direction: column; }
+.motion canvas { flex: 1 1 0px; width: 100%; min-height: 0; }
+.motion-now { min-height: 24px; margin-top: 8px; font-size: 14px; font-weight: 600; text-align: center; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.motion-km { font-size: 52px; font-weight: 800; line-height: 1.1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.motion-km small { margin-left: 6px; font-size: 20px; font-weight: 600; letter-spacing: 0; color: var(--text-2); }
+.motion-totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 8px; }
+.motion-totals b { font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.motion .story-hint { margin-top: 10px; }
+.motion-choices { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.motion-choices .seg { flex-wrap: wrap; }
+.motion-dates { display: flex; flex-wrap: wrap; gap: 10px; }
+.date-field { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--text-2); }
+.date-field input { font: inherit; color: var(--text); background: var(--surface); border: 0; border-radius: var(--radius-sm); padding: 9px 12px; }
+.motion-page { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+.motion-stage { flex: 1 1 320px; max-width: 460px; height: min(760px, calc(100dvh - 40px)); min-height: 560px; display: flex; flex-direction: column; gap: 12px;
+  padding: 20px; border-radius: 14px; color: var(--text);
+  background: radial-gradient(120% 55% at 50% 0, color-mix(in srgb, var(--blue) 30%, transparent), transparent), var(--page); }
+.motion-title { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; font-size: 14px; }
+.motion-title span { color: var(--text-2); }
+.motion-side { flex: 1 1 260px; max-width: 420px; display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
+.motion-side p { margin: 0; }
+/* One way: the globe from edge to edge, fading out above and below */
+.motion-stage, .story { --globe-sea: #14243a; --globe-land: #31435c; --globe-edge: #5b7190; }
+.motion .motion-globe { width: calc(100% + 40px); max-width: none; margin: -14px -20px 0; -webkit-mask-image: linear-gradient(transparent, #000 9%, #000 91%, transparent); mask-image: linear-gradient(transparent, #000 9%, #000 91%, transparent); }
+/* Place by place: the map from edge to edge, dark and pale behind the routes, fading out above and below */
+.motion-map { position: relative; flex: 1 1 0px; min-height: 0; margin: -14px -20px 0; }
+.motion-map-node { position: absolute; inset: 0; overflow: hidden; -webkit-mask-image: linear-gradient(transparent, #000 16%, #000 82%, transparent); mask-image: linear-gradient(transparent, #000 16%, #000 82%, transparent); }
+.motion-map-node canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.motion-map-node .motion-ground { opacity: .6; filter: invert(1) hue-rotate(180deg) grayscale(.8) brightness(.8) contrast(1.05); }
+.motion-credit { position: absolute; right: 20px; bottom: 0; z-index: 1; font-size: 11px; color: var(--text-3); }
+.motion-credit a { color: inherit; }
 /* --- Flyover of an activity (views/flyover.cljs), on the year in review's dark screen ----------------------- */
 .map-actions { display: flex; justify-content: flex-end; margin-top: 12px; }
 .map-actions a { text-decoration: none; }

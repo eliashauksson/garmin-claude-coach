@@ -193,6 +193,12 @@
       (with-redefs [map-names/around (fn [_] (throw (ex-info "busy" {})))]
         (is (thrown? Exception (looking-back/name-places! ds))))
       (is (nil? (:map_name (climb)))))
+    (testing "one tile without an answer doesn't hold up the others"
+      (let [asked (atom 0)]
+        (with-redefs [map-names/around (fn [_] (if (= 1 (swap! asked inc)) (throw (ex-info "busy" {})) map*))]
+          (is (thrown? Exception (looking-back/name-places! ds))))
+        (is (= 1 (count (keep :map_name (:places (looking-back/places ds))))))
+        (jdbc/execute! ds ["UPDATE places SET map_name = NULL, map_version = NULL"])))
     (with-redefs [map-names/around (constantly map*)]
       (is (= 2 (looking-back/name-places! ds)) "the climb and the route")
       (is (= 0 (looking-back/name-places! ds)) "once is enough"))

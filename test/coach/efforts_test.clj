@@ -89,6 +89,16 @@
       (is (= [1 2 5 8] (ids #{[4 "d5000"]}))))
     (is (= [1 2 4] (ids #{[4 "d1000"]})) "only that record")))
 
+(deftest gains-as-shown
+  (let [gains (fn [id field values]
+                (map :by (efforts/history (first (filter #(= id (:id %)) (efforts/kinds "run")))
+                                          (map-indexed (fn [i v] {:id i :sport "running" field v}) values) #{})))]
+    (is (= [nil 10 10] (gains "far" :distance_m [21384 21381 21386 21394 21396]))
+        "21.38, 21.38, 21.39, 21.39 and 21.40 km"))
+  (let [up (first (filter #(= "up" (:id %)) (efforts/kinds "run")))]
+    (is (= [nil 1 9] (map :by (efforts/history up (map-indexed (fn [i v] {:id i :sport "running" :elev_gain_m v})
+                                                              [500 500.4 501 499 510]) #{}))))))
+
 (deftest where-an-activity-stood-on-its-day
   (let [stands (fn [id out] (filter #(= "d5000" (:id %))
                                      (efforts/standing (first (filter #(= id (:id %)) runs)) runs out)))]
@@ -106,9 +116,11 @@
               acts  (concat slow [(run 31 "2025-02-01" 1500) (run 32 "2025-02-02" 1499.6)
                                   (run 33 "2025-02-03" 1499.2)])
               rank  (fn [id] (:rank (first (filter #(= "d5000" (:id %))
-                                                   (efforts/standing (first (filter #(= id (:id %)) acts)) acts #{})))))]
+                                                   (efforts/standing (first (filter #(= id (:id %)) acts))
+                                                              acts #{})))))]
           (is (= [20 31 33] (map (comp :id :activity) (efforts/history five acts #{}))))
-          (is (= [1 2 1] (map rank [31 32 33])))))
+          (is (= [1 2 1] (map rank [31 32 33])))
+          (is (= [nil 100 1] (map :by (efforts/history five acts #{}))) "the gain between the times shown")))
       (is (= 9 (get-in s [:beaten :activity :id]))))))
 
 (deftest which-values-count

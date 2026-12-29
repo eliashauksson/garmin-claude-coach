@@ -3,8 +3,8 @@
   each sync) and answers what the activity page and More › Looking back ask. The rules are in `coach.repeats` and
   `coach.efforts`.
 
-  Every recording is looked at once per `repeats/version`. `name-places!` names the climbs and routes after the map; for
-  that Overpass is asked for whole map tiles (`coach.map-names`), and nothing else leaves the machine."
+  Every recording is looked at once per `repeats/version`, and again when its sport is corrected. `name-places!` names the
+  climbs and routes after the map; for that Overpass is asked for whole map tiles (`coach.map-names`), and nothing else leaves the machine."
   (:require [clojure.data.json :as json]
             [clojure.string :as str]
             [coach.context :as context]
@@ -260,21 +260,27 @@
             (if (= :again @running) (recur (+ n (count todo))) (+ n (count todo)))))
         (finally (reset! running nil))))))
 
+(def ^:private patience "Without the internet each question takes a minute to fail." 3)
+
 (defn name-places!
   "Names the climbs and routes that are listed after the places on the map around them (`coach.naming`). What the
-  athlete called one stays. Without the internet they keep the names they had and are tried again the next time.
-  Returns how many it named."
+  athlete called one stays. Where the map doesn't answer they keep the names they had and are tried again
+  the next time; after `patience` failures the rest waits too. Returns how many it named, or throws the last failure."
   [ds]
-  (reduce (fn [n {:keys [id kind] :as p}]
-            (let [{:keys [line]} (with-line p)
-                  words ((if (= "climb" kind) naming/climb naming/route) line (map-names/around (box-of p)))]
-              (jdbc/execute! ds ["UPDATE places SET map_name = ?, map_version = ? WHERE id = ? AND points = ?"
-                                 (some-> words json/write-str) naming/version id (:points p)])
-              (inc n)))
-          0
+  (loop [n 0 failures 0 failure nil [{:keys [id kind] :as p} & more]
           (db/query ds ["SELECT * FROM places p WHERE (map_version IS NULL OR map_version < ?)
                            AND (SELECT COUNT(*) FROM place_efforts e WHERE e.place_id = p.id) >= ? ORDER BY id"
-                        naming/version listed-from])))
+                        naming/version listed-from])]
+    (if (or (nil? p) (= patience failures))
+      (if failure (throw failure) n)
+      (let [failed (try
+                     (let [{:keys [line]} (with-line p)
+                           words ((if (= "climb" kind) naming/climb naming/route) line (map-names/around (box-of p)))]
+                       (jdbc/execute! ds ["UPDATE places SET map_name = ?, map_version = ? WHERE id = ? AND points = ?"
+                                          (some-> words json/write-str) naming/version id (:points p)])
+                       nil)
+                     (catch Exception e e))]
+        (if failed (recur n (inc failures) failed more) (recur (inc n) failures failure more))))))
 
 ;; ---------------------------------------------------------------------------
 ;; Places
@@ -416,7 +422,8 @@
                           :let [h (efforts/history kind acts out)]
                           :when (seq h)]
                       {:id id
-                       :history (mapv (fn [{:keys [activity value]}] (assoc (brief activity) :value value)) h)}))
+                       :history (mapv (fn [{:keys [activity] :as c}]
+                                         (merge (brief activity) (select-keys c [:value :by]))) h)}))
      :left_out (let [by-id (into {} (map (juxt :id identity)) (all-activities ds family))
                      ids   (into #{} (map :id) (efforts/kinds family))]
                  (vec (for [[id record] (sort out) :when (and (by-id id) (ids record))]

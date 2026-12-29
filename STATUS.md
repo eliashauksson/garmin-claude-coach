@@ -4,7 +4,7 @@ Read this first after a break. Rewritten at the end of every step, and kept to a
 
 ## Where it stands
 
-The app is at v1.29.0, released and on the server since 2026-12-25. All steps up to S17, the wiki, are merged. Merged since, not released: the older training rules researched again, with new limits for the threshold gap and the long run; own sessions in the plan (S25); flyover videos of an activity (S20); wear of bikes, shoes and other gear (S24); better Claude models while the credit of a Max plan lasts (S30).
+The app is at v1.29.0, released and on the server since 2026-12-25. All steps up to S17, the wiki, are merged. Merged since, not released: the older training rules researched again, with new limits for the threshold gap and the long run; own sessions in the plan (S25); flyover videos of an activity (S20); animations of any time frame (S18); wear of bikes, shoes and other gear (S24); better Claude models while the credit of a Max plan lasts (S30).
 
 M1, the year in review (S1 to S8), is built and released. Its checks on the phone are open, so `m1` is not tagged yet. S9 to S17 came after it without a milestone of their own: training rules and plans for every main sport, the first interview, triathlon, the wiki. The next milestone is not drafted.
 
@@ -14,7 +14,8 @@ M1, the year in review (S1 to S8), is built and released. Its checks on the phon
 2. v1.29.0 is released and on the server (2026-12-25). Releases and server updates are asked for separately.
 3. All sports chosen 2026-12-23 have plans. Once a real sample exists, split multisport watch recordings in a small separate step.
    Sending swims to Garmin is a small step of its own, after a session was sent once to a real account.
-4. Draft the next milestone with the user (documents only, approved like a plan).
+4. S19, saving an animation as a video with `coach.video/record!`: needs a plan of its own.
+5. Draft the next milestone with the user (documents only, approved like a plan).
 
 ## Not yet checked
 
@@ -55,6 +56,8 @@ Claude, after the release:
 - S9: a real weekly plan and a real adjustment under the new rules.
 - The rules of 2026-12-29 (threshold gap, long run, general and running rules): a real weekly plan under them.
 - S20: playing and saving a flyover on a phone and in Safari, on the server (HTTPS); how long saving takes there.
+- S18: Place by place and One way on a real phone and in Safari; a finished sync while an animation runs; the picture of the year in review
+  (`docs/img/year.jpg`) lacks the five new cards and needs retaking on the user's computer.
 - S25: a real answer from Claude after an own session was added, moved and removed, and after unplanned training; the form in Safari and on a
   phone. The README's plan pictures need retaking on the user's computer (`docs/img/README.md`).
 - S24: a real sync with gear set up, from Garmin and from COROS, and a ride that both recorded; the page in Safari and Firefox.

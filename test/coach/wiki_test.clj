@@ -34,6 +34,7 @@
     "race-predictions"
     "sleep-need" "stress"
     "garmin-load" "load-estimate" "acwr" "load-focus" "zones-28d" "period" "year-review" "year-fitness" "year-recovery"
+    "animations"
     "training-status"
     "ftp" "wkg" "vo2max-cycling" "power-curve"
     "vo2max" "endurance-score" "acclimation" "weight"
@@ -45,7 +46,7 @@
 
 (deftest entries-are-all-there
   (is (= entry-ids (set (map :id entries))))
-  (is (= 71 (count entries)) "none twice"))
+  (is (= 72 (count entries)) "none twice"))
 
 (defn- found
   "The first group of every match of `re` in the texts."

@@ -23,6 +23,12 @@ What is accepted as it is, each with its reason. Moved out of `STATUS.md` on 202
   stream is sent, and thinning it would change the charts.
 - The parser for Garmin's menstrual calendar has not seen a real response.
 - The French texts were not read by a native speaker, and the wiki's German and French ones neither.
+- The German and French city names of the animation One way were not read by a native speaker either.
+- One way's pins stand up on the globe, so they hide behind the line where it runs due north or south.
+- The borders on One way's globe are Natural Earth's, which show who controls an area, not who claims it.
+- Place by place: starts on both sides of the 180th meridian are framed as if they were a world apart.
+- The animations ran smoothly in Chromium at a phone's size, on a computer. A real phone may be slower: `motion/max-layers` limits Layers;
+  Place by place with 2,500 routes in one place drops to about 10 frames a second for moments.
 - The wiki's research findings rest on `docs/research/sport-training.md`: most papers were read only as abstracts, and most trials are small, with young, trained men. The pages say so.
 - Each dictionary has about 2,680 entries. The jar build fails at about 4,500 ("Method code too large"): split them by area before 3,700 (measured for S17).
 - `wiki-test` compares figures, labels and links with the source line, not the meaning, and a wrong figure that stands elsewhere on the same line passes. A new or changed rule is read beside its source.

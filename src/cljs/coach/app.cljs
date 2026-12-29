@@ -6,6 +6,7 @@
             [coach.own :as own]
             [coach.ui :as ui]
             [coach.views.activity :as activity]
+            [coach.views.animations :as animations]
             [coach.views.athlete :as athlete]
             [coach.views.calendar :as calendar]
             [coach.views.coach :as coach]
@@ -56,6 +57,7 @@
       "gear"       {:page :gear :params {}}
       "year"       {:page :year :params params}
       "looking-back" {:page :looking-back :params params}
+      "animations" {:page :animations :params params}
       ;; one planned session's card
       "workouts"   (if-let [id (second segs)] {:page :workout :id id} {:page :plan :params {}})
       "plan"       {:page :plan :params params}
@@ -90,6 +92,7 @@
     :gear       [gear/url]
     :year       (year/urls route)
     :looking-back (looking-back/urls route)
+    :animations (animations/urls route)
     :plan       (plan/urls route (:ui @state))
     :today      (today/urls route)
     :trends     (trends/urls route)
@@ -163,11 +166,11 @@
 (defonce sync-timer (atom nil))
 
 (defn- kept-urls
-  "The data that stays when everything is loaded again: the sidebar's backup status, and a flyover's activity, as the
-  film that is playing or being saved would end without it."
+  "The data that stays when everything is loaded again: the sidebar's backup status, and a flyover's activity
+  and the routes of an animation, as the film that is playing or being saved would end without them."
   []
   (cond-> [status/backup-url]
-    (= :flyover (:page (:route @state))) (into (urls (:route @state)))))
+    (#{:flyover :animations :year} (:page (:route @state))) (into (urls (:route @state)))))
 
 (defn- sync-state! [s]
   (let [{was :running done :finished_at translating :translating} (:sync @state)]
@@ -834,7 +837,7 @@
         active (case page
                  (:activity :flyover :day :workout) :plan
                  :coach :today
-                 (:metrics :wiki :settings :athlete :peaks :gear :year :looking-back) :more
+                 (:metrics :wiki :settings :athlete :peaks :gear :year :looking-back :animations) :more
                  page)]
     [:div.shell
      [:nav.side {:aria-label (t "Main")}
@@ -870,7 +873,8 @@
         :peaks      (peaks/view s)
         :gear       (gear/view s)
         :year       (year/view s)
-        :looking-back (looking-back/view s))]]))
+        :looking-back (looking-back/view s)
+        :animations (animations/view s))]]))
 
 (defn render! []
   (r/render (js/document.getElementById "app") (view @state)))

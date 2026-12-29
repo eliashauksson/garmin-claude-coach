@@ -43,11 +43,11 @@
   [:div.table-wrap
    [:table.plain-rows
     [:tbody
-     (for [[h before] (map vector (reverse history) (concat (rest (reverse history)) [nil]))]
+     (for [h (reverse history)]
        [:tr {:replicant/key (:id h)}
         [:td [:a.plain {:href (str "#/activities/" (:id h))} (:name h)] [:div.sub (ui/date-long (:date h))]]
         [:td.r [:b (parts/record-value id (:value h))]
-         (when before [:div.sub (parts/better-by id (js/Math.abs (- (:value h) (:value before))))])]
+         (when (:by h) [:div.sub (parts/better-by id (:by h))])]
         [:td.r [:button.link {:on {:click [(change! "DELETE" id (:id h))]}
                               :title (t "For a wrong recording, such as a lift or a car ride")}
                 (t "Leave out")]]])]]])

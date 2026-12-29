@@ -190,11 +190,15 @@
               v))
     :else (:sec (get efforts id))))
 
-(defn- better?
-  "Whether `a` beats `b` as shown: in whole seconds, watts and metres, a distance in steps of 10 m."
+(defn- gain
+  "By how much `a` beats `b` as shown: in whole seconds, watts and metres, a distance in steps of 10 m. Below 0 when it
+  doesn't."
   [kind a b]
-  (let [shown #(Math/round (/ (double %) (if (= :distance_m (:field kind)) 10 1)))]
-    (if (lower-is-better? kind) (< (shown a) (shown b)) (> (shown a) (shown b)))))
+  (let [step  (if (= :distance_m (:field kind)) 10 1)
+        shown #(* step (Math/round (/ (double %) step)))]
+    (* (if (lower-is-better? kind) -1 1) (- (shown a) (shown b)))))
+
+(defn- better? [kind a b] (pos? (gain kind a b)))
 
 (defn- candidates
   "The activities that count for a record, oldest first: [{:activity :value}]. `left-out`: #{[activity-id record-id]}."
@@ -205,11 +209,12 @@
     {:activity a :value v}))
 
 (defn history
-  "How a record improved, oldest first: [{:activity :value}], the last one is today's. `activities` of one family,
-  oldest first."
+  "How a record improved, oldest first: [{:activity :value :by}], the last one is today's, :by the gain on the one
+  before. `activities` of one family, oldest first."
   [kind activities left-out]
   (reduce (fn [out {:keys [value] :as c}]
-            (if (or (empty? out) (better? kind value (:value (peek out)))) (conj out c) out))
+            (let [by (when (seq out) (gain kind value (:value (peek out))))]
+              (cond (nil? by) (conj out c) (pos? by) (conj out (assoc c :by by)) :else out)))
           [] (candidates kind activities left-out)))
 
 (def ^:private enough-before "An activity gets a place among the best only after this many others." 5)
@@ -227,7 +232,7 @@
                          rank (inc (count (filter #(not (better? kind v %)) olds)))]
                      (when (and (>= (count olds) enough-before) (<= rank 3))
                        (let [top (apply (if (lower-is-better? kind) min max) olds)]
-                         (cond-> {:id (:id kind) :value v :rank rank :by (abs (- v top))}
+                         (cond-> {:id (:id kind) :value v :rank rank :by (abs (gain kind v top))}
                            (= 1 rank) (assoc :beaten (first (filter #(better? kind (:value %) v)
                                                                     (candidates kind after left-out)))))))))))
          (sort-by :rank)
