@@ -178,7 +178,7 @@
     "queued" (t "Queued for the half-price batch: it goes out once the week before it is back, because it builds on that week.")
     (t "The coach is working on it… this usually takes a minute or two.")))
 
-(defn- proposal-panel [p existing ui-state monday & [prefs]]
+(defn- proposal-panel [p existing ui-state monday & [routines]]
   (let [{:keys [id status response warnings error items usage delivery]} p
         pending? (some #(= "pending" (:decision %)) items)]
     (case status
@@ -212,8 +212,8 @@
            [:div.banner.warn [:span.icon "!"]
             [:div (for [[i w] (map-indexed vector all)] [:div {:replicant/key i} (ui/with-dates w)])]]))
        [:div.plan-list (for [item (remove stretches/stretch? items)] (item-row p item existing ui-state monday))]
-       (stretching/proposal-part items {:proposal id :prefs prefs :ui-state ui-state :monday monday
-                                        :date-text short-date})
+       (stretching/proposal-part items {:proposal id :prefs (:prefs routines) :planned (:planned routines)
+                                        :ui-state ui-state :monday monday :date-text short-date})
        (when pending?
          (if (= "adjust" (:kind p))
            [:div.plan-footer
@@ -222,7 +222,8 @@
              (t "Accept all remaining")]]
            [:div.plan-footer
             [:button.btn-ink {:on {:click [[:api "POST" (str "/api/plan/proposals/" id "/accept-all")
-                                            {:replace (get-in ui-state [:replace id] true)}]]}}
+                                            {:replace (get-in ui-state [:replace id] true)
+                                             :days (stretching/moved items (get-in ui-state [:edits id]))}]]}}
              (t "Accept all remaining")]
             [:label.sub
              [:input {:type "checkbox" :checked (get-in ui-state [:replace id] true)
@@ -274,7 +275,7 @@
                        (some (complement :own) mine) (t "Re-plan week") :else (t "Propose week"))]]
                [:div.sub (t "Create the season plan first. The coach then plans the next two weeks for you.")])
              (when (and proposal (not (#{"closed" "withdrawn"} (:status proposal))))
-               (proposal-panel proposal mine ui-state monday (:prefs routines))))))
+               (proposal-panel proposal mine ui-state monday routines)))))
 
 (defn- season-line
   "Header line: the week's place in the season plan and the days to the race."

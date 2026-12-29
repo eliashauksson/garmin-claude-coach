@@ -502,8 +502,9 @@
   "Accepts every pending item. With `replace?`, planned (not done or skipped)
   workouts already in that week that didn't come from this proposal are removed, except the athlete's own.
   `replace?` is ignored for adjustments: their items change or remove the
-  planned sessions themselves, so clearing the week first would lose them."
-  [ds proposal-id replace?]
+  planned sessions themselves, so clearing the week first would lose them.
+  `days`: {idx date} of the stretching routines moved on the page."
+  [ds proposal-id replace? & [days]]
   (let [{:keys [monday items kind]} (proposal ds proposal-id)]
     (when (and replace? (not= "adjust" kind))
       (jdbc/execute! ds ["DELETE FROM planned_workouts WHERE date BETWEEN ? AND ? AND status = 'planned'
@@ -511,7 +512,8 @@
                           AND (proposal_id IS NULL OR proposal_id <> ?)"
                          monday (season/add-days monday 6) proposal-id]))
     (doseq [i items :when (= "pending" (:decision i))]
-      (decide-item! ds proposal-id (:idx i) "accepted" nil))
+      (decide-item! ds proposal-id (:idx i) "accepted"
+                    (when-let [day (and (stretching/stretch? i) (get days (keyword (str (:idx i)))))] {:date day})))
     (jdbc/execute! ds ["UPDATE plan_proposals SET status = 'closed', updated_at = ? WHERE id = ?" (now) proposal-id])))
 
 ;; ---------------------------------------------------------------------------
@@ -597,15 +599,16 @@
                           updated_at = ? WHERE id = ?" (now) id])))
 
 (defn clear-upcoming!
-  "What goes with the season plan when it is deleted: planned sessions from
-  `today` on that aren't done are cancelled, and week proposals still running
+  "What goes with the season plan when it is deleted: planned sessions and
+  stretching routines from `today` on that aren't done are cancelled, and week proposals still running
   or awaiting review are withdrawn. Done, skipped and past sessions stay, and the athlete's own.
   Returns the number of sessions cancelled."
   [ds today]
-  (let [ids (keep #(when (and (= "planned" (:status %)) (not (rules/own? %))) (:id %))
-                  (workouts ds today "9999-12-31"))]
+  (let [planned  #(filter (comp #{"planned"} :status) %)
+        ids      (map :id (remove rules/own? (planned (workouts ds today "9999-12-31"))))
+        routines (map :id (planned (stretches ds today "9999-12-31")))]
     (jdbc/with-transaction [tx ds]
-      (doseq [id ids]
+      (doseq [id (concat ids routines)]
         (jdbc/execute! tx ["UPDATE planned_workouts SET status = 'cancelled', updated_at = ? WHERE id = ?" (now) id]))
       (jdbc/execute! tx ["UPDATE proposal_items SET decision = 'rejected' WHERE decision = 'pending' AND proposal_id IN
                             (SELECT id FROM plan_proposals WHERE status IN ('running', 'open'))"])

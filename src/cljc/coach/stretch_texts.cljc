@@ -191,7 +191,7 @@
    {:why (tk "Calves, hips and the backs of the thighs carry most of the work in running. For a goal in the hills, the routine adds the ankles and the front of the thighs.")
     :evidence
     [{:grade :c :text (tk "Which muscles to stretch comes from coaching practice. No trial that compares routines for runners was found.")}
-     {:grade :b :text (tk "Stretching wasn't shown to prevent running injuries (6 trials with 5130 people, most of them soldiers).")
+     {:grade :b :text (tk "Stretching wasn't shown to prevent running injuries (6 trials with 5130 people).")
       :url (doi "10.1002/14651858.CD001256.pub2")}
      {:grade :b :text (tk "Stretching before a run didn't change running economy (15 small studies). Little is known about months of stretching.")
       :url (doi "10.1186/s40798-025-00859-0")}

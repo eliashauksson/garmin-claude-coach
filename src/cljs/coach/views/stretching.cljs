@@ -93,7 +93,8 @@
 
 (defn- week-dates [monday] (map #(ui/add-days monday %) (range 7)))
 
-(defn- item-row [{:keys [idx date reason decision] :as item} {:keys [proposal prefs ui-state monday date-text]}]
+(defn- item-row
+  [{:keys [idx date reason decision] :as item} {:keys [proposal prefs ui-state monday date-text items planned]}]
   (let [r       (stretching/routine-of item)
         url     (str "/api/plan/proposals/" proposal "/items/" idx)
         edits   (get-in ui-state [:edits proposal idx])
@@ -107,7 +108,8 @@
         [:div.plan-edit
          [:label (t "Day") " "
           [:select {:on {:change [[:set-in-ui :edits proposal idx :date :event/target-value]]}}
-           (for [d (week-dates monday)]
+           (for [d (stretching/free-days (week-dates monday) idx items (get-in ui-state [:edits proposal])
+                                         planned)]
              [:option {:replicant/key d :value d :selected (= d (get edits :date date))} (date-text d)])]]])]
      [:div.plan-actions
       (if open?
@@ -125,15 +127,23 @@
                                                                         "accepted" "rejected")}]]}}
                (if (= decision "rejected") (t "Accept instead") (t "Undo"))]))]]))
 
+(defn moved
+  "The days chosen on the page for routines of a proposal that aren't accepted yet, for accepting all: {idx date}."
+  [items edits]
+  (into {} (for [{:keys [idx decision] :as i} items
+                 :let [day (get-in edits [idx :date])]
+                 :when (and day (= "pending" decision) (stretching/stretch? i))]
+             [idx day])))
+
 (defn proposal-part
-  "The routines a week's proposal suggests, under its sessions. `opts`: :proposal its id, :prefs, :ui-state, :monday
-  and :date-text."
+  "The routines a week's proposal suggests, under its sessions. `opts`: :proposal its id, :prefs, :ui-state, :monday,
+  :planned the routines the week keeps, and :date-text."
   [items opts]
   (when-let [items (seq (filter stretching/routine-of items))]
     [:div.stretch-proposal {:replicant/key "stretching"}
      [:h3 (t "Stretching")]
      [:div.sub (t "Short routines that fit your sport and the day's training. They add no training load, a rest day stays a rest day, and a routine you leave out isn't marked as missed.")]
-     [:div.plan-list (for [i items] (item-row i opts))]]))
+     [:div.plan-list (for [i items] (item-row i (assoc opts :items items)))]]))
 
 ;; ---------------------------------------------------------------------------
 ;; Pages
@@ -145,7 +155,7 @@
     [:span [:b (stretch-name id)] [:span.sub sub]]]
    button])
 
-(defn- save [prefs] [:api "PUT" url prefs])
+(defn- tap [change id & [more]] [:api "PUT" url (merge {:change change :id id} more)])
 
 (defn- overview [{:keys [sport prefs]}]
   (let [{:keys [why] rows :evidence} (texts/sports (keyword sport))
@@ -165,9 +175,10 @@
      (ui/card {}
               [:h2.section-title (t "Where do you feel stiff?")]
               [:div.stretch-chips
-               (for [[k label] texts/stiff-areas]
-                 [:button.pill {:replicant/key k :type "button" :aria-pressed (str (boolean (some #{k} (:stiff prefs))))
-                                :on {:click [(save (stretching/toggle prefs :stiff k))]}}
+               (for [[k label] texts/stiff-areas
+                     :let [on? (boolean (some #{k} (:stiff prefs)))]]
+                 [:button.pill {:replicant/key k :type "button" :aria-pressed (str on?)
+                                :on {:click [(tap "stiff" k {:on (not on?)})]}}
                   (t label)])]
               [:div.sub (t "These areas get more time in every evening routine. People who are stiff gain the most from stretching.")])
      (ui/card {} [:h2.section-title (t "Why these stretches")] [:p (t why)] (evidence rows))
@@ -178,7 +189,9 @@
               [:div (for [id (keys texts/stretches)]
                       (thumb-row id (t (:works (texts/stretches id))) {:s id}))]))))
 
-(defn- routine-page [{:keys [prefs]} routine {:keys [id status] :as planned}]
+(defn- routine-page
+  "`waiting?`: the planned routine isn't loaded yet, so starting now couldn't tick it off."
+  [{:keys [prefs]} routine {:keys [id status] :as planned} waiting?]
   (let [steps (stretching/steps routine prefs)
         in    (set (map :stretch steps))
         here  {:r routine :w id}
@@ -193,7 +206,7 @@
                                                (when (= "done" status) (t "done"))]))]]]
      (when-not (str/blank? (:reason planned)) [:p.stretch-reason (:reason planned)])
      [:button.btn-ink.stretch-start
-      {:type "button" :disabled (empty? steps)
+      {:type "button" :disabled (or waiting? (empty? steps))
        :on {:click [[:stretch-play :start steps routine (when (= "planned" status) id)]]}}
       (t "Start routine")]
      (when (seq props)
@@ -207,17 +220,17 @@
                                    (assoc here :s stretch)
                                    [:button.stretch-x {:type "button"
                                                        :aria-label (t "Remove {0}" (stretch-name stretch))
-                                                       :on {:click [(save (stretching/take-out prefs routine
-                                                                                               stretch))]}}
+                                                       :on {:click [(tap "out" stretch {:routine routine})]}}
                                     "✕"]))]
                 [:p (t "No stretches left. Add one below.")]))
-     (ui/card {}
-              [:h2.section-title (t "Add a stretch")]
-              [:div (for [s (remove in (keys texts/stretches))]
-                      (thumb-row s (t (:works (texts/stretches s))) (assoc here :s s)
-                                 [:button.stretch-x {:type "button" :aria-label (t "Add {0}" (stretch-name s))
-                                                     :on {:click [(save (stretching/put-in prefs routine s))]}}
-                                  "+"]))])
+     (when-let [more (seq (filter #(and (not (in %)) (stretching/fits? routine %)) (keys texts/stretches)))]
+       (ui/card {}
+                [:h2.section-title (t "Add a stretch")]
+                [:div (for [s more]
+                        (thumb-row s (t (:works (texts/stretches s))) (assoc here :s s)
+                                   [:button.stretch-x {:type "button" :aria-label (t "Add {0}" (stretch-name s))
+                                                       :on {:click [(tap "in" s {:routine routine})]}}
+                                    "+"]))]))
      [:div.sub (t "Your changes hold for every {0} routine from now on." (routine-name routine))])))
 
 (defn- stretch-page [{:keys [prefs]} id {:keys [r w]} {:keys [mistake] :as fig}]
@@ -233,16 +246,24 @@
       [:p.sub (t "Red shows where you should feel it.")]]
      (notes id mistake (fn [m] [[:set-in-ui :stretch-fig :mistake m] [:scroll-to "stretch-figure"]]))
      [:button.btn-ghost {:type "button" :aria-pressed (str (boolean always?))
-                         :on {:click [(save (stretching/toggle prefs :always id))]}}
+                         :on {:click [(tap "always" id {:on (not always?)})]}}
       (cond always?                 (t "Always included. Tap to stop")
             (stretching/moving? id) (t "Always include in my routines")
             :else                   (t "Always include in my evening routines"))])))
 
-(defn- play-page [{:keys [parts i ready? left paused? done? routine mistake] :as play}]
+(defn- play-page
+  "The guided mode. `planned`: the routine in the plan it was started for, if any."
+  [{:keys [parts i ready? left paused? done? routine mistake workout] :as play} planned failed?]
   (if done?
     [:div.card.stretch-done {:replicant/key "done" :role "status"}
      [:h1 (t "Done")]
-     [:p (if (:workout play) (t "{0} is ticked off in your plan." (routine-name routine)) (routine-name routine))]
+     ;; only what the server has confirmed
+     [:p (if (and workout (= "done" (:status planned)))
+           (t "{0} is ticked off in your plan." (routine-name routine))
+           (routine-name routine))]
+     (when (and workout failed? (not= "done" (:status planned)))
+       [:button.btn-ghost {:type "button" :on {:click [[:api "PATCH" (workout-url workout) {:status "done"}]]}}
+        (t "Mark done")])
      [:button.btn-ink {:type "button" :on {:click [[:stretch-play :close]]}} (t "Close")]]
     (let [{:keys [stretch side sides set sets]} (nth parts i)
           moving? (stretching/moving? stretch)]
@@ -262,7 +283,7 @@
                        moving? (t "Move slowly and breathe") :else (t "Hold and breathe"))]
        [:div.stretch-buttons
         [:button.btn-ghost {:type "button" :disabled (zero? i) :on {:click [[:stretch-play :step -1]]}} (t "Back")]
-        [:button.btn-ink {:type "button" :on {:click [[:stretch-play :pause]]}} (if paused? (t "Go on") (t "Pause"))]
+        [:button.btn-ink {:type "button" :on {:click [[:stretch-play :pause]]}} (if paused? (t "Resume") (t "Pause"))]
         [:button.btn-ghost {:type "button" :on {:click [[:stretch-play :step 1]]}} (t "Next")]]
        [:div.stretch-notes
         (notes stretch mistake (fn [m] [[:stretch-play :mistake m] [:scroll-to "stretch-figure"]]))]])))
@@ -270,13 +291,15 @@
 (defn view [{:keys [data errors flash route] ui-state :ui}]
   (let [d (get data url)
         {:keys [r s w] :as params} (:params route)
-        planned (when w (get data (workout-url w)))]
+        row     (when w (get data (workout-url w)))
+        ;; a link can name any row of the plan: only this routine's own is ticked off
+        planned (when (and r (= r (stretching/routine-of row))) row)]
     [:div.stretching
      (when flash [:div.error flash])
      (when-let [e (get errors url)] [:div.error (t "Could not load: {0}" e)])
      (when d
        (cond
-         (:stretch-play ui-state)     (play-page (:stretch-play ui-state))
+         (:stretch-play ui-state)     (play-page (:stretch-play ui-state) planned (some? flash))
          (texts/stretches s)          (stretch-page d s params (:stretch-fig ui-state))
-         (stretching/routines r)      (routine-page d r planned)
+         (stretching/routines r)      (routine-page d r planned (and w (nil? row) (nil? (get errors (workout-url w)))))
          :else                        (overview d)))]))

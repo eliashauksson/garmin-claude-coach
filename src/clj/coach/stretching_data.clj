@@ -21,6 +21,11 @@
                        (json/write-str p) (str (Instant/now))])
     p))
 
+(defonce ^:private change-lock (Object.))
+
+(defn change! "One tap on the page (`stretching/change-prefs`); two at once wait for each other." [ds tap]
+  (locking change-lock (save-prefs! ds (stretching/change-prefs (prefs ds) tap))))
+
 ;; ---------------------------------------------------------------------------
 ;; With a week's plan
 

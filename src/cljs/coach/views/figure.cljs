@@ -20,10 +20,14 @@
         [b0 b1 b2 b3] (.-beat m)
         round  (+ b0 b1 b2 b3)
         base   (* side round)
-        at     (mod (.-t fig) round)]
-    (cond
-      (and hold? (not mistake) (or (< at b0) (> at (+ b0 b1 -0.3)))) (set! (.-t fig) (+ base b0 0.05))
-      (not= side (mod (js/Math.floor (/ (.-t fig) round)) 2)) (set! (.-t fig) (+ base at)))))
+        at     (mod (.-t fig) round)
+        to     (cond
+                 (and hold? (not mistake) (or (< at b0) (> at (+ b0 b1 -0.3)))) (+ base b0 0.05)
+                 (not= side (mod (js/Math.floor (/ (.-t fig) round)) 2))        (+ base at))]
+    (when to
+      (set! (.-t fig) to)
+      ;; one that stands still (paused, or less motion wished for) doesn't draw by itself
+      (when-not (.-playing fig) (.draw fig)))))
 
 (defn- show! [^js fig {:keys [move mistake paused? yaw]} before]
   (when (not= paused? (:paused? before)) (set! (.-playing fig) (not paused?)))

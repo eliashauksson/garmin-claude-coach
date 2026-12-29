@@ -69,4 +69,9 @@ Sending to a watch, yoga classes, exercises for injuries. The notes were not che
 
 ## Where it stopped
 
-2026-12-29: built and tested on made-up data in three languages, on a phone's width and a wide screen. It sits on top of step S31, whose figure it uses, so S31 merges first. The user looked at it and said it looks good. Open: the review, a real answer from Claude with routines. The figure and its notes come from S31's `views/figure`, which this step taught to stay on one side for the guided mode.
+2026-12-29: built and tested on made-up data in three languages, on a phone's width and a wide screen. It sits on top of step S31, whose figure it uses, so S31 merges first. The user looked at it and said it looks good. Reviewed by Codex and the `reviewer` subagent; what held up is fixed. Open: a real answer from Claude with routines, the merge. The figure and its notes come from S31's `views/figure`, which this step taught to stay on one side for the guided mode.
+
+Differs from the plan above:
+
+- **Sources.** Eleven of the sixteen are read in full. Only the abstract could be read of the dose review [22], the Cochrane review [25], the hip flexor trial [30], the review of calf stretches [31] and the one on cramps [33].
+- **Dose.** As in the approved prototype, some routines hold a muscle for one set of 40 s (hips and buttocks in the mountain routine, buttocks in the all-round one), below the 70 to 80 s named above.

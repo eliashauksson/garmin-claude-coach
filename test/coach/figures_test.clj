@@ -27,7 +27,10 @@
 (deftest every-exercise-has-its-figure
   (if-let [{:strs [moves problems]} @figures]
     (do (is (= (set (concat (keys texts/texts) (keys stretch-texts/stretches))) (set (keys moves))))
-        (is (= (update-vals (merge texts/texts stretch-texts/stretches) #(vec (keep :id (:mistakes %)))) moves)
+        (is (= (merge (update-vals texts/texts #(mapv :id (:mistakes %)))
+                      ;; a stretch's mistake without an :id is words only
+                      (update-vals stretch-texts/stretches #(vec (keep :id (:mistakes %)))))
+               moves)
             "Each mistake in the words is a pose of the figure, in the same order")
         (is (= [] problems)))
     (println "The poses of the figures were not checked: node is missing.")))

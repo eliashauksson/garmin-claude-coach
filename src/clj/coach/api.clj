@@ -192,7 +192,8 @@
                                            (ok-tr ds (plan/proposal ds id)))))}]
     ["/:id/accept-all" {:post (guarded (fn [{:keys [path-params] :as req}]
                                          (let [id (parse-long (:id path-params))]
-                                           (plan/accept-all! ds id (boolean (:replace (body req))))
+                                           (let [{:keys [replace days]} (body req)]
+                                             (plan/accept-all! ds id (boolean replace) days))
                                            (ok-tr ds (plan/proposal ds id)))))}]]
    ;; a session of the athlete's own; the answer names the suggestion it started, if any
    ["/workouts" {:post (guarded (fn [req]
@@ -632,7 +633,7 @@
   [ds]
   (let [answer (fn [] (ok {:sport (athlete/sport) :prefs (stretching-data/prefs ds)}))]
     [["/stretching" {:get (fn [_] (answer))
-                     :put (guarded (fn [req] (stretching-data/save-prefs! ds (body req)) (answer)))}]]))
+                     :put (guarded (fn [req] (stretching-data/change! ds (body req)) (answer)))}]]))
 
 (defn- gear-routes
   "Bikes, shoes, other things and their parts (coach.gear-data). Each change answers with the whole list."

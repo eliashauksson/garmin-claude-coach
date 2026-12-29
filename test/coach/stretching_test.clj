@@ -76,6 +76,11 @@
         (is (= [0 true 10] (now slept)))
         (is (:paused? slept))
         (is (not (:done? slept)))))
+    (testing "a mistake shown on the figure belongs to its stretch: the next part starts without it"
+      (let [shown (assoc p :mistake "heel")]
+        (is (= "heel" (:mistake (stretching/advance shown 44))))
+        (is (nil? (:mistake (stretching/advance shown 45))))
+        (is (nil? (:mistake (stretching/go-to shown 1))))))
     (testing "back and next"
       (is (= [1 true 10] (now (stretching/go-to p 1))))
       (is (= [0 true 10] (now (stretching/go-to p -1))))
@@ -109,6 +114,9 @@
         (is (= (conj legs "chest_door") (ids "legs" in)))
         (is (= (+ 900 (* 2 50)) (stretching/seconds (stretching/steps "legs" in))) "40 s on each side")
         (is (= legs (ids "legs" (stretching/take-out in "legs" "chest_door"))))))
+    (testing "nothing held comes into the morning, also by the athlete's hand"
+      (is (= [false true] (map #(stretching/fits? "morning" %) ["calf_straight" "ankle_rock"])))
+      (is (every? stretching/moving? (ids "morning" (stretching/put-in {} "morning" "calf_straight")))))
     (testing "always in: in every evening routine, once; a held one not in the morning"
       (let [prefs {:always ["hip_flexor" "cat_cow" "chest_door"]}]
         (is (= (concat legs ["cat_cow" "chest_door"]) (ids "legs" prefs)))
@@ -123,6 +131,25 @@
         (is (= (stretching/steps "morning" nil) (stretching/steps "morning" prefs)))
         (is (= (remove #{"calf_straight"} (conj legs "chest_door"))
                (ids "legs" (stretching/take-out prefs "legs" "calf_straight"))) "what was taken out stays out")))))
+
+(deftest one-tap-at-a-time
+  (let [ds   (temp-ds)
+        tap! (fn [m] (data/change! ds m))]
+    (testing "two taps sent from the same page both count, and one sent twice counts once"
+      (doseq [id ["hips" "calves" "calves"]] (tap! {:change "stiff" :id id :on true}))
+      (is (= ["hips" "calves"] (:stiff (data/prefs ds))))
+      (tap! {:change "stiff" :id "hips" :on false})
+      (tap! {:change "always" :id "cat_cow" :on true})
+      (tap! {:change "out" :id "calf_bent" :routine "legs"})
+      (tap! {:change "in" :id "chest_door" :routine "legs"})
+      (is (= {:stiff ["calves"] :always ["cat_cow"] :routines {:legs {:out ["calf_bent"] :in ["chest_door"]}}}
+             (data/prefs ds))))
+    (testing "all at once"
+      (run! deref (mapv #(future (tap! {:change "always" :id % :on true})) (keys stretching/stretches)))
+      (is (= (set (keys stretching/stretches)) (set (:always (data/prefs ds))))))
+    (testing "an unknown one changes nothing"
+      (let [before (data/prefs ds)]
+        (is (= before (tap! {:change "yoga" :id "cat_cow"}) (tap! {:change "stiff" :id "nose" :on true})))))))
 
 (deftest only-known-names-are-stored
   (let [ds (temp-ds)]
@@ -148,6 +175,18 @@
   (is (= "legs" (stretching/routine-of {:session_id "STRETCH_LEGS"})))
   (is (nil? (stretching/routine-of {:session_id "STRETCH_YOGA"})))
   (is (not (stretching/stretch? {:session_id "GYM_LOWER"}))))
+
+(deftest a-routine-moved-by-the-athlete
+  (let [days  ["mon" "tue" "wed" "thu"]
+        items [{:idx 0 :session_id "EASY" :date "mon" :decision "pending"}
+               {:idx 1 :session_id "STRETCH_LEGS" :date "mon" :decision "pending"}
+               {:idx 2 :session_id "STRETCH_HIPS" :date "tue" :decision "pending"}
+               {:idx 3 :session_id "STRETCH_HIPS" :date "wed" :decision "rejected"}]]
+    (is (= ["mon" "wed" "thu"] (stretching/free-days days 1 items {} []))
+        "its own day, one with sessions only, and that of one turned down")
+    (is (= ["mon" "tue" "wed"] (stretching/free-days days 1 items {2 {:date "thu"}} [])) "the other one was moved")
+    (is (= ["mon" "thu"] (stretching/free-days days 1 items {} [{:date "wed"} {:date "mon"}]))
+        "one is planned already; its own day stays to choose")))
 
 (defn- response [workouts stretches]
   {:summary "s" :warnings [] :targets {:run_min 60 :longest_run "" :quality ""} :workouts workouts
@@ -204,6 +243,19 @@
             (is (= [:unsupported :unsupported] (map #(dw/sendable w % today) [:garmin :coros])))
             (is (= [:unsupported :unsupported] (map #(:reason (% (push/info w))) [:garmin :coros])))))))))
 
+(deftest a-week-has-the-same-minutes-and-load
+  (with-redefs [plan/today (constantly today)]
+    (let [week (fn [& rows]
+                 (let [ds (temp-ds)]
+                   (doseq [r rows] (plan/add-workout! ds r))
+                   (plan/workouts ds monday "2027-01-17")))
+          run  (session "2027-01-16" "EASY" 40)
+          own  (assoc (session "2027-01-17" "OWN_RUN" 60) :intensity "easy")]
+      (is (= [40 60] (map :duration_min (week run own))))
+      (is (= (map #(dissoc % :created_at :updated_at :id) (week run own))
+             (map #(dissoc % :created_at :updated_at :id)
+                  (week (routine-row "2027-01-15" "legs") run (routine-row "2027-01-16" "legs") own)))))))
+
 (deftest suggested-with-the-week
   (with-redefs [plan/today (constantly today)
                 claude/translate-soon! (constantly nil)
@@ -225,10 +277,48 @@
         (plan/decide-item! ds id 2 "rejected" nil)
         (is (= [["2027-01-20" "easy day"]] (map (juxt :date :reason) (plan/stretches ds "2027-01-18" "2027-01-24")))))
       (testing "the athlete's choices stay when a new week's routines take the old one's place"
-        (data/save-prefs! ds {:always ["chest_door"]})
-        (plan/accept-all! ds (suggest "2027-01-22") true)
-        (is (= ["2027-01-22"] (map :date (plan/stretches ds "2027-01-18" "2027-01-24"))))
-        (is (= ["chest_door"] (:always (data/prefs ds))))))))
+        (let [mine {:stiff ["hips"] :always ["chest_door"] :routines {:legs {:out ["calf_bent"] :in ["open_book"]}}}]
+          (data/save-prefs! ds mine)
+          (plan/accept-all! ds (suggest "2027-01-22") true)
+          (is (= ["2027-01-22"] (map :date (plan/stretches ds "2027-01-18" "2027-01-24"))))
+          (is (= mine (data/prefs ds)))))
+      (testing "accepting all takes the day chosen on the page, for routines only"
+        (plan/accept-all! ds (suggest "2027-01-19" "2027-01-21") true {:0 "2027-01-23" :2 "2027-01-24"})
+        (is (= ["2027-01-19"] (map :date (plan/workouts ds "2027-01-18" "2027-01-24"))))
+        (is (= ["2027-01-19" "2027-01-24"] (map :date (plan/stretches ds "2027-01-18" "2027-01-24"))))))))
+
+(deftest a-routine-is-no-reason-to-plan-a-week-again
+  (with-redefs [plan/today (constantly today)
+                claude/translate-soon! (constantly nil)
+                plan/current-season (constantly {:race_date "2027-03-07"})]
+    (let [week   "2027-01-18"
+          due?   (fn [ds] (some #{week} (planner/weeks-to-plan ds today)))
+          decide (fn [run routine]
+                   (let [ds (temp-ds)
+                         id (plan/create-proposal! ds week "test")]
+                     (plan/finish-proposal! ds id {:response {:workouts [(session "2027-01-19" "EASY" 40)
+                                                                         (routine-row "2027-01-19" "legs")]}})
+                     (doseq [[i d] [[0 run] [1 routine]] :when d] (plan/decide-item! ds id i d nil))
+                     ds))]
+      (is (not (due? (decide "rejected" "accepted"))) "the athlete turned the sessions down")
+      (is (not (due? (decide "accepted" "accepted"))))
+      (testing "sessions cancelled since: due again, whatever became of the routine"
+        (doseq [routine ["accepted" "rejected" nil]]
+          (let [ds (decide "accepted" routine)]
+            (plan/update-workout! ds (:id (first (plan/workouts ds week "2027-01-24"))) {:status "cancelled"})
+            (is (due? ds) (str routine))))))))
+
+(deftest deleting-the-season-plan-takes-the-routines-along
+  (with-redefs [plan/today (constantly today)]
+    (let [ds   (temp-ds)
+          done (plan/add-workout! ds (routine-row "2027-01-14" "legs"))]
+      (plan/update-workout! ds done {:status "done"})
+      (doseq [d ["2027-01-12" "2027-01-16"]] (plan/add-workout! ds (routine-row d "legs")))
+      (plan/add-workout! ds (session "2027-01-15" "EASY" 40))
+      (is (= 1 (plan/clear-upcoming! ds today)) "sessions cancelled")
+      (is (= [] (plan/workouts ds today "2027-02-01")))
+      (is (= [["2027-01-12" "planned"] ["2027-01-14" "done"]]
+             (map (juxt :date :status) (plan/stretches ds monday "2027-02-01"))) "past and done ones stay"))))
 
 (deftest what-claude-is-asked
   (doseq [[main names] {:running ["legs" "mountain" "morning"] :cycling ["hips" "morning"]
@@ -250,5 +340,6 @@
     (with-redefs [athlete/sport (constantly :cycling)]
       (is (= {:sport "cycling" :prefs {:stiff [] :always [] :routines {}}} (call :get "/api/stretching")))
       (is (= {:stiff ["back"] :always [] :routines {:hips {:out ["cat_cow"] :in []}}}
-             (:prefs (call :put "/api/stretching" {:stiff ["back"] :routines {:hips {:out ["cat_cow"]}}}))
+             (do (call :put "/api/stretching" {:change "stiff" :id "back" :on true})
+                 (:prefs (call :put "/api/stretching" {:change "out" :id "cat_cow" :routine "hips"})))
              (:prefs (call :get "/api/stretching")))))))

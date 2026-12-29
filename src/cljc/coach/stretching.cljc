@@ -83,6 +83,17 @@
 (defn slot "The half of the day a routine belongs to." [routine]
   (if (= :morning (:when (routines routine))) "AM" "PM"))
 
+(defn free-days
+  "The `days` on which the routine `idx` of a proposal can go: one a day at most, and always the day it is on. `items`
+  are the proposal's, `edits` {idx {:date}} the days chosen on the page, `planned` the routines already planned."
+  [days idx items edits planned]
+  (let [day   #(get-in edits [(:idx %) :date] (:date %))
+        own   (some #(when (= idx (:idx %)) (day %)) items)
+        taken (into (set (map :date planned))
+                    (for [i items :when (and (stretch? i) (not= idx (:idx i)) (not= "rejected" (:decision i)))]
+                      (day i)))]
+    (remove (disj taken own) days)))
+
 ;; ---------------------------------------------------------------------------
 ;; The athlete's own choices: {:stiff [area] :always [stretch] :routines {:legs {:out [stretch] :in [stretch]}}}
 
@@ -96,7 +107,7 @@
 (defn- added "A stretch the athlete, not the routine, brings in." [id]
   (cond-> {:stretch id :sets 1} (not (moving? id)) (assoc :hold 40)))
 
-(defn- fits? "Held stretches don't come into the morning by themselves." [routine id]
+(defn fits? "Whether stretch `id` may be in `routine`: nothing is held in the morning." [routine id]
   (or (moving? id) (= :evening (:when (routines routine)))))
 
 (defn steps
@@ -104,6 +115,7 @@
   want in every routine, and with more for where they feel stiff."
   [routine prefs]
   (let [{:keys [out in]} (get-in prefs [:routines (keyword routine)])
+        in     (filter #(fits? routine %) in)
         always (filter #(fits? routine %) (:always prefs))
         out    (reduce disj (set out) always)
         with   (fn [ss id] (cond-> ss (not-any? #(= id (:stretch %)) ss) (conj (added id))))
@@ -132,8 +144,19 @@
                                                    (vec %)
                                                    (vec (distinct (conj (vec %) id)))))))))
 
-(defn toggle "Puts `x` into the list `k` of `prefs` (:always, :stiff), or takes it out." [prefs k x]
-  (update prefs k #(if (some #{x} %) (filterv (complement #{x}) %) (conj (vec %) x))))
+(defn- choose "`x` in the list `k` of `prefs` (:always, :stiff), or not." [prefs k x on]
+  (update prefs k #(cond-> (filterv (complement #{x}) %) on (conj x))))
+
+(defn change-prefs
+  "`prefs` after one tap on the page: {:change \"stiff\" or \"always\", :id, :on}, or {:change \"in\" or \"out\", :id,
+  :routine}. The page sends the tap, not all it knows, so that two quick ones don't overwrite each other."
+  [prefs {id :id routine :routine on :on what :change}]
+  (case what
+    "stiff"  (choose prefs :stiff id on)
+    "always" (choose prefs :always id on)
+    "in"     (put-in prefs routine id)
+    "out"    (take-out prefs routine id)
+    prefs))
 
 (defn clean
   "What is stored of `prefs` from the page: only known names, each once."
@@ -173,7 +196,8 @@
 ;; ---------------------------------------------------------------------------
 ;; The guided mode: {:parts :i :ready? :left :paused? :done?}. Each part starts with `change-s` to get into position.
 
-(defn- part-at [p i] (assoc p :i i :ready? true :left change-s))
+(defn- part-at "Part `i` from its start. A mistake shown on the figure was the part before's." [p i]
+  (assoc (dissoc p :mistake) :i i :ready? true :left change-s))
 
 (defn start [steps] (part-at {:parts (parts steps)} 0))
 

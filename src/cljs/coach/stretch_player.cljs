@@ -62,7 +62,7 @@
                  (js/window.scrollTo 0 0))
       :pause   (do (change! #(update % :paused? not))
                    (swap! clock assoc :last (js/Date.now)))
-      :step    (do (change! #(dissoc (stretching/go-to % (+ (:i %) (first args))) :mistake))
+      :step    (do (change! #(stretching/go-to % (+ (:i %) (first args))))
                    (swap! clock assoc :last (js/Date.now)))
       :mistake (change! #(assoc % :mistake (first args)))
       :close   (do (halt!) (swap! state update :ui dissoc :stretch-play)))))

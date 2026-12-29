@@ -109,3 +109,5 @@ Findings outside a step's scope, ideas a review left, measurements for later. Mo
   part of it, so the first point can get lost (found before v1.31.0, not new). Let taps through?
 - Laps: an activity whose laps Garmin answers with "not found" is asked for again at every sync, one of its 40 places (seen once on the server with v1.31.0).
   Remember that answer?
+- Plan: "Accept all remaining" takes the sessions as Claude proposed them and drops what was typed under "Edit" but not accepted yet (found in the
+  review of S32, not new; stretching routines keep the day chosen). Send the edits along, or say so?

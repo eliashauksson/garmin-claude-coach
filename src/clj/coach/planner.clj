@@ -984,14 +984,16 @@ Menstrual cycle (heading \"Menstrual cycle\"): the data has `menstrual_cycle` be
   proposal `p`: none yet, withdrawn, failed a while ago, or reviewed with
   something accepted whose sessions were cancelled since (a new season plan,
   an adjustment). Not while one is running or still has items to review, and
-  not when the athlete turned the last one down (nothing accepted)."
+  not when the athlete turned the last one down (nothing accepted). Stretching
+  routines don't count: they aren't sessions."
   [p]
-  (or (nil? p)
-      (= "withdrawn" (:status p))
-      (retry? p)
-      (and (#{"open" "closed"} (:status p))
-           (not-any? #(= "pending" (:decision %)) (:items p))
-           (some #(#{"accepted" "edited"} (:decision %)) (:items p)))))
+  (let [decisions (map :decision (remove stretching/stretch? (:items p)))]
+    (or (nil? p)
+        (= "withdrawn" (:status p))
+        (retry? p)
+        (and (#{"open" "closed"} (:status p))
+             (not-any? #{"pending"} decisions)
+             (some #{"accepted" "edited"} decisions)))))
 
 (defn weeks-to-plan
   "The next `horizon-weeks` weeks after the current one (up to race week,
