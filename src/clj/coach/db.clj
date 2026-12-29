@@ -353,7 +353,10 @@
       points     TEXT NOT NULL,
       line       BLOB NOT NULL,
       figures    TEXT NOT NULL,
-      created_at TEXT NOT NULL)"
+      created_at TEXT NOT NULL,
+      garmin_course_id INTEGER, -- the course the app made in Garmin Connect (coach.push)
+      garmin_sent_at   TEXT,
+      coros_sent_at    TEXT)"
    ;; looking back (coach.looking-back). All of it is worked out from the recordings again when a rule changes
    ;; (repeats/version), only a place's name and hidden and the exclusions are the athlete's.
    ;; a recording as a line of points 20 m apart (coach.repeats), packed
@@ -559,6 +562,9 @@
    ["planned_workouts" "coros_sent_at" "TEXT"]
    ;; planned climbing in metres, only in a mountain athlete's plan (`main-sport/sports`, :climbing?)
    ["planned_workouts" "ascent_m" "INTEGER"]
+   ["routes" "garmin_course_id" "INTEGER"]
+   ["routes" "garmin_sent_at" "TEXT"]
+   ["routes" "coros_sent_at" "TEXT"]
    ["proposal_items" "ascent_m" "INTEGER"]
    ["proposal_items" "goal" "TEXT"]
    ["proposal_items" "blocks" "TEXT"]
@@ -772,6 +778,11 @@
                         {:builder-fn rs/as-unqualified-lower-maps}))))
 
 (defn rename-route! [ds id name] (jdbc/execute! ds ["UPDATE routes SET name = ? WHERE id = ?" name id]))
+(defn mark-route-sent!
+  "Keeps what was sent of a route: any of :garmin_course_id :garmin_sent_at :coros_sent_at."
+  [ds id sent]
+  (doseq [k [:garmin_course_id :garmin_sent_at :coros_sent_at] :when (contains? sent k)]
+    (jdbc/execute! ds [(str "UPDATE routes SET " (name k) " = ? WHERE id = ?") (get sent k) id])))
 (defn delete-route! [ds id] (jdbc/execute! ds ["DELETE FROM routes WHERE id = ?" id]))
 
 (defn save-intraday!

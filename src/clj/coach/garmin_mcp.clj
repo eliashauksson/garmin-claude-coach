@@ -3,7 +3,8 @@
   Read-only is enforced twice: the server only registers the tools in
   `read-tools` (GARMIN_ENABLED_TOOLS), and `call` refuses anything else.
   The one exception is a planned workout the athlete sends to the watch:
-  `call-write` and a separate server for `write-tools` (coach.push)."
+  `call-write` and a separate server for `write-tools` (coach.push). Planned
+  routes go through coach.garmin-courses, in the same pinned environment."
   (:require [clojure.string :as str]
             [coach.fit :as fit]
             [coach.mcp :as mcp]
@@ -52,7 +53,7 @@
 
 (defn server-cmd
   "Command line for one of the pinned server's executables
-  (\"garmin-mcp\" or \"garmin-mcp-auth\")."
+  (\"garmin-mcp\", \"garmin-mcp-auth\", or \"python\" with its packages)."
   [exe & args]
   (into [(uvx-path) "--python" "3.12" "--from" server-ref exe] args))
 

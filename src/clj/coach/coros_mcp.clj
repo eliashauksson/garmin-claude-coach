@@ -6,8 +6,8 @@
   message, per-second data from the records. Read-only twice over: `call`
   refuses anything outside `read-tools`, and the only other request is the
   download of a FIT file from Coros's own storage. The one exception is a
-  planned workout the athlete sends to the bike computer: `call-write`
-  (coach.push), limited to `write-tools`."
+  planned workout or route the athlete sends to the bike computer:
+  `call-write` (coach.push), limited to `write-tools`."
   (:require [clojure.string :as str]
             [coach.coros-auth :as coros-auth]
             [coach.fit :as fit]
@@ -21,7 +21,7 @@
 
 (def read-tools #{"querySportRecords" "queryActivityFitFileDownloadUrls"})
 
-(def write-tools #{"createScheduledWorkout" "updateScheduledWorkout"})
+(def write-tools #{"createScheduledWorkout" "updateScheduledWorkout" "uploadRouteFile"})
 
 (def epoch
   "The earliest date the first sync looks back to (Coros watches came out in 2016)."
@@ -60,7 +60,7 @@
   (call-in read-tools client tool args))
 
 (defn call-write
-  "Calls one of `write-tools` (a workout the athlete sends)."
+  "Calls one of `write-tools` (a workout or route the athlete sends)."
   [client tool args]
   (call-in write-tools client tool args))
 

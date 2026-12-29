@@ -1,6 +1,6 @@
 """Sends a course to Garmin Connect. Run by coach.garmin-courses, in the environment of the pinned garmin-mcp and with its login.
 
-One command as JSON on stdin, one answer as JSON on stdout. These four commands are all it can do:
+Commands as JSON on stdin, one a line, and as many answers on stdout; it ends with its input. These four are all it can do:
 
   {"command": "devices"}                                       the athlete's devices, and which was used last
   {"command": "create", "course": {...}}                       saves a course, made by coach.device-course
@@ -12,6 +12,7 @@ The addresses are those of Garmin Connect's own website, none of them documented
 """
 
 import contextlib
+import functools
 import json
 import os
 import sys
@@ -68,7 +69,7 @@ def answer(request, login):
     if command is None:
         return {"error": f"Refusing: {request.get('command')}"}
     try:
-        garmin = login()
+        garmin = login()  # once: see saved_login
     except Exception as e:  # the app tells a login that ran out from other failures by "login failed"
         return {"error": f"Garmin login failed: {e}"}
     try:
@@ -77,6 +78,7 @@ def answer(request, login):
         return {"error": str(e) or type(e).__name__}
 
 
+@functools.cache
 def saved_login():
     from garmin_mcp import token_utils
     from garminconnect import Garmin
@@ -87,6 +89,7 @@ def saved_login():
 
 
 if __name__ == "__main__":
-    with contextlib.redirect_stdout(sys.stderr):  # the libraries may print
-        result = answer(json.load(sys.stdin), saved_login)
-    print(json.dumps(result))
+    for line in sys.stdin:
+        with contextlib.redirect_stdout(sys.stderr):  # the libraries may print
+            result = answer(json.loads(line), saved_login)
+        print(json.dumps(result), flush=True)

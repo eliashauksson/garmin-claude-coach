@@ -65,8 +65,8 @@
                          c/read-tools)]
         (is (thrown-with-msg? clojure.lang.ExceptionInfo #"Refusing" (c/call-write :client tool {})) tool))
       (is (empty? @called) "none of them reached Coros")
-      (run! #(c/call-write :client % {}) ["createScheduledWorkout" "updateScheduledWorkout"])
-      (is (= c/write-tools (set @called)) "a workout to the schedule is all that is written"))))
+      (run! #(c/call-write :client % {}) ["createScheduledWorkout" "updateScheduledWorkout" "uploadRouteFile"])
+      (is (= c/write-tools (set @called)) "a workout to the schedule and a route are all that is written"))))
 
 (deftest error-kinds
   (is (= :rate-limit (c/error-kind "Daily FIT file download limit reached")))
