@@ -153,7 +153,9 @@
 
 (defn- garmin-login
   "Email and password, then the two-step code if Garmin sends one. Nothing is
-  stored but the login Garmin hands back."
+  stored but the login Garmin hands back. The buttons don't wait for the fields:
+  what a password manager fills in may come without an event
+  (`garmin-login!` reads them)."
   [{:keys [email password code step busy error done]}]
   (if done
     [:div.ok-line {:replicant/key "gl"} (t "Logged in. The first sync is running; it takes a few minutes.")]
@@ -166,7 +168,7 @@
                        :aria-label (t "Code") :placeholder "123456"
                        :on {:input   [[:set-in-ui :garmin-login :code :event/target-value]]
                             :keydown [[:garmin-login-key :code]]}}]
-         [:button.btn-ink {:disabled (or busy (empty? code)) :on {:click [[:garmin-login :code]]}}
+         [:button.btn-ink {:disabled (boolean busy) :on {:click [[:garmin-login :code]]}}
           (if busy (t "Checking…") (t "Confirm"))]
          [:button.pill {:disabled busy :on {:click [[:garmin-login :cancel]]}} (t "Cancel")]])
        (list
@@ -179,7 +181,7 @@
                        :aria-label (t "Garmin password") :placeholder (t "Garmin password")
                        :on {:input   [[:set-in-ui :garmin-login :password :event/target-value]]
                             :keydown [[:garmin-login-key :login]]}}]
-         [:button.btn-ink {:disabled (or busy (empty? email) (empty? password)) :on {:click [[:garmin-login :login]]}}
+         [:button.btn-ink {:disabled (boolean busy) :on {:click [[:garmin-login :login]]}}
           (if busy (t "Logging in…") (t "Log in"))]]
         (when busy
           [:div.sub {:replicant/key "w"} [:span.spinner-inline {:aria-hidden "true"}]

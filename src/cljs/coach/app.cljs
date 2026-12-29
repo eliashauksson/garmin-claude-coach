@@ -583,9 +583,18 @@
         (.catch #(swap! state assoc-in path {:error (.-message %)})))))
 
 ;; Garmin login from Settings: email + password, then the code if Garmin sends one
-(defn- garmin-login! [[op]]
-  (let [path [:ui :garmin-login]
-        {:keys [email password code]} (get-in @state path)
+(defn- garmin-login!
+  "Logs in with what stands in the form's fields. The state may not have it: a password manager can fill them without an
+  event. An empty field gets the focus instead."
+  [[op]]
+  (let [path   [:ui :garmin-login]
+        fields (vec (js/document.querySelectorAll ".garmin-login input"))
+        [a b]  (map #(.-value ^js %) fields)
+        {:keys [email password code] :as typed} (case op
+                                                  :login {:email a :password b}
+                                                  :code  {:code a}
+                                                  nil)
+        empty-field (when (not= op :cancel) (first (filter #(str/blank? (.-value ^js %)) fields)))
         done (fn [{:keys [status error]}]
                (swap! state update-in path
                       #(case status
@@ -593,10 +602,12 @@
                          "mfa" (assoc % :busy false :step :mfa :code "" :error error)
                          (assoc % :busy false :step nil :password "" :error error)))
                (poll-sync!))]
-    (case op
-      :cancel (do (swap! state assoc-in path {})
-                  (js/fetch "/api/garmin/login" #js {:method "DELETE"}))
-      (do (swap! state update-in path assoc :busy true :error nil :done nil)
+    (cond
+      (= op :cancel) (do (swap! state assoc-in path {})
+                         (js/fetch "/api/garmin/login" #js {:method "DELETE"}))
+      empty-field    (.focus ^js empty-field)
+      :else
+      (do (swap! state update-in path merge typed {:busy true :error nil :done nil})
           (-> (if (= op :code)
                 (post-json "/api/garmin/code" {:code code})
                 (post-json "/api/garmin/login" {:email email :password password}))
