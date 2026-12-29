@@ -241,6 +241,9 @@ later step could break are in [conventions.md](conventions.md); the decisions an
 - cljc sky: pure, the night sky behind the 3D globe (sidereal time, precession, camera frame, galactic coords); data in resources/public/sky/ (`make sky`)
 - cljc peak-density: pure, which peaks the map draws at a zoom (prominence bands: 1500 m at the world view, 1000 m from zoom 3, 500 m at 5 … all at zoom 10); the 3D
   map's layers are made from its `tiers`
+- layout (cljc): pure, the one list of the menu's and More's `pages` and of Today's `cards` (S36), and the rules for the athlete's choice (`arrange`:
+  every item exactly once, a new one at its default place) · layout-data: keeps it in sync_state `:layout`, only what isn't the default; `/api/layout`
+  · views/arrange: the edit lists (`#/more?edit=1`, `#/?edit=1`); `app/arrange!` saves each tap, `views/today`'s `card` draws a card by its id
 - views/gear: the Gear page (`#/gear`, under More) with its dialogs (`[:ui :gear]`), `today-card` when something is due, and `chooser`, the bike or
   shoes of an activity, inside `views/feedback`
 - views/peaks: the Peaks page (`#/peaks`, under More): stats, the download map (`square_map.cljs`: 1° squares, search), bagged peaks; the Map tab
