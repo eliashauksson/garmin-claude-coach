@@ -68,6 +68,11 @@ then how much time they have, with answers to tap (made-up data)">
   Workouts come with heart-rate, pace or power targets and a block structure.
 - **It adapts.** Poor sleep, a niggle, a missed session, *"sick since yesterday"*: the coach
   signals when the plan should change and proposes a re-plan. You accept or reject it.
+- **Add your own sessions.** Planning a ride with a friend? The coach plans around it
+  and never changes it. Planned and extra time appear separately. Both count toward
+  training load once completed. In weeks with coach sessions, sync automatically marks
+  unmatched activities as extra. Only adjustment suggestions require a Claude API key.
+  You accept or reject each suggestion.
 - **Guard rails in code.** Every week is checked against
   [training principles](training-principles.md): load and recovery, intensity distribution,
   hard-session spacing, long-run, long-ride and longest-swim limits, weekly ascent for mountain athletes and heavy leg days
@@ -242,7 +247,7 @@ The guide also covers more athletes on one server.
 | Goes out | Why |
 |---|---|
 | Garmin Connect / COROS | reading your data, and writing a workout only when you press *Send to device* |
-| Claude API | the coach: training summaries, what you write in a chat, your athlete document and plans; for a year's review, when you ask for one, the year's numbers and the names of the summits you reached. Once a day also a look at the list of Claude models and, when there is a new one or the API rejects one, a made-up test request: no personal data |
+| Claude API | the coach: training summaries, what you write in a chat, your athlete document and plans, including names you give your own sessions; for a year's review, when you ask for one, the year's numbers and the names of the summits you reached. Once a day also a look at the list of Claude models and, when there is a new one or the API rejects one, a made-up test request: no personal data |
 | Map tile servers | the map area you look at |
 | GitHub, Overpass, Nominatim | the peak dataset blocks, summit names and place search |
 | GitHub, by the installed app only | whether there is a newer version |

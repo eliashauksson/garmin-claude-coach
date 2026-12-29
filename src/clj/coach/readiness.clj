@@ -69,6 +69,7 @@
      :level   (cond rest? :rest explained? :ok (seq signals) :adjust :else :ok)
      :changes (vec
                (for [w workouts
+                     :when (not (rules/own? w)) ; the athlete's own sessions are theirs to change
                      :let [key? (rules/key-session? w)
                            ours? (some #{(rules/kind w)} (main-sport/kinds sport))
                            to   (cond

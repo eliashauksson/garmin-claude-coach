@@ -67,7 +67,11 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   (`block-weeks`, `block-phases`: no taper, no race week). `next-block?` says when the pages offer the next one; the draft starts
   only on the athlete's click and keeps the weeks that are left (`current_block`)
 - plan: storage for weeks, proposals and accepted workouts. Both `proposal_items` and `planned_workouts` store planned
-  ascent in metres in `ascent_m` · planner: Claude week proposals, adjustments, session structure
+  ascent in metres in `ascent_m`. The athlete's own sessions are rows too, their ID (`OWN_RIDE_EASY`, `plan-rules/own-sessions`)
+  carries sport and effort. `activity_plan` holds the athlete's corrections (activity → session, NULL = extra); `with-done` takes
+  them first, then own sessions by the closest time (`own-matches`), then the rest. `extras`: the recorded activities that came on top
+  · planner: Claude week proposals, adjustments, session structure. `suggest-around!` starts the adjustment after an own session
+  changed (routes `POST /api/plan/workouts`, `PUT /api/plan/workouts/:id/own`), `check!` the one after unplanned training
 - coach-chat: Ask the coach (`#/coach`, `POST /api/coach/chat`): answers from the planner's context + signals + notes; it never changes the plan, it only
   returns an `adjust_note` the athlete can send to the normal adjustment (review/accept on the Plan page)
 - debrief: the coach's short note per workout (`activity_debriefs`; half-price batch after each sync via `jobs/notes-soon!`, instant on a click or
@@ -156,6 +160,8 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   Plan calendar view, `#/costs` → Settings' Claude tab, `#/activities` and unknown routes → Today
 - heat: the Map tab's heatmap (canvas; grounds: OSM dark/light, Esri satellite, Tracestrack Topo (athlete's key in config.edn `:tracestrack-key`, Settings → Maps, `/api/map-keys`), OpenTopoMap, CyclOSM, swisstopo, Humanitarian: `extra-grounds`; their tile servers see the viewed area) and activity pins (start points merged by `track/cluster`, a click opens a popup
   linking to the activity), 2D on Leaflet, 3D terrain on MapLibre GL 6 (not bundled: resources/public/vendor/maplibre/, copied by `npm install`, loaded on first 3D use)
+- own (cljc): pure, the form's choices for the athlete's own sessions and a week's planned and extra time · views/own: the form,
+  that line, the correction on an activity's page
 - views/: today (start page; its cards in views/dashboard/), trends (long-term sections, jump bar), plan (`?view=week|calendar|season`),
   calendar (the Plan page's calendar view), heatmap (Map tab), more (the More tab's list), athlete, settings, costs,
   metrics (explains every metric: search and layout, the entries are in coach.wiki), wiki (`#/wiki?p=<page>&s=<section>`: the
