@@ -168,19 +168,18 @@
                (when (seq foods) [:p (str/join " · " (map t foods))])
                (for [n notes] [:p.sub {:replicant/key n} (t n)])])]))
 
-(defn- supplement-card [groups words-only?]
+(defn- supplement-card [items words-only?]
   (ui/card {:class "eat-supplements"}
-           [:div.lab (t "Supplements")]
+           [:div.lab (t "Supplements that fit you now")]
+           (if (seq items)
+             (for [{:keys [name tag source] :as item} items]
+               [:div.eat-supplement {:replicant/key name}
+                [:h3 (t name) [:span.pill (t tag)]]
+                [:p (line item) " " [:a.link {:href source :target "_blank" :rel "noopener"} (t "Source")]]])
+             (when-not words-only? [:p (t "None. You get what you need from food.")]))
            [:p.sub (if words-only?
                      (t "Ask your doctor or pharmacist before you take any.")
-                     (t "Most athletes need none of these when they eat enough. Ask a doctor or pharmacist if you take medicine. If you are tested for doping, choose products that were checked for it."))]
-           (for [{:keys [name items]} groups]
-             [:div {:replicant/key name}
-              [:h3 (t name)]
-              (for [{:keys [name tag] :as item} items]
-                [:details {:replicant/key name}
-                 [:summary [:span (t name)] [:span.pill (t tag)]]
-                 [:p (line item)]])])))
+                     (t "Chosen by your next seven days of training and how you eat. Ask a doctor or pharmacist if you take medicine. If you are tested for doping, choose products that were checked for it."))]))
 
 ;; ---------------------------------------------------------------------------
 

@@ -484,44 +484,43 @@
 ;; ---------------------------------------------------------------------------
 ;; Supplements
 
+(def ^:private race-soon-days "Caffeine is named this many days before a race, so that there is time to try it." 14)
+
 (defn supplements
-  "The supplements worth knowing about: [{:name :items [{:name :tag :text}]}], first those this way of eating asks
-  for. For an athlete with `:words-only` only the one a vegan needs: the rest is for their doctor."
-  [{:keys [kg amounts? words-only avoid] :as athlete}]
-  (let [w      (:way athlete)
-        vegan? (= "vegan" w)
-        no-meat? (#{"vegan" "vegetarian"} w)
-        item   (fn [label tag s & args] (assoc (apply text s args) :name label :tag tag))
-        b12    (when vegan? (item (tk "Vitamin B12") (tk "needed") (tk "The one supplement a vegan can't do without. Have your level checked from time to time.")))
-        group  (fn [label & items] {:name label :items (vec (remove nil? items))})]
-    (if words-only
-      (if b12 [(group (tk "From how you eat") b12)] [])
-      [(group (tk "From how you eat")
-              b12
-              (when (or no-meat? (some #{"fish"} avoid))
-                (item (tk "Algae oil (omega-3)") (tk "optional") (tk "Gives the omega-3 forms that plants lack. It hasn't been shown to make you faster.")))
-              (when no-meat?
-                (item (tk "Creatine") (tk "optional") (tk "Without meat your muscles store less. 3 to 5 g a day helps with strength and sprints. It adds about 1 kg of water, which counts when you go uphill.")))
-              (item (tk "Vitamin D") (tk "in winter") (tk "15 µg a day is the Swiss advice when you get little sun. It corrects a lack, it doesn't make you faster.")))
-       (group (tk "Only after a blood test")
-              (item (tk "Iron") (tk "test first") (tk "Only with a proven lack and with a doctor. Too much does harm, and some people store iron without knowing it."))
-              (item (tk "Calcium, zinc and others") (tk "test first") (tk "Try food first.")))
-       (group (tk "For training and races, if you want")
-              (item (tk "Gels and sports drink") (tk "practical") (tk "Food in a handy form for long sessions. Bread and bananas do the same job."))
-              (if (and kg amounts?)
-                (item (tk "Caffeine") (tk "works") (tk "About 2% faster in time trials on average. For you about {0} mg one hour before is enough to start with. Try it in training: it can make you nervous and cost you sleep.") (r10 (* 3 kg)))
-                (item (tk "Caffeine") (tk "works") (tk "About 2% faster in time trials on average, from 3 mg per kg one hour before. Try it in training: it can make you nervous and cost you sleep.")))
-              (item (tk "Protein powder") (tk "practical")
-                    (tk "Handy when you can't eat after training. It isn't better than food."))
-              (item (tk "Beetroot juice") (tk "uncertain") (tk "Helped people hold out longer in tests, but time trials didn't get faster. It does less for trained athletes."))
-              (item (tk "Bicarbonate") (tk "narrow use") (tk "For very hard efforts of about 30 seconds to 12 minutes. It can upset the stomach."))
-              (item (tk "Salt") (tk "long and hot") (tk "300 to 600 mg of sodium an hour in long efforts. It doesn't protect you if you drink too much, and it hasn't been shown to stop cramps.")))
-       (group (tk "Better leave out")
-              (item (tk "High doses of vitamins C and E") (tk "can hold you back") (tk "They can blunt what the muscles learn from training. Fruit and vegetables don't."))
-              (item (tk "Ketone drinks") (tk "not enough known")
-                    (tk "There is too little good research to recommend them."))
-              (item (tk "Fat burners, pre-workout mixes and muscle builders") (tk "risky")
-                    (tk "The products in which banned substances are found most often.")))])))
+  "The few supplements that research supports for this athlete now: [{:name :tag :text :source}], none when nothing
+  fits. `days`: the sessions of each of the coming days. `month`: 1 to 12. `race-in`: days to the race, or nil. An
+  athlete with `:words-only` gets only the one a vegan needs: the rest is for their doctor. Everything else that was
+  looked at, and why it isn't named, is in docs/research/eating.md."
+  [{:keys [kg amounts? words-only] :as athlete} {:keys [days month race-in]}]
+  (let [w     (:way athlete)
+        item  (fn [label tag source s & args] (assoc (apply text s args) :name label :tag tag :source source))
+        long? (some (fn [{:keys [kind per_hour]}] (and per_hour (#{:run :ride :swim} kind))) (mapcat during days))
+        race? (and race-in (<= 0 race-in race-soon-days))]
+    (vec
+     (remove
+      nil?
+      (flatten
+       [(when (= "vegan" w)
+         (item (tk "Vitamin B12") (tk "needed") "https://www.sge-ssn.ch/media/Merkblatt-Vegane-Ernaehrung-2021.pdf"
+               (tk "The one supplement a vegan can't do without. Have your level checked from time to time.")))
+       (when-not words-only
+         (list
+          (when (and long? (not (keto? athlete)))
+            (item (tk "Gels or sports drink") (tk "for your long sessions")
+                  "https://pmc.ncbi.nlm.nih.gov/articles/PMC9734239"
+                  (tk "You have a long session in the next seven days. This is carbohydrate in a handy form; bread and bananas do the same job.")))
+          (when (and (#{"vegan" "vegetarian"} w) (some (comp #{:strength} :kind) (mapcat identity days)))
+            (item (tk "Creatine") (tk "for your strength training") "https://pmc.ncbi.nlm.nih.gov/articles/PMC10132248/"
+                  (tk "Without meat your muscles store less. 3 to 5 g a day helps with strength and sprints. It adds about 1 kg of water, which counts when you go uphill.")))
+          (when race?
+            (if (and kg amounts?)
+              (item (tk "Caffeine") (tk "for your race") "https://pubmed.ncbi.nlm.nih.gov/29876876/"
+                    (tk "About 2% faster in time trials on average. For you about {0} mg one hour before is enough to start with. Try it in training: it can make you nervous and cost you sleep.") (r10 (* 3 kg)))
+              (item (tk "Caffeine") (tk "for your race") "https://pubmed.ncbi.nlm.nih.gov/29876876/"
+                    (tk "About 2% faster in time trials on average, from 3 mg per kg one hour before. Try it in training: it can make you nervous and cost you sleep."))))
+          (when (or (<= month 3) (>= month 10))
+            (item (tk "Vitamin D") (tk "in winter") "https://www.sge-ssn.ch/media/mx0crxpd/vitamin-d-2026.pdf"
+                  (tk "15 µg a day is the Swiss advice when you get little sun. It corrects a lack, it doesn't make you faster.")))))])))))
 
 ;; ---------------------------------------------------------------------------
 ;; What the athlete's file says

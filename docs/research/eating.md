@@ -54,6 +54,11 @@ stand on ultras [6]; carrying that over to hiking and skiing is the app's **(own
 
 ## Supplements
 
+The page names only what fits the athlete now: vitamin B12 for vegans; gels or sports drink when a run, ride or swim of the next
+seven days is long enough for food during it; creatine with strength training in those days, for vegetarians and vegans;
+caffeine from 14 days before a race; vitamin D from October to March. The 14 days and the months are **(own choice)**. The rest
+of the table was looked at and isn't named, because it needs a blood test, fits few sessions or isn't well supported.
+
 | What | Finding |
 |---|---|
 | Vitamin B12 | needed on a vegan diet [10] [11] |

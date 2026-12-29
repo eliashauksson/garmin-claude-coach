@@ -175,15 +175,34 @@
     (is (= 125 (:protein day)))
     (is (not-any? :per_hour (map :session (:meals day))))))
 
-(deftest supplements-by-way
-  (let [names (fn [athlete] (set (mapcat #(map :name (:items %)) (eating/supplements athlete))))]
-    (is (contains? (names (assoc me :way "vegan")) "Vitamin B12"))
-    (is (not (contains? (names me) "Vitamin B12")))
-    (is (= #{"Vitamin B12"} (names (assoc me :way "vegan" :words-only true))) "the rest is for their doctor")
-    (is (empty? (names (assoc me :words-only true))))
-    (let [caffeine (fn [a] (some #(when (= "Caffeine" (:name %)) %) (mapcat :items (eating/supplements a))))]
-      (is (= [210] (:args (caffeine me))) "3 mg for each of 70 kg")
-      (is (nil? (:args (caffeine (assoc me :amounts? false))))))))
+(deftest supplements-that-fit
+  (let [summer (fn [& days] {:days days :month 7})
+        names  (fn [athlete now] (map :name (eating/supplements athlete now)))
+        gym    {:kind :strength :min 45}
+        way    #(assoc me :way %)]
+    (testing "none without a reason"
+      (is (= [] (names me (summer [] [(run 60 true)] [gym])))))
+    (testing "a long run, ride or swim: from where food during it is advised; a hike takes normal food"
+      (is (= ["Gels or sports drink"] (names me (summer [] [(run 91)]))))
+      (is (= ["Gels or sports drink"] (names me (summer [(ride 60 true)] [(ride 120)]))))
+      (is (= [] (names me (summer [(run 90)] [(ride 119)] [{:kind :hike :min 300}]))))
+      (is (= [] (names (way "keto") (summer very-long)))))
+    (testing "strength training without meat"
+      (is (= ["Creatine"] (names (way "vegetarian") (summer [gym]))))
+      (is (= [] (names (way "vegetarian") (summer [(run 60)])) (names (way "fish") (summer [gym])))))
+    (testing "vitamin D from October to March"
+      (is (= [1 2 3 10 11 12] (filter #(= ["Vitamin D"] (names me {:days [] :month %})) (range 1 13)))))
+    (testing "caffeine in the two weeks before a race, 3 mg per kg"
+      (is (= [0 14] (filter #(seq (names me {:days [] :month 7 :race-in %})) [-1 0 14 15])))
+      (is (= [[210] nil] (for [a [me (assoc me :amounts? false)]]
+                           (:args (first (eating/supplements a {:days [] :month 7 :race-in 3})))))))
+    (testing "vitamin B12 for a vegan, always, and alone when the rest is for their doctor"
+      (is (= ["Vitamin B12"] (names (way "vegan") (summer []))))
+      (let [all {:days [very-long [gym]] :month 1 :race-in 3}]
+        (is (= ["Vitamin B12" "Gels or sports drink" "Creatine" "Caffeine" "Vitamin D"] (names (way "vegan") all)))
+        (is (every? #(re-find #"^https://" (:source %)) (eating/supplements (way "vegan") all)))
+        (is (= ["Vitamin B12"] (names (assoc me :way "vegan" :words-only true) all)))
+        (is (= [] (names (assoc me :words-only true) all)))))))
 
 (deftest what-the-file-says
   (is (= {:way "everything" :known? false :avoid [] :other [] :supplements [] :words-only false}
@@ -197,6 +216,6 @@
 (deftest nothing-pushes-to-eat-less
   (let [texts (mapcat (fn [way] (let [a (assoc me :way way)]
                                   [(pr-str (for [s some-days] (eating/day s [] a))) (pr-str (eating/nutrients a))
-                                   (pr-str (eating/supplements a))]))
+                                   (pr-str (eating/supplements a {:days some-days :month 1 :race-in 3}))]))
                       (map :id eating/ways))]
     (is (not-any? #(re-find #"(?i)calorie|kcal|lose weight|eat less|too much food" %) texts))))

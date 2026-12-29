@@ -112,6 +112,18 @@
                  ((juxt :way :avoid :other :taken) (data/page ds today))))))))
   (eats nil (is (false? (:known (data/how))) "the file doesn't say")))
 
+(deftest supplements-follow-the-plan-and-the-race
+  (let [ds    (temp-ds)
+        names (fn [race] (with-redefs [athlete/race (constantly {:date race})]
+                           (map :name (:supplements (data/page ds today)))))]
+    (on! ds)
+    (eats nil
+      (plan! ds 7 "LONG" 120)
+      (is (= [] (names nil)) "in May, and the long run is on the eighth day")
+      (plan! ds 6 "LONG" 120)
+      (is (= ["Gels or sports drink"] (names (day 15))))
+      (is (= ["Gels or sports drink" "Caffeine"] (names (day 14)))))))
+
 (deftest claude-in-the-chat
   (let [ds   (temp-ds)
         seen (atom nil)

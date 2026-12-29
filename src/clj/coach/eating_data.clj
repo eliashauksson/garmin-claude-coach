@@ -68,17 +68,26 @@
 
 (def days-ahead "The page shows today and the days after it, this many in all." 7)
 
-(defn- days
-  "The suggestions from `today` for `n` days."
-  [ds today n athlete]
-  (let [last-day (season/add-days today n)      ; one more: a day looks at the next one
-        by-date  (group-by :date (plan/workouts ds today last-day today))
+(defn- sessions-from
+  "The sessions of `n` days from `today`, a vector for each day."
+  [ds today n]
+  (let [by-date  (group-by :date (plan/workouts ds today (season/add-days today (dec n)) today))
         recorded (group-by :date (analysis/activities ds {:from today :to today}))
-        main     (athlete/sport)
-        dates    (map #(season/add-days today %) (range (inc n)))
-        sessions (mapv #(day-sessions main (by-date %) (recorded %)) dates)]
-    (mapv (fn [date here tomorrow] (assoc (eating/day here tomorrow athlete) :date date))
-          (take n dates) sessions (rest sessions))))
+        main     (athlete/sport)]
+    (mapv #(let [date (season/add-days today %)] (day-sessions main (by-date date) (recorded date))) (range n))))
+
+(defn- days
+  "The suggestions from `today`, for all but the last of the days in `sessions`: a day looks at the next one."
+  [today sessions athlete]
+  (vec (map-indexed (fn [i [here tomorrow]]
+                      (assoc (eating/day here tomorrow athlete) :date (season/add-days today i)))
+                    (partition 2 1 sessions))))
+
+(defn- supplements [today sessions athlete]
+  (let [race (:date (athlete/race))]
+    (eating/supplements athlete {:days    sessions
+                                 :month   (parse-long (subs today 5 7))
+                                 :race-in (when race (season/days-between today race))})))
 
 (defn how
   "How the athlete eats, as their file says it, for the Athlete page. The same whether the suggestions are on or off."
@@ -93,22 +102,23 @@
   (if-not (on? ds)
     (settings ds)
     (let [athlete (who ds today)
-          {:keys [known avoid other]} (how)]
+          {:keys [known avoid other]} (how)
+          sessions (sessions-from ds today (inc days-ahead))]
       (merge (settings ds)
              {:way         {:id (:way athlete) :known known}
               :avoid       avoid
               :other       other
               :words_only  (:words-only athlete)
               :weight      (when (:amounts? athlete) (analysis/current-weight ds today))
-              :days        (days ds today days-ahead athlete)
+              :days        (days today sessions athlete)
               :nutrients   (eating/nutrients athlete)
-              :supplements (eating/supplements athlete)}))))
+              :supplements (supplements today (pop sessions) athlete)}))))
 
 (defn today-card
   "The card on Today: today's title, why and what it means. Nil while it is off."
   [ds today]
   (when (on? ds)
-    (-> (first (days ds today 1 (who ds today)))
+    (-> (first (days today (sessions-from ds today 2) (who ds today)))
         (select-keys [:date :title :meaning :level :eve :minutes :tomorrow_min :carbs]))))
 
 (defn for-chat
@@ -126,4 +136,4 @@
                       :carbohydrate_g (:carbs d) :protein_g (:protein d)
                       :during (vec (for [m (:meals d) :let [g (:per_hour (:session m))] :when g]
                                      {:session (:title (:session m)) :carbohydrate_g_per_hour g}))})
-                   (days ds today 3 athlete))})))
+                   (days today (sessions-from ds today 4) athlete))})))

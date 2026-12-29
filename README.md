@@ -268,7 +268,8 @@ recoveries, cool-down) with its targets, and four mornings with what the app sug
   during a session.
 - They fit how you eat (everything, mostly plants, fish, vegetarian, vegan, lower carb or keto) and leave out what you
   avoid, such as gluten or lactose. Tell the coach under **Athlete**.
-- See the nutrients your way of eating makes easier to miss, the foods that bring them, and which supplements are worth it.
+- See the nutrients your way of eating makes easier to miss, the foods that bring them, and the few
+  supplements that research supports for your training of the next seven days, each with its source.
 - You don't log anything. There is no calorie target and no weight goal, and you can hide the grams.
 - This is general advice from [research](docs/research/eating.md), not medical advice. Food values: Swiss Food Composition Database.
 
