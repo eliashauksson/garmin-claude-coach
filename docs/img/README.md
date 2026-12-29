@@ -41,3 +41,4 @@ change. Finish in the same step, before its merge.
 | `gear.png` | Gear: two bikes, trail shoes and touring skis with their parts and jobs | 2026-12-29 |
 | `flyover.jpg` | three moments of a flyover in portrait: the climb, the highest point, the whole route | S20 |
 | `year.jpg` | four cards of the year in review at phone size, side by side: totals, tracks, fitness, summary | S8 |
+| `route.jpg` | The route builder: a gravel round trip drawn by hand near Belp, made-up points, roads © OpenStreetMap | 2026-12-29 |

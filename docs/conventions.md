@@ -133,7 +133,9 @@ Rules that exist more than once, with no test that holds all the copies together
   (`wiki-test` recalculates the worked examples only).
 - The wording of a rule in `training-principles.md` ↔ its item on the wiki's page, in three languages (`wiki-test` holds the rest).
 - Optional data: the column in `analysis/available` ↔ the `ui/has?` checks of the views that show it.
-- Privacy: the README's table ↔ the list at the top of docs/development.md ↔ the Peaks privacy entry in docs/architecture.md.
+- Privacy: the README's table ↔ the list at the top of docs/development.md ↔ the privacy entries of peaks and routing in docs/architecture.md.
+- The route builder: which surfaces are paved, gravel or natural in `route/ground` ↔ in `resources/brouter/bike.brf` and `foot.brf`; the hundreds, tens
+  and ones of `route/setting` ↔ the head comments and formulas there; the ground colours in `route-map`'s `light` and `dark` ↔ `--paved` … `--straight` in app.css.
 
 `conventions_test` holds the pure namespaces to the lint list, and the files the app reads from the repository root to
 `build.clj` and the stop hook.

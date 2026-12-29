@@ -5,11 +5,13 @@
 - Node 18 or newer, for the ClojureScript build
 - `uv`/`uvx`, which runs the Garmin MCP server
 
-The page makes no outside requests except for map tiles: OpenStreetMap, the other grounds you choose on the
-Map tab (`extra-grounds` in `heat.cljs`), Esri satellite imagery and Mapterhorn terrain for the 3D map and an activity's flyover
+The page makes no outside requests except for map tiles: OpenStreetMap, OpenFreeMap (the route builder's map), the other grounds you choose on the
+Map tab (`extra-grounds` in `heat.cljs`), Esri satellite imagery and Mapterhorn terrain for the 3D map, an activity's flyover
+and the route builder
 (`npm install` copies the font, Leaflet's CSS, MapLibre and mediabunny into `resources/public/`). The server talks to Garmin, COROS
 and Claude (once a day also for the list of its models); for the peaks to GitHub (dataset blocks), Overpass (names), Nominatim (place search) and
-Mapterhorn (elevation tiles); and, in the installed app only, to GitHub for the update check.
+Mapterhorn (elevation tiles, also for the straight parts of a planned route); for the route builder once to GitHub (the program BRouter,
+refused unless its checksum matches) and to brouter.de (the roads of a 5° square, after the athlete agreed to the size), never with a route; and, in the installed app only, to GitHub for the update check.
 
 ## Setup
 ```sh
