@@ -265,7 +265,8 @@ recoveries, cool-down) with its targets, and four mornings with what the app sug
 
 - Switch on the eating suggestions in **Settings**, and **Today** says how much to eat for the day's training: a normal
   day, a bit more or a lot more. **More › Eating** shows today and the next six days, with example meals and what to eat
-  during a session.
+  during a session. Meals follow the time of your training, a label says how much carbohydrate each one has, and
+  **Another idea** swaps one you don't like.
 - They fit how you eat (everything, mostly plants, fish, vegetarian, vegan, lower carb or keto) and leave out what you
   avoid, such as gluten or lactose. Tell the coach under **Athlete**.
 - See the nutrients your way of eating makes easier to miss, the foods that bring them, and the few

@@ -80,34 +80,102 @@
    "coconut-drink" [2.8 0.4] #_14132 "quark" [4.2 10.6] #_71 "quark-lf" [4.2 10.6] "soy-yoghurt" [1.1 3.9] #_13452
    "coconut-yog" [5.0 0.7] #_14170 "pea-protein" [2 78] "eggs" [0.3 12.6] #_290 "chicken" [0 24.6] #_22
    "meat" [0 20.1] #_1105 "fish" [0 19.9] #_194 "tofu" [2.9 14.7] #_14120 "chickpeas" [16.8 7.3] #_1059
+   "cheese" [0 26.4] "beans" [14.5 7.7]
    "lentils" [13.5 8.8] #_1060 "vegetables" [4.5 2] "pepper-broc" [4.5 2] "green-veg" [3 3]})
 (def grams-of-one "A slice or a piece."
   {"bread" 50 "bread-gf" 50 "bread-jam" 70 "bread-jam-gf" 70 "banana" 120 "eggs" 55})
 
+(defn- brings "g of nutrient `n` in one idea for a meal." [n items]
+  (reduce + 0 (for [{:keys [food amount]} items :when amount]
+                (* 0.01 amount (get grams-of-one food 1) (nth (per-100 food) n)))))
+
 (defn- eaten
-  "g of nutrient `n` in a day's meals, with what is eaten during the sessions (carbohydrate only, the middle)."
+  "[least most] g of nutrient `n` in a day, whichever ideas are chosen, with what is eaten during the sessions
+  (carbohydrate only, the middle)."
   [day n]
-  (+ (reduce + (for [m (:meals day) {:keys [food amount]} (:items m) :when amount]
-                 (* 0.01 amount (get grams-of-one food 1) (nth (per-100 food) n))))
-     (if (pos? n) 0 (reduce + (for [{{:keys [per_hour] :as s} :session} (:meals day) :when per_hour]
-                                (* (/ (reduce + per_hour) 2) (/ (:min s) 60.0)))))))
+  (let [during (if (pos? n) 0 (reduce + (for [{{:keys [per_hour] :as s} :session} (:meals day) :when per_hour]
+                                          (* (/ (reduce + per_hour) 2) (/ (:min s) 60.0)))))
+        ideas  (for [m (:meals day) :when (:ideas m)] (map #(brings n %) (:ideas m)))]
+    [(+ during (reduce + (map #(apply min %) ideas))) (+ during (reduce + (map #(apply max %) ideas)))]))
 
 (def avoid-sets [[] ["gluten"] ["lactose"] ["milk"] ["soy"] ["nuts"] ["eggs" "fish"] ["milk" "soy" "gluten"]
                  (vec (keys eating/avoidable))])
 (def some-days
   [[] [(run 45)] [(run 60 true)] [(ride 120)] [(ride 240)] [(ride 420)]
    [{:kind :hike :min 300}] [{:kind :strength :min 60}]
-   [(assoc (ride 180) :block 1) (assoc (run 30) :block 1)]])
+   [(assoc (ride 180) :block 1) (assoc (run 30) :block 1)]
+   [(assoc (run 60 true) :slot "PM")] [(assoc (ride 240) :slot "PM")]
+   [(assoc (run 60) :slot "AM") (assoc {:kind :strength :min 60} :slot "PM")]])
 
 (deftest the-meals-hold-what-the-day-asks-for
   (doseq [way (remove #{"keto"} (map :id eating/ways)) avoid avoid-sets kg [45 70 95] sessions some-days
           tomorrow [[] very-long]
           :let [day       (eating/day sessions tomorrow {:way way :avoid avoid :kg kg :amounts? true})
                 [low high] (:carbs day)
-                carbs     (eaten day 0)
+                [least most] (eaten day 0)
                 about     (pr-str way avoid kg sessions tomorrow)]]
-    (is (<= (* 0.9 low) carbs (* 1.1 high)) (str carbs " g, asked for " low "-" high ": " about))
-    (is (>= (eaten day 1) (* 1.2 kg)) (str "protein: " about))))
+    (is (<= (* 0.9 low) least most (* 1.1 high)) (str least "-" most " g, asked for " low "-" high ": " about))
+    (is (>= (first (eaten day 1)) (* 1.2 kg)) (str "protein: " about))))
+
+(defn- by-id [day id] (first (filter #(= id (:id %)) (:meals day))))
+(defn- order [sessions] (mapv :id (:meals (eating/day sessions [] me))))
+
+(deftest ideas-for-a-meal
+  (let [day    (eating/day [(run 60)] [] me)
+        starch #{"rice" "pasta" "potato" "bread" "oats"}]
+    (testing "two or more for each meal, none twice, on every way of eating"
+      (doseq [way (map :id eating/ways) avoid (butlast avoid-sets)
+              m   (:meals (eating/day [] [] (assoc me :way way :avoid avoid)))
+              :let [ideas (:ideas m) about (pr-str way avoid (:id m))]]
+        (is (<= 2 (count ideas)) about)
+        (is (apply distinct? ideas) about)))
+    (testing "a piece of meat, fish or tofu one can eat, also at 95 kg on a day without training"
+      (is (every? #(<= 60 % 300)
+                  (for [kg [45 95] way ["everything" "vegan"] avoid [[] ["milk"]]
+                        m  (:meals (eating/day [] [] {:way way :avoid avoid :kg kg :amounts? true}))
+                        {:keys [food amount]} (apply concat (:ideas m))
+                        :when (#{"chicken" "meat" "fish" "tofu"} food)]
+                    amount))))
+    (testing "the ideas that stand together on a day have different starches at the big meals"
+      (doseq [n (range 3)
+              :let [mains (for [id ["breakfast" "lunch" "dinner"]]
+                            (some starch (map :food (nth (:ideas (by-id day id)) n))))]]
+        (is (apply distinct? mains) (pr-str mains))))))
+
+(deftest beans-leave-room-for-the-starch
+  (doseq [kg [45 70 95] avoid [[] ["soy" "eggs"]]
+          idea (mapcat :ideas (:meals (eating/day [] [] {:way "vegan" :avoid avoid :kg kg :amounts? true})))
+          :let [of     (fn [names] (brings 0 (filter #(names (:food %)) idea)))
+                pulse  (of #{"chickpeas" "beans" "lentils"})
+                starch (of #{"rice" "pasta" "potato" "bread"})]]
+    (is (or (zero? pulse) (>= starch (* 0.5 pulse))) (pr-str kg avoid idea))))
+
+(deftest the-meals-follow-the-training
+  (testing "the session and the food after it stand where they are in the day"
+    (is (= ["breakfast" "lunch" "snack" "dinner"] (order [])))
+    (is (= ["breakfast" "during" "snack" "lunch" "dinner"] (order [(run 90)]) (order [(assoc (run 90) :slot "AM")])))
+    (is (= ["breakfast" "lunch" "during" "snack" "dinner"] (order [(assoc (run 90) :slot "PM")])))
+    (is (= ["breakfast" "during" "lunch" "during" "snack" "dinner"]
+           (order [(assoc (run 30) :slot "AM") (assoc (run 90) :slot "PM")])) "after the longer one"))
+  (testing "g carbohydrate of the first idea: more before the training and after it, more at dinner before a long day"
+    (let [g (fn [sessions tomorrow id] (brings 0 (first (:ideas (by-id (eating/day sessions tomorrow me) id)))))
+          am [(assoc (run 90) :slot "AM")] pm [(assoc (run 90) :slot "PM")]]
+      (is (> (g am [] "breakfast") (g pm [] "breakfast")))
+      (is (< (g am [] "lunch") (g pm [] "lunch")))
+      (is (> (g pm [] "lunch") (g pm [] "dinner")))
+      (is (> (g [] very-long "dinner") (* 1.3 (g [] very-long "lunch")))))))
+
+(deftest a-label-for-the-carbohydrate-of-a-meal
+  (let [carbs (fn [s n athlete] (into {} (keep (juxt :id :carb)) (:meals (eating/day s n athlete))))]
+    (is (= {"breakfast" 0 "lunch" 0 "snack" 0 "dinner" 0 "during" nil} (assoc (carbs [] [] me) "during" nil)))
+    (is (= 2 (get (carbs [] very-long me) "dinner")) "the evening before a very long day")
+    (is (= 2 (get (carbs [(run 60 true)] [] me) "snack")) "after a hard session")
+    (is (every? nil? (vals (carbs [(run 60 true)] [] (assoc me :way "keto")))))
+    (testing "by hand: under 1.25 g per kg is low, from 1.75 high; a snack counts as 0.65 of a meal"
+      (doseq [kg [45 70 95] s some-days n [[] very-long] m (:meals (eating/day s n (assoc me :kg kg))) :when (:carb m)
+              :let [mean   (/ (reduce + (map #(brings 0 %) (:ideas m))) (count (:ideas m)))
+                    per-kg (/ mean kg (if (= "snack" (:id m)) 0.65 1))]]
+        (is (= (cond (< per-kg 1.25) 0 (< per-kg 1.75) 1 :else 2) (:carb m)) (pr-str kg s (:id m) per-kg))))))
 
 (def is-or-has
   "What each food is or contains, by hand, in the words of the ways and of `avoid`."
@@ -124,9 +192,7 @@
 (deftest nothing-the-athlete-leaves-out
   (let [id-of (into {} (map (fn [[id {:keys [label]}]] [label (name id)])) eating/foods)
         named (fn [athlete sessions]
-                (concat (for [m (:meals (eating/day sessions [] athlete)) i (:items m)
-                              f [i (:alt i)] :when f]
-                          (:food f))
+                (concat (for [m (:meals (eating/day sessions [] athlete)) idea (:ideas m) i idea] (:food i))
                         (map id-of (mapcat :foods (eating/nutrients athlete)))))]
     (is (= (count id-of) (count eating/foods)) "each food has its own name")
     (doseq [way (map :id eating/ways) avoid avoid-sets sessions [[] [(ride 240)]]
@@ -144,7 +210,7 @@
 ;; What is shown
 
 (defn- numbers? "Whether a day names any amount." [day]
-  (boolean (or (:carbs day) (:protein day) (some :amount (mapcat :items (:meals day)))
+  (boolean (or (:carbs day) (:protein day) (some :amount (apply concat (mapcat :ideas (:meals day))))
                (some :per_hour (map :session (:meals day))) (some :args (mapcat :lines (:meals day))))))
 
 (deftest amounts-only-when-they-may-be-shown

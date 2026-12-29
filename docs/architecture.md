@@ -68,7 +68,7 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   per activity; `used` 0 is a "no" that stays); `assign-new!` runs after each sync
 - eating (cljc): what and how much to eat on a day (S33, pure): `ways` of eating, `foods` with values of the Swiss Food Composition Database and tags
   of what they contain, `need` (level and band of carbohydrate from the day's sessions and the next day's), `during`, `meals`, `nutrients`,
-  `supplements`, `from-summary` (makes the athlete overview's `eating` safe). No calorie target, on purpose. Evidence: [research/eating.md](research/eating.md)
+  `meals` (ideas to swap, a carbohydrate label, placed around the training by its `:slot`), `supplements`, `from-summary` (makes the athlete overview's `eating` safe). No calorie target, on purpose. Evidence: [research/eating.md](research/eating.md)
   · eating-data: its DB glue: the switches (state keys `eating`, `eating_grams`, both per athlete), `page` (`GET/PUT /api/eating`), `today-card`
   (in the overview), `how` (the way of eating for the Athlete page, `:eats` of `GET /api/athlete`) and `for-chat` (what Ask the coach gets, only while it is on)
 - main-sport: pure, `sports` defines running, cycling, mountain, swimming, triathlon and duathlon plans. `combined` builds

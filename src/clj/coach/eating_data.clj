@@ -35,6 +35,7 @@
    :kind  (or (rules/kind w) (family-kinds (own/family (:session_id w))) :other)
    :min   (or (:duration_min w) 0)
    :hard  (rules/hard? w)
+   :slot  (:slot w)
    :block (together w)})
 
 (defn- no-training? "Activities that need no food."
@@ -53,6 +54,8 @@
                 :let [w (by-act (:id a))]]
             (assoc (if w (planned-session together w)
                        {:title (:name a) :kind (family-kinds (sport/family (:sport a))) :hard false :block nil})
+                   :slot (if (<= 12 (parse-long (or (second (re-find #"[T ](\d\d):" (str (:start_time_local a)))) "0")))
+                           "PM" "AM")
                    :min (Math/round (/ (double (analysis/training-secs main a)) 60.0))
                    :recorded true))
           (map #(planned-session together %) (remove :activity_id active))))))
@@ -77,10 +80,13 @@
     (mapv #(let [date (season/add-days today %)] (day-sessions main (by-date date) (recorded date))) (range n))))
 
 (defn- days
-  "The suggestions from `today`, for all but the last of the days in `sessions`: a day looks at the next one."
+  "The suggestions from `today`, for all but the last of the days in `sessions`: a day looks at the next one.
+  :turn: which idea for a meal the page shows first, another one each day."
   [today sessions athlete]
   (vec (map-indexed (fn [i [here tomorrow]]
-                      (assoc (eating/day here tomorrow athlete) :date (season/add-days today i)))
+                      (let [date (season/add-days today i)]
+                        (assoc (eating/day here tomorrow athlete)
+                               :date date :turn (.toEpochDay (java.time.LocalDate/parse date)))))
                     (partition 2 1 sessions))))
 
 (defn- supplements [today sessions athlete]

@@ -29,6 +29,10 @@ were young, trained men. **(own choice)** marks what no study sets.
   performance [2].
 - After training, speed matters only when the next session is a few hours away. With 24 hours or more, the total of the day
   counts [3].
+- The meals get more of the day's carbohydrate before and after the training, by its time of day, and dinner gets the most
+  before a very long day **(own choice)**.
+- A meal is labelled low in carbohydrate under 1.25 g per kg and high from 1.75 g; a snack counts as 0.65 of a meal
+  **(own choice)**. The label is no verdict.
 
 ## Protein
 

@@ -71,20 +71,30 @@
       "pieces" (str amount)
       (str amount " " unit))))
 
-(defn- food-row [{:keys [label alt] :as item}]
-  [:li {:replicant/key label}
-   [:span (t label)
-    (when alt
-      [:span.sub (str (t "or {0}" (inside (:label alt))) (when-let [a (amount-of alt)] (str ", " a)))])]
-   (when-let [a (amount-of item)] [:b a])])
+(defn- food-row [{:keys [label] :as item}]
+  [:li {:replicant/key label} [:span (t label)] (when-let [a (amount-of item)] [:b a])])
 
-(defn- meal [i {:keys [name items lines session]}]
-  [:div.eat-meal {:replicant/key i :class (when lines "during")}
-   [:h3 (t name)
-    (when session [:span.sub (str (or (:title session) (t "Training")) " · " (time-of (:min session)))])]
-   (if lines
-     [:ul.eat-lines (for [[j l] (map-indexed vector lines)] [:li {:replicant/key j} (line l)])]
-     [:ul.eat-foods (map food-row items)])])
+(defn- carb-label [level]
+  [:span.eat-carb {:class (nth ["low" "medium" "high"] level)}
+   (nth [(t "Low in carbohydrate") (t "Medium in carbohydrate") (t "High in carbohydrate")] level)])
+
+(defn- meal
+  "`swaps`: how often \"Another idea\" was pressed, by date and meal."
+  [{:keys [date turn]} swaps i {:keys [id name carb ideas lines session]}]
+  (let [k     (str date " " id)
+        n     (get swaps k 0)
+        items (when (seq ideas) (nth ideas (mod (+ turn n) (count ideas))))]
+    [:div.eat-meal {:replicant/key i :class (when lines "during")}
+     [:h3 (t name)
+      (when session [:span.sub (str (or (:title session) (t "Training")) " · " (time-of (:min session)))])
+      (when carb (carb-label carb))
+      (when (next ideas)
+        [:button.eat-swap {:on {:click [[:set-in-ui :eating-swaps k (inc n)]]}
+                           :aria-label (str (t "Another idea") ": " (t name))}
+         (t "Another idea")])]
+     (if lines
+       [:ul.eat-lines (for [[j l] (map-indexed vector lines)] [:li {:replicant/key j} (line l)])]
+       [:ul.eat-foods (map food-row items)])]))
 
 (defn- figures [{:keys [carbs protein]} {:keys [weight]}]
   (when (or carbs protein)
@@ -135,7 +145,7 @@
      [:p.sub (t "Without your weight there are no amounts. The coach takes it from Garmin.")])
    (when (or (seq avoid) (seq other)) [:p.sub (t "With an allergy, always check the label.")])])
 
-(defn- day-cards [{:keys [days way] :as d} chosen]
+(defn- day-cards [{:keys [days way] :as d} chosen swaps]
   (let [day   (get days chosen)
         keto? (= "keto" (:id way))]
     (list
@@ -151,7 +161,7 @@
       (ui/card {:flex "2 1 420px" :class "eat-meals"}
                [:div.lab (t "What that can look like")]
                (meal-notes d)
-               (map-indexed meal (:meals day))
+               (map-indexed (partial meal day swaps) (:meals day))
                [:p.sub (t "Examples, not a menu: swap freely for what you like.")])])))
 
 ;; ---------------------------------------------------------------------------
@@ -161,11 +171,11 @@
   (ui/card {:class "eat-nutrients"}
            [:div.lab (t "Nutrients to look after")]
            [:p.sub (t "These are the ones that are easier to miss with the way you eat. The rest usually comes by itself when you eat enough.")]
-           [:div.eat-grid
+           [:div
             (for [{:keys [name foods notes]} nutrients]
-              [:div {:replicant/key name}
-               [:h3 (t name)]
-               (when (seq foods) [:p (str/join " · " (map t foods))])
+              [:details {:replicant/key name}
+               [:summary [:b (t name)] [:span.sub (str/join " · " (map t (take 3 foods)))]]
+               (when (next (drop 2 foods)) [:p (str/join " · " (map t foods))])
                (for [n notes] [:p.sub {:replicant/key n} (t n)])])]))
 
 (defn- supplement-card [items words-only?]
@@ -201,7 +211,7 @@
        (if-not (:on d)
          (off-card)
          (list
-          (day-cards d chosen)
+          (day-cards d chosen (:eating-swaps ui-state))
           (nutrient-card nutrients)
           (supplement-card supplements (:words_only d))
           [:p.sub {:replicant/key "foot"}

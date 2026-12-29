@@ -160,3 +160,20 @@
     (is (= (into #{""} (map :id) eating/ways) (set (get-in shape ["properties" "way" "enum"]))))
     (doseq [id (concat (map :id eating/ways) (shape "required"))]
       (is (str/includes? athlete-chat/system-intro id) (str "the rules name " id)))))
+
+(deftest the-time-of-the-training
+  (let [ds    (temp-ds)
+        order (fn [n] (mapv :id (:meals (nth (:days (data/page ds today)) n))))
+        am    ["breakfast" "during" "snack" "lunch" "dinner"]
+        pm    ["breakfast" "lunch" "during" "snack" "dinner"]]
+    (on! ds)
+    (plan! ds 1 "THR" 60)
+    (plan! ds 2 "THR" 60)
+    (jdbc/execute! ds ["UPDATE planned_workouts SET slot = CASE date WHEN ? THEN 'PM' ELSE 'AM' END" (day 2)])
+    (eats nil
+      (is (= [am pm] [(order 1) (order 2)]) "planned")
+      (doseq [[clock meals] [["T11:59:00" am] [" 12:00:00" pm] ["T18:30:00" pm]]]
+        (db/upsert-activities! ds [(assoc (activity 1 "running" 90) :start_time_local (str today clock))])
+        (is (= meals (order 0)) (str "recorded at" clock)))
+      (is (= (repeat 6 1) (map (fn [[a b]] (- b a)) (partition 2 1 (map :turn (:days (data/page ds today))))))
+          "each day starts with the next idea"))))

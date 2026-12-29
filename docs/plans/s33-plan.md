@@ -84,3 +84,9 @@ cost for hard and long sessions once and never marks carbohydrate as missing. Fo
 ## Out of scope
 
 - Fuel and drink plan with sweat test (S34), recipes (S35), notes and photos of meals, Garmin's food log. Other diets, such as intermittent fasting.
+
+## Changed after the look
+
+- "How you eat" stands on the Athlete page. Supplements: only those that fit the coming training, each with its source.
+- After research on nutrition apps, approved by the user: each meal has a label for its carbohydrate, two or three ideas
+  to swap (another one first each day), and the nutrients are folded. Meals follow the time of day of the training.

@@ -229,25 +229,24 @@
 
 (def ^:private protein-portions "The least and the most g of a protein food in one meal."
   {:chicken [60 260] :meat [60 260] :fish [60 260] :eggs [55 220] :tofu [60 280] :chickpeas [100 300]
-   :lentils [150 350]})
+   :lentils [150 350] :beans [150 350] :cheese [30 90]})
 
 (defn- build
-  "A meal's items: what it always has (`fixed`), the food [food other] for `protein-goal`, the `main` starch
-  [food lo hi other] for the carbohydrate still missing of `goal`, then `extras` [food most step] (in steps of
-  that many g, else in portions) while more is missing."
+  "A meal's items: what it always has (`fixed`), the `protein` food for `protein-goal`, the `main` starch [food lo hi]
+  for the carbohydrate still missing of `goal`, then `extras` [food most step] (in steps of that many g, else in
+  portions) while more is missing. Beans and the like bring at most 60% of the starch, so that they don't push the main
+  one off the plate."
   [{:keys [goal protein-goal fixed protein main extras]}]
-  (let [main-guess  (when main (weigh (first main) (- goal (sum-of fixed 0)) 0 (take 2 (rest main))))
-        protein-min (when protein (- protein-goal (sum-of fixed 1) (if main (g-of (first main) main-guess 1) 0)))
-        protein     (when protein (let [[food alt] protein]
-                                    {:food food :g (weigh food protein-min 1 (protein-portions food))
-                                     :alt  (when alt {:food alt :g (weigh alt protein-min 1 (protein-portions alt))})}))
-        items       (cond-> (vec fixed) protein (conj protein))
-        main        (when main
-                      (let [[food lo hi alt] main
-                            g (weigh food (- goal (sum-of items 0)) 0 [lo hi])]
-                        {:food food :g g
-                         :alt  (when alt {:food alt :g (weigh alt (g-of food g 0) 0 [0 900])})}))
-        items       (cond->> items main (into [main]))]
+  (let [[starch & limits] main
+        [least most]      (protein-portions protein)
+        starchy           (get-in foods [protein :per 0] 0)
+        most  (if (> starchy 10) (max least (min most (/ (* 60 (- goal (sum-of fixed 0))) starchy))) most)
+        grams (fn [items] (weigh starch (- goal (sum-of items 0)) 0 limits))
+        guess (if main (g-of starch (grams fixed) 1) 0)
+        items (cond-> (vec fixed)
+                protein (conj {:food protein :g 
+                                               (weigh protein (- protein-goal (sum-of fixed 1) guess) 1 [least most])}))
+        items (cond->> items main (into [{:food starch :g (grams items)}]))]
     (reduce (fn [items [food most step]]
               (let [step    (or step (:portion (foods food)))
                     missing (- goal (sum-of items 0))
@@ -256,74 +255,115 @@
             items extras)))
 
 (defn- with-amounts
-  "Items for the page: {:label :amount :unit :alt {:label :amount :unit}}; without amounts when `grams?` is false."
+  "Items for the page: {:food :label :amount :unit}; without amounts when `grams?` is false."
   [items grams?]
-  (letfn [(shown [food g]
-            (let [{:keys [label unit portion]} (foods food)]
-              (cond-> {:food (name food) :label label}
-                (and grams? g) (assoc :amount (long (if portion (Math/round (/ (double g) portion)) (r10 g)))
-                                      :unit (name (or unit :g))))))]
-    (mapv (fn [{:keys [food g alt]}] (cond-> (shown food g) alt (assoc :alt (shown (:food alt) (:g alt))))) items)))
+  (mapv (fn [{:keys [food g]}]
+          (let [{:keys [label unit portion]} (foods food)]
+            (cond-> {:food (name food) :label label}
+              (and grams? g) (assoc :amount (long (if portion (Math/round (/ (double g) portion)) (r10 g)))
+                                    :unit (name (or unit :g))))))
+        items))
 
 (defn- drink [a] (pick a :milk :milk-lf :soy-drink :oat-drink :coconut-drink))
 
 (defn- bowl
-  "A bowl of something with protein; coconut yoghurt has hardly any, so pea protein comes with it."
+  "A bowl of something with protein, a bigger one where it has less; coconut yoghurt has hardly any, so pea protein
+  comes with it."
   [{:keys [kg] :as a}]
-  (let [y (pick a :quark :quark-lf :soy-yoghurt :coconut-yog)]
-    (cond-> [{:food y :g (r10 (min 200 (max 100 (* 2.5 (or kg 65)))))}]
+  (let [y             (pick a :quark :quark-lf :soy-yoghurt :coconut-yog)
+        [per-kg most] (if (= :soy-yoghurt y) [3.5 300] [2.5 200])]
+    (cond-> [{:food y :g (r10 (min most (max 100 (* per-kg (or kg 65)))))}]
       (= :coconut-yog y) (conj {:food :pea-protein :g 30}))))
 
-(def ^:private shares "How the day's carbohydrate, without that during sessions, is spread."
-  {:breakfast 0.26 :lunch 0.27 :snack 0.17 :dinner 0.30})
+(def ^:private shares
+  "How the day's carbohydrate, without that during sessions, is spread: more before and after the training, and at
+  dinner before a very long day. The app's own choice; the total of the day counts more."
+  {:rest {:breakfast 0.26 :lunch 0.27 :snack 0.17 :dinner 0.30}
+   :am   {:breakfast 0.28 :lunch 0.26 :snack 0.22 :dinner 0.24}
+   :pm   {:breakfast 0.23 :lunch 0.29 :snack 0.22 :dinner 0.26}
+   :eve  {:breakfast 0.23 :lunch 0.25 :snack 0.15 :dinner 0.37}})
 
 (defn- usual-meals
-  "The items of breakfast, lunch, snack and dinner for `left` g of carbohydrate and `protein` g of protein."
-  [a left protein]
-  (let [goal  (update-vals shares #(* left %))
+  "The ideas for breakfast, lunch, snack and dinner, each a list of items (one
+  that doesn't suit the athlete repeats the first), for `left` g of carbohydrate and `protein` g
+  of protein spread by `share`. The ideas for one meal bring about the same, so that any can be
+  swapped. The first ones, the second ones and so on make a day without the same starch at two big meals."
+  [a left protein share]
+  (let [goal  (update-vals share #(* left %))
         jam   (pick a :bread-jam :bread-jam-gf)
         bread (pick a :bread :bread-gf)
         plant (plants? (:way a))
-        ;; the first one, and another animal food in its place
-        two    (fn [prefs] (let [[food other] (allowed a prefs)] [food (#{:fish :meat} other)]))
-        lunch  (if plant [(pick a :tofu :eggs :chickpeas)] (two [:chicken :fish :eggs :tofu :chickpeas]))
-        dinner (if plant [:lentils] (two [:meat :fish :lentils]))
-        breakfast (build {:goal   (:breakfast goal)
-                          :fixed  (cond-> [{:food (drink a) :g 200}]
-                                    true  (into (bowl a))
-                                    true  (conj (if (> (:breakfast goal) 55)
-                                                  {:food :banana :g 120}
-                                                  {:food :berries :g 80}))
-                                    plant (conj {:food :linseed}))
-                          :main   [(pick a :oats :oats-gf) 30 110]
-                          :extras [[jam 4] [:juice 2 200]]})
-        snack     (build {:goal (:snack goal) :fixed (bowl a)
-                          :extras [[:banana 1] [jam 2] [:dried-fruit 3 30] [:juice 2 200]]})
+        veg   (if plant :pepper-broc :vegetables)
+        green (if plant :green-veg :vegetables)
+        fruit (if (> (:breakfast goal) 55) {:food :banana :g 120} {:food :berries :g 80})
+        more  [[jam 4] [:juice 2 200]]
+        oats  (build {:goal   (:breakfast goal)
+                      :fixed  (cond-> (into [{:food (drink a) :g 200}] (bowl a))
+                                true  (conj fruit)
+                                plant (conj {:food :linseed}))
+                      :main   [(pick a :oats :oats-gf) 30 110]
+                      :extras more})
+        yoghurt (build {:goal   (:snack goal) :fixed (bowl a)
+                        :extras [[:banana 1] [jam 2] [:dried-fruit 3 30] [:juice 2 200]]})
+        morning (sum-of oats 1)
+        between (sum-of yoghurt 1)
         ;; the two big meals bring what is left of the protein
-        p         (/ (- protein (sum-of breakfast 1) (sum-of snack 1)) 2)]
-    {:breakfast breakfast
-     :lunch     (build {:goal (:lunch goal) :protein-goal p
-                        :fixed [{:food (if plant :pepper-broc :vegetables) :g 200} {:food :olive-oil}]
-                        :protein lunch
-                        :main [:rice 60 350 :potato] :extras [[:juice 2 200] [bread 5]]})
-     :snack     snack
-     :dinner    (build {:goal (:dinner goal) :protein-goal p
-                        :fixed [{:food (if plant :green-veg :vegetables) :g 200} {:food :rapeseed-oil}]
-                        :protein dinner
-                        :main [(pick a :pasta :pasta-gf) 60 380 :potato] :extras [[bread 5] [:juice 2 200]]})}))
+        p       (/ (- protein morning between) 2)
+        plate   (fn [meal starch lo hi protein-food & fixed]
+                  (build {:goal (meal goal) :protein-goal p :protein protein-food :main [starch lo hi]
+                          :fixed fixed :extras [[:juice 2 200] [bread 5]]}))
+        salad   {:food veg :g 200}
+        greens  {:food green :g 200}
+        olive   {:food :olive-oil}
+        rape    {:food :rapeseed-oil}]
+    {:breakfast [oats
+                 (if-let [food (pick a :eggs :cheese :tofu)]
+                   (build {:goal (:breakfast goal) :protein-goal morning :fixed [fruit]
+                           :protein food :main [bread 50 200] :extras more})
+                   oats)
+                 (build {:goal (:breakfast goal) :fixed (into [{:food (drink a) :g 200} fruit] (bowl a))
+                         :main [:rice 60 250] :extras [[:dried-fruit 2 30] [:juice 2 200] [jam 4]]})]
+     :lunch     [(plate :lunch :potato 100 600 (pick a :eggs :cheese :chicken :tofu :chickpeas) greens rape)
+                 (plate :lunch :rice 60 350
+                        (if plant (pick a :tofu :eggs :chickpeas) (pick a :chicken :fish :eggs :tofu :chickpeas))
+                        salad olive)
+                 (plate :lunch bread 50 250 (pick a :fish :cheese :eggs :tofu :chickpeas) salad olive)]
+     :snack     [yoghurt
+                 (let [food (pick a :cheese :eggs :tofu)]
+                   (build {:goal (:snack goal) :protein-goal between :protein food
+                           :fixed (when-not food (conj (bowl a) {:food :berries :g 80}))
+                           :main [bread 50 150] :extras [[:banana 1] [:juice 2 200] [:dried-fruit 3 30]]}))]
+     :dinner    [(plate :dinner :rice 60 350 :beans salad rape)
+                 (plate :dinner (pick a :pasta :pasta-gf) 60 380 (if plant :lentils (pick a :meat :fish :lentils))
+                        greens rape)
+                 (plate :dinner :potato 100 600 (pick a :fish :tofu :eggs :cheese :beans) greens olive)]}))
 
 (defn- keto-meals
-  "Named foods only: on keto the amounts of fat and vegetables follow the appetite."
+  "The ideas on keto, named foods only: the amounts of fat and vegetables follow the appetite."
   [a]
-  (let [main (allowed a [:chicken :fish :eggs :tofu])
-        fish (allowed a [:salmon :meat :eggs :tofu])
-        egg  (pick a :eggs :tofu :chicken)
-        with-other (fn [[food other]] [(cond-> {:food food} other (assoc :alt {:food other}))])
-        some-items (fn [& ids] (mapv #(hash-map :food %) (allowed a ids)))]
-    {:breakfast (into [{:food egg}] (some-items :cheese :avocado :spinach))
-     :lunch     (into (with-other main) (some-items :vegetables :olive-oil :nuts))
-     :snack     (some-items (pick a :yoghurt :yoghurt-lf :soy-yoghurt :coconut-yog) :berries :pumpkin-seeds)
-     :dinner    (into (with-other fish) (some-items :green-veg :olives :rapeseed-oil))}))
+  (let [idea (fn [proteins & others]
+               (when-let [food (apply pick a proteins)]
+                 (mapv #(hash-map :food %) (distinct (cons food (allowed a others))))))
+        bowl [:yoghurt :yoghurt-lf :soy-yoghurt :coconut-yog]
+        ideas (fn [& all] (vec (distinct (remove nil? all))))]
+    {:breakfast (ideas (idea [:eggs :tofu :chicken] :cheese :avocado :spinach)
+                       (idea bowl :berries :nuts :chia))
+     :lunch     (ideas (idea [:chicken :fish :eggs :tofu] :vegetables :olive-oil :nuts)
+                       (idea [:salmon :cheese :tofu] :avocado :green-veg :rapeseed-oil))
+     :snack     (ideas (idea bowl :berries :pumpkin-seeds)
+                       (idea [:cheese :eggs :nuts] :olives :vegetables))
+     :dinner    (ideas (idea [:salmon :eggs :tofu] :green-veg :olives :rapeseed-oil)
+                       (idea [:meat :eggs :tofu] :vegetables :avocado :olive-oil))}))
+
+(def ^:private usual-size "A meal's size beside a main meal, for judging its carbohydrate."
+  {:breakfast 1.0 :lunch 1.0 :snack 0.65 :dinner 1.0})
+
+(defn- carb-level
+  "0 low, 1 medium, 2 high: how much carbohydrate the `ideas` for a meal bring on average for the body weight. On a rest
+  day a main meal has about 1.1 g per kg, on a long day about 1.8. The limits are the app's own choice."
+  [id ideas kg]
+  (let [per-kg (/ (reduce + (map #(sum-of % 0) ideas)) (count ideas) (* kg (usual-size id)))]
+    (cond (< per-kg 1.25) 0 (< per-kg 1.75) 1 :else 2)))
 
 (def meal-names
   {:breakfast (tk "Breakfast") :lunch (tk "Lunch") :snack (tk "Snack") :dinner (tk "Dinner")
@@ -362,24 +402,32 @@
         (= "lower-carb" (:way athlete)) (conj (text (tk "Lower carb fits other meals better than this one.")))))))
 
 (defn meals
-  "The day's meals in order: [{:id :name :items}], and a row for each session, {:id \"during\" :session :lines}.
-  `amounts?`: whether to say how much."
-  [sessions {:keys [band]} athlete amounts?]
-  (let [kg     (or (:kg athlete) 65)            ; without a weight only the kinds of food are shown
-        left   (- (middle (day-carbs band sessions kg)) (middle (during-g sessions)))
-        items  (if (keto? athlete) (keto-meals athlete)
-                   (usual-meals athlete left (* kg (protein-per-kg sessions))))
-        row    (fn [id] {:id (name id) :name (meal-names id) :items (with-amounts (items id) amounts?)})
+  "The day's meals in order: [{:id :name :carb :ideas [items]}], and a row for each session, {:id \"during\" :session
+  :lines}. `amounts?`: whether to say how much. A session's `:slot` (\"AM\", \"PM\") gives its place among the meals."
+  [sessions {:keys [band eve?]} athlete amounts?]
+  (let [kg      (or (:kg athlete) 65)            ; without a weight only the kinds of food are shown
+        k?      (keto? athlete)
         trained (filter #(pos? (or (:min %) 0)) sessions)
-        big?   (or (>= (total-min trained) 60) (hard-day? trained))
-        snack  (cond-> (row :snack) (and (seq trained) big?) (assoc :name (meal-names :after)))]
-    (-> [(row :breakfast)]
-        (into (for [s (during trained)]
-                {:id "during" :name (meal-names :during) :session (cond-> (select-keys s [:title :kind :min])
-                           (and amounts? (:per_hour s) (not (keto? athlete))) (assoc :per_hour (:per_hour s)))
-                 :lines (during-lines athlete amounts? s)}))
-        (into (if (and (seq trained) big?) [snack (row :lunch)] [(row :lunch) snack]))
-        (conj (row :dinner)))))
+        big?    (and (seq trained) (or (>= (total-min trained) 60) (hard-day? trained)))
+        pm?     #(= "PM" (:slot %))
+        late?   (and big? (pm? (apply max-key :min trained)))  ; the main session is in the afternoon
+        left    (- (middle (day-carbs band sessions kg)) (middle (during-g sessions)))
+        ideas   (if k? (keto-meals athlete)
+                    (usual-meals athlete left (* kg (protein-per-kg sessions))
+                                 (shares (cond eve? :eve (not big?) :rest late? :pm :else :am))))
+        row     (fn [id]
+                  (let [all (distinct (ideas id))]
+                    (cond-> {:id (name id) :name (meal-names id) :ideas (mapv #(with-amounts % amounts?) all)}
+                      (not k?) (assoc :carb (carb-level id all kg)))))
+        snack   (cond-> (row :snack) big? (assoc :name (meal-names :after)))
+        in-it   (fn [s] {:id "during" :name (meal-names :during)
+                         :session (cond-> (select-keys s [:title :kind :min])
+                                    (and amounts? (:per_hour s) (not k?)) (assoc :per_hour (:per_hour s)))
+                         :lines (during-lines athlete amounts? s)})
+        [am pm] (map (fn [these?] (map in-it (filter these? (during trained)))) [(complement pm?) pm?])]
+    (vec (concat [(row :breakfast)] am (when (and big? (not late?)) [snack])
+                 [(row :lunch)] pm (when (or (not big?) late?) [snack])
+                 [(row :dinner)]))))
 
 ;; ---------------------------------------------------------------------------
 ;; The day in words
@@ -407,8 +455,8 @@
   {0 [0.28 0.27 0.45] 1 [0.34 0.25 0.41] 2 [0.5 0.25 0.25] 3 [0.55 0.25 0.2]})
 
 (defn day
-  "The suggestion for one day. `sessions` and `tomorrow`: [{:kind :min :hard :title :block}]. `athlete`: {:way :avoid
-  :kg :amounts?}; amounts only with a weight. The g are left out, not nil, when there are none to show."
+  "The suggestion for one day. `sessions` and `tomorrow`: [{:kind :min :hard :title :block :slot}]. `athlete`: {:way
+  :avoid :kg :amounts?}; amounts only with a weight. The g are left out, not nil, when there are none to show."
   [sessions tomorrow {:keys [kg amounts?] :as athlete}]
   (let [{:keys [level eve? band] :as n} (need sessions tomorrow athlete)
         grams? (boolean (and kg amounts?))
