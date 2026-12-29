@@ -39,6 +39,10 @@
                                             [(act "2026-01-01" {:segments near-paris})
                                              (act "2026-01-02" {:segments near-bern})
                                              (act "2026-01-03" {:segments near-bern})]))))
+    (is (= ["paris" "bern"] (map #(:start (animation/answer "2026-01-01" "2026-12-31" %))
+                                 (for [[a b] [[near-paris near-bern] [near-bern near-paris]]]
+                                   [(act "2026-01-01" {:segments a}) (act "2026-01-02" {:segments b})])))
+        "on a tie the first one")
     (is (not (contains? (animation/answer "2026-01-01" "2026-12-31" [(act "2026-01-01")]) :start))))
   (testing "600 activities keep 60 points, one more has 20 (two numbers each)"
     (let [line   [(mapv #(vector (+ 47 (* 0.001 %)) 8.0) (range 200))]
@@ -74,7 +78,17 @@
         (is (= [3] (sizes 47.0 47.0 47.04)) "4.4 km")
         (is (= [2 1] (sizes 47.0 47.0 47.05)) "5.6 km")
         (is (= [3 2 1] (sizes 10.0 20.0 20.0 30.0 30.0 30.0)) "the place with the most first, each start in one")
-        (is (= [3 1] (sizes 47.0 47.04 47.08 47.12)) "around 47.04, not from one start to the next")))
+        (is (= [3 1] (sizes 47.0 47.04 47.08 47.12)) "around 47.04, not from one start to the next")
+        (is (= [11 2 1] (apply sizes (mapcat (fn [[n lat]] (repeat n lat))
+                                           [[3 47.0] [5 47.04] [3 47.08] [1 47.11] [2 50.0]])))
+            "47.11 has 47.08 near it, but that belongs to the first place already")))
+    (testing "1,000 starts far from each other are 1,000 places, and nobody waits long for them"
+      (let [acts  (vec (for [i (range 40) j (range 25)
+                             :let [lat (+ 40 (/ i 10.0)) lon (+ 5 (/ j 5.0))]]
+                         (from-to [lat lon] [(+ lat 0.01) lon])))
+            begin (System/nanoTime)]
+        (is (= (repeat 1000 1) (map :sessions (:places (places acts)))))
+        (is (< (/ (- (System/nanoTime) begin) 1e9) 10))))
     (testing "points nearer to each other than 10 m go"
       (let [line (mapv #(vector (+ 47 (/ % 20000.0)) 8.0) (range 12))] ; a point every 5.56 m
         (is (= [0 2 4 6 8 10 11] ; every second one, 11.1 m, and the last

@@ -171,7 +171,7 @@ recommendation, easily taken out again.
 - **Its own answer,** `/api/animation/places?from=&to=`, the only one with coordinates, fetched only for this animation and
   the year's story. Points nearer to each other than 10 m are left out.
 - **Timing** (`coach.motion/timetable`): 7 s for the first place, less for the others by the root of their number, at least
-  1.2 s; then 0.5 s pause and 2 s flight. Places that don't fit into 90 s (at least 23 do) come only in the ending: 4 s with
+  1.2 s; then 0.5 s pause and 2 s flight. Places that don't fit into 90 s (at most 23 do) come only in the ending: 4 s with
   all connected.
 - **Flight** (`coach.motion/flight-view`): after the user's look ("no shape for the map", "like you would fly there"), the round
   map and the cut between pictures went. The camera rises, crosses and lands along van Wijk and Nuij's smooth path. For that
@@ -180,7 +180,7 @@ recommendation, easily taken out again.
   The camera rises with them (below).
 - **From the reel:** the flight along a line and the connected places at the end. Not taken: the ring of
   months, the colours, the portrait, the table.
-- **Measured on made-up data:** a year (203 routes, 13 places) 0.10 s and 41 kB, 59 s long, every frame 17 ms, about 440 tiles (1,100 since the camera begins near); twelve years in one
+- **Measured on made-up data:** a year (203 routes, 13 places) 0.10 s and 41 kB, 59 s long, every frame 17 ms; twelve years in one
   place (2,473 routes at once) 0.37 s and 489 kB, a frame 17 ms in the median, 67 ms for the slowest twentieth.
 
 ## Execute notes
@@ -206,10 +206,15 @@ recommendation, easily taken out again.
     tracks go off the screen"): places are 5 km around instead of 50. The camera begins at the streets around the start and
     rises as the routes grow, so that all of them are always in the picture (`motion/foreseen`). The pace depends on the
     place's usual route (`motion/haste`), so one long ride doesn't send the camera up at once. `lines` is drawn anew
-    every quarter of a zoom level. With many places only about 21 to 25 fit into the 90 s; the others come in the ending.
+    every quarter of a zoom level. With many places at most 23 fit into the 90 s; the others come in the ending.
   - Measured on made-up data: no line touches the picture's edge in any frame of a place (three data sets). A year's frames
     17 ms; 2,473 routes in one place 17 ms in the median, 100 ms for the slowest twentieth.
 
-**Where it stopped (2026-12-29):** the user has films of both changes for a look. Still to do: his changes; README, user
-guide and their picture; the final review (his computer with Codex, or `/code-review high` here: his choice); the test from a
-clean checkout; his approval of the merge.
+- **Final review** (the reviewer and Codex, 2026-12-29), fixed: the map asked for the tiles of the whole animation ahead, which
+  OpenStreetMap's tile policy forbids: now only for the next second; failed tiles wait 30 s; the routes are let go when the
+  page is left. The counters round as the year in review. `areas` took cubic time. "Last 12 months" on 29 February; 29 February
+  2025 as own date. The last map shows all routes whole. A GPS gap takes no time. A finished sync no longer starts a running
+  animation again. Left as a limit: places across the 180th meridian.
+
+**Where it stopped (2026-12-29):** the user approved the look ("good I like it") and both reviews are worked in. Still to do: the
+test from a clean checkout; his approval of the merge.

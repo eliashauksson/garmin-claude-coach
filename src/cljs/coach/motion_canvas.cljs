@@ -399,9 +399,11 @@
     (when-let [node (.querySelector box (str "[data-count=" (name k) "]"))]
       (when-not (= text (.-textContent node)) (set! (.-textContent node) text)))))
 
-(defn totals "The counters' texts for these totals." [{:keys [km sessions hours climb_m]}]
-  {:km (ui/thousands km) :sessions (ui/thousands sessions) :hours (str (ui/thousands hours) " h")
-   :climb (str (ui/thousands climb_m) " m")})
+(defn totals "The counters' texts for these totals, rounded as in the year in review." [sums]
+  (let [{:keys [km sessions hours climb_m]} (motion/shown sums)]
+    {:km (ui/thousands km) :sessions (ui/thousands sessions)
+     :hours (str (if (< hours 10) hours (ui/thousands hours)) " h")
+     :climb (str (ui/thousands climb_m) " m")}))
 
 (defn- frame! [^js scene]
   (let [^js ctx (.-ctx scene)
@@ -453,7 +455,9 @@
 
 (defn- stop! [^js node]
   (when-let [^js scene (.-__scene node)]
-    (set! (.-stopped scene) true)))
+    (set! (.-stopped scene) true)
+    (when-let [gone (.-gone scene)] (gone))
+    (set! (.-__scene node) nil)))
 
 (defn colours "The sport families' colours where `node` is." [node]
   (binding [c/*tokens* node] (into {} (map (juxt :id #(c/css-var (:color %)))) ui/families)))
@@ -506,13 +510,13 @@
         (do (stop! node)
             (some-> ^js (.-__ro node) .disconnect))
 
-        (not (and (= what (.-__what node)) (identical? answer (.-__answer node))))
+        (not (and (= what (.-__what node)) (= answer (.-__answer node))))
         (do (set! (.-__what node) what)
             (set! (.-__answer node) answer)
             (start! node make opts)
             (when-not (.-__ro node)
               (c/observe-resize! node (fn []
-                                        (let [^js scene (.-__scene node)]
+                                        (when-let [^js scene (.-__scene node)]
                                           (when-not (and (= (.-w scene) (.-clientWidth node))
                                                          (= (.-h scene) (.-clientHeight node)))
                                             ((.-fit scene) scene)

@@ -29,9 +29,10 @@
   (update status :summary #(when % (translate/localize ds @i18n/lang %))))
 
 (defn iso-date!
-  "`s` when it is a YYYY-MM-DD date, else an error for the athlete."
+  "`s` when it is a YYYY-MM-DD date that exists, else an error for the athlete."
   [s]
-  (if (and (string? s) (re-matches #"\d{4}-\d{2}-\d{2}" s))
+  (if (and (string? s) (re-matches #"\d{4}-\d{2}-\d{2}" s)
+           (try (java.time.LocalDate/parse s) (catch java.time.format.DateTimeParseException _ nil)))
     s
     (throw (ex-info (i18n/t "Not a date: {0}" s) {}))))
 

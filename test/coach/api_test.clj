@@ -75,6 +75,8 @@
         app (api/app ds)]
     (is (= [200 {}] (get-json app "/api/animation" "from=2020-01-01&to=2020-12-31") (get-json app "/api/animation")))
     (is (= [400 {:error "Not a date: soon"}] (get-json app "/api/animation" "from=soon&to=2020-12-31")))
+    (is (= [400 {:error "Not a date: 2025-02-29"}] (get-json app "/api/animation" "from=2025-02-29&to=2025-12-31"))
+        "no such day")
     (is (= [400 {:error "The first date is after the last."}]
            (get-json app "/api/animation" "from=2021-01-01&to=2020-12-31")))
     (db/upsert-activities! ds [{:id 1 :date "2020-03-01" :start_time_local "2020-03-01T07:00:00" :sport "running"

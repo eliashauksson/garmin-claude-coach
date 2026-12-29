@@ -1,6 +1,7 @@
 (ns coach.motion
   "Pure. The timing of the animations: what is drawn after some seconds, and what the counters say. The drawings are
-  coach.motion-canvas's.")
+  coach.motion-canvas's."
+  (:require [clojure.string :as str]))
 
 (def drawing-s "Seconds in which the activities are drawn one after another." 14.0)
 (def ending-s "Seconds of the ending: the months merge, the stack folds flat." 2.2)
@@ -43,6 +44,26 @@
         now   (nth acts whole nil)]
     (assoc (into {} (map (fn [[k v]] [k (+ v (* (- at whole) (or (k now) 0)))])) (nth sums whole))
            :sessions whole :now now)))
+
+(defn year-before
+  "The day after the same date a year ago (\"2025-12-29\" -> \"2024-12-30\"), so that the time frame is a whole year.
+  29 February goes by the 28th."
+  [date]
+  (let [[y m d] (map #?(:clj parse-long :cljs #(js/parseInt % 10)) (str/split date #"-"))
+        y     (dec y)
+        leap? (and (zero? (mod y 4)) (or (pos? (mod y 100)) (zero? (mod y 400))))
+        long  (case m 2 (if leap? 29 28) (4 6 9 11) 30 31)
+        [y m d] (cond (< d long) [y m (inc d)] (< m 12) [y (inc m) 1] :else [(inc y) 1 1])
+        two   (fn [n] (str (when (< n 10) "0") n))]
+    (str y "-" (two m) "-" (two d))))
+
+(defn shown
+  "Totals as the counters show them: whole kilometres, activities and metres, hours to a tenth, as coach.year/totals
+  rounds them. First to the metre, as a sum of kilometres can be a hair below a half."
+  [{:keys [km hours climb_m] :as sums}]
+  (let [whole (fn [x] (Math/round (double x)))]
+    (assoc sums :km (whole (/ (whole (* 1000 km)) 1000.0)) :hours (/ (whole (* 10 hours)) 10.0)
+           :climb_m (whole climb_m))))
 
 (defn columns "The columns of a grid with `n` small drawings." [n]
   (cond (<= n 12) 3 (<= n 16) 4 :else 5))

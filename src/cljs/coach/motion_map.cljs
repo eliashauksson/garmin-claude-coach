@@ -53,6 +53,9 @@
 
 ;; the map tiles asked for since the page was loaded, {"z/x/y" image}, and the scene that plays
 (defonce ^:private tiles (js/Map.))
+(def ^:private most-tiles "The oldest go beyond this many; the browser keeps its own copies." 1500)
+(defonce ^:private failed (js/Map.)) ; {"z/x/y" when it failed}
+(def ^:private pause-ms "A tile that failed isn't asked for again before this." 30000)
 (defonce ^:private playing #js {:scene nil})
 
 (defn- loaded? [^js image] (and image (.-complete image) (pos? (.-naturalWidth image))))
@@ -63,17 +66,18 @@
     ;; without this an animation that is over would stay without it
     (when (and (>= (.-s scene) (.-total scene)) (not (.-stopped scene))) ((.-frame scene) scene))))
 
-(defn- tile! "The image of a tile, asked for on the first use."
+(defn- tile! "The image of a tile, asked for on the first use; nil while it can't be had."
   [z x y]
   (let [k (str z "/" x "/" y)]
     (or (.get tiles k)
-        (let [image (js/Image.)]
-          (set! (.-onload image) arrived!)
-          ;; asked for again the next time
-          (set! (.-onerror image) #(.delete tiles k))
-          (set! (.-src image) (str "https://tile.openstreetmap.org/" k ".png"))
-          (.set tiles k image)
-          image))))
+        (when (> (- (js/Date.now) (or (.get failed k) 0)) pause-ms)
+          (let [image (js/Image.)]
+            (set! (.-onload image) arrived!)
+            (set! (.-onerror image) (fn [_] (.delete tiles k) (.set failed k (js/Date.now))))
+            (when (>= (.-size tiles) most-tiles) (.delete tiles (.-value (.next (.keys tiles)))))
+            (set! (.-src image) (str "https://tile.openstreetmap.org/" k ".png"))
+            (.set tiles k image)
+            image)))))
 
 (defn- each-tile
   "Calls `f` with x, y and the place and side on the picture of every tile of the level `z` that `view` shows."
@@ -95,9 +99,6 @@
 
 (defn- fetch! "Asks for a view's tiles before its turn." [^js scene view z]
   (each-tile scene view z (fn [x y _ _ _] (tile! z x y))))
-
-(defn- fetch-world! "Asks for the 21 tiles of the whole world, which stand in wherever a finer one isn't there yet." []
-  (doseq [z (range 3) x (range (js/Math.pow 2 z)) y (range (js/Math.pow 2 z))] (tile! z x y)))
 
 (defn- draw-tiles!
   "Draws the tiles of the level `z`. `fill?` asks for missing ones and puts a piece of a coarser one in their place."
@@ -158,9 +159,13 @@
            (dorun (map-indexed
                    (fn [i [lat lon]]
                      (mercator! lat lon p)
-                     (let [x (- (aget p 0) (aget origin 0)) y (- (aget p 1) (aget origin 1)) k (.-length xs)]
-                       (.push way (if (zero? k)
-                                    0
+                     (let [x (- (aget p 0) (aget origin 0))
+                           ;; the short way across the 180th meridian
+                           x (cond (> x 128) (- x 256) (< x -128) (+ x 256) :else x)
+                           y (- (aget p 1) (aget origin 1)) k (.-length xs)]
+                       ;; a gap takes no time: nobody knows the way there
+                       (.push way (if (or (zero? k) (zero? i))
+                                    (if (zero? k) 0 (aget way (dec k)))
                                     (+ (aget way (dec k))
                                        (js/Math.hypot (- x (aget xs (dec k))) (- y (aget ys (dec k)))))))
                        (.push cut (if (zero? i) 1 0))
@@ -173,7 +178,8 @@
 (def ^:private moments "The camera's way at a place is worked out for so many moments." 60)
 
 (defn- camera
-  "The views of a place's picture from its first moment to its last. Each frames what is drawn by then."
+  "The `:views` of a place's picture from its first moment to its last, each of what is drawn by then, and the `:box`
+  around all of it."
   [^js scene ^js all origin longest haste]
   (let [boxes (js/Array.from #js {:length (inc moments)} (fn [] #js [0 0 0 0]))]
     (.forEach all
@@ -189,13 +195,14 @@
                       (aset box 2 (max (aget box 2) x))
                       (aset box 3 (max (aget box 3) y)))))))
     (let [[ox oy] origin
-          grown (reductions (fn [[a b c d] [e f g h]] [(min a e) (min b f) (max c g) (max d h)]) (map vec boxes))]
-      (mapv (fn [[x0 y0 x1 y1]] (view-of scene [(+ ox x0) (+ oy y0) (+ ox x1) (+ oy y1)]))
-            (motion/foreseen grown 5)))))
+          grown (->> (map vec boxes)
+                     (reductions (fn [[a b c d] [e f g h]] [(min a e) (min b f) (max c g) (max d h)]))
+                     (mapv (fn [[x0 y0 x1 y1]] [(+ ox x0) (+ oy y0) (+ ox x1) (+ oy y1)])))]
+      {:views (mapv #(view-of scene %) (motion/foreseen grown 5)) :box (peek grown)})))
 
 (defn- prepared
   "The place `k` ready to be drawn, made once for each size of the page: its `:routes`, `:origin`, the `:longest` way
-  and all of them together (`:way`), its `:haste` and the camera's `:views`."
+  and all of them together (`:way`), its `:haste` and what `camera` gives."
   [^js scene k]
   (let [^js cache (.-prepared scene)]
     (or (aget cache k)
@@ -205,8 +212,8 @@
               longest (max 1e-9 (last lengths))
               haste   (motion/haste longest (max 1e-9 (nth lengths (quot (count lengths) 2))))
               origin  (vec (mercator! (first (:start place)) (second (:start place)) #js [0 0]))]
-          (aset cache k {:routes all :origin origin :longest longest :haste haste :way (reduce + lengths)
-                         :views (camera scene all origin longest haste)})))))
+          (aset cache k (merge {:routes all :origin origin :longest longest :haste haste :way (reduce + lengths)}
+                               (camera scene all origin longest haste)))))))
 
 (defn- view-at "The camera's view at `part` of a place's time." [views part]
   (let [at (* moments part)
@@ -254,7 +261,7 @@
             (recur (inc i)))
         (when (and (< i n) (> to (aget way (dec i))))
           (point! (dec i) to)
-          (when-not (pos? (aget cut i)) (.lineTo ctx (aget out 0) (aget out 1))))))))
+          (.lineTo ctx (aget out 0) (aget out 1)))))))
 
 (defn- line! [^js ctx ^js route from to alpha width out]
   (set! (.-strokeStyle ctx) (.-color route))
@@ -341,32 +348,28 @@
 
 (defn- picture-view "Where the camera arrives in the picture `k`." [^js scene k]
   (if (= :all k)
-    (let [^js ps (into-array (map (fn [{[lat lon] :start}] (mercator! lat lon #js [0 0])) (.-places scene)))
-          xs (map first ps) ys (map second ps)]
-      (view-of scene [(apply min xs) (apply min ys) (apply max xs) (apply max ys)]))
+    (or (.-all scene)
+        (let [boxes (map #(:box (prepared scene %)) (range (count (.-places scene))))
+              edge  (fn [i f] (apply f (map #(nth % i) boxes)))]
+          (set! (.-all scene) (view-of scene [(edge 0 min) (edge 1 min) (edge 2 max) (edge 3 max)]))))
     (first (:views (prepared scene k)))))
 
 (defn- after "The picture after the place `k`; nil when there is none." [^js scene k]
   (cond (< (inc k) (count (:slots (.-table scene)))) (inc k)
         (:ending (.-table scene))                    :all))
 
-(defn- fetch-place!
-  "Asks for the tiles the camera needs at the place `k`: one level after the other as it rises."
-  [^js scene k]
-  (let [views (:views (prepared scene k))]
-    (doseq [[z views] (group-by level views)
-            view [(first views) (peek views)]]
-      (fetch! scene view z))))
-
-(defn- enter-place! [^js scene k]
-  (set! (.-baked scene) nil)
-  (fetch-place! scene k)
-  (when-let [next-k (after scene k)]
-    (let [here (peek (:views (prepared scene k))) there (picture-view scene next-k)]
-      (if (= :all next-k) (fetch! scene there (level there)) (fetch-place! scene next-k))
-      (doseq [step (range 1 20)
-              :let [view (motion/flight-view here there (.-w scene) (/ step 20))]]
-        (fetch! scene view (flight-level view))))))
+(defn- fetch-ahead!
+  "Asks for the tiles of the next second. No more: OpenStreetMap's servers are there for what is looked at, not for
+  loading a whole animation ahead (https://operations.osmfoundation.org/policies/tiles/)."
+  [^js scene]
+  (doseq [ahead [0.3 0.6 0.9 1.2]
+          :let [{:keys [place part flight]} (motion/at-place (.-table scene) (+ ahead (.-s scene)))]]
+    (cond
+      flight (let [here (peek (:views (prepared scene place)))
+                   view (motion/flight-view here (picture-view scene (after scene place)) (.-w scene) (smooth flight))]
+               (fetch! scene view (flight-level view)))
+      place  (let [view (view-at (:views (prepared scene place)) part)] (fetch! scene view (level view)))
+      :else  (let [view (picture-view scene :all)] (fetch! scene view (level view))))))
 
 (defn- spots
   "Where the starts of all places are in the picture `view`: JS objects with `x`, `y` and the dot's radius `r`."
@@ -394,7 +397,7 @@
     (set! (.-now scene) k)
     (clear! scene (.-heads scene))
     (cond (= :all k)   (enter-all! scene)
-          (number? k)  (enter-place! scene k))))
+          (number? k)  (set! (.-baked scene) nil))))
 
 (defn- fly!
   "A flight's picture at `part`: the map from the camera's height, the lines of the place it leaves growing smaller, and
@@ -485,6 +488,7 @@
 (defn- frame! [^js scene]
   (let [places (.-places scene)
         {:keys [place part flight ending]} (motion/at-place (.-table scene) (.-s scene))]
+    (fetch-ahead! scene)
     (enter! scene (cond ending :all flight [:from place] :else place))
     ;; in a flight `heads` has the finished lines, on the map with all places they come in softly
     (set! (.. scene -lines -canvas -style -opacity) (cond flight 0 ending (clamp (* 4 ending)) :else 1))
@@ -520,7 +524,7 @@
   "Gives the scene the page's size; its picture is drawn anew."
   [^js scene]
   (let [^js node (.-node scene) w (.-clientWidth node) h (.-clientHeight node)]
-    (js/Object.assign scene #js {:w w :h h :now nil :drawn nil :prepared #js []})
+    (js/Object.assign scene #js {:w w :h h :now nil :drawn nil :all nil :prepared #js []})
     (doseq [[k ^js canvas] (js/Object.entries (.-canvases scene))]
       (aset scene k (mc/sized-canvas! canvas w h (mc/pixel-ratio))))
     ;; a flight needs the picture it leaves
@@ -543,10 +547,11 @@
         colours (mc/colours node)
         scene   (js-obj)]
     (set! (.-scene playing) scene)
-    (when (next places) (fetch-world!))
     (js/Object.assign
      scene
-     #js {:node node :places places :table table :total (:total table) :frame frame! :fit fit! :colours colours
+     ;; nothing of a route stays behind when the page is left
+     #js {:gone #(when (identical? scene (.-scene playing)) (set! (.-scene playing) nil))
+          :node node :places places :table table :total (:total table) :frame frame! :fit fit! :colours colours
          :spot (colours :run) :canvases (canvases! node)
          :sums (vec (reductions (fn [sums place] (merge-with + sums (select-keys place countable)))
                                 {:sessions 0 :km 0 :hours 0 :climb_m 0} places))})))

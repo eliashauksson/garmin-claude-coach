@@ -84,6 +84,20 @@
       (is (< 50 (apply max (map width (flight near far))) 200))
       (is (> (apply min (map :zoom (flight near (assoc near :x 100.05)))) 10.5)))))
 
+(deftest year-before-test
+  (testing "every day of a leap year and the years around it, as java.time has it"
+    (doseq [i (range 1100)
+            :let [day (.plusDays (java.time.LocalDate/of 2023 1 1) i)]]
+      (is (= (str (.plusDays (.minusYears day 1) 1)) (motion/year-before (str day))))))
+  (is (= "2023-03-01" (motion/year-before "2024-02-29"))))
+
+(deftest shown-test
+  (testing "as coach.year/totals: ten activities of 1,350 m are 14 km, though the kilometres add up to a hair less"
+    (is (< (reduce + (repeat 10 1.35)) 13.5))
+    (is (= {:km 14 :hours 0.5 :climb_m 100 :sessions 3}
+           (motion/shown {:km (reduce + (repeat 10 1.35)) :hours 0.5 :climb_m 99.6 :sessions 3}))))
+  (is (= [2.3 13] ((juxt :hours :km) (motion/shown {:km 13.4994 :hours 2.25 :climb_m 0})))))
+
 (deftest way-at-test
   (is (= [0.0 25.0 100.0] (map #(motion/way-at % 100 2) [0.0 0.5 1.0]))
       "a 25 km run is over at half the time of a 100 km ride")

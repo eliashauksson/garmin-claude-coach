@@ -3,6 +3,7 @@
   time frame the athlete picks. `p` is one of `periods`; \"own\" takes its dates from `from` and `to`."
   (:require [coach.cities :as cities]
             [coach.i18n :refer [t tk]]
+            [coach.motion :as motion]
             [coach.motion-canvas :as motion-canvas]
             [coach.motion-map :as motion-map]
             [coach.ui :as ui]))
@@ -13,14 +14,6 @@
 (defn- choice "The parameter `v` when it is one of `ids`, else the first of them." [v ids]
   (or (some #{v} ids) (first ids)))
 
-(defn- year-before
-  "The day after the same date a year ago, so that the time frame is a whole year."
-  [today]
-  (let [d (ui/parse-date today)]
-    (.setFullYear d (dec (.getFullYear d)))
-    (.setDate d (inc (.getDate d)))
-    (str (.getFullYear d) "-" (.padStart (str (inc (.getMonth d))) 2 "0") "-" (.padStart (str (.getDate d)) 2 "0"))))
-
 (defn- time-frame
   "{:period :from :to} of a route; `:from` is nil for everything."
   [{:keys [params]}]
@@ -30,7 +23,7 @@
     (merge {:period period :to today}
            (case period
              "year" {:from january}
-             "12m"  {:from (year-before today)}
+             "12m"  {:from (motion/year-before today)}
              "all"  {:from nil}
              "own"  {:from (or (not-empty (:from params)) january) :to (or (not-empty (:to params)) today)}))))
 
@@ -63,7 +56,9 @@
         start   (or (:animation-start ui) (:start answer))
         run     (or (:animation-run ui) 0)
         routes  (if (= "places" kind) (mapcat :routes (:places answer)) (filter :shape (:activities answer)))
-        drawn   (set (map (comp keyword :family) routes))]
+        ;; One way has a pin for every activity with a distance
+        shown   (if (= "way" kind) (filter #(some-> (:km %) pos?) (:activities answer)) routes)
+        drawn   (set (map (comp keyword :family) shown))]
     [:div {:style {:display "contents"}}
      (ui/back-link)
      [:div.page-head [:div.title [:h1 (t "Animations") " " (ui/info "animations")]

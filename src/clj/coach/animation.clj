@@ -71,21 +71,30 @@
 
 (defn- areas
   "The indices of the `starts` ([lat lon] each) in groups, the largest first: the starts within `place-km` of the
-  one with the most that near, then the same with what is left. Starts in one cell of 0.01° (1 km) are looked at as
-  one, as every cell is compared with every other."
+  one with the most that near, then the same with what is left. Starts in one cell of 0.001° (110 m) are looked at
+  as one, as every cell is compared with every other."
   [starts]
-  (loop [cells  (vals (reduce-kv (fn [m i [lat lon]]
-                                   (update m [(Math/round (* 100.0 lat)) (Math/round (* 100.0 lon))] (fnil conj []) i))
-                                 (array-map) starts))
-         groups []]
-    (if (empty? cells)
-      groups
-      (let [cells (sort-by first cells)
-            at    (comp starts first)
-            near  (fn [cell] (filterv #(<= (track/metres-between (at cell) (at %)) (* 1000 place-km)) cells))
-            size  (fn [cells] (reduce + (map count cells)))
-            best  (reduce (fn [best area] (if (> (size area) (size best)) area best)) (map near cells))]
-        (recur (remove (set best) cells) (conj groups (vec (sort (apply concat best)))))))))
+  (let [cells (->> (range (count starts))
+                   (group-by (fn [i] (mapv #(Math/round (* 1000.0 (double %))) (starts i))))
+                   vals (sort-by first) vec)
+        at    (mapv (comp starts first) cells)
+        ;; a degree of latitude is at least 110 km: most cells need no more than this look
+        near? (fn [[lat :as a] [other :as b]]
+                (and (< (abs (- (double lat) (double other))) (/ place-km 110.0))
+                     (<= (track/metres-between a b) (* 1000 place-km))))
+        near  (mapv (fn [a] (filterv #(near? a (at %)) (range (count cells)))) at)
+        size  (comp count cells)]
+    ;; `many`: how many starts that are left each cell has near it
+    (loop [left (into (sorted-set) (range (count cells)))
+           many (mapv #(transduce (map size) + (near %)) (range (count cells)))
+           groups []]
+      (if (empty? left)
+        groups
+        (let [best  (reduce (fn [a b] (if (> (many b) (many a)) b a)) left)
+              group (filterv left (near best))]
+          (recur (reduce disj left group)
+                 (reduce (fn [many [c n]] (update many c - n)) many (for [c group n (near c)] [n (size c)]))
+                 (conj groups (vec (sort (mapcat cells group))))))))))
 
 (def ^:private detail-m "Points nearer to each other are left out: 3 pixels where the camera is nearest." 10.0)
 
