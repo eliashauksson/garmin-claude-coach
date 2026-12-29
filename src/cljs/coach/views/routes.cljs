@@ -1,0 +1,414 @@
+(ns coach.views.routes
+  "The Routes side of the Map tab: draw a route on the map, have round trips suggested, keep routes. What the buttons do
+  is in coach.route-page, the map in coach.route-map."
+  (:require [clojure.string :as str]
+            [coach.charts :as charts]
+            [coach.i18n :refer [t tk]]
+            [coach.route :as route]
+            [coach.route-map :as route-map]
+            [coach.route-page :as page]
+            [coach.track :as track]
+            [coach.ui :as ui]
+            [coach.views.heatmap :as heatmap]))
+
+(def urls "The last activity, to begin near it, and the key of the Tracestrack map." [heatmap/url heatmap/map-keys-url])
+
+(def ^:private preferences
+  "What each sport's preference is about, and its three steps."
+  {"road"   [(tk "Traffic") [(tk "Direct") (tk "Balanced") (tk "Quiet roads")]]
+   "gravel" [(tk "Gravel") [(tk "Some") (tk "More") (tk "Most")]]
+   "hike"   [(tk "Way") [(tk "Direct") (tk "Balanced") (tk "Signed trails")]]
+   "trail"  [(tk "Way") [(tk "Direct") (tk "Balanced") (tk "Mostly trails")]]})
+(def ^:private sport-icons {"road" :sport-bike "gravel" :gravel-bike "hike" :sport-hike "trail" :sport-run})
+(def ^:private grounds [(tk "Paved") (tk "Gravel") (tk "Natural ground")])
+
+(defn- km [m] (route/fixed (/ m 1000) (if (< m 99950) 1 0)))
+(def ^:private km-text "`km`, where that name is taken." km)
+(defn- climb [m] (js/Math.round m))
+
+(defn- duration [s]
+  (let [m (js/Math.round (/ s 60))]
+    (if (< m 60)
+      (list m [:small "min"])
+      (list (quot m 60) [:small "h"] " " (.padStart (str (rem m 60)) 2 "0") [:small "min"]))))
+
+(defn- button
+  "A button with only an icon."
+  [icon label action & [{:keys [off? on]}]]
+  [:button {:replicant/key label :type "button" :title (t label) :aria-label (t label) :disabled (boolean off?)
+            :aria-pressed (when (some? on) (str (boolean on)))
+            :on {:click [action]}}
+   (if (string? icon) icon (ui/nav-icon icon))])
+
+(defn- pick
+  "A question with its choices, `options` as `ui/seg`."
+  [label current options action]
+  [:div.route-pref [:span.route-lab label] (ui/seg current options action {:soft? true})])
+
+;; ---------------------------------------------------------------------------
+;; Draw
+
+(defn- ground-bar [figures]
+  (let [total (max 1 (reduce + (:ground figures)))]
+    [:span.route-bar {:aria-hidden "true"}
+     (for [[i m] (map-indexed vector (:ground figures)) :when (> (/ m total) 0.004)]
+       [:i {:replicant/key i :class (str "ground-" i) :style {:width (str (* 100 (/ m total)) "%")}}])]))
+
+(defn- numbers [{:keys [found finding? history]}]
+  (if-let [{:keys [distance up time_s own_time assumed] :as figures} (:figures found)]
+    (let [total (max 1 (reduce + (:ground figures)))]
+      [:div.route-numbers {:replicant/key "numbers" :class (when finding? "finding")}
+       [:div.route-nums
+        [:div [:span (t "Distance")] [:b.xl (km distance) [:small "km"]]]
+        [:div [:span (t "Climbing")] [:b (climb up) [:small "m"]]]
+        [:div [:span (if own_time (t "Your time") (t "About"))] [:b (duration time_s)]]]
+       (ground-bar figures)
+       [:div.route-keys
+        (for [[i m] (map-indexed vector (:ground figures)) :when (>= (/ m total) 0.005)]
+          [:span {:replicant/key i} [:i.route-dot {:class (str "ground-" i)}] (t (grounds i)) " "
+           [:b (js/Math.round (* 100 (/ m total))) "%"]])]
+       (when (> assumed 150)
+         [:div.route-unsure
+          (t "For {0} km the map doesn't say what the surface is. It is assumed from the kind of way, and dashed on the map."
+             (km assumed))])])
+    (let [started? (seq (:points (:now history)))]
+      [:div.route-empty {:replicant/key "empty"}
+       [:b (cond finding? (t "Looking for the way…") started? (t "Now tap where you want to go.")
+                 :else (t "Tap the map to set the start."))]
+       [:p (if started?
+             (t "Each tap adds a point. The route follows roads and paths that suit the sport.")
+             (t "Or open a saved route, or let the app suggest a loop."))]])))
+
+(defn- need-card
+  "Asks before roads are downloaded, and shows how far that is."
+  [{:keys [need squares]}]
+  (when (seq need)
+    (let [by      (into {} (map (juxt :square identity)) squares)
+          states  (map #(by (:square %)) need)
+          busy    (filter :percent states)
+          failed  (some :error states)
+          mb      (reduce + (keep :mb need))]
+      [:div.route-need {:replicant/key "need" :role "status"}
+       [:b (t "The roads here are not downloaded yet")]
+       (if (seq busy)
+         (list [:p (t "Downloading: {0}%" (js/Math.round (/ (reduce + (map :percent busy)) (count busy))))]
+               [:progress {:max 100 :value (/ (reduce + (map :percent busy)) (count busy))}])
+         (list
+          [:p (t "The app finds routes itself. For that it needs the roads and paths of this part of the world, once: {0} MB."
+                 (if (pos? mb) mb "?"))]
+          (when failed [:p.route-error failed])
+          [:button.btn-ink {:type "button" :on {:click [[:route :download (mapv :square need)]]}}
+           (if failed (t "Try again") (t "Download"))]))])))
+
+(defn- problem [{:keys [error]}]
+  (when error [:div.route-error {:replicant/key "error" :role "alert"} error]))
+
+(defn- draw-tab [{:keys [history need error] :as s}]
+  (let [{:keys [sport pref flat]} (:now history) [label steps] (preferences sport)]
+    [:div.route-tab {:replicant/key "draw"}
+     (need-card s)
+     (problem s)
+     (when-not (or (seq need) (and error (not (:found s)))) (numbers s))
+     [:div.route-prefs
+      (pick (t label) pref (map-indexed vector steps) [:route :pref])
+      (pick (t "Climbing") flat [[false (tk "Normal")] [true (tk "Avoid climbs")]] [:route :flat])]]))
+
+;; ---------------------------------------------------------------------------
+;; Round trips and saved routes
+
+(defn- shape
+  "The route's outline, small."
+  [points]
+  (let [[_ lat0] (first points)
+        k     (js/Math.cos (* (or lat0 0) (/ js/Math.PI 180)))
+        every (max 1 (quot (count points) 80))
+        xy    (mapv (fn [[lon lat]] [(* k lon) (- lat)]) (concat (take-nth every points) [(peek (vec points))]))
+        xs    (map first xy) ys (map second xy)
+        x0    (reduce min xs) y0 (reduce min ys)
+        w     (- (reduce max xs) x0) h (- (reduce max ys) y0)
+        z     (min (/ 50 (max w 1e-9)) (/ 38 (max h 1e-9)))]
+    [:svg {:viewBox "0 0 56 44" :aria-hidden "true"}
+     [:polyline {:points (str/join " " (for [[x y] xy]
+                                         (str (route/fixed (+ (* z (- x x0)) (/ (- 56 (* w z)) 2)) 1) ","
+                                              (route/fixed (+ (* z (- y y0)) (/ (- 44 (* h z)) 2)) 1))))
+                 :fill "none" :stroke "currentColor" :stroke-width 2 :stroke-linejoin "round"}]]))
+
+(defn- card [{:keys [points figures title sub on? action]}]
+  [:button.route-card {:type "button" :class (when on? "on") :aria-pressed (when (some? on?) (str on?))
+                       :on {:click [action]}}
+   (shape points)
+   [:span [:b title] [:span.sub sub] (ground-bar figures)]])
+
+(def ^:private ways
+  [(tk "North") (tk "North-east") (tk "East") (tk "South-east") (tk "South") (tk "South-west") (tk "West")
+   (tk "North-west")])
+
+(defn- loop-tab [{:keys [history km direction loops need error] :as s}]
+  (let [{:keys [sport points pref flat]} (:now history)
+        [low high] (:km (route/sports sport))
+        [label steps] (preferences sport)
+        {:keys [shown busy? on]} loops]
+    [:div.route-tab {:replicant/key "loop"}
+     [:div.route-pref
+      [:label.route-lab {:for "route-km"} (t "Length") [:output (get km sport) " km"]]
+      [:input#route-km {:type "range" :min low :max high :value (get km sport)
+                        :on {:input [[:route :km :event/target-value]]}}]]
+     (pick (t "Direction") (or direction "any") page/directions [:route :direction])
+     [:div.route-more
+      (pick (t label) pref (map-indexed vector steps) [:route :pref])
+      (pick (t "Climbing") flat [[false (tk "Normal")] [true (tk "Avoid climbs")]] [:route :flat])]
+     [:p.sub (if (seq points)
+               (t "Starts at the green S. Tap the map to start somewhere else.")
+               (t "Tap the map to choose where the loop starts."))]
+     [:button.btn-ink {:type "button" :disabled (or (empty? points) (boolean busy?)) :on {:click [[:route :suggest]]}}
+      (cond busy? (t "Looking for loops…") (seq shown) (t "Suggest again") :else (t "Suggest loops"))]
+     (need-card s)
+     (problem s)
+     [:div.route-cards {:aria-live "polite"}
+      (for [[i {:keys [line figures] d :direction}] (map-indexed vector shown)]
+        [:div {:replicant/key d}
+         (card {:points line :figures figures :on? (= d on) :action [:route :loop i]
+                :title (t "{0} km · {1} m up" (km-text (:distance figures)) (climb (:up figures)))
+                :sub   (str (t (ways (mod (js/Math.round (/ d 45)) 8))) " · "
+                            (t "{0}% unpaved" (let [[a b c] (:ground figures)]
+                                                (js/Math.round (* 100 (/ (+ b c) (max 1 (+ a b c))))))))})])
+      (when (and loops (not busy?) (not need) (not error) (< (count shown) 3))
+        [:p.sub {:replicant/key "few"}
+         (if (empty? shown)
+           (t "No loop of about this length fits here. Try another length or direction, or another start.")
+           (t "More loops of about this length don't fit here."))])]]))
+
+(defn- name-form [{:keys [naming]}]
+  (let [{:keys [value busy? error]} naming]
+    [:div.route-name {:replicant/key "name"}
+     [:label.route-lab {:for "route-name"} (t "Name")]
+     [:input#route-name {:type "text" :value value :maxlength 100 :autocomplete "off"
+                         :replicant/on-mount (fn [{:replicant/keys [node]}] (.focus node) (.select node))
+                         :on {:input [[:route :name-text :event/target-value]] :keydown [[:route-key]]}}]
+     (when error [:div.route-error {:role "alert"} error])
+     [:div.route-acts
+      [:button.btn-ink {:type "button" :disabled (or (boolean busy?) (str/blank? value))
+                        :on {:click [[:route :name-save]]}} (t "Save")]
+      [:button.btn {:type "button" :on {:click [[:route :name-stop]]}} (t "Cancel")]]]))
+
+(defn- saved-tab [{:keys [saved naming] :as s}]
+  [:div.route-tab {:replicant/key "saved"}
+   (problem s)
+   [:div.route-cards
+    (for [{:keys [id sport figures shape] route-name :name} saved]
+      (if (= id (:id naming))
+        [:div {:replicant/key id} (name-form s)]
+        [:div.route-row {:replicant/key id}
+         (card {:points shape :figures figures :title route-name :action [:route :open id]
+                :sub (t "{0} · {1} km · {2} m up" (t (ui/route-sports sport)) (km (:distance figures))
+                        (climb (:up figures)))})
+         [:button {:type "button" :title (t "Rename") :aria-label (t "Rename {0}" route-name)
+                   :on {:click [[:route :name id route-name]]}} (ui/nav-icon :pencil)]
+         [:button {:type "button" :title (t "Delete") :aria-label (t "Delete {0}" route-name)
+                   :on {:click [[:route :delete id route-name]]}} (ui/nav-icon :bin)]]))
+    (when (and saved (empty? saved)) [:p.sub (t "No saved routes yet.")])]])
+
+;; ---------------------------------------------------------------------------
+;; The height profile
+
+(def ^:private room "Around the drawing, in px." {:left 40 :right 8 :top 8 :bottom 30})
+
+(defn- first-of [n steps] (or (some #(when (<= (/ n %) 1) %) steps) (peek steps)))
+
+(defn- draw-profile!
+  "The heights with the ground below, in the size the page gives it."
+  [^js node]
+  (let [{:keys [profile here]} (.-__props node)
+        {:keys [step h kinds]} profile
+        {:keys [left right top bottom]} room
+        wide (.-clientWidth node) tall (.-clientHeight node)
+        w    (- wide left right) hh (- tall top bottom) n (count h)]
+    (when (and (pos? w) (> n 1))
+      (let [high  (reduce max h) low (reduce min h)
+            need  (* 1.08 (max 120 (- high low)))
+            low   (* 10 (js/Math.floor (/ (- (+ high low) need) 20)))
+            x     (fn [i] (+ left (/ (* w i) (dec n))))
+            y     (fn [v] (+ top (* hh (- 1 (/ (- v low) need)))))
+            f     #(route/fixed % 1)
+            every (max 1 (js/Math.floor (/ n w)))
+            line  (str/join "L" (for [i (concat (range 0 (dec n) every) [(dec n)])]
+                                  (str (f (x i)) "," (f (y (h i))))))
+            total (/ (* step (dec n)) 1000)
+            gap   (first-of (/ total (max 1 (/ w 62))) [0.5 1 2 5 10 20 50 100])
+            tick  (first-of (/ need 3.2) [50 100 200 400 800 1600])
+            base  (+ top hh)]
+        (set! (.-innerHTML node)
+              (str
+               (str/join (for [v (range (* tick (js/Math.ceil (/ low tick))) (+ low need) tick)]
+                           (str "<path class=\"grid\" d=\"M" left "," (f (y v)) "H" (- wide right) "\"/>"
+                                "<text x=\"" (- left 6) "\" y=\"" (f (+ 4 (y v))) "\" text-anchor=\"end\">" v
+                                "</text>")))
+               "<path class=\"area\" d=\"M" line "L" (f (x (dec n))) "," base "L" left "," base "Z\"/>"
+               "<path class=\"line\" d=\"M" line "\"/>"
+               (str/join (for [[from to g] (route/runs (map route/ground-of (rest kinds)))]
+                           (str "<rect class=\"ground-" g "\" x=\"" (f (x from)) "\" y=\"" (+ base 2) "\" width=\""
+                                (f (+ 0.3 (- (x to) (x from)))) "\" height=\"6\"/>")))
+               (str/join (for [k (range 0 total gap)
+                               :let [px (+ left (/ (* w k) total))]
+                               :when (or (zero? k) (< px (- wide 34)))]
+                           (str "<text x=\"" (f px) "\" y=\"" (- tall 4) "\" text-anchor=\""
+                                (if (zero? k) "start\">0 km" (str "middle\">" k)) "</text>")))
+               (when here
+                 (str "<path class=\"here-line\" d=\"M" (f (x here)) "," top "V" base "\"/>"
+                      "<circle class=\"here-dot\" cx=\"" (f (x here)) "\" cy=\"" (f (y (h here)))
+                      "\" r=\"4.5\"/>"))))))))
+
+(defn- pointed-at
+  "The sample of the profile under the pointer."
+  [^js e n]
+  (let [{:keys [left right]} room
+        r (.getBoundingClientRect (.-currentTarget e))
+        u (/ (- (.-clientX e) (.-left r) left) (max 1 (- (.-width r) left right)))]
+    (js/Math.round (* (max 0 (min 1 u)) (dec n)))))
+
+(defn- profile-view [{:keys [found here]}]
+  (when-let [{:keys [figures profile]} found]
+    (let [n    (count (:h profile))
+          here (when (and here (< here n)) here)
+          p    {:profile profile :here here}]
+      [:section.route-profile {:replicant/key "profile" :aria-label (t "Height profile")}
+       [:div.route-profile-head
+        (if here
+          (let [k (nth (:kinds profile) (max 1 here)) g (js/Math.round (route/slope profile here))]
+            (list [:span [:b (route/fixed (/ (* here (:step profile)) 1000) 1) " km"]]
+                  [:span [:b (climb (nth (:h profile) here)) " m"]]
+                  [:span [:b (when (pos? g) "+") g "%"] " " (t "slope")]
+                  [:span (t (grounds (route/ground-of k))) (when (route/assumed? k) (str ", " (t "assumed")))]))
+          (list [:span (t "Highest") " " [:b (climb (:high figures)) " m"]]
+                [:span (t "Down") " " [:b (climb (:down figures)) " m"]]
+                [:span (t "On main roads") " " [:b (km (:main_roads figures)) " km"]]))]
+       [:svg.route-chart
+        {:role "img" :aria-label (t "Height along the route, with the surface below")
+         :data-version (hash p)
+         :on {:pointermove (fn [e] (page/handle [:here (pointed-at e n)]))
+              :pointerdown (fn [e] (page/handle [:here (pointed-at e n)]))
+              :pointerleave (fn [_] (page/handle [:here nil]))}
+         :replicant/on-render
+         (fn [{:replicant/keys [life-cycle node]}]
+           (let [^js node node]
+             (if (= :replicant.life-cycle/unmount life-cycle)
+               (charts/once-gone! node #(some-> (.-__ro node) .disconnect))
+               (do (set! (.-__props node) p)
+                   (when-not (.-__ro node) (charts/observe-resize! node #(draw-profile! node)))
+                   (draw-profile! node)))))}]])))
+
+;; ---------------------------------------------------------------------------
+;; The page
+
+(defn- swipe!
+  "The handle of the panel on a phone: a swipe down or up folds it, or unfolds it, and so does a tap."
+  [^js node]
+  (let [from (volatile! nil) swiped? (volatile! false)
+        low? #(= "false" (.getAttribute node "aria-expanded"))]
+    (.addEventListener node "pointerdown" (fn [^js e] (vreset! from (.-clientY e)) (vreset! swiped? false)
+                                            (.setPointerCapture node (.-pointerId e))))
+    (.addEventListener node "pointerup" (fn [^js e]
+                                          (let [d (- (.-clientY e) (or @from (.-clientY e)))]
+                                            (when (> (js/Math.abs d) 24)
+                                              (vreset! swiped? true)
+                                              (page/handle [:low (pos? d)])))))
+    (.addEventListener node "click" (fn [_]
+                                      (when-not @swiped? (page/handle [:low (not (low?))]))
+                                      (vreset! swiped? false)))))
+
+(defn- panel [{:keys [tab low? history found naming] :as s}]
+  (let [tab (or tab "draw")]
+    [:section.route-panel {:class (remove nil? [tab (when low? "low") (when (and naming (not (:id naming))) "naming")])
+                           :aria-label (t "Route builder")}
+     [:button.route-grip {:type "button" :aria-label (t "Show or hide the settings") :aria-expanded (str (not low?))
+                          :replicant/on-mount (fn [{:replicant/keys [node]}] (swipe! node))} [:i]]
+     (ui/seg tab [["draw" (tk "Draw")] ["loop" (tk "Suggest a loop")] ["saved" (tk "Saved")]] [:route :tab])
+     (when-not (= "saved" tab)
+       [:div.route-sports {:role "group" :aria-label (t "Sport")}
+        (for [[id label] ui/route-sports]
+          (let [on? (= id (:sport (:now history)))]
+            [:button {:replicant/key id :type "button" :class (when on? "on") :aria-pressed (str on?)
+                      :on {:click [[:route :sport id]]}}
+             (ui/nav-icon (sport-icons id)) (t label)]))])
+     (case tab "draw" (draw-tab s) "loop" (loop-tab s) "saved" (saved-tab s))
+     ;; on a phone the profile is part of the sheet (app.css shows one of the two)
+     (when (= "draw" tab) [:div.route-inside (profile-view s)])
+     (cond
+       (= "saved" tab)                nil
+       (and naming (not (:id naming))) (name-form s)
+       :else
+       [:div.route-acts
+        [:button.btn-ink {:type "button" :disabled (not found)
+                          :on {:click [[:route :name nil (page/title s)]]}} (t "Save route")]
+        [:button.btn {:type "button" :disabled (not found) :title (t "Download the route as a GPX file")
+                      :on {:click [[:route :gpx]]}} "GPX"]])]))
+
+(defn- tools [{:keys [history]}]
+  (let [{:keys [now past future]} history n (count (:points now))]
+    [:div.route-tools {:role "group" :aria-label (t "Edit the route")}
+     (button :undo (tk "Undo") [:route :undo] {:off? (empty? past)})
+     (button :redo (tk "Redo") [:route :redo] {:off? (empty? future)})
+     (button :turn (tk "Turn the route around") [:route :turn] {:off? (< n 2)})
+     (button :loop (tk "Back to the start") [:route :close] {:off? (or (< n 2) (:closed now))})
+     (button :bin (tk "Clear the route") [:route :clear] {:off? (zero? n)})]))
+
+(defn- views [{:keys [gravel? solid? menu? found]}]
+  [:div.route-views {:role "group" :aria-label (t "Map view")}
+   (button :plus (tk "Zoom in") [:route :zoom 1])
+   (button :minus (tk "Zoom out") [:route :zoom -1])
+   (button :fit (tk "Show the whole route") [:route :fit] {:off? (not found)})
+   (button :rough (tk "Show all gravel") [:route :gravel] {:on gravel?})
+   (button "3D" (tk "3D view") [:route :solid] {:on solid?})
+   (button :layers (tk "Maps and roads") [:route :menu] {:on menu?})])
+
+(defn- menu
+  "Which map lies under the route, and the roads downloaded."
+  [{:keys [ground squares error]} map-key]
+  [:section.route-menu {:replicant/key "menu" :aria-label (t "Maps and roads")}
+   [:div.route-menu-head
+    [:b (t "Map")]
+    [:button {:type "button" :aria-label (t "Close") :on {:click [[:route :menu]]}} "×"]]
+   (ui/seg ground
+           (into [["map" (tk "Roads and paths")]] (remove (comp #{"dark" "light"} first)) (heatmap/grounds map-key))
+           [:route :ground] {:soft? true})
+   [:b (t "Downloaded roads")]
+   (if (empty? squares)
+     [:p.sub (t "None yet. The app asks before it downloads any.")]
+     (for [{:keys [square mb from percent] failed :error} squares]
+       [:div.route-square {:replicant/key square}
+        [:span [:b square] [:span.sub (str (when mb (str mb " MB")) (when from (str " · " (ui/date-short from))))]]
+        (if percent
+          [:span.sub (str percent "%")]
+          [:button.btn {:type "button" :on {:click [[:route :download [square]]]}} (t "Load again")])
+        (when failed [:div.route-error failed])]))
+   (when error [:div.route-error error])
+   [:p.sub (t "Each square is 5° wide and named after its south-west corner. Load one again when roads have changed. The roads come from OpenStreetMap, the ways are found by BRouter on the computer the app runs on. Your route is sent nowhere.")]])
+
+(defn- last-start
+  "Where the newest activity with GPS began, [lon lat]."
+  [items]
+  (when-let [segment (->> items (filter (comp seq :track)) (sort-by :date) last :track first)]
+    (let [[lat lon] (first (track/decode segment))] (when lat [lon lat]))))
+
+(def ^:private last-start-once (memoize last-start))
+
+(defn view [{:keys [data routes]}]
+  (let [{:keys [history live found here note menu? gravel? solid? ground fit zoom low?] :as s}
+        (or routes page/first-state)
+        map-key (not-empty (:tracestrack (get data heatmap/map-keys-url)))
+        points  (:points (:profile found))]
+    [:div.heat-base.route-base {:class (remove nil? [(when found "has-route") (when low? "low")])}
+     (route-map/view {:draft (:now history) :line (:line found)
+                      :vias (when (or live (= (:points (:question found)) (:points (:now history)))) (:vias found))
+                      :here (when (and here (< here (count points))) (nth (:line found) (nth points here)))
+                      :theme (.. js/document -documentElement -dataset -theme)
+                      :ground ground :map-key map-key :gravel? (boolean gravel?) :solid? (boolean solid?)
+                      :start (last-start-once (get data heatmap/url)) :fit fit :zoom zoom
+                      :act page/handle})
+     (ui/map-sides "#/map/routes")
+     (panel s)
+     (tools s)
+     (views s)
+     (when menu? (menu s map-key))
+     [:div.route-outside (profile-view s)]
+     (when note [:div.route-note {:replicant/key "note" :role "status"} note])]))

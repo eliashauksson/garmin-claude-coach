@@ -251,6 +251,41 @@
                 picked))
             [] (sort-by score loops))))
 
+(defn towards
+  "The directions a round trip is looked for in: all of them, or around the `wanted` one (degrees)."
+  [wanted]
+  (if wanted (mapv #(mod (+ wanted %) 360) [0 -20 20 -40 40 60 -60 180]) directions))
+
+;; ---------------------------------------------------------------------------
+;; For the page: the pieces of the line on the map, the height profile
+
+(defn runs
+  "Neighbours of the same `[from to value]`: the kinds [0 0 1] are [[0 2 0] [2 3 1]]."
+  [values]
+  (reduce (fn [out [i v]]
+            (if (= v (nth (peek out) 2 ::none)) (conj (pop out) (assoc (peek out) 1 (inc i))) (conj out [i (inc i) v])))
+          [] (map-indexed vector values)))
+
+(defn pieces
+  "The line cut where the ground, or knowing it, changes: [{:ground :assumed :points}], each piece starting where the
+  one before it ends."
+  [line]
+  (mapv (fn [[from to [g a]]] {:ground g :assumed a :points (subvec line from (inc to))})
+        (runs (mapv (fn [[_ _ _ k]] [(ground-of k) (assumed? k)]) (rest line)))))
+
+(defn profile
+  "What the height profile draws: {:step :h :kinds :points}, for each sample its height, the kind of the piece up to it
+  and the index of the line's point it lies before."
+  [line]
+  (let [{:keys [step h i]} (samples (distances line) (mapv #(nth % 2) line))]
+    {:step step :h h :points i :kinds (mapv #(nth (line %) 3) i)}))
+
+(defn slope
+  "The slope in percent around sample `i` of a profile, over some 160 m."
+  [{:keys [step h]} i]
+  (let [from (max 0 (- i 4)) to (min (dec (count h)) (+ i 4))]
+    (if (and (pos? step) (> to from)) (/ (* 100 (- (h to) (h from))) (* step (- to from))) 0)))
+
 ;; ---------------------------------------------------------------------------
 ;; The squares of 5° BRouter's roads come in
 

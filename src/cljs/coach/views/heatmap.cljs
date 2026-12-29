@@ -156,6 +156,7 @@
                                    :pins? (pins? ui) :peaks (when (peaks? ui) (get data peaks-url))}]
                         [:div.heat-base {:class [g (when (own-colours? g) "own-colours")]}
                          (if (= "3d" (dim ui)) (heat/map-3d props) (heat/map-2d props))
+                         (ui/map-sides "#/map")
                          (overlay {:empty? (empty? items) :n (count shown) :span span :sport sport :present present
                                   :sync sync :ui ui :tracestrack-key tkey})
                          (peaks-switch ui)]))]))

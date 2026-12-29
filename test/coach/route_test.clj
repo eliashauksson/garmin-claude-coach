@@ -194,3 +194,26 @@
     (is (= [["46.888919" "7.499121"] ["46.000000" "7.400000"]]
            (map (comp (juxt :lat :lon) :attrs) (tags :trkpt))))
     (is (= ["520.8" "500.0"] (map (comp first :content) (tags :ele))))))
+
+(deftest where-loops-are-looked-for
+  (is (= [0 45 90 135 180 225 270 315] (route/towards nil)))
+  (is (= [0 340 20 320] (take 4 (route/towards 0))) "north and around it, never below 0"))
+
+(deftest pieces-of-a-line
+  (is (= [[0 2 :a] [2 3 :b] [3 4 :a]] (route/runs [:a :a :b :a])))
+  (let [[a b c d] [[7.0 46.0 500 0] [7.0 46.1 500 8] [7.0 46.2 500 5] [7.0 46.3 500 1]]]
+    (is (= [{:ground 0 :assumed false :points [a b]} {:ground 1 :assumed true :points [b c]}
+            {:ground 1 :assumed false :points [c d]}]
+           (route/pieces [a b c d]))
+        "a main road is no piece of its own")
+    (is (= [] (route/pieces [a])))))
+
+(deftest height-profile
+  ;; 0.1 degrees of a meridian, 11.119 km, up 1112 m: 10 %
+  (let [p (route/profile [[7.0 46.0 500 0] [7.0 46.1 1612 2] [7.0 46.2 1612 1]])]
+    (is (< 22200 (* (:step p) (dec (count (:h p)))) 22280))
+    (is (= [2 1] [(first (:kinds p)) (peek (:kinds p))]))
+    (is (= #{1 2} (set (:points p))))
+    (is (< 9.9 (route/slope p 100) 10.1))
+    (is (< -0.1 (route/slope p 1000) 0.1))
+    (is (= 0 (route/slope {:step 0 :h [1 1]} 0)))))

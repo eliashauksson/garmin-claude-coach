@@ -2,6 +2,7 @@
   (:require [clojure.string :as str]
             [coach.heat :as heat]
             [coach.i18n :as i18n :refer [t]]
+            [coach.route-page :as route-page]
             [coach.ui :as ui]
             [coach.views.activity :as activity]
             [coach.views.athlete :as athlete]
@@ -14,6 +15,7 @@
             [coach.views.more :as more]
             [coach.views.peaks :as peaks]
             [coach.views.plan :as plan]
+            [coach.views.routes :as routes]
             [coach.views.season :as season]
             [coach.views.settings :as settings]
             [coach.views.status :as status]
@@ -45,7 +47,7 @@
                      {:page :today :params {}})
       ;; old link: the calendar is a view of the Plan page
       "calendar"   {:page :plan :params (assoc params :view "calendar")}
-      "map"        {:page :map :params params}
+      "map"        {:page (if (= "routes" (second segs)) :routes :map) :params params}
       "peaks"      {:page :peaks :params params}
       "year"       {:page :year :params params}
       ;; one planned session's card
@@ -67,7 +69,8 @@
 (defn route-hash [{:keys [page id params]}]
   (let [qs (str/join "&" (for [[k v] params :when (some? v)]
                            (str (name k) "=" (js/encodeURIComponent v))))]
-    (str "#/" (case page :today "" :activity (str "activities/" id) :workout (str "workouts/" id) (name page))
+    (str "#/" (case page :today "" :activity (str "activities/" id) :workout (str "workouts/" id)
+                    :routes "map/routes" (name page))
          (when (seq qs) (str "?" qs)))))
 
 (defn urls [{:keys [page id] :as route}]
@@ -76,6 +79,7 @@
     :activity   [(str "/api/activities/" id "?streams=true")]
     :workout    [(workout/url id)]
     :map        [heatmap/url heatmap/peaks-url heatmap/map-keys-url]
+    :routes     routes/urls
     :peaks      [peaks/url peaks/squares-url]
     :year       (year/urls route)
     :plan       (plan/urls route (:ui @state))
@@ -692,6 +696,8 @@
    :scroll-to         scroll-to!
    :scroll-top        (fn [_] (js/window.scrollTo 0 0))
    :back              back!
+   :route             route-page/handle
+   :route-key         (on-enter (fn [_] (route-page/handle [:name-save])))
    :year-picture-save  (fn [_] (summary/download!))
    :year-picture-share (fn [_] (summary/share!))
    :set-lang          (fn [[lang]] (set-lang! lang))
@@ -733,6 +739,7 @@
                   (= :athlete-chat-key (first action))  [:athlete-chat-key ev]
                   (= :coach-chat-key (first action))    [:coach-chat-key ev]
                   (= :square-key (first action))        [:square-key ev]
+                  (= :route-key (first action))         [:route-key ev]
                   (= :garmin-login-key (first action))  [:garmin-login-key (second action) ev]
                   (= :restore-file (first action))      [:restore-file ev]
                   (= :athlete-upload (first action))    [:athlete-upload ev]
@@ -755,6 +762,7 @@
         active (case page
                  (:activity :day :workout) :plan
                  :coach :today
+                 :routes :map
                  (:metrics :wiki :settings :athlete :peaks :year) :more
                  page)]
     [:div.shell
@@ -767,16 +775,17 @@
          (ui/nav-icon icon) [:span (t label)]])]
      [:main {:class (remove nil? [(when (and (seq loading) (not (and (calendar-view? s) (calendar/loaded? s))))
                                    "loading")
-                                 (when (= :map page) "wide")
+                                 (when (#{:map :routes} page) "wide")
                                  (when (= :plan page) "plan")
                                  (when (calendar-view? s) "cal")
-                                 (when (= :map page) "full")])}
+                                 (when (#{:map :routes} page) "full")])}
       (status/view s)
       (case page
         :day        (day/view s (first (urls route)) (:date route))
         :activity   (activity/view s (first (urls route)))
         :workout    (workout/view s (first (urls route)))
         :map        (heatmap/view s)
+        :routes     (routes/view s)
         :plan       (plan/view s (urls route))
         :today      (today/view s)
         :trends     (trends/view s)
@@ -803,7 +812,10 @@
                       (merge (:heat-next ui)))))))
 
 (defn on-hash! []
-  (swap! state enter-route (parse-route (.-hash js/location)))
+  (let [before (get-in @state [:route :page])
+        route  (parse-route (.-hash js/location))]
+    (swap! state enter-route route)
+    (when (and (= :routes (:page route)) (not= :routes before)) (route-page/enter!)))
   (load-route!))
 
 (defn ^:dev/after-load reload! [] (render!))
@@ -818,6 +830,7 @@
                      #(when (and (= "Escape" (.-key %)) (get-in @state [:route :params :vital]))
                         (handle [:set-param :vital nil])))
   (calendar/install! state fetch!)
+  (route-page/install! state)
   (apply-theme!)
   (set! (.. js/document -documentElement -lang) @i18n/lang)
   (load-lang!)

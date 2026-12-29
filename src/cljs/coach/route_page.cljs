@@ -1,0 +1,332 @@
+(ns coach.route-page
+  "What the route builder does (its page: coach.views.routes, its map: coach.route-map): the route being drawn with undo
+  and redo (coach.route-draft), the way through it from the server, round trips, saved routes, downloading roads.
+  All of it is under [:routes] in the app's state. The route being drawn is kept in the browser, so it survives a
+  reload."
+  (:require [cljs.reader :as reader]
+            [clojure.string :as str]
+            [coach.files :as files]
+            [coach.i18n :refer [t tk]]
+            [coach.route :as route]
+            [coach.route-draft :as draft]
+            [coach.ui :as ui]))
+
+(def url "/api/routes")
+(def ^:private storage-key "route-draft")
+(def ^:private at-once "Round trips asked for at the same time: as many as the engine works on." 2)
+
+(defonce ^:private state (atom (atom {}))) ; the app's state, from `install!`
+
+(defn- now "The builder's state." [] (:routes @@state))
+(defn- set-now! [f & args] (apply swap! @state update :routes f args))
+
+(defn- phone? [] (.-matches (js/matchMedia "(max-width: 760px)")))
+
+(defn- stored []
+  (try (let [h (reader/read-string (.getItem js/localStorage storage-key))]
+         (when (and (map? (:now h)) (route/sports (:sport (:now h))) (vector? (:points (:now h)))) h))
+       (catch :default _ nil)))
+
+(defn- keep! []
+  ;; a full or forbidden storage only costs the reload
+  (try (.setItem js/localStorage storage-key (pr-str (update (:history (now)) :past #(vec (take-last 20 %)))))
+       (catch :default _ nil)))
+
+(def first-state
+  {:history draft/fresh :tab "draw" :ground "map" :fit 0 :zoom 0 :km (update-vals route/sports #(nth (:km %) 2))})
+
+;; ---------------------------------------------------------------------------
+;; Talking to the server
+
+(defn- send!
+  "A promise of the answer; what went wrong is an error with the server's own words."
+  [method path body]
+  (-> (js/fetch (str url path) #js {:method method :headers #js {"Content-Type" "application/json"}
+                                    :body (when body (js/JSON.stringify (clj->js body)))})
+      (.catch (fn [_] (throw (js/Error. (t "The app can't be reached.")))))
+      (.then (fn [res]
+               (-> (.json res)
+                   (.catch (fn [_] #js {:error (str "HTTP " (.-status res))}))
+                   (.then #(if (.-ok res) (js->clj % :keywordize-keys true) (throw (js/Error. (.-error %))))))))))
+
+(defonce ^:private note-timer (atom nil))
+
+(defn- note!
+  "A short message over the map."
+  [text]
+  (js/clearTimeout @note-timer)
+  (set-now! assoc :note text)
+  (reset! note-timer (js/setTimeout #(set-now! dissoc :note) 4000)))
+
+(defn- question "What the way depends on." [d] (select-keys d [:sport :pref :flat :closed :points]))
+
+(defonce ^:private asking (atom {})) ; {:busy? :next}: one at a time, and of those that came meanwhile only the newest
+
+(defn- answered [d {:keys [line need] :as answer}]
+  (if need
+    {:need need}
+    {:found (assoc (select-keys answer [:line :vias :figures]) :question (question d) :profile (route/profile line))}))
+
+(defn- ask!
+  "The way through `d`. While a point is dragged (`:live?`) what fails is left out: the line stays as it was."
+  [{:keys [d live?] :as job}]
+  (if (:busy? @asking)
+    (swap! asking assoc :next job)
+    (let [done (fn [r]
+                 (let [{next-job :next} @asking]
+                   (reset! asking {})
+                   ;; the way of a route that has been cleared or changed since isn't shown, that on the way there is
+                   (when (or (and live? (:live (now))) (= (question d) (question (:now (:history (now))))))
+                     (set-now! #(cond-> (-> % (dissoc :need :error) (merge r) (assoc :finding? (some? next-job)))
+                                  ;; the drawing of last time: now that its way is known, show all of it
+                                  (and (:found r) (:fit-first? %)) (-> (dissoc :fit-first?) (update :fit inc)))))
+                   (if next-job (ask! next-job) (set-now! assoc :finding? false))))]
+      (reset! asking {:busy? true})
+      (set-now! assoc :finding? true)
+      (-> (send! "POST" "/find" (question d))
+          (.then #(done (answered d %)))
+          (.catch #(done (when-not live? {:error (.-message %) :found nil})))))))
+
+(defn- find-way! []
+  (let [{:keys [history found]} (now) d (:now history)]
+    (keep!)
+    (cond
+      (< (count (:points d)) 2)              (do (swap! asking dissoc :next)
+                                                 (set-now! dissoc :found :need :error))
+      (= (question d) (:question found))     (set-now! dissoc :need :error)
+      :else                                  (ask! {:d d}))))
+
+;; ---------------------------------------------------------------------------
+;; Drawing
+
+(defn- step!
+  "Another state of the drawing: `f` of the history."
+  [f & args]
+  (set-now! #(-> % (dissoc :live :here :fit-first?) (update :history (fn [h] (apply f h args)))))
+  (find-way!))
+
+(defn- change! [f]
+  (let [full? (> (count (:points (f (:now (:history (now)))))) draft/max-points)]
+    (step! draft/change f)
+    (when full? (note! (t "A route can have at most {0} points." draft/max-points)))))
+
+(defn- live! [d]
+  (set-now! assoc :live d)
+  (when (> (count (:points d)) 1) (ask! {:d d :live? true})))
+
+(defn- bend! [f]
+  (change! f)
+  (note! (t "Point added on the line. Drag it to change the way.")))
+
+(defn- drop-loops! [] (set-now! dissoc :loops))
+
+(defn- tap!
+  "A tap on the map: the next point, or where the suggested loops start."
+  [p]
+  (if (= "loop" (:tab (now)))
+    (do (drop-loops!) (change! #(assoc (draft/clear %) :points [p])))
+    (change! #(draft/add-point % p))))
+
+(defn- sport! [id]
+  (drop-loops!)
+  (change! #(assoc % :sport id :pref 1)))
+
+;; ---------------------------------------------------------------------------
+;; Round trips
+
+(def directions
+  [["any" (tk "Any")] ["0" (tk "North")] ["90" (tk "East")] ["180" (tk "South")] ["270" (tk "West")]])
+
+(defn- show-loop! [i]
+  (let [{:keys [loops]} (now) {:keys [base shown]} loops
+        {:keys [figures] :as l} (nth shown i)
+        d (merge (:now base) {:name nil :closed true :points (:points l)})]
+    (set-now! #(-> % (dissoc :need :error :here :live)
+                   (assoc :history (draft/change base (constantly d)) :found (:found (answered d l))
+                          :loops (assoc loops :on (:direction l)))
+                   (update :fit inc)))
+    (keep!)
+    figures))
+
+(defn- pick-loop!
+  "The athlete's choice stays in the list, whatever is still found."
+  [i]
+  (set-now! assoc-in [:loops :picked?] true)
+  (show-loop! i))
+
+(defn- with-loop
+  "The suggestions with one more loop found: the best three, and the one the athlete picked."
+  [{:keys [found on picked?] :as l} new]
+  (let [found  (cond-> found new (conj new))
+        best   (route/pick-loops found)
+        chosen (when picked? (first (filter #(= on (:direction %)) found)))]
+    (assoc l :found found
+           :shown (if (or (nil? chosen) (some #(= on (:direction %)) best)) best (conj (vec (take 2 best)) chosen)))))
+
+(defn- suggest! []
+  (let [{:keys [history km direction]} (now)
+        {:keys [points sport pref flat]} (:now history)
+        run  (random-uuid)
+        same? #(= run (:run (:loops (now))))
+        ask  (fn ask [left]
+               (when (same?)
+                 (if-let [[d & more] (seq left)]
+                   (-> (send! "POST" "/loop" {:sport sport :pref pref :flat flat :start (first points)
+                                              :km (get km sport) :direction d})
+                       (.then (fn [{:keys [need loop]}]
+                                (when (same?)
+                                  (if need
+                                    (set-now! assoc :need need :again :loops :loops nil)
+                                    (do
+                                      (set-now! update :loops with-loop
+                                                (when loop (merge loop (:figures loop) {:direction d})))
+                                      (let [{:keys [shown on]} (:loops (now))]
+                                        ;; the one on the map is always one of the list
+                                        (when (and (seq shown) (not-any? #(= on (:direction %)) shown)) (show-loop! 0)))
+                                      (ask more))))))
+                       (.catch (fn [e] (when (same?) (set-now! assoc :error (.-message e) :loops nil)))))
+                   ;; the last of those under way ends it
+                   (set-now! (fn [s]
+                               (let [open (dec (:open (:loops s)))]
+                                 (cond-> (update s :loops assoc :open open :busy? (pos? open))
+                                   ;; the list has grown over the map since the first was shown
+                                   (zero? open) (update :fit inc))))))))
+        all  (route/towards (when-not (= "any" (or direction "any")) (js/parseInt direction 10)))]
+    (set-now! #(-> % (dissoc :need :error)
+                   (assoc :low? (phone?)
+                          :loops {:run run :base history :found [] :shown [] :busy? true :open at-once})))
+    ;; every second one each, so that the first two lead to different sides
+    (doseq [i (range at-once)] (ask (take-nth at-once (drop i all))))))
+
+;; ---------------------------------------------------------------------------
+;; The roads
+
+(defn- load-squares! []
+  (-> (send! "GET" "/squares" nil)
+      (.then (fn [squares]
+               (set-now! assoc :squares squares)
+               (let [need (map :square (:need (now)))
+                     by   (into {} (map (juxt :square identity)) squares)]
+                 (cond
+                   (some :percent squares) (js/setTimeout load-squares! 1500)
+                   ;; what the route waited for is here
+                   (and (seq need) (every? #(and (:from (by %)) (not (:error (by %)))) need))
+                   (let [{:keys [again]} (now)]
+                     (set-now! dissoc :need :again)
+                     (if (= :loops again) (suggest!) (find-way!)))))))
+      (.catch #(set-now! assoc :error (.-message %)))))
+
+(defn- download! [squares]
+  (-> (send! "POST" "/squares" {:squares squares})
+      (.then (fn [_] (load-squares!)))
+      (.catch #(set-now! assoc :error (.-message %)))))
+
+;; ---------------------------------------------------------------------------
+;; Saved routes
+
+(defn title
+  "A name to propose: \"Gravel, 35 km\"."
+  [{:keys [history found]}]
+  (or (:name (:now history))
+      (str (t (get ui/route-sports (:sport (:now history)))) ", "
+           (js/Math.round (/ (get-in found [:figures :distance] 0) 1000)) " km")))
+
+(defn- save-name! []
+  (let [{:keys [naming history]} (now) {:keys [id value]} naming]
+    (set-now! assoc-in [:naming :busy?] true)
+    (-> (if id
+          (send! "PATCH" (str "/saved/" id) {:name value})
+          (send! "POST" "" (assoc (question (:now history)) :name value)))
+        (.then (fn [{:keys [routes]}]
+                 (set-now! #(cond-> (assoc % :saved routes :naming nil :tab "saved")
+                              (not id) (assoc-in [:history :now :name] (str/trim value))))
+                 (keep!)
+                 (note! (t "Saved."))))
+        (.catch (fn [e] (set-now! update :naming assoc :busy? false :error (.-message e)))))))
+
+(defn- open! [id]
+  (-> (send! "GET" (str "/saved/" id) nil)
+      (.then (fn [r]
+               (let [d (select-keys r [:name :sport :pref :flat :closed :points])]
+                 (set-now! #(-> % (dissoc :loops :need :error :here :live)
+                                (update :history draft/change (constantly d))
+                                (assoc :found (:found (answered d r)) :tab "draw" :low? (phone?))
+                                (update :fit inc)))
+                 (keep!))))
+      (.catch #(note! (.-message %)))))
+
+(defn- delete! [id route-name]
+  (when (js/confirm (t "Delete the route “{0}”?" route-name))
+    (-> (send! "DELETE" (str "/saved/" id) nil)
+        (.then #(set-now! assoc :saved (:routes %)))
+        (.catch #(note! (.-message %))))))
+
+(defn- gpx! []
+  (let [{:keys [found] :as s} (now)
+        route-name (title s)
+        file-name  (str (str/trim (str/replace route-name #"[\\/:*?\"<>|\u0000-\u001f]+" "-")) ".gpx")]
+    (files/save! (js/File. #js [(route/gpx route-name (:line found))] file-name #js {:type "application/gpx+xml"}))))
+
+;; ---------------------------------------------------------------------------
+
+(def ^:private operations
+  {:tap       tap!
+   :change    change!
+   :bend      bend!
+   :live      live!
+   :undo      #(step! draft/undo)
+   :redo      #(step! draft/redo)
+   :turn      #(change! draft/turn-around)
+   :close     #(change! draft/close)
+   :clear     #(do (drop-loops!) (change! draft/clear))
+   :sport     sport!
+   :pref      (fn [v] (change! #(assoc % :pref v)))
+   :flat      (fn [v] (change! #(assoc % :flat v)))
+   :tab       (fn [v] (set-now! assoc :tab v :naming nil :low? false))
+   :low       (fn [v] (set-now! assoc :low? v))
+   :km        (fn [v] (set-now! #(assoc-in % [:km (:sport (:now (:history %)))] (js/parseInt v 10))))
+   :direction (fn [v] (set-now! assoc :direction v))
+   :suggest   suggest!
+   :loop      pick-loop!
+   :here      (fn [i] (when (not= i (:here (now))) (set-now! assoc :here i)))
+   :fit       #(set-now! update :fit inc)
+   :zoom      (fn [by] (set-now! update :zoom + by))
+   :gravel    #(do (set-now! update :gravel? not)
+                   (when (:gravel? (now))
+                     (note!
+                      (t "Unpaved ways are orange, from close up. Dashed: assumed, the map has no surface for them."))))
+   :solid     #(set-now! update :solid? not)
+   :menu      #(set-now! update :menu? not)
+   :ground    (fn [v] (set-now! assoc :ground v))
+   :download  download!
+   :name      (fn [id value] (set-now! assoc :naming {:id id :value value}))
+   :name-text (fn [v] (set-now! assoc-in [:naming :value] v))
+   :name-stop #(set-now! dissoc :naming)
+   :name-save save-name!
+   :open      open!
+   :delete    delete!
+   :gpx       gpx!})
+
+(defn handle "The page's one action: [:route operation & arguments]." [[op & args]]
+  (apply (operations op) args))
+
+(defn enter!
+  "The page opens: the drawing of last time, the saved routes, the roads that are here."
+  []
+  (set-now! #(or % (assoc first-state :history (or (stored) draft/fresh) :low? (phone?) :fit-first? true)))
+  (-> (send! "GET" "" nil)
+      (.then (fn [{:keys [routes squares]}]
+               (set-now! assoc :saved routes :squares squares)
+               (when (some :percent squares) (load-squares!))))
+      (.catch #(set-now! assoc :error (.-message %))))
+  (find-way!))
+
+(defn- on-key! [^js e]
+  (when (and (= :routes (get-in @@state [:route :page])) (or (.-ctrlKey e) (.-metaKey e))
+             (= "z" (str/lower-case (.-key e))) (not (.closest (.-target e) "input")))
+    (.preventDefault e)
+    (handle [(if (.-shiftKey e) :redo :undo)])))
+
+(defn install! [app-state]
+  (reset! state app-state)
+  (js/addEventListener "keydown" on-key!))
