@@ -1,0 +1,36 @@
+# Known limits
+
+What is accepted as it is, each with its reason. Moved out of `STATUS.md` on 2026-12-29; older texts that say "`STATUS.md`, Known limits" mean this file.
+
+- Single multisport recordings (bricks or races) count as Other, outside sport totals. Both brick sessions appear missed.
+- Bricks take that day’s first run after any ride, risking mismatches after bike commutes or skipped brick runs.
+- Most triathlon trials were small and mainly involved trained men. Duathlon evidence is scarce.
+- Swims count with their whole recorded time, so talking at the wall counts too unless the watch is paused. COROS includes pauses as well.
+- Wrist heart rate reads low in the water, so the load of swims comes out too low, lowering triathlon totals. Scoring by pace waits for more real swims.
+- Most evidence behind the swimming rules comes from young, trained swimmers (`docs/research/sport-training.md`).
+- Swims can't be sent to a device: COROS takes no swim workouts, and Garmin needs the pool's length.
+- Recorded flat walks count as mountain time. Long breaks count unless the watch is paused. COROS includes pauses too.
+  Recorded runs without measured or planned ascent count as flat. Mountaineering and trekking rules rely on coaching practice
+  without training trials.
+- Rides without a power meter are scored with the one threshold heart rate the app knows (Garmin's comes from running), so a cyclist's load can come out
+  a little low.
+- When the main sport changes while a batch request is on its way, its week is checked with the new sport's thresholds.
+- Peaks: an elevation tile that fails to decode fails its whole square on every retry.
+- A Garmin login lasts about 180 days, an estimate: Garmin does not say when it ends.
+- Speed: the first `/api/peaks/squares` after the app starts takes about 1.2 s on the server; only the Peaks page's
+  download map waits for it. Keeping the counts in the database would need a migration.
+- Speed: a very long activity takes up to about 0.4 s to answer on the server (usual ones 20 to 30 ms): its whole
+  stream is sent, and thinning it would change the charts.
+- The parser for Garmin's menstrual calendar has not seen a real response.
+- The French texts were not read by a native speaker, and the wiki's German and French ones neither.
+- The wiki's research findings rest on `docs/research/sport-training.md`: most papers were read only as abstracts, and most trials are small, with young, trained men. The pages say so.
+- Each dictionary has about 2,680 entries. The jar build fails at about 4,500 ("Method code too large"): split them by area before 3,700 (measured for S17).
+- `wiki-test` compares figures, labels and links with the source line, not the meaning, and a wrong figure that stands elsewhere on the same line passes. A new or changed rule is read beside its source.
+- Restoring a backup needs a browser that sends `Sec-Fetch-Site` (Safari from 16.4, 2023): only such a page gets the token.
+- The 3D map was checked without terrain tiles and with software graphics; how the snapped summits sit on the terrain was not.
+- The year's best cycling power was compared with the activities on made-up data only: no stored ride has power, so the card
+  doesn't show. Compare it with Trends' power curve once one does.
+- A new Claude model's cost is an estimate from the price of the one before it until an app update brings the real price. If it
+  is dearer, costs and spending limits read too low until then.
+- The test of a new model shows that it answers in the app's format, not that its plans are as good.
+- Owner-only permissions need a POSIX file system. On Windows the data folder keeps what the user's profile gives it.

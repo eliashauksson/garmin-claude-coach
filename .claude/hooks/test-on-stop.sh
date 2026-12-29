@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Stop hook: when no run has passed on this code yet, build and run the tests.
 #
-# - The executor subagent is still building: exit 0, the code is half-written.
 # - This code has passed, in this checkout or another worktree: exit 0 at once.
 # - Tests fail: exit 2 with the reason as JSON on stdout, so Claude is shown the
 #   failure and keeps working. Not on stderr alone: Claude Code takes "No such
@@ -30,6 +29,7 @@
 set -uo pipefail
 
 # This project's values, down to the line of dashes.
+needs=clojure   # without this program, as in some cloud containers, the tests can't run
 build_dir=out/stop-hook   # where the log and the lock go; not target/, which make app deletes
 paths=(deps.edn build.clj Makefile .clj-kondo src test resources installer training-principles.md cycle-science.md docs/research/sport-training.md)
 # Lints and runs the tests. The frontend is not compiled here: "This project" in
@@ -73,11 +73,6 @@ if [ -n "$folder" ] && [ "$(common_dir "$folder")" = "$(common_dir .)" ]; then
 fi
 
 active=$(jq -r '.stop_hook_active // false' <<<"$input" 2>/dev/null)
-
-# background_tasks lists what is still running when Claude stops.
-if jq -e 'any(.background_tasks[]?; .agent_type == "executor")' <<<"$input" >/dev/null 2>&1; then
-    exit 0
-fi
 
 heavy=$HOME/.claude/tools/heavy.sh
 self=.claude/hooks/test-on-stop.sh
@@ -134,6 +129,13 @@ if ! $always && passed=$(cat "$passes/$code" 2>/dev/null); then
     exit 0
 fi
 
+# Not a failure of the code, so Claude may stop. In an automatic run only the user
+# sees this line; CLAUDE.md tells Claude to say it too.
+if [ -n "${needs:-}" ] && ! command -v "$needs" >/dev/null; then
+    echo "Stop hook: the tests did not run, as $needs is not installed here. Install it, or tell the user that this code is not tested." >&2
+    exit 1
+fi
+
 # A run by hand already waits or tests here, and Claude is told when it ends. Not
 # for an automatic run of another session (--now): that one tells only its own Claude.
 if ! $by_hand && [ "${CLAUDE_HEAVY_JOB:-}" != 1 ]; then
@@ -146,10 +148,13 @@ if ! $always && [ "$(cat "$fail_stamp" 2>/dev/null)" = "$code" ]; then
     unchanged=" (code unchanged since that run)"
 elif [ "${CLAUDE_HEAVY_JOB:-}" != 1 ]; then
     # Start over as a heavy job: by then the code may have changed, or passed in
-    # another worktree.
+    # another worktree. Without heavy.sh, as in some cloud containers, there is no
+    # timing to wait for: a run by hand starts at once, an automatic one too.
     if [ ! -x "$heavy" ]; then
-        echo "Stop hook: the tests did not run, as $heavy is missing. It is in the workflow's dot-claude/tools/." >&2
-        exit 1
+        heavy=$(mktemp) && trap 'rm -f "$heavy"' EXIT
+        printf '#!/usr/bin/env bash\n[ "$1" = --now ] && shift\nCLAUDE_HEAVY_JOB=1 exec "$@"\n' >"$heavy"
+        chmod +x "$heavy"
+        if $by_hand; then "$heavy" "$self" "$@" <<<"$input"; exit; fi
     fi
     $by_hand && exec "$heavy" "$self" "$@" <<<"$input"
     out=$("$heavy" --now "$self" "$@" <<<"$input")

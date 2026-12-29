@@ -35,7 +35,7 @@ mkdir -p .claude/hooks src
 hook=$source_dir/.claude/hooks/test-on-stop.sh
 { if [ -e "$hook" ]; then cat "$hook"; else
     awk '/^### /{ here = /test-on-stop\.sh/ } !here { next } /^```$/ { exit } code; /^```bash$/ { code = 1 }' "$source_dir/development-workflow.md"
-fi; } | awk -v tested="$root/tested" '/^# ---- From here on/ { print "build_dir=build/debug; paths=(src)"
+fi; } | awk -v tested="$root/tested" '/^# ---- From here on/ { print "needs=; build_dir=build/debug; paths=(src)"
     print "build_and_test() { pwd >>\"" tested "\"; [ ! -e src/broken ]; }"; found = 1 } { print } END { exit !found }' \
     >.claude/hooks/test-on-stop.sh || { echo "FAILED  no hook with the line below the project's part"; exit 1; }
 chmod +x .claude/hooks/test-on-stop.sh
@@ -107,6 +107,18 @@ stop "$tree"; tests "$tree" 0 "and a worktree doesn't wait for it"
 stop ""; tests "the other run ends
 $main" 0 "a run by hand waits until it has ended"
 grep -q "^Waiting for: another run" "$root/message" && report ok "and says so" || report no "and says so"
+
+# --- Without heavy.sh ------------------------------------------------------------
+rm "$HOME/.claude/tools/heavy.sh"
+stop "$main"; tests "$main" 0 "no heavy.sh: the tests run all the same"
+stop ""; tests "$main" 0 "and by hand"
+touch "$main/src/broken"
+stop "$main"; tests "$main" 2 "and a failure is still handed to Claude"
+
+# --- Without the program that the tests need --------------------------------------
+sed -i "s/^needs=;/needs=no-such-program;/" "$main/.claude/hooks/test-on-stop.sh"
+stop "$main"; tests "" 1 "a missing program: no tests, and Claude may stop"
+grep -q "no-such-program is not installed" "$root/message" && report ok "and says so" || report no "and says so"
 
 [ $failed -eq 0 ] && echo "All cases as expected." || echo "Some cases FAILED."
 exit $failed
