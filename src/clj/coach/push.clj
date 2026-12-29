@@ -147,7 +147,7 @@
   "An error after which Garmin may have the course all the same."
   [e]
   (if (#{:timeout :lost :unreachable} (:kind (ex-data e)))
-    (ex-info (t "The connection broke off. The route may have arrived: look in Garmin Connect before you send it again.")
+    (ex-info (t "Connection lost. The route may already be in Garmin Connect. Check there before sending it again.")
              (ex-data e) e)
     e))
 
@@ -172,7 +172,7 @@
              {:choose choose}
              (let [new-id (:course_id (try (courses/call! client "create" {:course (course/garmin-course route)})
                                            (catch clojure.lang.ExceptionInfo e (throw (unsure e)))))]
-               (when-not new-id (throw (ex-info (t "Garmin didn't say which course it made.") {:kind :garmin})))
+               (when-not new-id (throw (ex-info (t "Garmin didn't identify the course. Check Garmin Connect before sending the route again.") {:kind :garmin})))
                (db/mark-route-sent! ds id {:garmin_course_id new-id :garmin_sent_at (now)})
                (let [queued?  (when device
                                 (quietly "queueing a course"
@@ -194,7 +194,7 @@
                   (throw (if (= :known why)
                            (ex-info (t "Coros already has this route. Delete it in the Coros app to send it again.")
                                     {:kind :known} e)
-                           (ex-info (t "Coros didn't take the route.") {:kind :coros} e))))]
+                           (ex-info (t "Coros didn't accept the route.") {:kind :coros} e))))]
     (try
       (let [answer (try (coros/call-write client "uploadRouteFile" (course/coros-file route))
                         (catch clojure.lang.ExceptionInfo e

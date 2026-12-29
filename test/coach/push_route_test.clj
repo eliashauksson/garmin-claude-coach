@@ -84,7 +84,7 @@
       (is (= 101 (:garmin_course_id (route ds id)))))
     (testing "the connection breaks while it is made: Garmin may have it, and the athlete is told"
       (with-garmin [watch] {"create" (fails :lost)}
-        #(is (thrown-with-msg? clojure.lang.ExceptionInfo #"may have arrived" (garmin! ds id)))))))
+        #(is (thrown-with-msg? clojure.lang.ExceptionInfo #"may already be in Garmin Connect" (garmin! ds id)))))))
 
 (deftest choice-of-device-test
   (let [ds (temp-ds) id (add! ds)]
