@@ -16,8 +16,9 @@ free choice of parts and jobs are the user's own ideas from the same day.
 ## Choices for the user
 1. **Where the list lives:** in the app only. *Recommended.* Garmin's list has bikes and shoes but no parts, COROS gave no gear for the
    ride tried, and writing to Garmin would break the app's promise.
-2. **Which bike a ride belongs to:** one bike gets all new rides, and a ride on another is corrected on its page. *Recommended*,
-   see the trial. A bike can also be tied to a type of ride, such as gravel, where the recording names it.
+2. **Which bike or shoes an activity belongs to:** *decided by the user, 2026-12-29.* The athlete sets one default bike and one default
+   pair of shoes on the Gear page. A new activity gets the default, and the athlete can change it: in "How did it go?" on Today, where the
+   default is already chosen, and later on the activity's page. The app guesses nothing, from the type of ride or otherwise.
 3. **Where a reminder shows:** on Gear always, on Today only when a check or a job is due. *Recommended.* Phone notifications are on hold.
 4. **The look:** as in the drawing shown with this plan.
 
@@ -63,7 +64,7 @@ has `get_gear`, but it isn't needed.
 
 - **Routes:** `GET /api/gear`, `POST`/`PUT`/`DELETE` for gear and parts, `PUT /api/activities/:id/gear`; those that change something go on
   the list of `api_routes_test`. Deleting asks first; "Retired" keeps the figures.
-- **Pages:** `views/gear.cljs`, a row in `views/more.cljs`, a card on Today, a selector on the activity page. S18 also adds a row to `more.cljs`:
+- **Pages:** `views/gear.cljs`, a row in `views/more.cljs`, a card on Today, the choice of gear in "How did it go?" (`views/feedback.cljs`) and on the activity page. S18 also adds a row to `more.cljs`:
   whichever is merged second adapts.
 - Nothing goes to Garmin, COROS or Claude, and nothing new leaves the machine. Texts in three languages, a wiki entry for the count.
 
@@ -78,7 +79,8 @@ has `get_gear`, but it isn't needed.
 | `learned`: none, one, two pairs; another model; another use | 700; 607; 572; 653; 700 (by hand) | equal weights; use ignored |
 | `learned`: replaced but not worn out | the range stays | every end teaches |
 | `learned` without a published range | 4000 km worn out → 3200 to 4800 | no range |
-| `gear-for`: road, gravel tied by type, e-bike, virtual, run | the rules above | type ignored |
+| `gear-for`: ride, run, hike, e-bike, virtual, no default set | the rules above | the kind ignored |
+| Another pair chosen for a run | its km move from the default to that pair, the default stays | the default changes with it |
 | Changing the default bike | old rides keep theirs | the gear worked out on reading |
 | A choice by hand, then a sync | it stays | `assign-new!` overwrites |
 | A COROS ride also on Garmin | counts once | assigned by source row |
