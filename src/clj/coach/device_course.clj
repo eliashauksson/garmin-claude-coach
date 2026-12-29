@@ -34,9 +34,26 @@
     (max (/ (Math/hypot (- x (+ ax (* t dx))) (- y (+ ay (* t dy)))) max-off-m)
          (/ (abs (- h (+ ah (* s (- bh ah))))) max-off-height-m))))
 
+(defn- far-along
+  "How far the point is along the straight line from `a` towards `b`, in metres."
+  [[ax ay] [bx by] [x y]]
+  (let [dx (- bx ax) dy (- by ay) len (Math/hypot dx dy)]
+    (if (pos? len) (/ (+ (* (- x ax) dx) (* (- y ay) dy)) len) 0.0)))
+
+(defn- turn-back
+  "Where the line between points `a` and `b` turns back on itself by more than it may: the index of the turn, or nil.
+  On a straight road such a stretch lies on the piece from `a` to `b`, so `off` doesn't see it."
+  [ps a b]
+  (loop [i (inc a) far 0.0 turn nil]
+    (when (<= i b)
+      (let [d (far-along (ps a) (ps b) (ps i))]
+        (cond (and turn (> (- far d) max-off-m)) turn
+              (> d far)                          (recur (inc i) d i)
+              :else                              (recur (inc i) far turn))))))
+
 (defn thin
   "Fewer points: those a watch needs for the same line within 3 m and the same heights within 2 m (Douglas-Peucker).
-  The first, the last, the highest and the lowest stay."
+  The first, the last, the highest, the lowest and where it turns back on itself stay."
   [line]
   (let [ps      (flat-line line)
         n       (count ps)
@@ -44,10 +61,11 @@
         corners (sort (distinct [0 (apply max-key height (range n)) (apply min-key height (range n)) (dec n)]))]
     (loop [todo (vec (partition 2 1 corners)) stay (set corners)]
       (if-let [[a b] (peek todo)]
-        (let [[worst i] (reduce (fn [[w _ :as best] i]
+        (let [[_ i] (reduce (fn [[w _ :as best] i]
                                   (let [o (off (ps a) (ps b) (ps i))] (if (> o w) [o i] best)))
-                                [1.0 nil] (range (inc a) b))]
-          (if (and worst i)
+                                [1.0 nil] (range (inc a) b))
+              i         (or i (turn-back ps a b))]
+          (if i
             (recur (conj (pop todo) [a i] [i b]) (conj stay i))
             (recur (pop todo) stay)))
         (mapv line (sort stay))))))
@@ -88,9 +106,11 @@
      "routeType"   (coros-types sport)}))
 
 (defn coros-refusal
-  "Why COROS didn't take the file, from its answer: :known when it has it already, :refused, or nil when it took it."
+  "Why COROS didn't take the file, from its answer: :known when it has it already, :refused, :unsure when it says
+  nothing, or nil when it took it."
   [answer]
   (let [none #"(?i)\"?\w*(duplicate|fail)\w*\"?\s*[:=]?\s*\"?(0|false|null|nil)\b" ; "failed": 0
         s    (str/replace (str answer) none "")]
-    (cond (re-find #"(?i)already (been )?(imported|exist|upload|process|being)|still being processed|duplicate" s) :known
-          (re-find #"(?i)\b(reject|refus|fail|invalid|unsupported)" s)                                 :refused)))
+    (cond (or (nil? answer) (and (coll? answer) (empty? answer)) (str/blank? (str answer))) :unsure
+          (re-find #"(?i)already (been )?(imported|exist|upload|process|being)|still being processed|duplicate" s) :known
+          (re-find #"(?i)\b(reject|refus|fail|invalid|unsupported)|\b(success|accepted|ok)\w*\"?\s*[:=]?\s*\"?false" s) :refused)))

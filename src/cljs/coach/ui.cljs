@@ -425,6 +425,12 @@
 
 (def not-connected (tk "Not connected. Connect it in Settings."))
 
+(defn- local-day
+  "The day here, as yyyy-mm-dd, of a time the server wrote down (UTC)."
+  [instant]
+  (let [d (js/Date. instant) two #(.padStart (str %) 2 "0")]
+    (str (.getFullYear d) "-" (two (inc (.getMonth d))) "-" (two (.getDate d)))))
+
 (defn send-row
   "One device in a send panel: what was sent, or why nothing can be, and the button. `busy` is the service something is
   being sent to, `extra` goes under the text."
@@ -433,7 +439,7 @@
    [:div
     [:b label]
     [:div.sub (cond reason  reason
-                    sent-at (str (t "Sent {0}" (date-long (subs sent-at 0 10))) more)
+                    sent-at (str (t "Sent {0}" (date-long (local-day sent-at))) more)
                     :else   (t "Not sent yet."))]
     extra]
    [:button.pill {:replicant/key "go" :type "button" :disabled (boolean (or reason busy)) :on {:click [action]}}

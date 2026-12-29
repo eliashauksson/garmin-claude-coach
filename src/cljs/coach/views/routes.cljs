@@ -113,7 +113,7 @@
          (list [:p (t "Downloading: {0}%" (js/Math.round (/ (reduce + (map :percent busy)) (count busy))))]
                [:progress {:max 100 :value (/ (reduce + (map :percent busy)) (count busy))}])
          (list
-          [:p (t "The app finds your route on the computer it runs on. For that it needs this area's roads and paths from OpenStreetMap, a one-time download of {0} MB."
+          [:p (t "The app finds your route itself, on the computer it runs on. For that it needs this area's roads and paths from OpenStreetMap, a one-time download of {0} MB."
                  (if (pos? mb) mb "?"))]
           (when failed [:p.route-error failed])
           [:button.btn-ink {:type "button" :on {:click [[:route :download (mapv :square need)]]}}
@@ -216,14 +216,14 @@
   [service {:keys [device queued old_left]}]
   (list
    [:div.sub {:replicant/key "sent"}
-    (cond (= "coros" service) (t "It is in the Coros app now, or will be in a few minutes. Open it in your routes there and tap “Sync with Your Device”.")
+    (cond (= "coros" service) (t "Open the route in your routes in the Coros app and tap “Sync with Your Device”. It may take a few minutes to appear.")
           queued              (t "On its way to your {0}. It arrives at the next sync with Garmin Connect." (:name device))
           :else               (t "It is in Garmin Connect now. Open it there and tap “Send to Device”."))]
    (when old_left
      [:div.sub.send-warn {:replicant/key "old"}
       (if (= "coros" service)
-        (t "The copy you sent before stays in the Coros app. Remove it there.")
-        (t "The copy you sent before stays in Garmin Connect. Remove it there."))])))
+        (t "An older copy may still be in the Coros app. Delete it there.")
+        (t "The old copy stays in Garmin Connect. Delete it there."))])))
 
 (defn- send-panel
   "A row per service for the saved route `id`."
@@ -251,7 +251,9 @@
      (row "garmin" (if device-name (str "Garmin · " device-name) "Garmin") (:garmin_sent_at route)
           (when-let [devices (:choose sent)]
             [:div {:replicant/key "choose"}
-             [:div.sub (t "Which device?")]
+             [:div.sub (if (seq devices)
+                          (t "Which device?")
+                          (t "No device in your Garmin account takes routes. “Send” puts the route into Garmin Connect only."))]
              [:div.pills (for [{:keys [id] device-name :name} devices]
                            [:button.pill {:replicant/key id :type "button" :on {:click [[:route :send "garmin" id]]}}
                             device-name])]])

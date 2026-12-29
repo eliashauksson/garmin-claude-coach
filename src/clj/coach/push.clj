@@ -64,8 +64,8 @@
 (defn- now [] (str (Instant/now)))
 
 (defn- exclusive
-  "Runs `f` as the athlete's one Garmin session: refused while a sync runs,
-  and a sync can't start meanwhile."
+  "Runs `f` as the athlete's one Garmin session, or sends a route to COROS:
+  refused while a sync runs, and a sync can't start meanwhile."
   [f]
   (let [[old _] (swap-vals! jobs/sync-state #(if (:running %) % (assoc % :running true :job "push")))]
     (when (:running old)
@@ -131,7 +131,8 @@
 
 (defn- pick-device!
   "The device a course goes to: the one asked for, the one chosen before, or the only one there is. {:choose devices}
-  when the athlete has to say (`device-id` 0: wants to; or the one asked for is gone), {} when none takes courses."
+  when the athlete has to say (`device-id` 0: wants to; or the one asked for is gone), none of them when no device takes
+  courses any more; {} when none does and none was asked for."
   [ds client device-id]
   (let [devices (filterv :courses (:devices (courses/call! client "devices" {})))
         chosen  (or device-id (:id (db/state-json ds :course-device)))
@@ -141,6 +142,7 @@
                           (db/set-state! ds :course-device (json/write-str d))
                           {:device d})
           (seq devices) {:choose (mapv #(select-keys % [:id :name]) devices)}
+          device-id     (do (db/set-state! ds :course-device nil) {:choose []})
           :else         {})))
 
 (defn- garmin-unsure
@@ -148,14 +150,14 @@
   [e]
   (if (or (#{:auth :rate-limit} (:kind (ex-data e))) (re-find #"(API Error|HTTP) 4\d\d" (str (ex-message e))))
     e
-    (ex-info (t "The connection broke off. The route may have arrived: look in Garmin Connect before you send it again.")
+    (ex-info (t "Connection lost. The route may already be in Garmin Connect. Check there before sending it again.")
              (ex-data e) e)))
 
 (defn- coros-unsure
   "The same for COROS, whose connector tells a broken connection (its error is the cause) from a refusal."
   [e]
   (if (some #{:timeout :unreachable :server-error} [(:kind (ex-data e)) (:kind (ex-data (ex-cause e)))])
-    (ex-info (t "The connection broke off. The route may have arrived: look in the Coros app before you send it again.")
+    (ex-info (t "Connection lost. The route may already be in the Coros app. Check there before sending it again.")
              (ex-data e) e)
     e))
 
@@ -180,7 +182,9 @@
              {:choose choose}
              (let [new-id (:course_id (try (courses/call! client "create" {:course (course/garmin-course route)})
                                            (catch clojure.lang.ExceptionInfo e (throw (garmin-unsure e)))))]
-               (when-not new-id (throw (ex-info (t "Garmin didn't say which course it made.") {:kind :garmin})))
+               (when-not new-id
+                 (throw (ex-info (t "Garmin didn't identify the course. Check Garmin Connect before sending the route again.")
+                                 {:kind :garmin})))
                (db/mark-route-sent! ds id {:garmin_course_id new-id :garmin_sent_at (now)})
                (let [queued?  (when device
                                 (quietly "queueing a course"
@@ -195,20 +199,24 @@
          (finally (courses/stop! client)))))))
 
 (defn coros-route!
-  "Sends the saved `route` to the route library of the COROS app. Sent before, that copy stays (:old_left)."
+  "Sends the saved `route` to the route library of the COROS app. A copy sent before may still be there (:old_left):
+  only the athlete can delete one."
   [ds {:keys [id coros_sent_at] :as route}]
-  (let [client  (coros/connect!)
-        refuse! (fn [why e]
-                  (throw (if (= :known why)
-                           (ex-info (t "Coros already has this route. Delete it in the Coros app to send it again.")
-                                    {:kind :known} e)
-                           (ex-info (t "Coros didn't take the route.") {:kind :coros} e))))]
-    (try
-      (let [answer (try (coros/call-write client "uploadRouteFile" (course/coros-file route))
-                        (catch clojure.lang.ExceptionInfo e
-                          (when (= :known (course/coros-refusal (ex-message e))) (refuse! :known e))
-                          (throw (coros-unsure e))))]
-        (when-let [why (course/coros-refusal answer)] (refuse! why nil))
-        (db/mark-route-sent! ds id {:coros_sent_at (now)})
-        {:old_left (some? coros_sent_at)})
-      (finally (coros/stop! {:client client})))))
+  (exclusive
+   (fn []
+     (let [client  (coros/connect!)
+           refuse! (fn [why e]
+                     (throw (case why
+                              :known   (ex-info (t "Coros already has this route. Delete it in the Coros app to send it again.")
+                                                {:kind :known} e)
+                              :refused (ex-info (t "Coros didn't accept the route.") {:kind :coros} e)
+                              :unsure  (coros-unsure (ex-info "COROS sent no answer" {:kind :server-error})))))]
+       (try
+         (let [answer (try (coros/call-write client "uploadRouteFile" (course/coros-file route))
+                           (catch clojure.lang.ExceptionInfo e
+                             (when (= :known (course/coros-refusal (ex-message e))) (refuse! :known e))
+                             (throw (coros-unsure e))))]
+           (when-let [why (course/coros-refusal answer)] (refuse! why nil))
+           (db/mark-route-sent! ds id {:coros_sent_at (now)})
+           {:old_left (some? coros_sent_at)})
+         (finally (coros/stop! {:client client})))))))

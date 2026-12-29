@@ -84,12 +84,12 @@
       (is (= 101 (:garmin_course_id (route ds id)))))
     (testing "the connection breaks while it is made: Garmin may have it, and the athlete is told"
       (with-garmin [watch] {"create" (fails :lost)}
-        #(is (thrown-with-msg? clojure.lang.ExceptionInfo #"may have arrived" (garmin! ds id)))))
+        #(is (thrown-with-msg? clojure.lang.ExceptionInfo #"may already be in Garmin Connect" (garmin! ds id)))))
     (testing "so for any error but a clear no"
       (doseq [[message sure?] [["API Error 502 - Bad Gateway" false] ["API Error 400 - Bad course" true]
                                ["('Connection aborted.', RemoteDisconnected('Remote end closed connection'))" false]]]
         (with-garmin [watch] {"create" (fn [_] (throw (ex-info message {:kind :other})))}
-          #(is (thrown-with-msg? clojure.lang.ExceptionInfo (if sure? #"Bad course" #"may have arrived")
+          #(is (thrown-with-msg? clojure.lang.ExceptionInfo (if sure? #"Bad course" #"may already be in Garmin Connect")
                                  (garmin! ds id))
                message))))))
 
@@ -110,6 +110,9 @@
     (testing "asked for the list, or for a device that is gone: nothing is sent to the one that is left"
       (doseq [device [0 22]]
         (with-garmin [watch] {} #(is (= {:choose [{:id 11 :name "Watch"}]} (garmin! ds id device))))))
+    (testing "asked for one, and none is left: nothing is sent, and the page no longer shows the old one"
+      (is (= ["devices" :stop] (map first (with-garmin [scale] {} #(is (= {:choose []} (garmin! ds id 22)))))))
+      (is (nil? (:device (:garmin (push/route-services ds))))))
     (testing "no device that takes courses: it goes to Garmin Connect only"
       (is (= ["devices" "create" "delete" :stop]
              (map first (with-garmin [scale] {} #(is (false? (:queued (garmin! ds id)))))))))))
@@ -126,6 +129,7 @@
         (with-redefs [auth/connected? (constantly true)]
           (swap! jobs/sync-state assoc :running true)
           (try (is (thrown-with-msg? clojure.lang.ExceptionInfo #"sync is running" (garmin! ds id)))
+               (is (thrown-with-msg? clojure.lang.ExceptionInfo #"sync is running" (coros! ds id)))
                (finally (swap! jobs/sync-state assoc :running false)))))
       (testing "a route this athlete doesn't have"
         (is (nil? (routes/send! ds 99 "garmin" nil)))
@@ -140,10 +144,14 @@
           (reset! answer a)
           (is (thrown-with-msg? clojure.lang.ExceptionInfo #"already has this route" (coros! ds id))))
         (is (nil? (:coros_sent_at (route ds id)))))
+      (testing "an answer without a word: it may be there, and doesn't count as sent"
+        (reset! answer (constantly nil))
+        (is (thrown-with-msg? clojure.lang.ExceptionInfo #"may already be in the Coros app" (coros! ds id)))
+        (is (nil? (:coros_sent_at (route ds id)))))
       (testing "the connection breaks: COROS may have it, and the athlete is told; a refusal stays one"
-        (doseq [[e message] [[(ex-info "Coros: timed out" {:kind :timeout}) #"may have arrived: look in the Coros app"]
+        (doseq [[e message] [[(ex-info "Coros: timed out" {:kind :timeout}) #"may already be in the Coros app"]
                              [(ex-info "Coros: HTTP 502" {:kind :other} (ex-info "HTTP 502" {:kind :server-error}))
-                              #"may have arrived"]
+                              #"may already be in the Coros app"]
                              [(ex-info "Coros: log in again" {:kind :auth}) #"log in again"]]]
           (reset! answer (fn [_] (throw e)))
           (is (thrown-with-msg? clojure.lang.ExceptionInfo message (coros! ds id)))))
@@ -197,9 +205,9 @@ print(json.dumps([[courses.answer(r, Garmin) for r in json.loads(sys.argv[2])], 
                ["python3" "python"])))
 
 (deftest process-test
-  (testing "the script as a process, with a Python that has none of Garmin's packages: each command gets an answer"
+  (testing "the script as a process, with a Python kept from any packages (-S), so never with a real login: each command gets an answer"
     (if-let [python @python]
-      (with-redefs [garmin/server-cmd (fn [exe path] (is (= "python" exe)) [python "-I" path])
+      (with-redefs [garmin/server-cmd (fn [exe path] (is (= "python" exe)) [python "-I" "-S" path])
                     paths/data-file   (constantly (str (java.io.File/createTempFile "coach-push-route" ".log")))]
         (let [{:keys [^Process process ^java.io.File script] :as client} (courses/start!)]
           (try

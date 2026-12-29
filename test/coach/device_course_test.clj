@@ -20,6 +20,16 @@
            (map #(nth % 2) (course/thin (mapv #(at 0 %1 %2) [0 100 200 300 400] [500 501 500.2 499.5 500]))))))
   (testing "a round trip, which ends where it starts"
     (is (= 5 (count (course/thin [(at 0 0 500) (at 0 100 500) (at 100 100 500) (at 100 0 500) (at 0 0 500)])))))
+  (testing "there and back on a straight, flat road stays: 0, 1000, back to 500, on to 1500 m"
+    (let [line (mapv #(at 0 % 500) [0 1000 500 1500])]
+      (is (= line (course/thin line)))
+      (is (= 2500 (Math/round (double (:distanceMeter (course/garmin-course {:name "x" :sport "road" :line line})))))))
+    (is (= [0 1000 500 1500]
+           (map (fn [[_ lat]] (Math/round (* deg (- lat 46.9))))
+                (course/thin (mapv #(at 0 % 500)
+                                   (concat (range 0 1000 10) (range 1000 500 -10) (range 500 1501 10)))))))
+    (is (= 2 (count (course/thin (mapv #(at 0 % 500) [0 1000 998 1500]))))
+        "2 m back is noise"))
   (testing "ten thousand points in a row"
     (is (= 2 (count (course/thin (mapv #(at 0 % 500) (range 10000))))))))
 
@@ -52,5 +62,7 @@
   (is (= :known (course/coros-refusal "The same file is still being processed.")))
   (is (nil? (course/coros-refusal "Accepted. The file is being processed and appears in a few minutes.")))
   (is (nil? (course/coros-refusal {"failed" 0 "duplicate" false "accepted" 1})))
+  (is (= [:unsure :unsure :refused :refused]
+         (map course/coros-refusal [nil {} {:success false} "{\"accepted\": false}"])))
   (is (= :refused (course/coros-refusal {:message "Upload failed: invalid file"})))
   (is (nil? (course/coros-refusal "The route file was accepted and will appear in the COROS app within a few minutes."))))

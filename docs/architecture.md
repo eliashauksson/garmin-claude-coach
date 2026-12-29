@@ -175,7 +175,7 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   profile by the *sum* of its parameters, so they get one number, `setting`; some pairs of points find no way until the end is nudged some 20 m
   (`nudged`); its log holds coordinates and is thrown away
   - privacy: brouter.de sees which square a route needs (its size is asked for before the athlete is) and downloads, OpenFreeMap (vector map, in the browser) and the other grounds the area looked at,
-    Mapterhorn that and the tiles straight parts cross; a planned route goes nowhere, nor to Claude
+    Mapterhorn that and the tiles straight parts cross; a planned route goes only to Garmin or COROS, when the athlete sends it, never to Claude
 - repeats: pure, a recording as a line (a point every 20 m), the climbs on it, where another recording follows a known climb or route
 - efforts: pure, splits, best efforts, records and how they improved, similar activities, times at the same heart rate
 - looking-back: DB glue for both. `update!` looks at every recording once per `repeats/version`, and again when its sport is corrected (after each sync, in the background,

@@ -47,7 +47,7 @@
   :timeout and :lost mean that Garmin may have done it."
   [{:keys [^BufferedReader out ^java.io.Writer in]} command args]
   (when-not (commands command) (throw (ex-info (str "Refusing Garmin command: " command) {:command command})))
-  (let [lost   #(throw (ex-info (t "The connection to Garmin broke off.") {:kind :lost}))
+  (let [lost   #(throw (ex-info (t "Lost connection to Garmin.") {:kind :lost}))
         _      (try (.write in (str (json/write-str (assoc args :command command)) "\n")) (.flush in)
                     (catch java.io.IOException _ (lost)))
         line   (deref (future (try (.readLine out) (catch java.io.IOException _ nil))) timeout-ms ::timeout)

@@ -44,7 +44,7 @@
   [method path body]
   (-> (js/fetch (str url path) #js {:method method :headers #js {"Content-Type" "application/json"}
                                     :body (when body (js/JSON.stringify (clj->js body)))})
-      (.catch (fn [_] (throw (js/Error. (t "The app can't be reached.")))))
+      (.catch (fn [_] (throw (doto (js/Error. (t "The app can't be reached.")) (aset "kind" "lost")))))
       (.then (fn [res]
                (-> (.json res)
                    (.catch (fn [_] #js {:error (str "HTTP " (.-status res))}))
@@ -270,10 +270,12 @@
            (js/Math.round (/ (get-in found [:figures :distance] 0) 1000)) " km")))
 
 (defn saved-id
-  "The saved route that is the one on the map, or nil: the draft remembers as what it was saved or opened (`:as`)."
-  [{:keys [history saved]}]
-  (let [d (:now history) [id as] (:as d)]
-    (when (and id (= as (question d)) (some #(= id (:id %)) saved)) id)))
+  "The saved route that is the one on the map, or nil: the draft remembers as what it was saved or opened (`:as`), and
+  its length and climbing are the same (after a reload the way is looked for again, perhaps on newer roads)."
+  [{:keys [history saved found]}]
+  (let [d (:now history) [id as] (:as d)
+        size (fn [{:keys [figures]}] (map #(js/Math.round (get figures % 0)) [:distance :up]))]
+    (when (and id found (= as (question d)) (some #(and (= id (:id %)) (= (size %) (size found))) saved)) id)))
 
 (defn- save-name! []
   (let [{:keys [naming history]} (now) {:keys [id value then]} naming d (:now history)]
@@ -331,16 +333,22 @@
 
 (defn- send-to!
   "Sends the route of the open panel to \"garmin\" or \"coros\". Garmin's `device`: 0 asks for the list, nil takes the
-  one chosen before."
+  one the page shows, which another tab may have changed since."
   [service device]
-  (let [{:keys [id]} (:sending (now))
+  (let [{:keys [sending services]} (now)
+        id     (:id sending)
+        device (or device (when (= "garmin" service) (get-in services [:garmin :device :id])))
         same? #(= id (:id (:sending (now))))]
     (set-now! assoc :sending {:id id :busy service})
     (-> (send! "POST" (str "/saved/" id "/send/" service) (when device {:device device}))
         (.then (fn [{:keys [sent routes services]}]
                  (set-now! assoc :saved routes :services services)
                  (when (same?) (set-now! assoc :sending {:id id :service service :sent sent}))))
-        (.catch (fn [e] (when (same?) (set-now! assoc :sending {:id id :service service :error (.-message e)})))))))
+        (.catch (fn [e] (when (same?) (set-now! assoc :sending
+                                                  {:id id :service service
+                                                   :error (if (= "lost" (.-kind e))
+                                                            (t "The app can't be reached. The route may already be sent. Check Garmin Connect or the Coros app before sending it again.")
+                                                            (.-message e))})))))))
 
 ;; ---------------------------------------------------------------------------
 
