@@ -9,7 +9,8 @@
             [coach.costs :as costs]
             [coach.db :as db]
             [coach.i18n :as i18n :refer [tk]]
-            [coach.models :as models]))
+            [coach.models :as models]
+            [coach.paths :as paths]))
 
 (def efforts ["low" "medium" "high" "xhigh" "max"])
 
@@ -157,10 +158,11 @@
     false))
 
 (defn save!
-  "Stores a task's line of models, effort and (for batchable tasks) delivery. The page sends all of them, so a line
-  and effort equal to those in use are not a choice: the stored ones stay. A different one made while the credit's
-  models are in use is marked :own, or it couldn't be the default's."
-  [ds task {:keys [line effort delivery scope]}]
+  "Stores a task's line of models, effort and (for batchable tasks) delivery. The page sends them all, and `field` says
+  which one was changed: after a change of the delivery or scope the line and effort aren't a choice, so the stored ones
+  stay (the page may show the credit's). While the credit's models are in use, choosing exactly the credit's one takes a
+  choice back, and any other is marked :own, or it couldn't be the default's."
+  [ds task {:keys [line effort delivery scope field]}]
   (when-not (defaults task) (throw (ex-info (str "Unknown task: " task) {:task task})))
   (when-not (models/line-ids line) (throw (ex-info (str "Unknown line of models: " line) {:line line})))
   (when-not (some #{effort} efforts) (throw (ex-info (str "Unknown effort: " effort) {:effort effort})))
@@ -168,11 +170,14 @@
     (throw (ex-info (str "Unknown delivery for " task ": " delivery) {:delivery delivery})))
   (when (and scope (not (and (= "translation" task) (scope-ids scope))))
     (throw (ex-info (str "Unknown scope for " task ": " scope) {:scope scope})))
-  (let [credit (costs/credit ds)
-        model  (if (= {:line line :effort effort} (select-keys (get (in-use ds credit) task) [:line :effort]))
-                 (select-keys (get (choices ds) task) [:line :effort :own])
-                 (cond-> {:line line :effort effort}
-                   (and (:active credit) (credit-defaults task)) (assoc :own true)))]
+  (let [chosen  {:line line :effort effort}
+        better  (credit-defaults task)
+        active? (and better (:active (costs/credit ds)))
+        model   (cond
+                  (#{"delivery" "scope"} field)   (select-keys (get (choices ds) task) [:line :effort :own])
+                  (and active? (= better chosen)) {}
+                  active?                         (assoc chosen :own true)
+                  :else                           chosen)]
     (db/set-state! ds :ai_settings
                    (json/write-str (assoc (stored ds) task (cond-> model
                                                              delivery (assoc :delivery delivery)
@@ -198,6 +203,7 @@
    :scopes (for [d scopes] (-> d (update :label i18n/t) (update :about i18n/t)))
    :lines (models/overview)
    :efforts efforts
-   :credit credit})
+   ;; what all athletes spent together is the main athlete's to know, like the costs page
+   :credit (when-not (paths/instance) credit)})
 
 (defn overview [ds] (overview-for ds (costs/credit ds)))

@@ -100,8 +100,11 @@ $90), Pro plans, buying credit, turning a reached limit into cheaper models.
 
 ## Execute notes
 
-- `ai-settings/save!` stores a line and effort only when they differ from those in use: the page sends all fields, so changing the
-  delivery while the credit lasts would otherwise have turned the credit's model into a choice. A choice made in place of the credit's
-  model is marked `own`, so that choosing the default's model then sticks. "Reset to recommended" clears it.
+- The page says which field was changed (`:field`). A changed delivery is no choice of a model, also on a page that is out of date. A
+  choice made in place of the credit's model is marked `own`; choosing the credit's model again takes it back.
+- `GET /api/ai-settings` gives the credit's sum to the main athlete only.
 - When a task runs on the credit's model, its row says "With the Max credit. Afterwards: Opus 5.6 · medium."
 - Codex is missing in this cloud session: Claude wrote the interface text and the documents.
+- The user approved the look (off, on, used up, phone) on 2026-12-29.
+- The `reviewer` found four things, all fixed: the out-of-date page, the sum visible to other athletes, a choice that couldn't be taken
+  back, and a missing test for batches.

@@ -58,6 +58,7 @@ namespace works is in [architecture.md](architecture.md).
 - One app serves several athletes. State that belongs to an athlete uses `context/per-athlete-atom`, never a plain
   global `atom`; work on another thread keeps the athlete (`context/athlete-fn` for executors, futures carry it).
 - Data shared by all athletes lives in shared/peaks.db, the rest in the athlete's own database. No SQL joins across the two.
+  Settings for the whole app are EDN files in the app folder (`claude-limits.edn`, `claude-credit.edn`, `claude-models.edn`).
 - The server listens on 127.0.0.1 only. Which requests may call a route is decided in `api.security`; routes only the
   main athlete may use are wrapped in its `admin-only` in `api.clj`, as is whatever stops or changes the app for
   everyone. A new route that changes something is one of these or on the list in `api_routes_test`.

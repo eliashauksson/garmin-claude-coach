@@ -125,7 +125,7 @@
     (is (= "batch" (:delivery (shown "debrief")))))
   (testing "changing the delivery while the credit lasts doesn't turn its model into a choice"
     (is (true? (:with_credit (shown "adjust"))))
-    (ai/save! *main* "adjust" {:line "fable" :effort "high" :delivery "instant"})
+    (ai/save! *main* "adjust" {:line "fable" :effort "high" :delivery "instant" :field "delivery"})
     (is (= ["fable" "high"] (used :adjust)))
     (costs/save-credit! false)
     (is (= ["opus" "high"] (used :adjust)))
@@ -136,6 +136,46 @@
     (is (= ["sonnet" "medium"] (used :coach_chat)))
     (ai/reset-all! *main*)
     (is (= better (all-used)) "Reset to recommended brings the credit's models back")))
+
+;; The page sends the line and effort it last loaded. Meanwhile the credit can have run out, or come back.
+(deftest stale-page-test
+  (testing "the delivery changed on a page that still shows the credit's model"
+    (ai/save! *main* "week_plan" {:line "fable" :effort "high" :delivery "batch" :field "delivery"})
+    (is (= ["opus" "medium"] (used :week_plan))))
+  (testing "and on one that still shows the token-saving model"
+    (costs/save-credit! true)
+    (ai/save! *main* "adjust" {:line "opus" :effort "high" :delivery "batch" :field "delivery"})
+    (is (= ["fable" "high"] (used :adjust)))
+    (is (= "batch" (:delivery (shown "adjust"))))))
+
+(deftest choice-taken-back-test
+  (costs/save-credit! true)
+  (ai/save! *main* "week_plan" {:line "opus" :effort "high" :delivery "batch" :field "line"})
+  (is (= ["opus" "high"] (used :week_plan)))
+  (ai/save! *main* "week_plan" {:line "fable" :effort "high" :delivery "batch" :field "line"})
+  (is (true? (:with_credit (shown "week_plan"))) "the credit's own model again, not a choice")
+  (costs/save-credit! false)
+  (is (= ["opus" "medium"] (used :week_plan)))
+  (is (= "batch" (:delivery (shown "week_plan")))))
+
+(deftest batch-uses-the-credit-test
+  (costs/save-credit! true)
+  (costs/use-db! *main*)
+  (let [asked (atom nil)]
+    ;; stops before anything is sent; the failed request is logged with its model and effort
+    (with-redefs [claude/batch-request-params (fn [opts] (reset! asked ((juxt :model :effort) opts))
+                                                (throw (ex-info "stop here" {})))]
+      (is (thrown? clojure.lang.ExceptionInfo
+                   (claude/submit-batch! *main* {:task :week_plan :system "x" :messages [[:user "y"]] :schema {}
+                                                 :data {}}))))
+    (is (= ["claude-fable-5-2" "high"] @asked))))
+
+(deftest only-the-main-athlete-sees-the-sum-test
+  (costs/save-credit! true)
+  (spend! *anna* 7.0)
+  (is (= 7.0 (get-in (ai/overview *main*) [:credit :spent_usd])))
+  (with-redefs [paths/instance (constantly "anna")]
+    (is (nil? (:credit (ai/overview *main*))) "it would give away what the others spend")))
 
 (deftest limits-still-stop-test
   (let [limits (File/createTempFile "coach-limits" ".edn")

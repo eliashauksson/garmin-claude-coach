@@ -282,7 +282,7 @@
       (with-redefs [costs/credit-file (constantly file)]
         (with-redefs [paths/instance (constantly "anna")]
           (is (= 403 (first (send-json app :put "/api/claude/credit" {:on true}))) "only the main athlete switches it")
-          (is (false? (:on (:credit (second (get-json app "/api/ai-settings")))))))
+          (is (nil? (:credit (second (get-json app "/api/ai-settings"))))))
         (is (true? (:on (:credit (second (send-json app :put "/api/claude/credit" {:on true}))))))
         (is (<= 400 (first (send-json app :put "/api/claude/credit" {:on "yes"}))))
         (is (true? (:on (:credit (second (get-json app "/api/ai-settings")))))))
