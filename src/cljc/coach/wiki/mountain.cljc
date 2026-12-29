@@ -150,7 +150,7 @@
        :grade :c :src "First 3–4 wk on snow"}
       {:text (tk "On a typical recreational ski tour, you spend about 3 hours out and climb about 1050 m.")
        :grade :b :src "Typical recreational tour"}
-      {:text (tk "Only when your thresholds are close together (see Shared basics), Claude plans 2 uphill threshold and VO2max sessions a week for vertical or individual races lasting about 20 minutes to 2 hours. For sprints, you practise hard uphill efforts of 1.5–3 minutes that you can repeat.")
+      {:text (tk "Only when your thresholds are close together (see Shared basics), Claude plans 2 uphill threshold and VO2max sessions a week for vertical or individual races lasting about 20 minutes to 2 hours. With a gap of 10–15% it's 1. For sprints, you practise hard uphill efforts of 1.5–3 minutes that you can repeat.")
        :grade :c :src "Skimo racing, non-ADS"}
       {:text (tk "Practise switching between climbing with skins and skiing down for 10–15 minutes each week. Later, practise when you're tired.")
        :grade :c :src "Transitions: 10–15 min"}
