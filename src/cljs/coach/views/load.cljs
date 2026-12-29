@@ -98,6 +98,26 @@
         from (if (= r "all") "all" (ui/days-ago (js/parseInt r)))]
     [(str "/api/load?from=" from) (str "/api/volume?from=" from)]))
 
+(defn- values "Fitness, fatigue, form and ramp rate on the day of a PMC row, for `ui/tile`." [{:keys [ctl atl tsb ramp]}]
+  [{:info "ctl" :label (t "Fitness · CTL") :tint "blue" :size "md" :value ctl :sub (t "42-day load")}
+   {:info "atl" :label (t "Fatigue · ATL") :tint "pink" :size "md" :value atl :sub (t "7-day load")}
+   {:info "tsb" :label (t "Form · TSB") :tint "amber" :size "md" :value tsb :sub (t "fitness − fatigue")}
+   {:info "ramp" :label (t "Ramp rate") :tint "purple" :size "md" :value ramp :sub (t "CTL change / 7 days")}])
+
+(defn trained? [pmc] (boolean (some #(pos? (:tss %)) pmc)))
+
+(defn today-card
+  "Today's values in one card, for an athlete who added it to Today; nil without any training."
+  [pmc]
+  (when (trained? pmc)
+    (ui/card {:class "form-card"}
+             (ui/label-row {:icon :nav-trends :accent "--green" :tint "--tint-green" :soft? true
+                            :label (t "Fitness and form") :right [:a.link {:href "#/trends"} (t "Trends")]})
+             [:div.form-values
+              (for [{:keys [info label value sub]} (values (last pmc))]
+                [:div {:replicant/key info}
+                 [:div.lab label (ui/info info)] [:div.big.sm (or value "—")] [:div.sub sub]])])))
+
 (defn section
   "The training load, as a section of the Trends page."
   [{:keys [data errors route] ui-state :ui} [load-url volume-url forecast-url]]
@@ -107,10 +127,9 @@
         range  (get-in route [:params :range] "180")
         vm-key (get ui-state :volume-metric "hours")
         vm     (volume-metrics vm-key)
-        latest (last pmc)
         weeks  (weekly-by-family vol (:key vm) (:scale vm))
         fams   (filter (fn [f] (some #(get % (:id f)) (vals weeks))) ui/families)
-        any?   (some #(pos? (:tss %)) pmc)]
+        any?   (trained? pmc)]
     [:div {:style {:display "contents"}}
      [:div.section-head {:replicant/key "load-head" :id "tr-load"}
       [:h2.section-title (t "Training load")]
@@ -121,15 +140,7 @@
      (when (and pmc any?)
        (list
         (state-line (:state fc))
-        [:div.row {:replicant/key "kpi"}
-         (ui/tile {:info "ctl" :label (t "Fitness · CTL") :tint "blue" :size "md" :value (:ctl latest)
-                   :sub (t "42-day load")})
-         (ui/tile {:info "atl" :label (t "Fatigue · ATL") :tint "pink" :size "md" :value (:atl latest)
-                   :sub (t "7-day load")})
-         (ui/tile {:info "tsb" :label (t "Form · TSB") :tint "amber" :size "md" :value (:tsb latest)
-                   :sub (t "fitness − fatigue")})
-         (ui/tile {:info "ramp" :label (t "Ramp rate") :tint "purple" :size "md" :value (:ramp latest)
-                   :sub (t "CTL change / 7 days")})]
+        [:div.row {:replicant/key "kpi"} (map ui/tile (values (last pmc)))]
         [:div {:replicant/key "pmc"}
          (ui/chart-card
           {:title (t "Fitness, fatigue and form") :info "tsb"

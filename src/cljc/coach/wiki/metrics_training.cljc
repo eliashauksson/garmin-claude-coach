@@ -329,7 +329,7 @@
                       "https://www.garmin.com/en-US/garmin-technology/running-science/physiological-measurements/training-effect/"]]}}]}
 
    {:id "looking-back" :title (tk "Looking back")
-    :intro (tk "How an activity compares with your earlier ones: under every activity, and on the page Looking back in the More tab. The app works all of it out from your recordings.")
+    :intro (tk "How an activity compares with your earlier ones: under every activity, and on the page Looking back. The app works all of it out from your recordings.")
     :items
     [{:id "best-efforts" :name (tk "Best efforts and records") :src :app
       :what (tk "Your fastest 1, 5 and 10 km, half marathon and climbing, your best power on the bike, and your longest activities.")

@@ -3,12 +3,14 @@
             [coach.flyover-map :as flyover-map]
             [coach.heat :as heat]
             [coach.i18n :as i18n :refer [t]]
+            [coach.layout :as layout]
             [coach.motion-film :as motion-film]
             [coach.own :as own]
             [coach.route-page :as route-page]
             [coach.ui :as ui]
             [coach.views.activity :as activity]
             [coach.views.animations :as animations]
+            [coach.views.arrange :as arrange]
             [coach.views.athlete :as athlete]
             [coach.views.calendar :as calendar]
             [coach.views.coach :as coach]
@@ -36,7 +38,14 @@
             [coach.views.year.summary :as summary]
             [replicant.dom :as r]))
 
-(defonce state (atom {:route {:page :today} :data {} :loading #{} :errors {} :ui {}}))
+(defn- arranged "The complete choice of pages and cards, from what the server or the browser kept." [saved]
+  (into {} (for [part (keys layout/parts)] [part (layout/arrange part (get saved part))])))
+
+(defonce state (atom {:route {:page :today} :data {} :loading #{} :errors {} :ui {}
+                      ;; the browser's copy only avoids a jump on load; the server's wins (load-layout!)
+                      :layout (arranged (try (js->clj (js/JSON.parse (.getItem js/localStorage "layout"))
+                                                      :keywordize-keys true)
+                                             (catch :default _ nil)))}))
 
 ;; ---------------------------------------------------------------------------
 ;; Routing (hash based: #/activities?range=90)
@@ -67,7 +76,7 @@
       "workouts"   (if-let [id (second segs)] {:page :workout :id id} {:page :plan :params {}})
       "plan"       {:page :plan :params params}
       "trends"     {:page :trends :params params}
-      "more"       {:page :more :params {}}
+      "more"       {:page :more :params params}
       "athlete"    {:page :athlete :params {}}
       "coach"      {:page :coach :params {}}
       "day"        {:page :day :date (second segs)}
@@ -111,7 +120,7 @@
 ;; ---------------------------------------------------------------------------
 ;; Data
 
-(declare load-route! on-hash! refresh!)
+(declare load-route! on-hash! refresh! load-layout!)
 
 (defn fetch! [url & [{:keys [force]}]]
   (when (or force (not (contains? (:data @state) url)))
@@ -212,6 +221,7 @@
                    (swap! state assoc :server-down false :quit false :restarting nil :errors {})
                    (swap! state update :data select-keys (rest (kept-urls)))
                    (load-route! {:force true})
+                   (load-layout!) ; a restored backup has its own
                    (fetch! status/backup-url))
                  (sync-state! b))))
       (.catch (fn [_] (swap! state assoc :server-down true)))
@@ -452,6 +462,78 @@
     (.removeItem js/localStorage "theme"))
   (apply-theme!)
   (render!))
+
+;; ---------------------------------------------------------------------------
+;; The menu, More and Today as the athlete arranged them (coach.layout), kept on the server
+
+(defn- show-layout! [saved]
+  (let [l (arranged saved)]
+    (swap! state assoc :layout l)
+    (try (.setItem js/localStorage "layout" (js/JSON.stringify (clj->js l)))
+         (catch :default _ nil)))) ; full: then the next start only draws the default first
+
+;; What is on its way: :loading and :last are the promises of the last GET and PUT, :waiting the choices by part that no
+;; request has taken yet, :sent how many were made
+(defonce ^:private layout-traffic
+  (atom {:loading (js/Promise.resolve) :last (js/Promise.resolve) :waiting {} :sent 0}))
+
+(defn load-layout!
+  "Takes the choice the server has (another device may have changed it), unless a newer one was made here meanwhile."
+  []
+  (let [sent (:sent @layout-traffic)]
+    (swap! layout-traffic assoc :loading
+           (-> (js/fetch "/api/layout")
+               (.then #(when (.-ok %) (.json %)))
+               (.then #(when (and % (= sent (:sent @layout-traffic)))
+                         (show-layout! (js->clj % :keywordize-keys true))))
+               (.catch (fn [_]))))))
+
+(defn- put-layout! "Sends the choice for `part` that waits; nil without one." [part]
+  (when-let [[_ choice] (find (:waiting @layout-traffic) part)]
+    (swap! layout-traffic update :waiting dissoc part)
+    (js/fetch "/api/layout" #js {:method "PUT" :headers #js {"Content-Type" "application/json"} :keepalive true
+                                 :body (js/JSON.stringify (clj->js {:part part :choice choice}))})))
+
+(defn- save-layout!
+  "Sends the choice for `part` (nil: the default) once the request before has its answer, so that they arrive in their
+  order; of quick taps only the last one is sent."
+  [part choice]
+  (let [send (fn []
+               (-> (js/Promise.resolve (put-layout! part))
+                   (.then #(when (and % (not (.-ok %))) (throw (js/Error. (str "HTTP " (.-status %))))))
+                   (.catch (fn [e]
+                             (swap! state assoc :flash (t "Error: {0}" (.-message e)))
+                             (load-layout!)))))]
+    (swap! layout-traffic #(-> % (update :sent inc) (assoc-in [:waiting part] choice)
+                               (assoc :last (.then (:last %) send))))))
+
+(defn- flush-layout! "The page is being closed: what still waits is sent now." []
+  (run! put-layout! (keys (:waiting @layout-traffic))))
+
+(defn- arrange-now!
+  "A tap in the lists of coach.views.arrange: two items swapped, one put into a group, or back to the default. The
+  control `what` of the item keeps the focus; at the end of a list the other arrow gets it."
+  [[part op & [a b c what]]]
+  (let [before (get-in @state [:layout part])
+        choice (case op
+                 :swap  (update before a layout/swap b c)
+                 :put   (layout/put before a b)
+                 :reset nil)
+        [id what] (case op :swap [b what] :put [a c] nil)]
+    (when (not= before choice)
+      (show-layout! (assoc (:layout @state) part choice))
+      (save-layout! part choice)
+      (when id
+        (js/requestAnimationFrame
+         (fn []
+           (let [el (fn [what] (js/document.getElementById (arrange/dom-id part id what)))
+                 at (el what)]
+             (some-> (if (some-> at .-disabled) (el (if (= :up what) :down :up)) at) .focus))))))))
+
+(defn- arrange!
+  "`arrange-now!` once the server's choice is here: a tap saves the whole list, so it must not begin from an older one."
+  [args]
+  (.then (:loading @layout-traffic) #(arrange-now! args)))
 
 ;; ---------------------------------------------------------------------------
 ;; Actions (Replicant dispatches data; this interprets it)
@@ -792,6 +874,7 @@
                                             (assoc (select-keys % [:shape :hide?]) k v))))
    :year-picture-save  (fn [_] (summary/download!))
    :year-picture-share (fn [_] (summary/share!))
+   :arrange           arrange!
    :set-lang          (fn [[lang]] (set-lang! lang))
    :athlete-chat-send (fn [_] (send-athlete-chat!))
    :athlete-chat-key  (on-enter (fn [_] (send-athlete-chat!)))
@@ -847,28 +930,40 @@
 ;; ---------------------------------------------------------------------------
 ;; Shell
 
-(def nav-items [[:today "#/" (i18n/tk "Today") :nav-home]
-                [:plan "#/plan" (i18n/tk "Plan") :nav-plan]
-                [:trends "#/trends" (i18n/tk "Trends") :nav-trends]
-                [:map "#/map" (i18n/tk "Map") :nav-map]
-                [:more "#/more" (i18n/tk "More") :nav-more]])
+(defn- nav-items
+  "[id href title icon] of the menu's pages, in the athlete's order between Today and More."
+  [{{{:keys [menu]} :pages} :layout}]
+  (concat [["today" "#/" (i18n/tk "Today") :nav-home]]
+          (for [id menu, {:keys [href title icon] :as page} layout/pages :when (= id (:id page))] [id href title icon])
+          [["more" "#/more" (i18n/tk "More") :nav-more]]))
+
+(defn- menu-page
+  "The id of the menu's page that `page` belongs to: its own or, when that isn't in the menu, More."
+  [page items]
+  (let [id (case page
+             (:activity :flyover :day :workout) "plan"
+             :coach   "today"
+             :routes  "map"
+             :metrics "wiki"
+             (name page))]
+    (if (some #(= id (first %)) items) id "more")))
 
 (defn- calendar-view? [{:keys [route]}]
   (and (= :plan (:page route)) (= "calendar" (plan/view-of route))))
 
 (defn view [{:keys [route loading] :as s}]
   (let [page (:page route)
-        active (case page
-                 (:activity :flyover :day :workout) :plan
-                 :coach :today
-                 :routes :map
-                 (:metrics :wiki :settings :athlete :peaks :gear :eating :year :looking-back :animations) :more
-                 page)]
+        items  (nav-items s)
+        active (menu-page page items)
+        ;; what a phone's bar has no room for is under More there
+        beyond (set (map first (drop (inc layout/phone-room) (butlast items))))]
     [:div.shell
-     [:nav.side {:aria-label (t "Main")}
+     [:nav.side {:aria-label (t "Main") :style {:--tabs (str (- (count items) (count beyond)))}}
       [:div.brand [:span.logo] "Coach"]
-      (for [[k href label icon] nav-items]
-        [:a {:replicant/key k :href href :class (when (= k active) "active") :title (t label)
+      (for [[k href label icon] items]
+        [:a {:replicant/key k :href href :title (t label)
+             :class (remove nil? [(when (= k active) "active") (when (beyond k) "beyond")
+                                  (when (and (= "more" k) (beyond active)) "holds-active")])
              :aria-current (when (= k active) "page")
              :on {:click [[:scroll-top]]}}
          (ui/nav-icon icon) [:span (t label)]])]
@@ -878,7 +973,8 @@
                                  (when (#{:map :routes} page) "wide")
                                  (when (= :plan page) "plan")
                                  (when (calendar-view? s) "cal")
-                                 (when (#{:map :routes} page) "full")])}
+                                 (when (#{:map :routes} page) "full")
+                                 (when (not= "more" active) (if (beyond active) "menu-beyond" "menu-page"))])}
       (status/view s)
       (case page
         :day        (day/view s (first (urls route)) (:date route))
@@ -922,7 +1018,9 @@
   (let [before (get-in @state [:route :page])
         route  (parse-route (.-hash js/location))]
     (swap! state enter-route route)
-    (when (and (= :routes (:page route)) (not= :routes before)) (route-page/enter!)))
+    (when (and (= :routes (:page route)) (not= :routes before)) (route-page/enter!))
+    ;; a tap saves the whole list, so it begins from what the other devices saved
+    (when (arrange/editing? route) (load-layout!)))
   (load-route!))
 
 (defn ^:dev/after-load reload! [] (render!))
@@ -942,6 +1040,10 @@
   (apply-theme!)
   (set! (.. js/document -documentElement -lang) @i18n/lang)
   (load-lang!)
+  (load-layout!)
+  (.addEventListener js/window "pagehide" flush-layout!)
+  ;; back on an app that stayed open: the menu may have been changed on another device
+  (.addEventListener js/document "visibilitychange" #(when-not (.-hidden js/document) (load-layout!)))
   (.addEventListener system-dark "change" #(do (apply-theme!) (render!)))
   (on-hash!)
   ;; the loopback token, for the download link and the self-update request

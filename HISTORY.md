@@ -845,3 +845,14 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - **Checks:** full tests, lint and a build without warnings from a clean checkout; the rules broken on purpose, each caught; the page in Chromium in three languages and at a phone's width.
   - **Not checked:** a real answer from Claude (overview with how the athlete eats, the chat), real athletes' data, Safari and a real phone, the German and French texts by a native speaker.
     Claude wrote the texts, not Codex. The README has no picture of the page.
+- S36 (own menu and Today page): approved 2026-12-29. 815 tests. No new table and no new library.
+  - **Built:** Edit on More puts each page into the menu, under More or away, and Edit on Today switches each card on or off; arrows set the order.
+    `coach.layout` (pure) has the one list of pages and cards, and a new one shows for everyone at its default place. The server keeps the choice per athlete
+    (`/api/layout`). Two cards are new and off by default: goal race, fitness and form. Plan: `docs/plans/s36-plan.md`.
+  - **Decided** (user): the default stays as it was; the look, after a clickable draft. Claude: a phone's bar holds three pages, the others stand at the top of More there;
+    the offer to plan the next block always shows; a hidden card changes nothing in the plan.
+  - **Reviews:** Codex 10 findings, the `reviewer` 9; fixed, except two kept on purpose. The most important: a device with an old copy could overwrite the server's choice,
+    and quick changes were lost on a reload. The fixes, and the merge with S33 (Eating), were tested, not reviewed again.
+  - **Checks:** full tests, lint and a build without warnings; the rules broken on purpose, each caught; in Chromium the default Today and More measure the same as in `main`
+    before, with eating suggestions off and on, on a computer and at a phone's width; two devices, quick taps, full browser storage, German and French.
+  - **Not checked:** a real phone, Safari, the German and French texts by a native speaker. Claude wrote the texts, not Codex. Some README pictures need retaking.

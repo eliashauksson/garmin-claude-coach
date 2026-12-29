@@ -127,6 +127,16 @@ of the training done and the button Plan the next 12 weeks (made-up data)">
 - A morning check that turns it into one line: *"Ready for quality work today"* or
   *"move the run to the evening"*.
 
+### 🧩 As little or as much as you want
+
+<img src="docs/img/arrange.png" alt="Edit the menu: Plan, Trends, Peaks and Gear are in the menu, the other pages under More, and each page has arrows and the choice Menu, More or Hidden (made-up data)">
+
+- **Your own menu.** Under **More › Edit** you choose which pages are in the menu, which are under More and which are
+  hidden, and in what order.
+- **Your own Today page.** **Edit** on Today switches each card on or off and moves it up or down. You can also add your
+  goal race and your fitness and form.
+- The choice holds on all your devices, and one button brings the default back. A hidden card changes nothing in your plan.
+
 ### 📈 The numbers serious athletes want
 
 <img src="docs/img/trends.png" alt="Trends: fitness (CTL), fatigue (ATL) and form (TSB) over 180 days (made-up data)">

@@ -27,6 +27,7 @@
             [coach.gear-data :as gear-data]
             [coach.i18n :as i18n]
             [coach.interview :as interview]
+            [coach.layout-data :as layout-data]
             [coach.looking-back :as looking-back]
             [coach.models :as models]
             [coach.overview :as overview]
@@ -759,6 +760,9 @@
                                       ;; with "selected language only", fill in the new language
                                       (claude/translate-soon!)
                                       (ok {:lang lang}))))}]
+   ;; which pages the menu shows and which cards Today shows; a `choice` of null is back to the default
+   ["/layout"      {:get (fn [_] (ok (layout-data/current ds)))
+                    :put (guarded (fn [req] (ok (layout-data/save! ds (body req)))))}]
    ["/sync"        {:get  (fn [_] (ok (assoc @jobs/sync-state :auth (auth-status ds) :claude (claude-status ds)
                                          :coros (jobs/coros-status ds)
                                          :admin (nil? (paths/instance)) :admin_name (paths/main-name)

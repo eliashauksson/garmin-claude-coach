@@ -105,36 +105,42 @@
         [:div.bb-bar {:style {:bottom (str bb_min "%") :height (str (max 2 (- bb_max bb_min)) "%")
                               :opacity (if (= i (dec n)) 1 0.55)}}]])]))
 
-(defn vitals-grid [{:keys [vitals nights days] :as data}]
+(defn vital-card
+  "The tile `id` (\"sleep\", \"hrv\", \"rhr\" or \"bb\"); nil when the athlete's devices don't measure it."
+  [id {:keys [vitals nights days] :as data}]
   (let [{:keys [sleep_score sleep_s sleep_quality hrv_night hrv_weekly hrv_status rhr rhr_7d rhr_delta
                 bb_now bb_low bb_high]} vitals
         n14 (take-last 14 nights)
         d14 (take-last 14 days)]
-    [:div.vitals
-     (when (ui/has? data :sleep)
-       (vital {:key "sleep" :info "sleep" :tint "purple" :tint-var "--tint-purple" :icon :moon :accent "--purple"
-               :label (t "Sleep score") :value sleep_score
-               :sub (str/join " · " (remove nil? [(ui/hm sleep_s) (ui/enum sleep_quality)]))
-               :visual (stage-bar vitals)}))
-     (when (ui/has? data :hrv)
-       (vital {:key "hrv" :info "hrv" :tint "teal" :tint-var "--chip-swim-bg" :icon :pulse :accent "--fam-swim"
-               :label (t "Overnight HRV") :value hrv_night :unit "ms"
-               :sub (str/join " · " (remove nil? [(ui/enum hrv_status) (some->> hrv_weekly (t "7-day {0} ms"))]))
-               :visual (when (some :hrv_night n14)
-                         (c/spark "spark-hrv" "h44" {:color "--fam-swim" :values (mapv :hrv_night n14)
-                                                     :band (mapv (juxt :hrv_balanced_low :hrv_balanced_up) n14)}))}))
-     (when (ui/has? data :rhr)
-       (vital {:key "rhr" :info "rhr" :tint "red" :tint-var "--tint-red" :icon :heart :accent "--red"
-               :label (t "Resting heart rate") :value rhr :unit "bpm"
-               :sub (when rhr_delta
-                      [:span
-                       [:b {:style {:color (cond (pos? rhr_delta) "var(--red)" (neg? rhr_delta) "var(--green-ink)")}}
-                        (ui/signed rhr_delta)]
-                       " " (t "vs the 7 days before ({0})" rhr_7d)])
-               :visual (when (some :rhr d14)
-                         (c/spark "spark-rhr" "h44" {:color "--red" :values (mapv :rhr d14)}))}))
-     (when (ui/has? data :body_battery)
-       (vital {:key "bb" :info "body-battery" :tint "blue" :tint-var "--tint-blue" :icon :battery :accent "--blue"
-               :label (t "Body Battery now") :value bb_now
-               :sub (when (and bb_low bb_high) (t "today {0} to {1}" bb_low bb_high))
-               :visual (bb-bars days)}))]))
+    (case id
+      "sleep"
+      (when (ui/has? data :sleep)
+        (vital {:key "sleep" :info "sleep" :tint "purple" :tint-var "--tint-purple" :icon :moon :accent "--purple"
+                :label (t "Sleep score") :value sleep_score
+                :sub (str/join " · " (remove nil? [(ui/hm sleep_s) (ui/enum sleep_quality)]))
+                :visual (stage-bar vitals)}))
+      "hrv"
+      (when (ui/has? data :hrv)
+        (vital {:key "hrv" :info "hrv" :tint "teal" :tint-var "--chip-swim-bg" :icon :pulse :accent "--fam-swim"
+                :label (t "Overnight HRV") :value hrv_night :unit "ms"
+                :sub (str/join " · " (remove nil? [(ui/enum hrv_status) (some->> hrv_weekly (t "7-day {0} ms"))]))
+                :visual (when (some :hrv_night n14)
+                          (c/spark "spark-hrv" "h44" {:color "--fam-swim" :values (mapv :hrv_night n14)
+                                                      :band (mapv (juxt :hrv_balanced_low :hrv_balanced_up) n14)}))}))
+      "rhr"
+      (when (ui/has? data :rhr)
+        (vital {:key "rhr" :info "rhr" :tint "red" :tint-var "--tint-red" :icon :heart :accent "--red"
+                :label (t "Resting heart rate") :value rhr :unit "bpm"
+                :sub (when rhr_delta
+                       [:span
+                        [:b {:style {:color (cond (pos? rhr_delta) "var(--red)" (neg? rhr_delta) "var(--green-ink)")}}
+                         (ui/signed rhr_delta)]
+                        " " (t "vs the 7 days before ({0})" rhr_7d)])
+                :visual (when (some :rhr d14)
+                          (c/spark "spark-rhr" "h44" {:color "--red" :values (mapv :rhr d14)}))}))
+      "bb"
+      (when (ui/has? data :body_battery)
+        (vital {:key "bb" :info "body-battery" :tint "blue" :tint-var "--tint-blue" :icon :battery :accent "--blue"
+                :label (t "Body Battery now") :value bb_now
+                :sub (when (and bb_low bb_high) (t "today {0} to {1}" bb_low bb_high))
+                :visual (bb-bars days)})))))
