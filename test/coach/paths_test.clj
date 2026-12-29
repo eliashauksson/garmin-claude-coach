@@ -107,3 +107,52 @@
         (with-redefs-fn {#'paths/posix-fs?        (constantly false)
                          #'paths/lock-owner-only! (fn [& _] (throw (ex-info "not touched" {})))}
           (fn [] (is (= "" (with-out-str (run #(paths/private-at-start!)))))))))))
+
+(deftest athletes-wherever-their-data-is
+  (let [app     (.toFile (Files/createTempDirectory "coach-athletes" (make-array FileAttribute 0)))
+        file!   (fn [content & parts] (let [f (apply io/file app parts)] (io/make-parents f) (spit f content)))
+        folder! (fn [& parts] (.mkdirs (apply io/file app parts)))
+        moved!  (fn [config & parts] (file! (pr-str {:data-dir (str (apply io/file app parts))}) config))
+        path    (fn [f] (when f (str (.relativize (.toPath app) (.toPath (io/file f))))))
+        found   (fn [] (into {} (map (juxt :name (comp path :data-dir))) (paths/athletes)))]
+    (try
+      ;; the first athlete's folder is stored once their app runs here; this process serves only current-one
+      (with-redefs [paths/app-dir    (constantly app)
+                    paths/data-dir*  (context/per-athlete-atom nil)]
+        (context/with-athlete "current-one"
+          (fn []
+            (testing "no athletes folder yet: nothing is unreadable"
+              (is (nil? (paths/unreadable-folder))))
+            (file! "" "data" "coach.db")
+            (file! "" "athletes" "stays-one" "data" "coach.db")
+            (file! "" "athletes" "current-one" "data" "coach.db")
+            (file! "" "elsewhere" "coach.db")
+            (moved! "config-moved-one.edn" "elsewhere")
+            (folder! "athletes" "moved-one")
+            (folder! "athletes" "new-one")
+            (testing "the folder of an athlete's own settings counts; one without a database doesn't"
+              (is (= {nil "data" "stays-one" "athletes/stays-one/data" "moved-one" "elsewhere"
+                      "current-one" "athletes/current-one/data"}
+                     (found)))
+              (is (= ["current-one"] (map :name (filter :current (paths/athletes)))))
+              (is (nil? (paths/unreadable-folder)) "a new athlete has no data folder yet"))
+            (testing "the first athlete moves their data while this process runs"
+              (file! "" "moved" "coach.db")
+              (moved! "config.edn" "moved")
+              (is (= "moved" (get (found) nil))))
+            (testing "a folder named in the settings that isn't there"
+              (moved! "config-moved-one.edn" "not-mounted")
+              (is (= "not-mounted" (path (paths/unreadable-folder))))
+              (moved! "config-moved-one.edn" "elsewhere"))
+            (testing "a data folder that is there but can't be listed"
+              (file! "" "athletes" "new-one" "data")
+              (is (= "athletes/new-one/data" (path (paths/unreadable-folder))))
+              (.delete (io/file app "athletes" "new-one" "data"))))))
+      (testing "the athletes folder itself"
+        (let [app (io/file app "second")]
+          (io/make-parents (io/file app "x"))
+          (spit (io/file app "athletes") "")
+          (with-redefs [paths/app-dir   (constantly app)
+                        paths/data-dir* (context/per-athlete-atom nil)]
+            (is (= (io/file app "athletes") (paths/unreadable-folder))))))
+      (finally (run! #(.delete %) (reverse (file-seq app)))))))

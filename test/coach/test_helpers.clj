@@ -3,6 +3,7 @@
   background job."
   (:require [clojure.data.json :as json]
             [clojure.java.io :as io]
+            [coach.costs :as costs]
             [coach.models :as models]
             [coach.paths :as paths])
   (:import (com.anthropic.core JsonValue)
@@ -17,12 +18,14 @@
   (filter #(re-find #"\.clj[cs]?$" (File/.getName %)) (mapcat #(file-seq (io/file %)) dirs)))
 
 (defn without-models-file
-  "Fixture: the models in use come from a file of the app folder. Here there is none, so the bundled ones apply. The
-  lock for changing it is a temporary one too, not that of a running app."
+  "Fixture: the models in use and the Max credit come from files of the app folder. Here there are none, so the
+  bundled models apply and there is no credit. The lock for changing the models is a temporary one
+  too, not that of a running app."
   [f]
   (let [dir  (.toFile (Files/createTempDirectory "coach-models" (make-array FileAttribute 0)))
         file (File. dir "claude-models.edn")]
     (with-redefs [models/state-file (constantly file)
+                  costs/credit-file (constantly (File. dir "claude-credit.edn"))
                   paths/shared-dir  (constantly dir)]
       (try (f) (finally (run! File/.delete (reverse (file-seq dir))))))))
 

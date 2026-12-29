@@ -496,7 +496,7 @@
                       (get-in @state [:data costs/settings-url :tasks]))]
     (swap! state dissoc :flash)
     (api! "PUT" (str costs/settings-url "/" task)
-          (assoc (select-keys current [:line :effort :delivery :scope]) field value))))
+          (assoc (select-keys current [:line :effort :delivery :scope :with_credit]) field value :field (name field)))))
 
 (defn- claude-limits! [_]
   (let [{:keys [ui data route]} @state

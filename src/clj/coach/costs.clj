@@ -381,6 +381,66 @@
                     :hit (when-not (:error s) (limit-hit own s))}
                    own)))}))
 
+;; ---------------------------------------------------------------------------
+;; The monthly API credit of a Claude Max plan. The API tells neither the plan nor the credit left, so the main
+;; athlete says that there is one, and the app counts what all athletes spent: they share the key, so also the
+;; credit. While it lasts, coach.ai-settings uses better models. One file in the app folder, for every athlete.
+
+(def credit-usd "The API credit of Claude Max, a month (Dec 2026)." 100.0)
+
+(def credit-stop-usd
+  "From here on the credit counts as used up. The rest is for requests under way and batches, which are logged only
+  when they come back."
+  90.0)
+
+(def credit-days
+  "Anthropic renews the credit on the plan's billing day, which the app doesn't know. No billing month is longer than
+  31 days, so what was spent in the last 31 is never less than what was spent since the renewal."
+  31)
+
+(defn credit-file ^java.io.File [] (paths/app-file "claude-credit.edn"))
+
+(defn save-credit!
+  "Switches the Max credit on or off, for every athlete."
+  [on?]
+  (when-not (boolean? on?) (throw (ex-info "on must be true or false" {:on on?})))
+  (paths/replace-file! (credit-file) (pr-str {:max on?})))
+
+(defn- known-cost-since
+  "The USD of `cost-since`. Throws when a request that used tokens has no price: its cost is unknown, not zero."
+  [ds since]
+  (when (seq (db/query ds ["SELECT 1 FROM api_calls WHERE at >= ? AND cost_usd IS NULL
+                              AND input_tokens + output_tokens + cache_read + cache_write_5m + cache_write_1h > 0
+                            LIMIT 1" since]))
+    (throw (ex-info "a request ran on a model without a known price" {})))
+  (:cost_usd (cost-since ds since)))
+
+(defn- spent-by-all
+  "USD all athletes together spent in the last `credit-days`. `ds` is this athlete's database. Throws when one can't
+  be read. Rounded, or adding 1, 63.01 and 25.99 would give a little less than 90."
+  [ds]
+  (when-let [dir (paths/unreadable-folder)] (throw (ex-info (str "can't read the folder " dir) {})))
+  (let [since (str (.minus (java.time.Instant/now) (long credit-days) java.time.temporal.ChronoUnit/DAYS))
+        usd   (reduce + 0.0 (for [{:keys [data-dir current]} (paths/athletes)]
+                              (known-cost-since
+                               (if current ds (db/read-only-datasource (str (io/file data-dir "coach.db"))))
+                               since)))]
+    (/ (Math/round (* 1e6 (double usd))) 1e6)))
+
+(defn credit
+  "The Max credit as coach.ai-settings and the page need it: {:on false}, or {:on true :active :spent_usd :credit_usd
+  :stop_usd :days}. :active: there is credit left for the better models. When the costs can't be read there is
+  :error, and it isn't active: the cheaper models are the safe side."
+  [ds]
+  (if-not (true? (:max (paths/read-edn-map (credit-file) "the Claude credit")))
+    {:on false :active false}
+    (merge {:on true :active false :credit_usd credit-usd :stop_usd credit-stop-usd :days credit-days}
+           (try (let [usd (spent-by-all ds)]
+                  {:spent_usd usd :active (< usd credit-stop-usd)})
+                (catch Exception e
+                  (println "Could not count the Claude credit:" (ex-message e))
+                  {:error (or (ex-message e) (str (class e)))})))))
+
 (defn overview
   "Everything the Costs page needs for requests from `from` (ISO date,
   inclusive; nil = all)."

@@ -90,7 +90,8 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   request only makes the app test the model again, once a day (`recheck!`), and go back if it fails. State: `claude-models.edn` in the
   app folder, shared by all athletes, changed under `paths/with-lock`
 - ai-settings: line of models/effort/delivery per task (`tasks`, `defaults`) · costs: per-request Claude cost log, `prices`, `price-of`
-  (a model without a price gets its predecessor's, marked as an estimate)
+  (a model without a price gets its predecessor's, marked as an estimate), `credit` (the monthly API credit of Claude Max: a switch in
+  `claude-credit.edn`, for all athletes, and what they spent in 31 days; anything unknown counts as used up). While it lasts, `ai-settings/in-use` gives the better models
 - translate: translates Claude's texts once into all languages (translations table)
 - athlete: athlete.md read/save/backup, `settings` and the main sport (`sport`) from its overview; the last known sport holds
   while a changed text has no overview yet · athlete-chat: editing athlete.md as a chat with Claude. `system-intro`

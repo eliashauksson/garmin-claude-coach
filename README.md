@@ -83,6 +83,8 @@ then how much time they have, with answers to tap (made-up data)">
   goes through the half-price Batches API, and you pick model and effort per task.
 - **Always the newest Claude.** You pick a line (Fable, Opus, Sonnet or Haiku), and the app moves to its newest
   model by itself after a short test. The cost of a brand-new model is an estimate until the next app update.
+- **More from Claude Max.** Claude Max includes $100 of API credit a month. Tell the app that you have it, and the coach
+  uses better models until $90 are used, then the token-saving ones again.
 
 <img src="docs/img/plan-week.png" alt="A planned week: runs, gym sessions and a hike with heart-rate targets (made-up data)">
 
