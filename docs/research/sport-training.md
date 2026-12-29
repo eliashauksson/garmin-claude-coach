@@ -1,7 +1,7 @@
 # Training research by sport
 
-The evidence behind the sport sections of [training-principles.md](../../training-principles.md): cycling, mountain
-sports, swimming, triathlon and duathlon, and the 5K lines of running. Collected in December 2026. It is not medical
+The evidence behind [training-principles.md](../../training-principles.md): the general rules, cycling, mountain sports,
+swimming, triathlon and duathlon, and running. Collected in December 2026. It is not medical
 advice: symptoms, illness and doubts about health belong with a doctor.
 
 **Grades**, for a rule as it is written and for the people it is meant for, recreational and trained amateurs:
@@ -19,6 +19,77 @@ read. The numbers in brackets are the sources at the end of each sport.
 The app plans running, cycling, mountain sports, swimming, triathlon and duathlon. Claude receives the running rules
 and those for the athlete's main sport (`coach.claude/unsent-sections`). Triathlon and duathlon plans both use the
 shared triathlon/duathlon rules and the cycling rules. Triathlon plans also use the swimming rules.
+
+## General rules
+
+The rules that hold for every sport. They rest on the book *Training for the Uphill Athlete*; this chapter says what
+studies add. Most of these studies are about running and cycling.
+
+### Thresholds and zones
+- In 165 recreational runners the first lactate threshold lay at 80.7% of the maximum heart rate and the second at
+  90.6%: a gap of about 11% of the second, 9% in women and 12% in men [1]. In 13 professional cyclists it was about 10
+  to 13% [2]. An untested aerobic threshold is therefore put 10–15% below the lactate threshold, not 15–20%. [B]
+- The talk test found the first threshold in 18 trained cyclists on average [3] and is a usable guide [4], with wide
+  limits for a single person [5]. Breathing through the nose limits ventilation [6]; no study was found that supports
+  it as a sign of the threshold. [B]
+- A 30-minute time trial alone gave the right threshold heart rate on average, with an error of about 8 bpm (27 runners
+  and triathletes) [7]. Garmin's estimate was 1.7% low on average (26 people) [8] and agreed poorly for single people
+  [9]. A test therefore wins. [B]
+
+### Intensity and growth
+- Recreational runners improved with a share of hard training, without a test of the gap between their thresholds first
+  [10, 11]. [B]
+- Weekly growth of 20–60% went with more injuries than less than 20% [12]; whether volume or intensity grew made no
+  difference in a trial [13]. The limit of 10% is a cautious default below that. [B]
+
+### Strength
+- Heavy strength training beat jumping exercises for running economy; loads of at least 90% of the maximum and longer
+  programmes helped most (review) [14]. Programmes in trained runners lasted 8–12 weeks [15]. [A]
+- One session a week kept strength for up to 32 weeks as long as the weight stayed heavy. Older people may need two
+  [16]. [B]
+- Strength before running made the next day's running worse than the other order (14 runners) [17]. Easy running was
+  impaired for 24 hours after leg strength [18]. [B]
+
+### Health and monitoring
+- Older endurance athletes have more rhythm disorders and coronary plaque than less active people [19]. That symptoms
+  mean stop and see a doctor is common medical practice. [B]
+- Experts of the IOC describe the signs of low energy intake, such as missed periods, bone injuries and repeated
+  illness [21]. [B]
+- How athletes feel followed their training load better than common measurements did (review) [20]. [A]
+
+### Where the app differs
+- **The gap between the thresholds:** the book withholds hard sessions above 10%. No study was found behind that
+  figure, and more than half of the runners in [1] would exceed it (the app's own estimate from the means and standard
+  deviations). The app allows one hard session a week above 10% and none above 15%, which about a fifth would exceed.
+  The 15% is a default as well.
+
+### Not found
+- A study that validates the 3.5% and 5% of the heart rate drift test, or compares recovery every third week with other
+  rhythms.
+
+### Sources
+
+1. Nuuttila OP et al. (2025). The accuracy of fixed intensity anchors to estimate lactate thresholds in recreational runners. European journal of applied physiology. https://doi.org/10.1007/s00421-025-05748-8 (full text)
+2. Lucía A et al. (2000). Heart rate and performance parameters in elite cyclists: a longitudinal study. Medicine and science in sports and exercise. https://doi.org/10.1097/00005768-200010000-00018 (abstract only)
+3. Rodríguez-Marroyo JA et al. (2013). Relationship between the talk test and ventilatory thresholds in well-trained cyclists. Journal of strength and conditioning research. https://doi.org/10.1519/jsc.0b013e3182736af3 (abstract only)
+4. Bok D et al. (2022). An Examination and Critique of Subjective Methods to Determine Exercise Intensity: The Talk Test, Feeling Scale, and Rating of Perceived Exertion. Sports Medicine. https://doi.org/10.1007/s40279-022-01690-3 (abstract only)
+5. Sørensen L et al. (2020). Validity of the Talk Test as a Method to Estimate Ventilatory Threshold and Guide Exercise Intensity in Cardiac Patients. Journal of cardiopulmonary rehabilitation and prevention. https://doi.org/10.1097/hcr.0000000000000506 (abstract only)
+6. Mapelli M et al. (2025). Nasal vs. oral BREATHing WIn Strategies in healthy individuals during cardiorespiratory Exercise testing (BreathWISE). PLOS ONE. https://doi.org/10.1371/journal.pone.0326661 (abstract only)
+7. McGehee JC et al. (2005). A comparison of methods for estimating the lactate threshold. Journal of strength and conditioning research. https://doi.org/10.1519/15444.1 (abstract only)
+8. Heiber M et al. (2024). Garmin Fénix 7® Underestimates Performance at the Lactate Threshold in Comparison to Standardized Blood Lactate Field Test. Open access journal of sports medicine. https://doi.org/10.2147/oajsm.s444568 (abstract only)
+9. Lu C et al. (2025). Validity of smartwatch-derived estimates of lactate threshold heart rate and pace compared to graded exercise testing. Frontiers in physiology. https://doi.org/10.3389/fphys.2025.1621996 (abstract only)
+10. Muñoz I et al. (2014). Does polarized training improve performance in recreational runners?. International journal of sports physiology and performance. https://doi.org/10.1123/ijspp.2012-0350 (abstract only)
+11. Festa L et al. (2019). Effects of Different Training Intensity Distribution in Recreational Runners. Frontiers in sports and active living. https://doi.org/10.3389/fspor.2019.00070 (abstract only)
+12. Damsted C et al. (2019). The Association Between Changes in Weekly Running Distance and Running-Related Injury: Preparing for a Half Marathon. The Journal of orthopaedic and sports physical therapy. https://doi.org/10.2519/jospt.2019.8541 (abstract only)
+13. Ramskov D et al. (2018). Run Clever - No difference in risk of injury when comparing progression in running volume and running intensity in recreational runners: A randomised trial. BMJ open sport & exercise medicine. https://doi.org/10.1136/bmjsem-2017-000333 (abstract only)
+14. Eihara Y et al. (2022). Heavy Resistance Training Versus Plyometric Training for Improving Running Economy and Running Time Trial Performance: A Systematic Review and Meta-analysis. Sports medicine - open. https://doi.org/10.1186/s40798-022-00511-1 (abstract only)
+15. Balsalobre-Fernández C et al. (2016). Effects of Strength Training on Running Economy in Highly Trained Runners: A Systematic Review With Meta-Analysis of Controlled Trials. Journal of strength and conditioning research. https://doi.org/10.1519/jsc.0000000000001316 (abstract only)
+16. Spiering BA et al. (2021). Maintaining Physical Performance: The Minimal Dose of Exercise Needed to Preserve Endurance and Strength Over Time. Journal of strength and conditioning research. https://doi.org/10.1519/jsc.0000000000003964 (abstract only)
+17. Doma K, Deakin GB (2013). The effects of strength training and endurance training order on running economy and performance. Applied physiology, nutrition, and metabolism. https://doi.org/10.1139/apnm-2012-0362 (abstract only)
+18. Doma K et al. (2015). The repeated bout effect of typical lower body strength training sessions on sub-maximal running performance and hormonal response. European journal of applied physiology. https://doi.org/10.1007/s00421-015-3159-z (abstract only)
+19. Eijsvogels TMH et al. (2026). Masters athletes with abnormal cardiovascular findings: a clinical consensus statement of the European Association of Preventive Cardiology of the ESC and the American College of Cardiology. European heart journal. https://doi.org/10.1093/eurheartj/ehag040 (abstract only)
+20. Saw AE et al. (2016). Monitoring the athlete training response: subjective self-reported measures trump commonly used objective measures: a systematic review. British journal of sports medicine. https://doi.org/10.1136/bjsports-2015-094758 (abstract only)
+21. Mountjoy M et al. (2023). 2023 International Olympic Committee’s (IOC) consensus statement on Relative Energy Deficiency in Sport (REDs). British Journal of Sports Medicine. https://doi.org/10.1136/bjsports-2023-106994 (abstract only)
 
 ## Cycling
 
@@ -139,7 +210,6 @@ shared triathlon/duathlon rules and the cycling rules. Triathlon plans also use 
 - **Stricter than studies:** blocks of 5–6 hard sessions in a week gave slightly better VO2max [29, 30], but with low
   study quality and no data on injuries. The app stays at two.
 - **Stricter than coaching:** two long days in a row only for goals that last several days.
-- **Longer strength phase** than the general 4–8 weeks, as in the trials [47].
 
 ### Not found
 - A safe weekly increase, the rhythm of recovery weeks and the best length of the long ride.
@@ -833,8 +903,9 @@ For beginners to trained amateurs. The app uses these rules already.
   week; that reason is the app's own.
 
 ### Where the app differs
-- **Stricter than the trials:** at most one hard session a week until the aerobic threshold is tested, and none with a
-  tested gap over 10%. Recreational runners improved with intervals without such a gate [8, 11].
+- **Stricter than the trials:** at most one hard session a week until the aerobic threshold is tested or with a
+  gap over 10%, and none with a tested gap over 15%. Recreational runners improved with intervals without such a gate
+  [8, 11].
 - **Run and walk time count together** in the weekly limit. On running minutes alone 10% a week would stretch a first
   5K to about 14 weeks.
 
@@ -872,3 +943,67 @@ For beginners to trained amateurs. The app uses these rules already.
 25. Wang Z et al. (2023). Effects of tapering on performance in endurance athletes: A systematic review and meta-analysis. PLOS ONE. https://doi.org/10.1371/journal.pone.0282838 (full text)
 26. Spilsbury KL et al. (2015). Tapering strategies in elite British endurance runners. European Journal of Sport Science. https://doi.org/10.1080/17461391.2014.955128 (abstract only)
 27. Spilsbury KL et al. (2019). Effects of an increase in intensity during tapering on 1500-m running performance. Applied Physiology, Nutrition, and Metabolism. https://doi.org/10.1139/apnm-2018-0551 (abstract only)
+
+## Running, 10K to ultra
+
+For recreational runners. What holds for the 5K stands in the chapter above, and most of it holds here too.
+
+### Volume, intensity and long run
+- In 151,813 marathons the fastest runners ran over three times as much as the slower ones, mostly by adding easy
+  running; more than 80% of them trained pyramidally [3]. [B]
+- In 92 published marathon plans the weekly long run took about 46% of the distance in plans with low volume and 39%
+  with middle volume; the longest were 30–32 km. That is what coaches write, not proof that it works [1]. [C]
+- A longer longest run and more runs of 32 km and more went with faster marathons (85 studies) [2]. [B]
+
+### Taper and breaks
+- Strict tapers of 3 weeks went with a finish 5.5 minutes (2.6%) faster than minimal ones (more than 158,000
+  recreational runners). Strict means that the volume falls every week. An association only [4]. [B]
+- Runners with 7 days or more without training in the 16 weeks before a marathon finished 5–8% slower than in a marathon
+  without such a break [5]. [B]
+
+### Injury and health
+- Low energy signs were common in Boston: 42.5% of 546 women and 17.6% of 484 men in the 2022 marathon. They ran slower
+  and had more medical encounters [6]. [B]
+- Bone stress injuries come from more load than the bone can take [7]. That pain at one spot on a bone means stop is
+  common medical practice. [B]
+- Poor sleep went with 36% more running injuries (339 runners) [8]. [B]
+- Runners who used more than one pair of shoes in parallel had 39% fewer injuries (264 runners) [9]. Foam stiffens with
+  use, with small effects on running [10]; no study sets a limit of 600–800 km. [B]
+- Lower training volume in the 12 weeks before an ultra went with more injuries (106 runners); those who trained less may
+  have had other reasons for it [16]. [B]
+
+### Fuel, drinking and heat
+- 30–60 g of carbohydrate an hour for efforts of 1–2.5 hours, up to 90 g of mixed sugars for longer ones [17]. For
+  ultras the ISSN recommends 30–50 g and 150–400 kcal an hour [14]. [B]
+- Drinking more than thirst asks for can lower the blood sodium dangerously; the wilderness medicine guideline covers
+  prevention and treatment [15]. [B]
+- The speed at the first ventilatory threshold was about 7% lower in the heat (10 runners) [11]. Repeated exercise in the
+  heat over 1–2 weeks adapts the body [12]; guidelines name 10–14 days, begun at least 2 weeks before the race [13]. [B]
+
+### Where the app differs
+- **The long run on the road** may take half of the weekly running time up to 3 hours, or 35% once that is more. That
+  is close to marathon plans of low and middle volume [1]; the ceiling and the 35% are defaults.
+
+### Not found
+- No study was found on back-to-back long days, on the longest run before an ultra as a share of the race, or on uphill
+  muscular endurance for runners. [C]
+
+### Sources
+
+1. Knopp M et al. (2024). Quantitative Analysis of 92 12-Week Sub-elite Marathon Training Plans. Sports medicine - open. https://doi.org/10.1186/s40798-024-00717-5 (full text)
+2. Doherty C et al. (2020). An evaluation of the training determinants of marathon performance: A meta-analysis with meta-regression. Journal of science and medicine in sport. https://doi.org/10.1016/j.jsams.2019.09.013 (abstract only)
+3. Muniz-Pumares D et al. (2025). The Training Intensity Distribution of Marathon Runners Across Performance Levels. Sports Medicine. https://doi.org/10.1007/s40279-024-02137-7 (abstract only)
+4. Smyth B, Lawlor A (2021). Longer Disciplined Tapers Improve Marathon Performance for Recreational Runners. Frontiers in sports and active living. https://doi.org/10.3389/fspor.2021.735220 (full text)
+5. Feely C et al. (2022). Estimating the cost of training disruptions on marathon performance. Frontiers in sports and active living. https://doi.org/10.3389/fspor.2022.1096124 (full text)
+6. Whitney KE et al. (2025). Boston Marathon athlete performance outcomes and intra-event medical encounter risk associated with low energy availability indicators. British journal of sports medicine. https://doi.org/10.1136/bjsports-2024-108181 (abstract only)
+7. Warden SJ et al. (2021). Preventing Bone Stress Injuries in Runners with Optimal Workload. Current osteoporosis reports. https://doi.org/10.1007/s11914-021-00666-y (abstract only)
+8. Goldberg M et al. (2025). Poor Sleep Quality Is Associated With an Increased Risk of Running-Related Injuries: A Prospective Study of 339 Runners Over Six Months. Scandinavian journal of medicine & science in sports. https://doi.org/10.1111/sms.70164 (abstract only)
+9. Malisoux L et al. (2015). Can parallel use of different running shoes decrease running-related injury risk?. Scandinavian journal of medicine & science in sports. https://doi.org/10.1111/sms.12154 (abstract only)
+10. Chambon N et al. (2014). Aging of running shoes and its effect on mechanical and biomechanical variables: implications for runners. Journal of sports sciences. https://doi.org/10.1080/02640414.2014.886127 (abstract only)
+11. Hunter B et al. (2026). Durability of Physiological Determinants of Distance-Running Performance in Warm and Temperate Environments. Scandinavian journal of medicine & science in sports. https://doi.org/10.1111/sms.70394 (abstract only)
+12. Racinais S et al. (2015). Consensus recommendations on training and competing in the heat. British journal of sports medicine. https://doi.org/10.1136/bjsports-2015-094915 (abstract only)
+13. Elliott JD et al. (2026). Heat Training Practices in Elite and World-Class Athletes: A Review of Preparation Strategies for Competition in Hot Outdoor Environments. Sports Medicine. https://doi.org/10.1007/s40279-026-02562-w (abstract only)
+14. Tiller NB et al. (2019). International Society of Sports Nutrition Position Stand: nutritional considerations for single-stage ultra-marathon training and racing. Journal of the International Society of Sports Nutrition. https://doi.org/10.1186/s12970-019-0312-9 (abstract only)
+15. Bennett BL et al. (2020). Wilderness Medical Society Clinical Practice Guidelines for the Management of Exercise-Associated Hyponatremia: 2019 Update. Wilderness & environmental medicine. https://doi.org/10.1016/j.wem.2019.11.003 (abstract only)
+16. Burgess TL et al. (2025). Assessing the relationship between training load and injury in ultramarathon runners: a novel approach using Generalised Additive Models. South African journal of sports medicine. https://doi.org/10.17159/2078-516x/2025/v37i1a20747 (full text)
+17. Jeukendrup A (2014). A Step Towards Personalized Sports Nutrition: Carbohydrate Intake During Exercise. Sports Medicine. https://doi.org/10.1007/s40279-014-0148-z (abstract only)
