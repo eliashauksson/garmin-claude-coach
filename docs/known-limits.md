@@ -30,7 +30,7 @@ What is accepted as it is, each with its reason. Moved out of `STATUS.md` on 202
 - The animations ran smoothly in Chromium at a phone's size, on a computer. A real phone may be slower: `motion/max-layers` limits Layers;
   Place by place with 2,500 routes in one place drops to about 10 frames a second for moments.
 - The wiki's research findings rest on `docs/research/sport-training.md`: most papers were read only as abstracts, and most trials are small, with young, trained men. The pages say so.
-- Each dictionary has about 3,250 entries (S26). The jar build fails at about 4,500 ("Method code too large"): split them by area before 3,700 (measured for S17).
+- Each dictionary has about 3,350 entries (S26). The jar build fails at about 4,500 ("Method code too large"): split them by area before 3,700 (measured for S17).
 - `wiki-test` compares figures, labels and links with the source line, not the meaning, and a wrong figure that stands elsewhere on the same line passes. A new or changed rule is read beside its source.
 - Route builder: tried in Chromium only, with made-up rides: no real phone, Safari, Windows or small server (the engine needs about 320 MB while routes
   are drawn). Climbing and time were not compared with real rides.

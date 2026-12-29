@@ -96,3 +96,6 @@ Findings outside a step's scope, ideas a review left, measurements for later. Mo
   while one is open (found in S25, not new; `planner/restart!` withdraws the older one). Do the same for the buttons?
 - Moving a planned session to another day (the user, 2026-12-29: a later, separate step). `PATCH /api/plan/workouts/:id` already
   takes a date; the button and the check of the week are missing.
+- Peak bagging (both found by S28's review, not new): after "load history" the old activities wait for the next sync before their
+  summits are looked for (`jobs/run-history!` starts only looking back), and `peaks/fetch-box!` takes an Overpass answer that ran out
+  of time (HTTP 200 with a `remark`) for a complete one. `map-names/fetch!` checks it. Do the same for the summit names?

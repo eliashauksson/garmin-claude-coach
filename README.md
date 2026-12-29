@@ -138,6 +138,20 @@ of the training done and the button Plan the next 12 weeks (made-up data)">
   Garmin never saw (from a COROS bike computer) still count.
 - Race predictions, endurance score and recovery trends, with every metric explained in the app.
 
+### ⏱️ How does this one compare?
+
+<img src="docs/img/looking-back.png" alt="One climb under Looking back: best and last time, climbing rate, all 21 times as dots over
+three years, and two days chosen to compare (made-up data)">
+
+- **At the end of every activity**: your best efforts in it, how it ranks on a route or climb you have done before, and your
+  pace and heart rate against similar activities. Splits per kilometre and per climb open in the charts and on the map.
+- **Your climbs and routes, found by themselves.** Do one three times and it gets its own page: every time, two days
+  side by side, and your times at the same heart rate. The app names it after the map, such as the pass or place at the top or
+  the village at the start. You can rename or hide it at any time.
+- **Records** for distances, climbs and cycling power, with how each improved. A false one can be left out.
+- **Find any old activity** by name, your own notes, sport, date, distance or climbing, and compare this year with
+  earlier ones. It's all under More › Looking back.
+
 ### 📖 A wiki that shows its reasoning
 
 <img src="docs/img/wiki.png" alt="The wiki page How a training is built: a threshold session as blocks (warm-up, 5 × 6 minutes with short
@@ -302,7 +316,7 @@ The guide also covers more athletes on one server.
 | Map tile servers (including OpenFreeMap) | the map area you look at or fly over, including views in the route builder, and the places of your recorded tracks in the animation Place by place (OpenStreetMap) |
 | GitHub | one download of the routing program BRouter on your first route |
 | brouter.de | which 5° square of roads you need. The app requests its download size first and downloads the square only after you approve that size |
-| GitHub, Overpass, Nominatim | the peak dataset blocks, summit names and place search |
+| GitHub, Overpass, Nominatim | the peak dataset blocks, summit names and place search. To name the climbs and routes you repeat, Overpass is also asked, by itself, for the names of places on whole map tiles of about 20 × 28 km; it learns roughly which area you train in, never your tracks |
 | GitHub, by the installed app only | whether there is a newer version |
 | Mapterhorn | the elevation tiles of downloaded peak squares, to put summits on the top of the terrain, and terrain for the map area you look at in 3D or fly over, plus elevation tiles roughly 7 km wide crossed by straight route segments |
 

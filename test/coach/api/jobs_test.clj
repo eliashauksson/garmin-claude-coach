@@ -60,10 +60,12 @@
 
 (deftest planning-waits-for-the-main-sport
   (let [steps (atom [])
+        looks (atom 0)
         after (atom nil)]
     (with-redefs [auth/connected?              (constantly true)
                   jobs/run-job!                (fn [_ _ _ after!] (reset! after after!))
                   jobs/peaks-soon!             (constantly nil)
+                  jobs/looking-back-soon!      (fn [_] (swap! looks inc))
                   jobs/notes-soon!             (constantly nil)
                   readiness-estimate/refit!    (constantly nil)
                   load-model/update!           (constantly nil)
@@ -73,4 +75,22 @@
                   planner/check!               (fn [_] (swap! steps conj :plan) {:proposed [7]})]
       (jobs/run-sync! nil)
       (is (= {:proposals [7]} (@after {})))
-      (is (= [:overview :plan] @steps)))))
+      (is (= [:overview :plan] @steps))
+      (testing "the new activities are compared with the others"
+        (is (= 1 @looks))
+        (jobs/run-history! nil)
+        (is (= {:ok true} (@after {:ok true})))
+        (is (= 2 @looks) "the old ones too")))))
+
+(deftest new-coros-rides-are-compared
+  (let [looks (atom 0)]
+    (with-redefs [coros-auth/connected?   (constantly true)
+                  jobs/in-background!     (fn [f] (f))
+                  jobs/run-coros!         (constantly {:ok true})
+                  jobs/assign-gear!       (constantly nil)
+                  backup/daily!           (constantly nil)
+                  jobs/peaks-soon!        (constantly nil)
+                  jobs/notes-soon!        (constantly nil)
+                  jobs/looking-back-soon! (fn [_] (swap! looks inc))]
+      (jobs/run-coros-sync! nil)
+      (is (= 1 @looks)))))

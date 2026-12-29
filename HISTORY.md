@@ -757,3 +757,16 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - **Checks:** full tests, lint and a release build without warnings from a clean checkout, `main` with S24 and S30 included; the rules broken on
     purpose, each caught. No route leaves the picture in any frame on made-up data, nor on the user's own before the last fixes.
   - **Not checked:** a phone and Safari; a real sync while an animation runs; the German and French texts by a native speaker.
+- S28 (looking back at past activities): approved 2026-12-29. 705 tests. New tables `activity_lines`, `places`, `place_efforts` and `record_exclusions`, and
+  `map_names` in the shared database; new page Looking back under More, "How it compares" and splits on every activity's page.
+  - **Built:** the app finds climbs and routes done again in the recordings, with every time, two days side by side and times at the same heart rate;
+    records and how they improved; a search over all activities; this year against earlier ones. Plan: `docs/plans/s28-plan.md`.
+  - **Decided** (user): laps from the watch as a step of their own (S29); the comparison at the end of the activity's page; climbs and routes get their
+    names from the map by themselves, and the athlete can rename them at any time. For that the app asks Overpass by itself, for whole 0.25° tiles.
+  - **Measured:** 2,000 made-up activities take 34 s once, an activity's comparison at most 0.13 s. It ran on the user's real recordings without errors.
+  - **Reviews:** Codex 10 findings, the `reviewer` 5 and gaps in the tests; all but two fixed (the plan has them). The most important: an activity whose
+    sport was corrected later kept its old rankings, and pages opened during the first run stayed half finished. The `reviewer` read those fixes
+    too and found two more faults; the last fixes were tested, not reviewed again.
+  - **Checks:** full tests, lint and a release build without warnings from a clean checkout, `main` with S18, S24 and S30 included; the rules broken on
+    purpose, each caught except one that is guarded twice. The pages in Chromium in three languages, also at a phone's width.
+  - **Not checked:** Safari and a real phone; the last fixes on real recordings; the German and French texts by a native speaker (Claude wrote them).

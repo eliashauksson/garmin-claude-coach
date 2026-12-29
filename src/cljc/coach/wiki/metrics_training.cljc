@@ -328,6 +328,57 @@
              :links [[(tk "Garmin: training effect")
                       "https://www.garmin.com/en-US/garmin-technology/running-science/physiological-measurements/training-effect/"]]}}]}
 
+   {:id "looking-back" :title (tk "Looking back")
+    :intro (tk "How an activity compares with your earlier ones: under every activity, and on the page Looking back in the More tab. The app works all of it out from your recordings.")
+    :items
+    [{:id "best-efforts" :name (tk "Best efforts and records") :src :app
+      :what (tk "Your fastest 1, 5 and 10 km, half marathon and climbing, your best power on the bike, and your longest activities.")
+      :how (tk "The fastest stretch anywhere in an activity counts, not only from its start. Stops count too, as in a race. A climbing record is the fastest stretch that ends so many metres higher than it began. Flat parts and descents on the way take their time but add no metres.")
+      :read (tk "Under an activity you see what it was worth on that day. A record beaten since still says so. An activity gets a place once you have at least five others to compare it with.")
+      :see ["repeat-climbs" "power-curve"]
+      :more {:formula (tk "For distances and climbing: the shortest time between two points of the recording that far apart, or with the second that many metres higher than the first.")
+             :limits (tk "Where the GPS jumps, that stretch doesn't count. A wrong recording, such as a lift or a car ride, can still set a record. Leave it out under Looking back › Records, and the next best takes its place.")
+             :used (tk "Only shown to you. The coach doesn't use them to plan.")}}
+     {:id "repeat-climbs" :name (tk "Climbs you repeat") :src :app
+      :what (tk "A climb of at least 80 m with an average of 3 % or more that you did several times, with every time you took for it.")
+      :how (tk "The app looks for the climbs in each recording and compares them with your other activities of the same kind of sport. It doesn't matter which way you came or went on after. Runs, rides and hikes are kept apart.")
+      :read (tk "The time runs from the bottom to the top, stops included. A climb is listed after three times. If you mostly start or finish it elsewhere, the app keeps the part your recordings share.")
+      :see ["repeat-routes" "same-heart-rate"]
+      :more {:formula (tk "Average grade = metres climbed ÷ length. Climbing rate in m/h = metres climbed ÷ time × 3600.")
+             :limits (tk "GPS is off by a few metres, so times can be off by some seconds, more so on short climbs. Two parallel paths less than about 45 m apart count as one. Climbs by lift are left out by their speed.")
+             :used (tk "Only shown to you. The app names a climb after the map: the pass, summit, hut or place at the top, and the village it starts from. You can rename or hide it at any time under Looking back › Repeats.")}}
+     {:id "repeat-routes" :name (tk "Routes you repeat") :src :app
+      :what (tk "The same way from start to finish, done several times in the same direction.")
+      :how (tk "Two activities are on the same route when they run close to each other all the way and their lengths differ by no more than 3 %. On a round trip you may start somewhere else.")
+      :read (tk "The time is for the whole activity, stops included. The other direction is a route of its own.")
+      :see ["repeat-climbs"]
+      :more {:formula (tk "Speed on a route = its length ÷ your time from start to finish.")
+             :limits (tk "A short extra loop makes it another route. Its climbs are still compared.")
+             :used (tk "Only shown to you. The app names a route after the map: the village it starts from and the most notable place on the way. You can rename or hide it at any time under Looking back › Repeats.")}}
+     {:id "same-heart-rate" :name (tk "Time at the same heart rate") :src :app
+      :what (tk "What each of your times on a climb or route would have been at your usual heart rate there.")
+      :how (tk "The app compares how far your heart rate was above resting with how far it usually is there, and changes the time in the same proportion.")
+      :read (tk "If these times fall over months, you have become faster for the same effort. Look at the direction, not at single days.")
+      :see ["ef" "repeat-climbs"]
+      :more {:formula (tk "Time × (your heart rate that day − resting heart rate) ÷ (your usual heart rate there − resting heart rate).")
+             :limits (tk "Heat, little sleep, caffeine and stress move the heart rate too. The app takes your resting heart rate of today for all years, and assumes that speed rises evenly with heart rate, which is only roughly true.")
+             :used (tk "Only shown to you, as an estimate.")}}
+     {:id "similar-activities" :name (tk "Against similar ones") :src :app
+      :what (tk "How this activity went against others of a similar length and climbing in the 12 months before.")
+      :how (tk "The app takes the middle pace and heart rate of the similar ones. Then it allows for how hard you went by comparing heart rates above resting.")
+      :read (tk "\"Faster than usual\" with heart rate allowed for is a good sign. Within 1.5 % it counts as your usual form.")
+      :see ["ef" "same-heart-rate"]
+      :more {:formula (tk "Similar means the same kind of sport, a length within 25 % and climbing per km within 8 m or 35 %. For each: pace × (average heart rate − resting heart rate). The difference to the middle value is the percentage shown.")
+             :limits (tk "Heat, wind, ground and tired legs show up here too. It needs a few similar activities with heart rate.")
+             :used (tk "Only shown to you.")}}
+     {:id "splits" :name (tk "Splits") :src :app
+      :what (tk "The activity cut into kilometres, 5 km pieces on a ride, or its climbs.")
+      :how (tk "From the recording: time, pace or speed, heart rate and climbing for each piece. These are not the laps of your watch.")
+      :read (tk "Tap one to see it in the charts and on the map. Compare pieces with similar climbing.")
+      :more {:formula (tk "Pace = time of the piece ÷ its length. Its heart rate is the average over that time.")
+             :limits (tk "The last piece is often shorter. Stops count in the time of a piece.")
+             :used (tk "Only shown to you.")}}]}
+
    {:id "thresholds" :title (tk "Thresholds")
     :intro (tk "The personal values the app scores your activities with. The line under an activity shows the ones it used.")
     :items

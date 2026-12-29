@@ -157,7 +157,8 @@ later step could break are in [conventions.md](conventions.md); the decisions an
     squares still to be snapped are bagged but stay pending, so they are checked again), tiles/squares,
     dataset ids and `match-donors`
   - terrain: pure, Terrarium decoding, Web Mercator (512 px tiles), the search for a summit's top
-  - privacy: GitHub sees which 10° blocks are loaded, Overpass the tile/square boxes, Nominatim the search text,
+  - privacy: GitHub sees which 10° blocks are loaded, Overpass the tile/square boxes (for climb and route names, by itself, the 0.25° tiles
+    they lie in: `map-names`), Nominatim the search text,
     Mapterhorn the elevation tiles around all summits of the requested squares (never chosen by tracks within a square);
     Claude the names of the summits reached, when the athlete asks for a year's review; tracks never leave the machine
 - routes: the route builder's API (S26, `/api/routes…`): `find!` a way through the athlete's points, `find-loop!` one round trip per direction,
@@ -170,6 +171,15 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   (`nudged`); its log holds coordinates and is thrown away
   - privacy: brouter.de sees which square a route needs (its size is asked for before the athlete is) and downloads, OpenFreeMap (vector map, in the browser) and the other grounds the area looked at,
     Mapterhorn that and the tiles straight parts cross; a planned route goes nowhere, nor to Claude
+- repeats: pure, a recording as a line (a point every 20 m), the climbs on it, where another recording follows a known climb or route
+- efforts: pure, splits, best efforts, records and how they improved, similar activities, times at the same heart rate
+- looking-back: DB glue for both. `update!` looks at every recording once per `repeats/version`, and again when its sport is corrected (after each sync, in the background,
+  `api.jobs/looking-back-soon!`); then `name-places!`. Tables: `places` (climbs and routes; `name` is the athlete's, `map_name` the
+  map's as JSON), the times each was done, the best efforts and the records left out: see "looking back" in `db/ddl`. All but the
+  athlete's names, hidden places and left-out records can be worked out again
+  - naming: pure, which places on the map name a climb (pass, hut, summit, village or named field at the top, from the village at its start) or a
+    route (start, most notable place, end), as {:form …}; the interface makes the words
+  - map-names: those places from Overpass, whole 0.25° tiles, kept in shared/peaks.db (`map_names`, `map_name_tiles`)
 
 ## Namespaces (src/cljs, src/cljc)
 - app: state, routing, `fetch!` of /api URLs · ui: formatters + shared components · charts: ECharts/Leaflet mount
@@ -197,6 +207,9 @@ later step could break are in [conventions.md](conventions.md); the decisions an
 - cljc flyover: pure, the flight as a function of the film's time: `route` prepares the GPS stream (ends hidden, resampled, a smoothed camera
   path, its highlights), `clear-view` keeps mountains out of the camera's sight, `at` says for a second where the camera is, how far the
   athlete has come and which labels show
+- views/compare: "How it compares" and the splits on an activity's page. views/looking-back (`#/looking-back?tab=activities|repeats|records|years`,
+  `&place=<id>` a climb or route): the tabs are in views/looking_back/, with parts for what they share (`place-name`)
+- cljc years: pure, this year against earlier ones
 - video: any drawing that depends on the time saved as an MP4, frame by frame (`record!`: WebCodecs and mediabunny, in
   resources/public/vendor/mediabunny/); it knows nothing of what is drawn. files: saving and sharing a file made in the browser.
   canvas-text: the app's font on a canvas. vendor: loads the libraries under /vendor/ on their first use
