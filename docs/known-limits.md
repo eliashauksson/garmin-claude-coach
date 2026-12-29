@@ -38,4 +38,6 @@ What is accepted as it is, each with its reason. Moved out of `STATUS.md` on 202
   threshold, S25). A ski or "other" session counts in the load only once recorded, and in no limit on the week's time. A long own
   ride or hike isn't treated as a long key session by the plan checks.
 - An activity on a day with a planned session of its sport counts as that session, until the athlete says "It was extra".
+- If a request for a new suggestion fails, an older one it replaced (say, for pain) is gone. Its signal stays on the Plan page and
+  goes along when the athlete asks again; a note has to be typed again.
 - An extra activity that is synced later than the day after it starts no suggestion by itself.

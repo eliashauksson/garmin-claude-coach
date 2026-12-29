@@ -114,3 +114,6 @@ Not tried: how good Claude's suggestions are. That needs a key and a real week.
 - **Second look at the fixes** (`reviewer`, 6 faults): all held up and are fixed. Among them: a new name could count as "lighter",
   a moved session named the wrong day, a second own session dropped the first one's question. The part was made simpler for it: one
   function (`restart!`) builds the one open adjustment anew from all that is open.
+- **Third look, at that function alone** (6 faults, all in rare sequences): five fixed with tests (old notes sent as current, a
+  failed request in between, a second move, a ride done meanwhile, a week planned only partly with the session), the sixth is in
+  `docs/known-limits.md`. The days are asked back only from the version they were last fitted to (`planner/fitted-to`).

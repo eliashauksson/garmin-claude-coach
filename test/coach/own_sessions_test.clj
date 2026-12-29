@@ -408,6 +408,71 @@
           (is (= [[fri (str "back:" fri ":2027-01-15")]]
                  (map (juxt :workout_id :key) (:signals (plan/proposal ds p3))))))))))
 
+(deftest fitted-test
+  (testing "accepted, edited while requests fail, then removed: still asked how the days go back"
+    (with-claude [ds _]
+      (let [id (own! ds 120)]
+        (plan/accept-all! ds (planner/suggest-around! ds id) false)
+        (with-redefs [planner/propose-adjustment! failing-adjust!] (change! ds id #(mins! ds id 180)))
+        (let [w (plan/workout ds id)]
+          (plan/delete-workout! ds id)
+          (is (= [(str "back:" id ":2027-01-15")]
+                 (map :key (:signals (plan/proposal ds (planner/suggest-around! ds id w))))))))))
+  (testing "accepted, moved, and back again before anything else was accepted: the days fit already"
+    (with-claude [ds _]
+      (let [id (own! ds 120)]
+        (plan/accept-all! ds (planner/suggest-around! ds id) false)
+        (let [p (change! ds id #(plan/update-own! ds id (session "2027-01-17" "OWN_RIDE_EASY" 120)))]
+          (is (nil? (change! ds id #(mins! ds id 120))))
+          (is (= "withdrawn" (status ds p)))
+          (is (= [] (planner/open-signals ds today)))))))
+  (testing "accepted, skipped by mistake and taken up again: nothing to ask, the first question is taken back"
+    (with-claude [ds _]
+      (let [id (own! ds 120)]
+        (plan/accept-all! ds (planner/suggest-around! ds id) false)
+        (let [w (plan/workout ds id)
+              p (do (plan/update-workout! ds id {:status "skipped"}) (planner/suggest-around! ds id w))]
+          (is (some? p))
+          (plan/update-workout! ds id {:status "planned"})
+          (is (nil? (planner/suggest-around! ds id)))
+          (is (= "withdrawn" (status ds p)))
+          (is (= [] (planner/open-signals ds today)))))))
+  (testing "a skipped one that is then removed was asked about already"
+    (with-claude [ds _]
+      (let [id (own! ds 120)]
+        (plan/accept-all! ds (planner/suggest-around! ds id) false)
+        (let [w (plan/workout ds id)]
+          (plan/update-workout! ds id {:status "skipped"})
+          (is (some? (planner/suggest-around! ds id w))))
+        (let [w (plan/workout ds id)]
+          (plan/delete-workout! ds id)
+          (is (nil? (planner/suggest-around! ds id w)))))))
+  (testing "the coach planned part of the days with it: asked, though an older session is near too"
+    (with-claude [ds _]
+      (let [id (own! ds 120)]
+        (Thread/sleep 5)
+        (plan/add-workout! ds (session "2027-01-17" "LONG" 90))
+        (let [w (plan/workout ds id)]
+          (plan/delete-workout! ds id)
+          (is (some? (planner/suggest-around! ds id w))))))))
+
+(deftest what-goes-along-test
+  (testing "an old note and its signals are over"
+    (with-claude [ds _]
+      (let [p1 (planner/propose-adjustment! ds [{:id :pain :message "knee"}] "sick since yesterday")]
+        (jdbc/execute! ds ["UPDATE plan_proposals SET created_at = '2026-01-10T08:00:00Z' WHERE id = ?" p1])
+        (let [p2 (planner/suggest-around! ds (own! ds 120))]
+          (is (= ["own-session"] (signal-ids ds p2)))
+          (is (= [{:context "{\"athlete_note\":null}"}]
+                 (db/query ds ["SELECT context FROM plan_proposals WHERE id = ?" p2])))))))
+  (testing "a ride done meanwhile: its open question about the days after it stays"
+    (with-claude [ds _]
+      (let [ride (plan/add-workout! ds (session today "OWN_RIDE_EASY" 120))
+            _    (planner/suggest-around! ds ride)
+            _    (db/upsert-activities! ds [(activity 7 today "cycling" 120)])
+            p2   (planner/suggest-around! ds (plan/add-workout! ds (session "2027-01-17" "OWN_RIDE_EASY" 120)))]
+        (is (contains? (set (map :workout_id (:signals (plan/proposal ds p2)))) ride))))))
+
 (deftest moved-test
   (let [to (fn [ds id date] (change! ds id #(plan/update-own! ds id (session date "OWN_RIDE_EASY" 120))))]
     (testing "accepted, then moved within the week: both days are named"

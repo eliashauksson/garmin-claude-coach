@@ -109,6 +109,12 @@
   [w]
   (str "own:" (str/join ":" (map w [:id :date :slot :session_id :duration_min]))))
 
+(defn near?
+  "Whether planned session `w` lies where own session `own` matters: in its week or up to 3 days after it."
+  [own w]
+  (or (= (season/monday (:date own)) (season/monday (:date w)))
+      (<= 0 (season/days-between (:date own) (:date w)) 3)))
+
 (def extra-min-load "Load (TSS) an extra session has at least before the days around it are looked at again (d)." 30)
 
 (defn- extra-signals
@@ -121,8 +127,6 @@
   (let [limit  (max extra-min-load (or ctl 0))
         ahead  (filter #(and (= "planned" (:status %)) (>= (compare (:date %) today) 0)) workouts)
         coming (remove rules/own? ahead)
-        monday #(season/monday (:date %))
-        near?  (fn [own w] (or (= (monday own) (monday w)) (<= 0 (season/days-between (:date own) (:date w)) 3)))
         older? (fn [w own] (neg? (compare (str (:created_at w)) (str (:updated_at own)))))]
     (when (seq coming)
       (concat
