@@ -299,8 +299,21 @@
                       (:A (data/day-sessions ds %)))]
         (is (= [["squat" [10 60] false] ["plank" [30 nil] false]] (on "2026-03-04")) "before that day's own log")
         (is (= ["squat" [10 62.5] false] (first (on "2026-03-11"))) "still learning, one step up")
-        ;; week 6 of 20 has 6 repetitions: 60 × 42 / 38 = 66.3
-        (is (= ["squat" [6 65] false] (first (on "2026-04-08"))) "the heavy weeks"))
+        (is (= ["squat" [10 60] false] (first (on "2026-03-19"))) "15 days later the same again")
+        ;; week 6 of 20 has 6 repetitions: 60 × 42 / 38 = 66.3, so 65; five weeks later 10% less, 58.5
+        (is (= ["squat" [6 57.5] false] (first (on "2026-04-08"))) "the heavy weeks, after a long break"))
+      (testing "a break is one from all strength training"
+        (let [on #((juxt (comp :kg :target) (comp :change :target)) (first (:A (data/day-sessions ds "2026-03-20"))))]
+          (is (= [60 :pause] (on)) "16 days")
+          (db/upsert-activities! ds [{:id 8 :date "2026-03-20" :start_time_local "2026-03-20 18:00:00" :name "Gym"
+                                      :sport "strength_training" :duration_s 2700 :moving_s 2700}])
+          (is (= [60 :pause] (on)) "that day's own recording doesn't end it")
+          (db/upsert-activities! ds [{:id 7 :date "2026-03-12" :start_time_local "2026-03-12 18:00:00" :name "Gym"
+                                      :sport "strength_training" :duration_s 2700 :moving_s 2700}])
+          (is (= [62.5 :up] (on)) "the watch recorded one meanwhile")
+          (jdbc/execute! ds ["DELETE FROM activities"])
+          (data/save-log! ds "log-00002" (log "2026-03-11" "B" (did "plank" 30 nil 3)) "2026-07-10")
+          (is (= [62.5 :up] (on)) "or the other session was done")))
       (is (thrown? Exception (data/day-sessions ds "yesterday"))))))
 
 (defn- recorded! [ds id at sport]

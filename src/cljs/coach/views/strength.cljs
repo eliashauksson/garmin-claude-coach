@@ -2,6 +2,7 @@
   "The Strength page (More): the next session, the program with its editor, progress, one exercise with its moving
   figure, and a session being written down in the gym or afterwards. Which one is in the address (?view=, ?show=)."
   (:require [clojure.string :as str]
+            [coach.awake :as awake]
             [coach.exercise-texts :as texts]
             [coach.i18n :refer [t tk]]
             [coach.strength :as strength]
@@ -56,7 +57,8 @@
   {"learn" (tk "learn, lighter") "heavy1" (tk "heavy") "heavy2" (tk "heaviest") "keep" (tk "keep, once a week")})
 
 (def ^:private change-tags {"up" (tk "one step up") "less" (tk "5% less") "phase" (tk "new phase")
-                            "find" (tk "find your weight")})
+                            "find" (tk "find your weight") "pause" (tk "the same again after a break")
+                            "back" (tk "lighter after a long break")})
 
 (defn- why [sport {:keys [why exercise]}]
   (some-> (or why (some (fn [[id _ _ w]] (when (= id exercise) w))
@@ -431,6 +433,17 @@
 ;; ---------------------------------------------------------------------------
 ;; In the gym
 
+(defn- screen-on
+  "Keeps the phone's screen on while it is drawn, where the browser can."
+  []
+  [:span {:replicant/key "screen-on" :hidden true
+          :replicant/on-render
+          (fn [{:replicant/keys [life-cycle remember memory]}]
+            (case life-cycle
+              :replicant.life-cycle/mount (remember (awake/keep!))
+              :replicant.life-cycle/unmount (when memory (memory))
+              nil))}])
+
 (defn- clock
   "Counts the rest down by itself; the page isn't drawn again for it."
   [until]
@@ -467,6 +480,7 @@
     (list
      [:div.strength-head {:replicant/key "head"}
       [:a.back {:href "#/strength"} (t "← Leave, keep what I did")]
+      (screen-on)
       [:span.sub (t "{0} of {1}" (inc i) (count items))]]
      [:div.strength-bar {:replicant/key "bar" :role "img"
                          :aria-label (t "{0}% done" (js/Math.round (* 100 (session/progress live))))}

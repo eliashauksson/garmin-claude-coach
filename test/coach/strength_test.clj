@@ -48,6 +48,35 @@
   [entry reps & logs]
   ((juxt :sets :reps :kg :change) (strength/target entry {:equipment "gym" :reps reps :logs logs})))
 
+(deftest after-a-break
+  (let [after (fn [entry reps away & logs]
+                ((juxt :reps :kg :change) (strength/target entry {:equipment "gym" :reps reps :logs logs :away away})))
+        held  (log 3 6 100 [6 100 2] [6 100 2] [6 100 2])
+        plank {:exercise "plank" :sets 1 :reps 40}
+        dead  {:exercise "deadbug" :sets 1 :reps 8}]
+    (is (= [[6 102.5 :up] [6 102.5 :up] [6 100 :pause] [6 100 :pause] [6 90 :back] [6 90 :back]]
+           (map #(after squat 6 % held) [0 14 15 27 28 120])) "two weeks, then the same, from four weeks 10% less")
+    (testing "what wasn't going up"
+      (is (= [6 60 :close] (after squat 6 20 (log 3 6 60 [6 60 3] [6 60 2] [6 60 1]))))
+      ;; 60 × 0.9 = 54
+      (is (= [6 52.5 :back] (after squat 6 30 (log 3 6 60 [6 60 3] [6 60 2] [6 60 1])))))
+    ;; 60 × 42 / 38 = 66.3, so 65; × 0.9 = 58.5
+    (is (= [6 57.5 :back] (after squat 6 35 (log 3 10 60 [10 60 2] [10 60 2] [10 60 2]))) "into another phase")
+    (is (= [[6 65 :phase] [6 60 :pause]] (map #(after squat 6 % (log 3 10 60 [10 60 2] [10 60 2] [10 60 2])) [14 20]))
+        "a new phase asks for no more either")
+    (is (= [12 42.5 :phase] (after squat 12 20 (log 3 6 50 [6 50 2] [6 50 2] [6 50 2])))
+        "but for less, 50 × 38 / 44 = 43.2")
+    (is (= [6 55 :pause] (after squat 6 20 (log 3 6 60 [6 55 2] [6 55 2] [6 55 2])))
+        "what was done, not what was planned")
+    (is (= [12 2 :back] (after {:exercise "calf" :sets 1 :reps 12} nil 60 (log 1 12 2 [12 2 2]))) "never nothing")
+    (is (= [12 1 :back] (after {:exercise "calf" :sets 1 :reps 12} nil 60 (log 1 12 1 [12 1 2]))) "never more")
+    (testing "without weight, the repetitions"
+      (is (= [[9 nil :up] [8 nil :pause] [7 nil :back]] (map #(after dead nil % (log 1 8 nil [8 nil])) [7 20 40])))
+      (is (= [[45 nil :up] [40 nil :pause] [35 nil :back]]
+             (map #(after plank nil % (log 1 40 nil [40 nil])) [7 20 40]))))
+    (is (= [6 50 :start] (after (assoc squat :set_at "2027-02-20T10:00:00Z") 6 60 held))
+        "a weight set by hand counts")))
+
 (deftest the-next-weight
   (testing "without a log"
     (is (= [3 6 50 :start] (next-time squat 6)))

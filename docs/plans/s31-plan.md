@@ -79,5 +79,6 @@ Sending exercises to Garmin, videos, counting repetitions, maximum tests, stretc
   it is accepted, a full browser storage loses no log, and logs sent at the same time wait for each other.
 - After the reviews: the form for afterwards also asks how many more were possible. Without an answer, all planned sets done count as
   enough for one step up (a choice; the plan says only "2 or more left"). While Claude's change waits for a yes, the program can't be edited.
-- **Where it stopped (2026-12-29):** the user is happy with the look ("I'm happy with the page"). Both reviews are done and their findings
-  fixed. Open: one paid trial of a proposal (only after asking), `HISTORY.md` and `STATUS.md`, and the merge with the user's yes.
+- After a break (`break-days`, asked on the merge card): from 15 days after the last strength training no weight grows, from 28 days they start 10%
+  lower, at least one step. The numbers are judgement, not from a study. In a commit of its own, as is the screen that stays on in the gym.
+- **Where it stopped (2026-12-29):** finished. The user approved the look and the merge, and one paid trial of a proposal, which needs their computer.

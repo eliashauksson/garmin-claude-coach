@@ -856,3 +856,25 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - **Checks:** full tests, lint and a build without warnings; the rules broken on purpose, each caught; in Chromium the default Today and More measure the same as in `main`
     before, with eating suggestions off and on, on a computer and at a phone's width; two devices, quick taps, full browser storage, German and French.
   - **Not checked:** a real phone, Safari, the German and French texts by a native speaker. Claude wrote the texts, not Codex. Some README pictures need retaking.
+- S31 (strength training): approved 2026-12-29. 874 tests. Two new tables (programs, logs), no new library.
+  - **Built:** the page Strength under More: a program of two sessions, A and B, that runs up to the goal, from Claude or from the app's own suggestion; 25 exercises with a
+    moving figure, steps and common mistakes; an editor, own exercises and "Always in"; logging in the gym or afterwards, also without a connection; the next weight by a fixed
+    rule; progress; a link from the week plan and one entry with the watch's recording. Research per sport: `docs/research/sport-training.md`. Plan: `docs/plans/s31-plan.md`.
+  - **Decided** (user): the prototype and the look; the length follows the goal, not a fixed 12 or 20 weeks; approve and edit everything; a gentler restart after a
+    break (over two weeks no step up, from four weeks about 10% less; the numbers are judgement).
+  - **Reviews:** Codex 10 findings, the `reviewer` 10, then 5 on the fixes and 7 on the restart rule; all fixed. The most important could lose written-down sets: a correction
+    beside an open session, two tabs without a connection, a full browser storage, two logs sent at the same time. The last fixes were tested, not reviewed again.
+  - **Checks:** full tests, lint and a build without warnings from a clean checkout; the rules broken on purpose, each caught; the page in Chromium in three languages and at a
+    phone's width.
+  - **Not checked:** a real program from Claude, a real phone, Safari, the German and French texts by a native speaker. The storage in the browser has no automatic test.
+- S32 (stretching routines): approved 2026-12-29. TESTS tests. One new table (`stretch_prefs`), no new library.
+  - **Built:** the weekly suggestions bring short stretching routines, mornings and evenings, accepted one by one and shown on Plan, Today, the day and the calendar; the page
+    Stretching under More: 15 stretches with a moving figure, how to do them, what to feel and common mistakes; routines per main sport that the athlete changes ("Always include",
+    taking out, stiff places); a guided mode with a clock. A routine is no session: no load, never missed, never sent to a watch. Plan: `docs/plans/s32-plan.md`.
+  - **Decided** (user): the coach places them in the weekly suggestions; the prototype and the look; science per sport (`docs/research/sport-training.md`).
+  - **Reviews:** Codex 10 findings, the `reviewer` 10, 17 different ones; fixed, except the dose of some routines, kept as in the prototype. The most important: a week turned down
+    except for its routine was planned again, at a cost each time; deleting the season plan left routines behind; "Done" could claim a routine that wasn't saved. The fixes, and the
+    merge with S31, S33 and S36, were tested, not reviewed again.
+  - **Checks:** full tests, lint and a build without warnings; the rules broken on purpose, each caught; the guided mode and the week's suggestion clicked through in Chromium.
+  - **Not checked:** a real suggestion from Claude with routines, a real phone, Safari, the notes by a physiotherapist, the German and French texts by a native speaker. Five of the
+    sixteen studies were read as abstracts only.

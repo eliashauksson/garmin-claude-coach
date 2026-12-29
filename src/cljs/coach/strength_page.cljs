@@ -166,8 +166,10 @@
                               :ctx (context))))
     (go! (if after? "after" "gym"))))
 
+(defn- days-since [date] (quot (- (js/Date.parse (ui/iso-today)) (js/Date.parse date)) 86400000))
+
 (defn- finish! []
-  (let [{:keys [id again? ctx] :as live} (:live (now))
+  (let [{:keys [id again? ctx date] :as live} (:live (now))
         body (session/payload live)]
     (if-let [problem (session/problem live (ui/iso-today))]
       (set-now! assoc :error problem)
@@ -175,7 +177,10 @@
           (set-now! assoc :error nil
                     :saved {:session (:session live) :sets (reduce + (map (comp count :sets) (:exercises body)))
                             :kg (session/moved-kg live)
-                            :next (when-not again? (session/next-time live ctx (.toISOString (js/Date.))))})
+                            ;; what comes next follows from the newest session, not from one before it
+                            :next (when-not (or again? (some #(pos? (compare (:date %) date)) (:logs (data))))
+                                    (session/next-time live (assoc ctx :away (days-since date))
+                                                       (.toISOString (js/Date.))))})
           (live! :behind)
           (go! "saved")
           (flush!)))))

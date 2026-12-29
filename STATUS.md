@@ -4,7 +4,7 @@ Read this first after a break. Rewritten at the end of every step, and kept to a
 
 ## Where it stands
 
-The app is at v1.31.0, released and on the server since 2026-12-29. All steps up to S17, the wiki, are in v1.29.0. New in v1.30.0: the older training rules researched again, with new limits for the threshold gap and the long run; own sessions in the plan (S25); flyover videos of an activity (S20); animations of any time frame (S18); looking back at past activities, with repeated climbs and routes, records and a search (S28); a route builder for road, gravel, hiking and trail running (S26); wear of bikes, shoes and other gear (S24); better Claude models while the credit of a Max plan lasts (S30). New in v1.31.0, the same day: an animation saved as a video (S19), laps from the watch, with the same interval session before (S29), and sending a planned route to Garmin or COROS (S27). Merged since, not released: eating suggestions (S33), off until an athlete switches them on; an own choice of the pages in the menu and the cards on Today (S36), the same as before until an athlete edits it.
+The app is at v1.31.0, released and on the server since 2026-12-29. All steps up to S17, the wiki, are in v1.29.0. New in v1.30.0: the older training rules researched again, with new limits for the threshold gap and the long run; own sessions in the plan (S25); flyover videos of an activity (S20); animations of any time frame (S18); looking back at past activities, with repeated climbs and routes, records and a search (S28); a route builder for road, gravel, hiking and trail running (S26); wear of bikes, shoes and other gear (S24); better Claude models while the credit of a Max plan lasts (S30). New in v1.31.0, the same day: an animation saved as a video (S19), laps from the watch, with the same interval session before (S29), and sending a planned route to Garmin or COROS (S27). Merged since, not released: eating suggestions (S33), off until an athlete switches them on; an own choice of the pages in the menu and the cards on Today (S36), the same as before until an athlete edits it; strength programs with moving figures and logging (S31), empty until an athlete starts one.
 
 M1, the year in review (S1 to S8), is built and released. Its checks on the phone are open, so `m1` is not tagged yet. S9 to S17 came after it without a milestone of their own: training rules and plans for every main sport, the first interview, triathlon, the wiki. The next milestone is not drafted.
 
@@ -74,6 +74,10 @@ Claude, after the release:
   on a phone.
 - S36: the edit lists on a real phone and in Safari; the German and French texts by a native speaker. The README's pictures of Today
   (`today.png`, `phone.png`) lack the Edit button and `arrange.png` lacks Eating: retake them on the user's computer.
+- S31: a real program from Claude and a real change of it (the user agreed to one paid trial; it needs their computer); the gym view on a real phone and in Safari: the
+  figures, the screen that stays on, a session without a connection; a session that the watch recorded too. The README has no picture of the page.
+- S32: a real weekly suggestion with stretching routines (the user agreed to one paid trial on made-up data; it needs their computer); the guided mode on a
+  real phone and in Safari: the screen staying on; the notes by a physiotherapist.
 - S10: a real plan for a 5K goal; tried once with a made-up runner only.
 - Check the first real weekly plans two weeks ahead and after a recovery week, and Monday's signals.
 

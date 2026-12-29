@@ -204,12 +204,30 @@
              (or (some-> (:kg entry) pos?) (some #(some-> (:kg %) pos?) (mapcat :sets logs)))
              (and (:step (exercise entry)) (not= "none" equipment)))))
 
+(def break-days
+  "How many days after the last strength training no weight grows (:pause), and from when it starts lighter (:back).
+  Counted from any strength session: an exercise of A alone comes only every two weeks where there is one a week.
+  Judgement, not from a study."
+  {:pause 15 :back 28})
+
+(defn- after-break
+  "[value change], the weight or the repetitions the rules made in steps of `step`, `away` days after the last strength
+  training. `held`: what was done in the last log."
+  [[value change] held step away]
+  ;; a new phase may ask for more, too
+  (let [again (if (= :up change) held value)]
+    (cond (nil? away)                   [value change]
+          (>= away (:back break-days))  [(min again (max step (floor-to step (* 0.9 again)))) :back]
+          (and (>= away (:pause break-days)) held (> value held)) [held :pause]
+          :else                         [value change])))
+
 (defn target
   "What to do for `entry` next time: {:sets :reps :kg :change}. `logs`: this exercise's logged sessions, the newest
   first, each {:at :plan {:sets :reps :kg} :sets [{:reps :kg :left}]}; `reps`: those of the heavy exercises now
   (`reps-in`); `keep?`: only two sets. What the athlete set by hand (:set_at) counts until the next log.
-  :change says why: :start, :find (weight not known yet), :phase, :up, :close, :missed, :less, :top."
-  [entry {:keys [equipment reps keep? logs]}]
+  `away`: days from the last strength training to the session, nil right after it (`break-days`).
+  :change says why: :start, :find (weight not known yet), :phase, :up, :close, :missed, :less, :top, :pause, :back."
+  [entry {:keys [equipment reps keep? logs away]}]
   (let [{:keys [step timed heavy]} (exercise entry)
         logs  (vec (cond->> (remove #(empty? (:sets %)) logs)
                      (:set_at entry) (filter #(pos? (compare (:at %) (:set_at entry))))))
@@ -222,9 +240,13 @@
         (cond
           (and (empty? logs) loaded?) [reps (:kg entry) (if (:kg entry) :start :find)]
           (empty? logs)               [reps nil :start]
-          loaded?                     (let [[kg change] (next-kg step logs reps)] [reps kg change])
-          :else                       (let [[n change] (next-reps (if timed 5 1) (if timed max-seconds max-reps) logs)]
-                                        [n nil change]))]
+          loaded?                     (let [[kg change] (after-break (next-kg step logs reps) (held-kg (first logs))
+                                                                  step away)]
+                                        [reps kg change])
+          :else                       (let [by (if timed 5 1)
+                                            [n change] (after-break (next-reps by (if timed max-seconds max-reps) logs)
+                                                                    (:reps (:plan (first logs))) by away)]
+                                        [(long n) nil change]))]
     {:sets sets :reps reps :kg (tidy kg) :change change}))
 
 (defn rests?
