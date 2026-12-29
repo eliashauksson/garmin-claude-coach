@@ -164,12 +164,12 @@ with the other four animations"): the place with the most activities first, all 
 all are drawn it goes on to the place with the second most, until every place was shown. The dark map was Claude's
 recommendation, easily taken out again.
 
-- **Places** (`coach.animation/places`): starts within 10 km (`place-km`; 50 until the user's second look) of the one with the most that near, then the
+- **Places** (`coach.animation/places`): starts within 5 km (`place-km`; 50 until the user's look) of the one with the most that near, then the
   same with the rest. Starts are first put into cells of 1 km, as each is compared with every other. A place is called after
   the town most of its activities began in (Garmin's `locationName`), and has no name where Garmin sent none. That field was
   not checked on real data.
 - **Its own answer,** `/api/animation/places?from=&to=`, the only one with coordinates, fetched only for this animation and
-  the year's story. Lines are thinned to a 500th of the place's picture.
+  the year's story. Points nearer to each other than 10 m are left out.
 - **Timing** (`coach.motion/timetable`): 7 s for the first place, less for the others by the root of their number, at least
   1.2 s; then 0.5 s pause and 2 s flight. Places that don't fit into 90 s (at least 23 do) come only in the ending: 4 s with
   all connected.
@@ -177,11 +177,10 @@ recommendation, easily taken out again.
   map and the cut between pictures went. The camera rises, crosses and lands along van Wijk and Nuij's smooth path. For that
   the tiles are drawn on our own canvas instead of Leaflet's; under way only every second level is asked for.
 - **Pace** (`way-at`): all routes go equally fast, and faster and faster, or short runs would be over at once beside a ride.
-  A ride that has left the picture isn't waited for. The picture shows where most of
-  the way lies (below).
+  The camera rises with them (below).
 - **From the reel:** the flight along a line and the connected places at the end. Not taken: the ring of
   months, the colours, the portrait, the table.
-- **Measured on made-up data:** a year (203 routes, 13 places) 0.10 s and 41 kB, 59 s long, every frame 17 ms, about 440 tiles (560 since it comes nearer); twelve years in one
+- **Measured on made-up data:** a year (203 routes, 13 places) 0.10 s and 41 kB, 59 s long, every frame 17 ms, about 440 tiles (1,100 since the camera begins near); twelve years in one
   place (2,473 routes at once) 0.37 s and 489 kB, a frame 17 ms in the median, 67 ms for the slowest twentieth.
 
 ## Execute notes
@@ -203,11 +202,13 @@ recommendation, easily taken out again.
   - One way draws a real map on the globe (`motion_globe.cljs`): Natural Earth's countries with their names instead of the
     dots, from a file of ours, so it needs no map service. The camera comes down from the whole globe to the start, follows
     the line, which names large cities it passes, and rises until the line is seen whole (`motion/globe-size`).
-  - Place by place frames where most of the way lies: 20 % of it, every route counted the same, may lie beyond each edge,
-    less with few routes. Beyond the picture a ride goes ten times as fast.
-  - Second look ("its still zoomed out to much. Lets split regions"): places are 10 km around instead of 50, and no picture
-    shows more than 15 km from edge to edge. That makes more places: about 24 fit into the 90 s, the others come in the
-    ending.
+  - Place by place, second and third look ("its still zoomed out to much. Lets split regions", "The zoom is not right. Some
+    tracks go off the screen"): places are 5 km around instead of 50. The camera begins at the streets around the start and
+    rises as the routes grow, so that all of them are always in the picture (`motion/foreseen`). The pace depends on the
+    place's usual route (`motion/haste`), so one long ride doesn't send the camera up at once. `lines` is drawn anew
+    every quarter of a zoom level. With many places only about 21 to 25 fit into the 90 s; the others come in the ending.
+  - Measured on made-up data: no line touches the picture's edge in any frame of a place (three data sets). A year's frames
+    17 ms; 2,473 routes in one place 17 ms in the median, 100 ms for the slowest twentieth.
 
 **Where it stopped (2026-12-29):** the user has films of both changes for a look. Still to do: his changes; README, user
 guide and their picture; the final review (his computer with Codex, or `/code-review high` here: his choice); the test from a

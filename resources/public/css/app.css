@@ -1247,7 +1247,7 @@ a.story-row:hover { background: var(--row-hover); color: var(--text); }
 .motion .motion-globe { width: calc(100% + 40px); max-width: none; margin: -14px -20px 0; -webkit-mask-image: linear-gradient(transparent, #000 9%, #000 91%, transparent); mask-image: linear-gradient(transparent, #000 9%, #000 91%, transparent); }
 /* Place by place: the map from edge to edge, dark and pale behind the routes, fading out above and below */
 .motion-map { position: relative; flex: 1 1 0px; min-height: 0; margin: -14px -20px 0; }
-.motion-map-node { position: absolute; inset: 0; -webkit-mask-image: linear-gradient(transparent, #000 16%, #000 82%, transparent); mask-image: linear-gradient(transparent, #000 16%, #000 82%, transparent); }
+.motion-map-node { position: absolute; inset: 0; overflow: hidden; -webkit-mask-image: linear-gradient(transparent, #000 16%, #000 82%, transparent); mask-image: linear-gradient(transparent, #000 16%, #000 82%, transparent); }
 .motion-map-node canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .motion-map-node .motion-ground { opacity: .6; filter: invert(1) hue-rotate(180deg) grayscale(.8) brightness(.8) contrast(1.05); }
 .motion-credit { position: absolute; right: 20px; bottom: 0; z-index: 1; font-size: 11px; color: var(--text-3); }

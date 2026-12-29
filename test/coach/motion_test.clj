@@ -85,8 +85,27 @@
       (is (> (apply min (map :zoom (flight near (assoc near :x 100.05)))) 10.5)))))
 
 (deftest way-at-test
-  (is (= [0.0 25.0 100.0] (map #(motion/way-at % 100) [0.0 0.5 1.0]))
-      "a 25 km run is over at half the time of a 100 km ride"))
+  (is (= [0.0 25.0 100.0] (map #(motion/way-at % 100 2) [0.0 0.5 1.0]))
+      "a 25 km run is over at half the time of a 100 km ride")
+  (is (= [0.0 0.5 1.0] (map #(motion/part-at % 100 2) [0 25 100])) "and back"))
+
+(deftest haste-test
+  (let [over (fn [longest usual]
+               (/ (Math/round (* 100 (motion/part-at usual longest (motion/haste longest usual)))) 100.0))]
+    (testing "the usual route is over after 0.55 of the time"
+      (is (= [0.55 0.55] [(over 100 25) (over 100 5)])))
+    (testing "within limits: the square for routes all alike, the sixth power beside a very long one"
+      (is (= [2.0 6.0] [(motion/haste 100 100) (motion/haste 1000 1)])))))
+
+(deftest foreseen-test
+  (is (= [[-6.0 0.0 0.0 0.0] [-8.0 0.0 0.0 0.0] [-8.0 0.0 0.0 0.0]]
+         (motion/foreseen [[0 0 0 0] [-8 0 0 0] [-8 0 0 0]] 2)) "by hand: means -4, -8, -8, then -6, -8, -8")
+  (let [grown  (vec (reductions (fn [[a b c d] i] [(- a (mod (* 7 i) 5)) (- b i) (+ c (mod (* 3 i) 4)) (+ d 1)])
+                                [0 0 0 0] (range 40)))
+        framed (motion/foreseen grown 5)]
+    (is (every? (fn [[[a b c d] [e f g h]]] (and (>= a e) (>= b f) (<= c g) (<= d h))) (map vector grown framed))
+        "what is drawn is always inside")
+    (is (= (peek grown) (mapv long (peek framed))) "and the end shows no more than all")))
 
 (deftest globe-size-test
   (let [size (fn [km share ending] (/ (Math/round (* 1000 (motion/globe-size km 1000 share ending))) 1000.0))]

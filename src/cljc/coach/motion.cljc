@@ -131,8 +131,28 @@
         (at (/ (* w0 (- (* (Math/cosh r0) (Math/tanh now)) (Math/sinh r0))) (* rho2 d))
             (/ (* w0 (Math/cosh r0)) (Math/cosh now)))))))
 
+(defn haste
+  "How fast the pace of a place's routes rises, for `way-at`: so that one as long as the `usual` one is over a little
+  after half the time, however much longer the `longest` is. The camera is near for that long."
+  [longest usual]
+  (max 2.0 (min 6.0 (/ (Math/log (/ usual (double longest))) (Math/log 0.55)))))
+
 (defn way-at
   "The way every route of a place has covered at `part` of its time, when the longest is `longest`. All go at the same
-  pace, and it rises, or the short ones would be over at once beside a long ride."
-  [part longest]
-  (* longest part part))
+  pace, and it rises with `haste`, or the short ones would be over at once beside a long ride."
+  [part longest haste]
+  (* longest (Math/pow part haste)))
+
+(defn part-at "The `part` at which a route has covered `way`: `way-at` the other way round." [way longest haste]
+  (Math/pow (/ way (double longest)) (/ 1.0 haste)))
+
+(defn foreseen
+  "`boxes` [x0 y0 x1 y1], each what is drawn at one moment and never smaller than the one before, as the camera should
+  frame them: every edge is the mean of its next `n` ones, twice. So it moves smoothly and is always there in time."
+  [boxes n]
+  (let [ahead (fn [boxes]
+                (mapv (fn [i]
+                        (let [next-ones (map #(boxes (min (dec (count boxes)) (+ i %))) (range n))]
+                          (mapv #(/ % (double n)) (apply map + next-ones))))
+                      (range (count boxes))))]
+    (ahead (ahead (vec boxes)))))
