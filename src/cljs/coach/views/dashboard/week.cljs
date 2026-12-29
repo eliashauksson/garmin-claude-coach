@@ -88,10 +88,8 @@
         planned-min (own/planned-min wk)
         extra   (filter #(in-week (:date %)) extra)
         ;; what came on top doesn't fill the plan's bar; `weekly` takes the recorded time, so this does too
-        extra-h (/ (own/extra-min [] extra :duration_s) 60)
         more    (own/extra-min wk extra :duration_s)
-        done-h  (->> (:weekly overview) (filter #(= monday (:week %))) (keep :hours) (reduce + 0.0))
-        done-h  (max 0 (- done-h extra-h))
+        done-h  (own/plan-hours (filter #(= monday (:week %)) (:weekly overview)) extra)
         done-tss (->> load-rows (filter #(in-week (:date %))) (keep :tss) (reduce + 0.0))
         {:keys [week weeks_total phase tss_target]} season]
     (when (or (seq wk) tss_target)
@@ -109,7 +107,7 @@
                       :target tss_target :unit ""})]
                (when (pos? more)
                  [:div.own-time [:span.extra-tag (t "+ extra {0}" (ui/hm (* 60 more)))]
-                  [:span.sub (t "Not in the time above. It counts in the load once it's done.")]]))))))
+                  [:span.sub (t "The time above excludes extra training. It counts towards your training load once you've done it.")]]))))))
 
 ;; ---------------------------------------------------------------------------
 ;; Last activity

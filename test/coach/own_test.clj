@@ -30,6 +30,15 @@
     (is (== 150 (own/extra-min week [{:id 12}] :s)) "an activity without a time adds none"))
   (is (== 0 (own/extra-min [] [] :s))))
 
+(deftest plan-hours-test
+  (let [extra (fn [sport mins] {:sport sport :duration_s (* 60 mins)})]
+    (testing "an hour's run and two extras of 16 min (0.267 h, a row of 0.3 h each)"
+      (is (== 1.0 (own/plan-hours [{:family "run" :hours 1.0} {:family "bike" :hours 0.3} {:family "hike" :hours 0.3}]
+                                  [(extra "cycling" 16) (extra "hiking" 16)]))))
+    (testing "an extra run beside a planned one"
+      (is (== 1.5 (own/plan-hours [{:family "run" :hours 2.0}] [(extra "running" 30)]))))
+    (is (== 2.4 (own/plan-hours [{:family "run" :hours 1.4} {:family "bike" :hours 1.0}] [])))))
+
 (deftest form-values-test
   (is (= {:date "2026-01-05" :duration_min 90.0 :distance_km 42.5 :ascent_m nil}
          (own/form-values {:date "2026-01-05" :duration_min " 90 " :distance_km "42,5" :ascent_m ""})))

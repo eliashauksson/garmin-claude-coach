@@ -102,12 +102,13 @@
                [(:id w) a]))))
 
 (defn- own-matches
-  "{own-workout-id activity}: on a day with an own session its activities go to the sessions they fit by the closest
-  time, the coach's sessions of that sport included. Only what the own ones got is returned, the rest is matched as
-  on any other day."
+  "{workout-id activity}: on a day with an own session its activities go to the sessions they fit by the closest time,
+  the coach's sessions of that sport included. On a day with a planned brick run only what the own ones got is
+  returned: the order in time decides about the rest (`with-done`)."
   [workouts activities]
   (let [open (filter #(#{"planned" "done"} (:status %)) workouts)
         days (into #{} (comp (filter rules/own?) (map :date)) open)
+        brick? (into #{} (comp (filter rules/brick?) (map :date)) open)
         gap  (fn [w a] (abs (- (* 60 (or (:duration_min w) 0)) (or (analysis/training-secs (rules/kind w) a) 0))))
         pairs (sort-by (fn [[w a]] [(gap w a) (:id w)])
                        (for [w open :when (days (:date w))
@@ -118,9 +119,9 @@
                    (if (or (ws (:id w)) (as (:id a)))
                      m
                      (-> m (update :ws conj (:id w)) (update :as conj (:id a))
-                         (cond-> (rules/own? w) (assoc-in [:own (:id w)] a)))))
-                 {:ws #{} :as #{} :own {}})
-         :own)))
+                         (cond-> (or (rules/own? w) (not (brick? (:date w)))) (assoc-in [:got (:id w)] a)))))
+                 {:ws #{} :as #{} :got {}})
+         :got)))
 
 (defn with-done
   "Status as seen by the athlete: a planned workout is done when an activity
@@ -206,14 +207,14 @@
          (resolve-done ds from to today (recorded ds from to)))))
 
 (defn extra-of
-  "The activities among `activities` that are extra: no session of the coach's explains them, in a week that has some of
-  the coach's. One that was an own session `ws` has its :workout_id, and its :deviation."
+  "The activities among `activities` that are extra: those that were one of the athlete's own sessions in `ws`, with its
+  :workout_id and :deviation, and, in a week that has sessions of the coach's, those that no session explains."
   [ws activities]
   (let [weeks  (into #{} (comp (remove rules/own?) (map #(season/monday (:date %)))) ws)
         by-act (into {} (keep #(when (:activity_id %) [(:activity_id %) %])) ws)]
     (vec (for [a activities
                :let [w (by-act (:id a))]
-               :when (and (weeks (season/monday (:date a))) (or (nil? w) (rules/own? w)))]
+               :when (if w (rules/own? w) (weeks (season/monday (:date a))))]
            (cond-> a w (assoc :workout_id (:id w) :deviation (:deviation w)))))))
 
 (defn extras
@@ -232,7 +233,8 @@
     (when (and workout-id
                (empty? (db/query ds ["SELECT 1 FROM planned_workouts WHERE id = ? AND date = ? AND status IN ('planned', 'done')"
                                      workout-id date])))
-      (throw (ex-info (i18n/t "This session isn't planned on the day of the activity.") {:workout workout-id})))
+      (throw (ex-info (i18n/t "This session is scheduled for a different day than the activity.")
+                      {:workout workout-id})))
     (jdbc/with-transaction [tx ds]
       ;; a session is explained by one activity
       (when workout-id (jdbc/execute! tx ["DELETE FROM activity_plan WHERE workout_id = ?" workout-id]))
@@ -250,14 +252,14 @@
 
 (defn activity-match
   "For the activity's page: {:extra :workout_id :choices}, :choices the sessions of its day it could have been. Nil in a
-  week without a plan of the coach's."
+  week without any session."
   [ds {:keys [id date]}]
   (when date
     (let [monday (season/monday date)
           ws     (workouts ds monday (season/add-days monday 6))
           w      (some #(when (= id (:activity_id %)) %) ws)]
-      (when (some (complement rules/own?) ws)
-        {:extra      (or (nil? w) (rules/own? w))
+      (when (seq ws)
+        {:extra      (if w (rules/own? w) (boolean (some (complement rules/own?) ws)))
          :workout_id (:id w)
          :choices    (mapv #(select-keys % [:id :session_id :title :own :activity_id])
                            (filter #(and (= date (:date %)) (not= "skipped" (:status %))) ws))}))))
@@ -338,13 +340,13 @@
   (let [id    (rules/own-id main sport effort)
         fail  #(throw (ex-info % {}))
         whole #(when (and (number? %) (pos? %)) (Math/round (double %)))]
-    (when-not id (fail (i18n/t "Choose a sport and an effort.")))
+    (when-not id (fail (i18n/t "Choose a sport and an effort level.")))
     (when-not (and (string? date) (try (LocalDate/parse date) (catch Exception _ nil)))
       (fail (i18n/t "Choose a day.")))
     (when (neg? (compare date today))
-      (fail (i18n/t "This day has passed. What you recorded shows up by itself.")))
+      (fail (i18n/t "This day has already passed. Activities you recorded appear automatically.")))
     (when-not (and (number? duration_min) (<= 1 duration_min 1440))
-      (fail (i18n/t "Enter how many minutes it takes.")))
+      (fail (i18n/t "Enter the session length in minutes.")))
     {:date date :slot (if (= "PM" slot) "PM" "AM") :session_id id
      :title (let [s (str/trim (str title))] (subs s 0 (min 80 (count s))))
      :duration_min (whole duration_min)
@@ -353,10 +355,11 @@
 
 (defn update-own!
   "Stores the form's fields `w` for own session `id`. A change of only its name, distance or ascent isn't a new time of
-  change: the coach's plan already knows the session."
+  change: the coach's plan already knows the session (`adapt/own-key`)."
   [ds id w]
   (let [before (first (db/query ds ["SELECT * FROM planned_workouts WHERE id = ?" id]))
-        same?  (= (map before [:date :session_id :duration_min]) (map w [:date :session_id :duration_min]))]
+        what   (juxt :date :slot :session_id :duration_min)
+        same?  (= (what before) (what w))]
     (update-workout! ds id w)
     (when same?
       (jdbc/execute! ds ["UPDATE planned_workouts SET updated_at = ? WHERE id = ?" (:updated_at before) id]))))

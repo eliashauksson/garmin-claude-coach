@@ -192,11 +192,12 @@
                                     (json-response 201 {:id id :proposal (planner/suggest-around! ds id)}))))}]
    ["/workouts/:id/own" {:put (guarded (fn [{:keys [path-params] :as req}]
                                          (let [id (parse-long (:id path-params))
-                                               w  (plan/own-workout (athlete/sport) (body req) (season/today))]
-                                           (when-not (:own (plan/workout ds id))
+                                               w  (plan/own-workout (athlete/sport) (body req) (season/today))
+                                               was (plan/workout ds id)]
+                                           (when-not (:own was)
                                              (throw (ex-info (i18n/t "Workout not found.") {})))
                                            (plan/update-own! ds id w)
-                                           (ok {:id id :proposal (planner/suggest-around! ds id)}))))}]
+                                           (ok {:id id :proposal (planner/suggest-around! ds id nil was)}))))}]
    ["/workouts/:id/send/garmin" {:post (guarded (fn [{:keys [path-params]}]
                                                   (let [w (push/garmin! ds (parse-long (:id path-params)))]
                                                     (ok-tr ds (assoc w :send (push/info w))))))}]

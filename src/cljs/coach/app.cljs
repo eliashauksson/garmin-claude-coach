@@ -471,7 +471,7 @@
                  (js/setTimeout #(swap! state update-in [:ui :own at] dissoc :note) 15000)
                  (swap! state assoc-in [:ui :own at]
                         {:note (if proposal
-                               (t "Saved. The coach is looking at the days around it, the suggestion appears on the Plan page.")
+                               (t "Saved. The coach is reviewing the days before and after your session. You'll see the suggested changes on the Plan page.")
                                (t "Saved."))}))
                (refresh!)))
       (.catch (fn [e] (swap! state update-in [:ui :own id] assoc :busy nil :error (.-message e))))))

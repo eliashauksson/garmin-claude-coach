@@ -33,7 +33,7 @@
       [:label (t "Sport") (select (:sport shown) (put :sport)
                                   (for [[s fam] own/sports] [s (t (:label (ui/family-by-id fam)))]))]
       (input :date (t "Day") {:type "date" :min (ui/iso-today)})
-      [:label (t "Half of the day") (select (:slot shown) (put :slot) [["AM" (t "Morning")] ["PM" (t "Afternoon")]])]
+      [:label (t "Time of day") (select (:slot shown) (put :slot) [["AM" (t "Morning")] ["PM" (t "Afternoon")]])]
       (input :duration_min (t "Minutes") {:type "number" :min 1 :max 1440 :inputmode "numeric"})
       [:label (t "Effort") (select (:effort shown) (put :effort) (for [[e label] efforts] [e (t label)]))]
       (input :title (t "Name (optional)") {:type "text" :maxlength 80})
@@ -44,7 +44,7 @@
       [:button.btn-ink {:disabled (boolean busy) :on {:click [[:own-save id shown]]}}
        (if w (t "Save") (t "Add to the plan"))]
       [:button.pill {:on {:click [[:own-close id]]}} (t "Cancel")]]
-     [:div.sub (t "It counts in your week. If it is as much as your average day or more, the coach suggests how to fit the days around it. You accept or decline.")]]))
+     [:div.sub (t "This session counts towards your weekly training load. If its estimated load is at least 30 TSS and at least as high as your average daily load, the coach suggests changes to the days before and after it. You can accept or decline.")]]))
 
 (defn add-card
   "On the Plan page: the button, or the form once it is open. `date` comes from the address (a day's \"Add own
@@ -94,7 +94,7 @@
        (ui/card {}
                 [:div.lab (t "In your plan")]
                 [:div (if extra
-                        (list (ui/extra-tag) " " (t "It came on top of what the coach planned."))
+                        (list (ui/extra-tag) " " (t "This activity was extra training on top of the coach's plan."))
                         (t "It counts as a planned session."))]
                 [:div.pills {:style {:margin-top "8px"}}
                  (when workout_id (button "extra" (if extra (t "It wasn't that session") (t "It was extra")) nil))

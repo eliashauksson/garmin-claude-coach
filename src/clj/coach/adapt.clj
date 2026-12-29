@@ -104,9 +104,10 @@
          :message (t (:fitter texts) (format "%.0f" (* 100 (- (/ ef-now ef-before) 1))))}])}))
 
 (defn own-key
-  "The key of own session `w`'s signal: a change of its day, sport, effort or minutes is a new question."
+  "The key of own session `w`'s signal: a change of its day, half of the day, sport, effort or minutes is a new
+  question."
   [w]
-  (str "own:" (str/join ":" (map w [:id :date :session_id :duration_min]))))
+  (str "own:" (str/join ":" (map w [:id :date :slot :session_id :duration_min]))))
 
 (def extra-min-load "Load (TSS) an extra session has at least before the days around it are looked at again (d)." 30)
 
@@ -124,9 +125,11 @@
         older? (fn [w own] (neg? (compare (str (:created_at w)) (str (:updated_at own)))))]
     (when (seq coming)
       (concat
-       (for [w (filter rules/own? ahead)
+       (for [[_ day] (sort-by key (group-by :date (filter rules/own? ahead)))
+             :when (>= (reduce + (map rules/own-load day)) limit) ; a day's sessions count together
+             w day
              :let [load (rules/own-load w)]
-             :when (and (>= load limit) (some #(and (near? w %) (older? % w)) coming))]
+             :when (some #(and (near? w %) (older? % w)) coming)]
          {:key (own-key w) :id :own-session
           :workout_id (:id w) :severity :info :trigger? true :principle "Load & recovery"
           :message (t "You added a session of your own on {0} ({1} min, about {2} TSS): fit the days around it"

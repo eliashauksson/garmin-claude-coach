@@ -81,6 +81,9 @@
       (is (= {1 ["done" 9] 2 ["missed" nil]} (show ws [(activity 9 day "cycling" 62)])))
       (is (= {1 ["done" 8] 2 ["done" 9]}
              (show ws [(activity 8 day "cycling" 61 "18:00:00") (activity 9 day "cycling" 118 "07:00:00")]))))
+    (testing "the coach's session gets what fitted it best, not what comes first in the list"
+      (is (= {1 ["missed" nil] 3 ["done" 9] 2 ["missed" nil]}
+             (show [(w 1 "RIDE" 30) (w 3 "RIDE" 90) (w 2 "OWN_RIDE_EASY" 120)] [(activity 9 day "cycling" 90)]))))
     (testing "the athlete's correction comes first"
       (is (= {1 ["done" 9] 2 ["missed" nil]} (show ws [(activity 9 day "cycling" 118)] {9 1})))
       (is (= {1 ["missed" nil]} (show [(w 1 "RIDE" 60)] [(activity 9 day "cycling" 60)] {9 nil})) "extra")
@@ -122,6 +125,17 @@
          (plan/link-activity! ds 3 ride)
          (plan/link-activity! ds 2 ride)
          (is (= {1 run 2 ride} (plan/links ds monday today))))))))
+
+(deftest week-without-the-coach-test
+  (pinned
+   (let [ds   (temp-ds)
+         ride (plan/add-workout! ds (session "2027-01-13" "OWN_RIDE_EASY" 120))
+         as   [(activity 2 "2027-01-13" "cycling" 118) (activity 3 "2027-01-12" "running" 30)]]
+     (db/upsert-activities! ds as)
+     (is (= [[2 ride]] (mapv (juxt :id :workout_id) (plan/extras ds monday today)))
+         "an own session stays extra once recorded; the run came on top of nothing")
+     (is (= {:extra true :workout_id ride} (dissoc (plan/activity-match ds (first as)) :choices)))
+     (is (= {:extra false :workout_id nil :choices []} (plan/activity-match ds (second as)))))))
 
 (deftest protected-test
   (pinned
@@ -196,6 +210,10 @@
     (testing "not where the coach planned the week with the own session in it, or it is dropped"
       (is (= [] (sigs {:workouts [run (ride 120 :updated_at "2027-01-09T08:00:00Z")]})))
       (is (= [] (sigs {:workouts [run (ride 120 :status "skipped")]}))))
+    (testing "a day's own sessions count together: 40 min easy are 28.2 TSS, two of them 56.3"
+      (is (= [] (sigs {:workouts [run (ride 40)]})))
+      (is (= [:own-session :own-session] (sigs {:workouts [run (ride 40) (ride 40 :id 3)]})))
+      (is (= [] (sigs {:workouts [run (ride 40) (ride 40 :id 3 :date "2027-01-17")]}))))
     (testing "over the end of the week: up to 3 days after it"
       (let [on #(vector (assoc run :date %) (ride 120 :date "2027-01-17"))]
         (is (= [:own-session] (sigs {:workouts (on "2027-01-20")})))
@@ -294,6 +312,42 @@
           (is (nil? (planner/suggest-around! ds id w))))
         (plan/update-workout! ds id {:status "planned"})
         (is (some? (planner/suggest-around! ds id))))))
+  (testing "the coach had planned the days with it: asked how they go back"
+    (doseq [change [(fn [ds id] (let [w (plan/workout ds id)]
+                                  (plan/delete-workout! ds id)
+                                  (planner/suggest-around! ds id w)))
+                    (fn [ds id] (let [w (plan/workout ds id)]
+                                  (mins! ds id 30)
+                                  (planner/suggest-around! ds id nil w)))]]
+      (with-claude [ds _]
+        (let [id (own! ds 120)]
+          (Thread/sleep 5)
+          (plan/add-workout! ds (session "2027-01-17" "LONG" 90))
+          (jdbc/execute! ds ["DELETE FROM planned_workouts WHERE session_id = 'TEMPO'"])
+          (is (nil? (planner/suggest-around! ds id)) "planned with it: nothing to do")
+          (is (some? (change ds id)))))))
+  (testing "two of 40 min, 28.2 TSS each: only together above 30; one suggestion for both, gone with one of them"
+    (with-claude [ds _]
+      (let [a  (own! ds 40)
+            p0 (planner/suggest-around! ds a)
+            b  (own! ds 40)
+            p  (planner/suggest-around! ds b)]
+        (is (nil? p0))
+        (is (= #{a b} (set (map :workout_id (:signals (plan/proposal ds p))))))
+        (is (= [] (map :id (planner/open-signals ds today))) "both are answered")
+        (let [w (plan/workout ds b)]
+          (plan/delete-workout! ds b)
+          (is (nil? (planner/suggest-around! ds b w))))
+        (is (= "withdrawn" (status ds p))))))
+  (testing "of two heavy ones one goes: the other gets its own suggestion"
+    (with-claude [ds _]
+      (let [a (own! ds 120) b (own! ds 120)
+            p (planner/suggest-around! ds a)
+            w (plan/workout ds b)]
+        (plan/delete-workout! ds b)
+        (let [p2 (planner/suggest-around! ds b w)]
+          (is (= ["withdrawn" "open"] [(status ds p) (status ds p2)]))
+          (is (= [a] (map :workout_id (:signals (plan/proposal ds p2)))))))))
   (testing "a light one never had a suggestion"
     (with-claude [ds _]
       (let [id (own! ds 30)] (is (nil? (planner/suggest-around! ds id {:id id :date "2027-01-15"})))))))
