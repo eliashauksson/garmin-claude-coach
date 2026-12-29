@@ -13,6 +13,7 @@
             [coach.views.costs :as costs]
             [coach.views.day :as day]
             [coach.views.flyover :as flyover]
+            [coach.views.gear :as gear]
             [coach.views.heatmap :as heatmap]
             [coach.views.looking-back :as looking-back]
             [coach.views.metrics :as metrics]
@@ -52,6 +53,7 @@
       "calendar"   {:page :plan :params (assoc params :view "calendar")}
       "map"        {:page :map :params params}
       "peaks"      {:page :peaks :params params}
+      "gear"       {:page :gear :params {}}
       "year"       {:page :year :params params}
       "looking-back" {:page :looking-back :params params}
       ;; one planned session's card
@@ -80,11 +82,12 @@
 (defn urls [{:keys [page id] :as route}]
   (case page
     :day        [(day/url (:date route))]
-    :activity   [(str "/api/activities/" id "?streams=true") (compare/url id)]
+    :activity   [(str "/api/activities/" id "?streams=true") (compare/url id) gear/url]
     :flyover    [(str "/api/activities/" id "?streams=true")]
     :workout    [(workout/url id)]
     :map        [heatmap/url heatmap/peaks-url heatmap/map-keys-url]
     :peaks      [peaks/url peaks/squares-url]
+    :gear       [gear/url]
     :year       (year/urls route)
     :looking-back (looking-back/urls route)
     :plan       (plan/urls route (:ui @state))
@@ -509,7 +512,7 @@
                       (get-in @state [:data costs/settings-url :tasks]))]
     (swap! state dissoc :flash)
     (api! "PUT" (str costs/settings-url "/" task)
-          (assoc (select-keys current [:line :effort :delivery :scope]) field value))))
+          (assoc (select-keys current [:line :effort :delivery :scope :with_credit]) field value :field (name field)))))
 
 (defn- claude-limits! [_]
   (let [{:keys [ui data route]} @state
@@ -797,7 +800,8 @@
         :open-vital     (open-vital! ev (second action))
         :prevent-default (.preventDefault ev) ; a form sent by its actions instead
         ;; only a click on the backdrop itself, not one inside the card
-        :backdrop-close (when (identical? (.-target ev) (.-currentTarget ev)) (handle [:set-param :vital nil]))
+        :backdrop-close (when (identical? (.-target ev) (.-currentTarget ev))
+                          (handle (or (second action) [:set-param :vital nil])))
         (handle (cond
                   ;; the typed or chosen value inside a map of parameters
                   (= :replace-params (first action))
@@ -830,7 +834,7 @@
         active (case page
                  (:activity :flyover :day :workout) :plan
                  :coach :today
-                 (:metrics :wiki :settings :athlete :peaks :year :looking-back) :more
+                 (:metrics :wiki :settings :athlete :peaks :gear :year :looking-back) :more
                  page)]
     [:div.shell
      [:nav.side {:aria-label (t "Main")}
@@ -864,6 +868,7 @@
         :metrics    (metrics/view s)
         :wiki       (wiki/view s)
         :peaks      (peaks/view s)
+        :gear       (gear/view s)
         :year       (year/view s)
         :looking-back (looking-back/view s))]]))
 
@@ -874,7 +879,8 @@
   "The state on `route`. Coming to the Map tab from elsewhere (or loading it) puts its settings back to
   their defaults, plus what the link there asked for (`:heat-next`). A flyover begins with its own."
   [s route]
-  (cond-> (-> (assoc s :route route) (update :ui dissoc :flyover))
+  ;; an open gear dialog, too, doesn't wait elsewhere
+  (cond-> (-> (assoc s :route route) (update :ui dissoc :flyover :gear))
     (and (= :map (:page route)) (not= :map (get-in s [:route :page])))
     (update :ui (fn [ui]
                   (-> (apply dissoc ui :heat-next (keys heatmap/defaults))
@@ -891,10 +897,11 @@
   (reset! heat/action-handler handle) ; the map popups' buttons
   (add-watch state ::render (fn [_ _ _ _] (render!)))
   (.addEventListener js/window "hashchange" on-hash!)
-  ;; Esc closes the dashboard's open card
+  ;; Esc closes the dashboard's open card, or an open gear dialog
   (.addEventListener js/window "keydown"
-                     #(when (and (= "Escape" (.-key %)) (get-in @state [:route :params :vital]))
-                        (handle [:set-param :vital nil])))
+                     #(when (= "Escape" (.-key %))
+                        (cond (get-in @state [:ui :gear])              (handle [:set-in-ui :gear nil])
+                              (get-in @state [:route :params :vital]) (handle [:set-param :vital nil]))))
   (calendar/install! state fetch!)
   (apply-theme!)
   (set! (.. js/document -documentElement -lang) @i18n/lang)

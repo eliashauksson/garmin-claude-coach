@@ -392,6 +392,31 @@
         (t "{0} {1} was turned down on {2}; staying on {3}." label (:version turned_down)
            (ui/date-short (:on turned_down)) version)]))))
 
+(def credit-url "/api/claude/credit")
+
+(def ^:private credits-page "https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers")
+
+(defn- credit-card
+  "The switch for the monthly API credit of a Claude Max plan, and how much of it the app has used."
+  [{:keys [on active spent_usd credit_usd stop_usd days error]}]
+  (ui/card {}
+           [:div.lab (t "Claude Max credit")]
+           [:button.credit-switch {:type "button" :role "switch" :aria-checked (str (boolean on))
+                                   :on {:click [[:api "PUT" credit-url {:on (not on)}]]}}
+            [:span.map-switch {:aria-hidden "true"}]
+            (t "I have Claude Max or better ($100 of API credit a month)")]
+           [:div.sub {:replicant/key "state"}
+            (cond
+              (not on) (t "Off: the token-saving models are in use.")
+              error    (t "The costs of an athlete aren't known, so the token-saving models are in use.")
+              active   (t "Better models are on. {0} of {1} used in the last {2} days."
+                          (usd spent_usd 2) (usd credit_usd 0) days)
+              :else    (t "The credit is nearly used up: {0} of {1} in the last {2} days. The token-saving models are in use until that falls below {3}."
+                          (usd spent_usd 2) (usd credit_usd 0) days (usd stop_usd 0)))]
+           [:div.sub {:replicant/key "how"}
+            (t "Claim the credit once on claude.ai, for the organization your API key belongs to. The app counts what all athletes here spend; it can't see what you use elsewhere. Better models cost about twice as much, so spending limits are reached sooner. A model or effort you choose yourself below always stays.")
+            " " [:a {:href credits-page :target "_blank" :rel "noopener"} (t "How the credit works")]]))
+
 (defn- settings-card
   "Choose the line of models and effort per task, with what each combination has cost so far."
   [{:keys [tasks lines efforts defaults deliveries scopes]} {:keys [by_task by_setting prices pending_batches]}]
@@ -419,7 +444,7 @@
                          (t "Est. per request")]
                         [:th (t "Cost so far per request")]]]
                [:tbody
-                (for [{:keys [id label about why line effort delivery scope]} tasks
+                (for [{:keys [id label about why line effort delivery scope with_credit]} tasks
                       :let [task (task-by-id id)
                             model (:model (line-by-id line))
                             hist (filter #(= id (:task %)) by_setting)
@@ -428,7 +453,8 @@
                    [:td [:div [:span.cell-dot (dot (:color task "--fam-other")) label]]
                     [:div.sub about]
                     [:div.sub.muted
-                     (str (t "Recommended: {0} · {1}." (line-name (line-by-id (get-in defaults [(keyword id) :line])))
+                     (str (t (if with_credit "With the Max credit. Afterwards: {0} · {1}." "Recommended: {0} · {1}.")
+                             (line-name (line-by-id (get-in defaults [(keyword id) :line])))
                              (t (get-in defaults [(keyword id) :effort])))
                           " " why)]]
                    [:td {:data-label (t "Model")} [:select {:aria-label (str label " · " (t "Model"))
@@ -530,6 +556,7 @@
           [:div.row {:replicant/key "split"} (by-task-card d) (by-model-card d)])))
      (when (and d (:limits d) (zero? (get-in d [:totals :requests] 0)))
        [:div {:replicant/key "limits"} (limits-card (:limits d) (:claude-limits ui-state))])
+     (when (:credit st) [:div {:replicant/key "credit"} (credit-card (:credit st))])
      (when (and st d) [:div {:replicant/key "settings"} (settings-card st d)])
      (when (and d (pos? (get-in d [:totals :requests] 0)))
        (list

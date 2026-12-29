@@ -83,6 +83,8 @@ then how much time they have, with answers to tap (made-up data)">
   goes through the half-price Batches API, and you pick model and effort per task.
 - **Always the newest Claude.** You pick a line (Fable, Opus, Sonnet or Haiku), and the app moves to its newest
   model by itself after a short test. The cost of a brand-new model is an estimate until the next app update.
+- **More from Claude Max.** Claude Max includes $100 of API credit a month. Tell the app that you have it, and the coach
+  uses better models until $90 are used, then the token-saving ones again.
 
 <img src="docs/img/plan-week.png" alt="A planned week: runs, gym sessions and a hike with heart-rate targets (made-up data)">
 
@@ -207,6 +209,21 @@ recoveries, cool-down) with its targets, and four mornings with what the app sug
   uploaded nowhere.
 - Totals, peak fitness, best power, sleep and resting heart rate with their change from the same dates of the year
   before. It's on the More tab, and on Today in December and January.
+
+### 🔧 Gear
+
+<img src="docs/img/gear.png" alt="The Gear page: bikes, shoes and skis with their parts and jobs, each with a bar up to the end of its range and a dotted line where the checks start (made-up data)">
+
+- Track bikes, shoes and anything else in **More › Gear**. Count skis, backpacks or heart rate straps
+  in km, hours or days. Add parts and jobs to any item.
+- New rides count for your default bike, new runs and hikes for your default shoes. You can choose
+  other gear for any activity.
+- Adjust the check ranges for chains (3000 to 5000 km), shoes (600 to 800 km), waxing (300 to 400 km)
+  and tyre sealant (90 to 180 days). Everything else starts with a counter alone.
+- Wear shifts future ranges for similar use, especially the same model. Parts get a range after
+  first wearing out. Distance ignores weather, dirt, weight and power.
+- Your list stays in the app. No reading or writing Garmin or COROS gear lists, sharing with Claude
+  or phone notifications.
 
 ### And also
 

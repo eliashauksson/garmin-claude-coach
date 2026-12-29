@@ -41,11 +41,11 @@
     "planned-vs-actual" "aerobic-te"
     "best-efforts" "repeat-climbs" "repeat-routes" "same-heart-rate" "similar-activities" "splits"
     "lthr" "hr-zones" "threshold-pace" "rest-hr-scoring"
-    "peaks-bagged" "prominence"})
+    "peaks-bagged" "prominence" "gear-wear"})
 
 (deftest entries-are-all-there
   (is (= entry-ids (set (map :id entries))))
-  (is (= 70 (count entries)) "none twice"))
+  (is (= 71 (count entries)) "none twice"))
 
 (defn- found
   "The first group of every match of `re` in the texts."
@@ -344,7 +344,7 @@
   (let [detailed (filter :src entries) ; not the basics
         by-src   (group-by :src detailed)
         without  (fn [k items] (set (map :id (remove #(seq (get-in % [:more k])) items))))]
-    (is (= 65 (count detailed)))
+    (is (= 66 (count detailed)))
     (is (= #{:app :garmin} (set (keys by-src))))
     (is (= #{} (without :limits detailed)))
     (is (= #{"prominence"} (without :formula (:app by-src))) "the app doesn't calculate a summit's prominence")

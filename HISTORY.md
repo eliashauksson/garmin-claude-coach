@@ -721,3 +721,27 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - **Checks:** full tests, lint and `make build` without warnings from a clean checkout; the rules of `coach.flyover` broken on purpose, each
     caught. Saving, cancelling, a sync, failing tiles and playing again in Chromium; ten real recordings on the user's computer.
   - **Not checked:** Safari and phones; the German and French texts by a native speaker. A ridge can still hide a little of the route.
+- S30 (better models while the Max credit lasts): approved 2026-12-29. 598 tests. New file `claude-credit.edn` in the app folder; new route `PUT /api/claude/credit`.
+  - **Built:** a switch on the API costs page says that there is a Claude Max plan with its $100 of API credit a month. Then plans use Fable and chats
+    Opus, both at high effort, until all athletes together spent $90 in 31 days; after that the token-saving models. Plan: `docs/plans/s30-plan.md`.
+  - **Decided** (user): a switch, as the API tells neither the plan nor the credit left; Fable for plans; a choice made by hand always wins.
+  - **Measured:** a paid trial with a made-up cyclist, 2.09 USD, 7 of 7 answers valid. A week plan on Fable takes about two minutes and costs about $0.60, or
+    $0.29 in the batch. An active athlete goes from about $6 to $13 a month; how many requests that means is a guess.
+  - **Reviews:** the `reviewer` 5 findings, Codex 8, the `reviewer` 5 more on those fixes; all fixed. Most were about spending left out of the sum and about
+    choices made on a page that was no longer up to date. The very last fixes were tested, not reviewed again.
+  - **Checks:** full tests, lint and `make build` without warnings from a clean checkout; the rules broken on purpose, each caught by a test. The page in Chromium in
+    three languages, also at a phone's width.
+  - **Not checked:** the switch with real spending on the server; the German and French texts by a native speaker (Claude wrote them, not Codex).
+- S24 (wear of gear): approved 2026-12-29. 627 tests. New tables `gear`, `gear_parts`, `activity_gear` and `activity_things`; new page Gear under More.
+  - **Built:** bikes, shoes and anything else (skis, a backpack), each with parts and jobs, counted in km, hours or days. A part has a range: from its
+    start the app asks for a check, then ever more often. The range learns from what wore out before. Plan: `docs/plans/s24-plan.md`.
+  - **Decided** (user): ranges instead of limits; one default bike and one default pair, changed per activity, and no guessing; parts are never preset;
+    after the first look, also gear that isn't on the list and parts of anything.
+  - **Runs:** on a copy of the user's data the kilometres matched the recorded activities (45 runs and hikes, 1 ride). `/api/gear` took 13 to 75 ms.
+  - **Reviews:** Codex and the `reviewer`, on the user's computer; findings fixed with tests, three left in the open questions. The most important:
+    a choice made by hand could be lost when a COROS ride was joined with its Garmin copy, deleted gear added again got none of its activities, and
+    short ranges were rounded wrongly.
+  - **Checks:** full tests, lint and `make build` without warnings, before the merge of `main` also from a clean checkout; the rules broken on purpose,
+    each caught except one that is guarded twice. The page in Chromium in three languages, also at a phone's width.
+  - **Not checked:** a real sync with Garmin or COROS; Firefox and Safari; the last fixes to the dialogs after `main` was merged in, beyond adding,
+    ranges and choosing; the German and French texts by a native speaker.
