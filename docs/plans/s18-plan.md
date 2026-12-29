@@ -1,95 +1,136 @@
-**Draft, not approved.** Which cards are built is still the user's choice (asked 2026-12-29); this draft assumes three.
+**Draft, not approved.**
 
-# S18 plan: The year as moving drawings
+# S18 plan: Animations of any time frame
 
 Planned by: Opus 5.6, 2026-12-29
 Approved by user: not yet
 Checked before approval: not yet
 
 ## Goal
-Three new cards in the story `#/year`, each drawing the year's routes one after another while the totals count up:
-**Tangle** (all routes in one circle), **Month by month** (twelve small drawings that merge into one) and **Layers** (a
-turning 3D stack, January at the bottom, that folds flat). The user asked for graphics in the spirit of formetry.net.
-That is a paid product without a licence for reuse on its site, so everything is drawn by our own code: none of its
-code, texts, names, colours or pictures.
+Four animations of the athlete's own routes, drawn one after another while the totals count up:
+- **Tangle:** all routes in one circle.
+- **Month by month:** a small drawing for each month; at the end they merge into one.
+- **Layers:** a turning 3D stack, the first activity at the bottom; at the end it folds flat.
+- **One way:** all kilometres laid end to end across a globe, with a pin for each activity.
+
+They get a page of their own, **Animations** (`#/animations`, under More), where the athlete picks an animation and any
+time frame and plays it. The year in review (`#/year`) shows all four for its year.
+
+Decided by the user (2026-12-29): all four of the prototype, and that athletes generate them themselves for a time frame.
+Everything is drawn by our own code in the spirit of formetry.net, a paid product whose site offers no licence for reuse:
+none of its code, texts, names, colours or pictures.
 
 ## Conventions touched
-- *Peaks and maps:* GPS tracks never leave the machine. The new answer holds only shapes, without coordinates.
-- *Interface:* the server decides which cards are shown; dark tokens inside `.story`, read from the canvas's own node
-  (`charts/*tokens*`); texts in three languages; a shown metric has its entry.
-- *Code:* `coach.year` and `coach.track` stay pure; tests pin today. The sport family comes from `coach.sport`.
-- No migration, no writes, no second definition, nothing sent to Claude.
+- *Peaks and maps:* GPS tracks never leave the machine. The new answer holds shapes without coordinates. Of the place it
+  tells only the listed city nearest to where most tracks start; the picture of the summary stays without it.
+- *Interface:* dark tokens inside `.story`, read from the canvas's own node (`charts/*tokens*`); three languages.
+- *Code:* `coach.year`, `coach.track` and the new pure namespaces stay pure; tests pin today. The sport family comes from
+  `coach.sport`. No migration, no writes, no second definition, nothing sent to Claude.
 
 ## Approach
-- **A third answer,** `/api/year/:year/shapes`, fetched with the story like the tracks: every activity of the year in
-  start order, also those without GPS, which count in the totals but draw no line. The story opens without waiting for it.
+- **One answer for any time frame,** `/api/animation?from=2026-01-01&to=2026-12-31`: every activity in start order,
+  also those without GPS, which count in the totals but draw no line. The page and the story both use it.
 - **The server scales each route** into a circle of radius 100 around the middle of its frame, longitude shrunk by the
-  cosine of the middle latitude, at most 64 points as whole numbers. A gap in the GPS is drawn as a straight line.
-- **One player, three drawings.** One function turns the time into how many activities are drawn, how new each line is
-  and how far the ending is. Each drawing is a function of that state, so the last frame can be drawn alone.
-- **A tap still moves the story.** There is no replay button: opening the card again plays it again.
-- **Reduced motion:** with `prefers-reduced-motion` the finished drawing shows at once.
-- **Colours:** each line in its sport's colour, bright while new, then dim, with the story's usual legend.
+  cosine of the middle latitude, as whole numbers. A gap in the GPS is drawn as a straight line. Up to 600 activities get
+  60 points each, more get 20.
+- **One player, four drawings.** One pure function turns the time into how many activities are drawn, how new each line
+  is and how far the ending is. Each drawing is a function of that state, so the finished one can be drawn alone.
+- **Finished lines are drawn once,** on a second canvas; a frame draws only the new ones. The months keep one such
+  canvas each and move them as pictures while they merge. Layers turns, so it can't: it draws at most 400 evenly chosen
+  routes, and the page then says how many of how many. The totals always count everything.
+- **How long a line stays bright** is a share of the running time (5 %), not a number of activities.
+- **Groups of "Month by month":** weeks up to 84 days, months up to 24 months, else years. The page names it to match
+  ("Week by week", "Year by year"). The grid has 3 columns up to 12 groups, 4 up to 16, else 5.
+- **One way** starts at the listed city nearest to the busiest area's first start (`track/busiest-area`); on the page the
+  athlete can choose another. The line runs along the great circle to the listed city whose distance from the start is
+  closest to the total. The ending names it only when it is within 10 % of the total, else just the kilometres. Beyond
+  20,000 km the line goes on round the Earth and the ending says how many times around (40,030 km each).
+- **On the page:** time frames "This year", "Last 12 months", "All time" and "Own dates" (two date fields), the four
+  animations as a choice, the start city for One way, and "Play again". The choices are in the address
+  (`#/animations?a=layers&from=…&to=…`), except the start city, which is page state.
+- **In the story** a tap still moves on, so there is no button there: opening the card again plays it again.
+- **Reduced motion:** with `prefers-reduced-motion` the finished drawing shows at once; "Play again" is left out.
+- **Colours:** each line in its sport's colour, bright while new, then dim, with the story's legend.
 
 ### What was tried
-A prototype on made-up data (181 activities, 60 to 73 points each) ran all four drawings at once at 60 frames a second
-in Chromium on a server without a graphics card. Not tried: a phone, and a year with 500 or more activities.
+A prototype with made-up data, 390 × 844 at double resolution in Chromium, without a graphics card. Milliseconds a frame:
+
+| Activities, points each | Tangle, all lines each frame | Tangle, finished lines once | Layers, all | Layers, at most 400 |
+|---|---|---|---|---|
+| 181, 60 | 19.7 | 1.7 | 16.0 | 18.3 (181) |
+| 543, 60 | 53.6 | 4.2 | 43.4 | 26.8 (272) |
+| 2,896, 20 | 143.8 | 11.0 | 115.9 | 22.0 (362) |
+
+30 frames a second need less than 33. One way needs at most 14 ms. Not tried: a phone.
 
 ### Alternatives dropped
 - The existing tracks answer: it leaves out activities outside the busiest area and has neither dates nor totals.
-- Scaling in the browser: it would send the coordinates of all areas to the page for nothing.
-- A library for 3D: Layers is a rotation and a tilt, a few lines of code.
+- Scaling in the browser: it would send every coordinate to the page for nothing.
+- A 3D library, or the Map tab's globe: a few lines of code do it, and the globe needs map tiles from outside.
+- Splitting the globe into a later step: it shares the player, the page and the answer.
 
 ## Steps
-1. `src/cljc/coach/track.cljc`: `(shape segments n)`, pure: the points of all segments, thinned evenly to at most `n`
-   with the first and last kept, scaled as above, as a flat vector `[x y x y …]`, y up. Nil when all points are the same.
-2. `src/clj/coach/year.clj`: `(shapes acts)`, pure: per activity `{:date :family :km :hours :climb_m :shape}` from the
-   same fields that `totals` sums, a missing value left out.
-3. `src/clj/coach/year_data.clj`: `(shapes ds year today)`: the span's activities with their tracks,
-   `{:activities […]}`, `{}` without any. The route `/year/:year/shapes` stands next to `/year/:year/tracks`.
-4. `src/cljc/coach/year_motion.cljc`, new and pure (add it to the `pure` lint group): `(state t n)` gives
-   `{:at :ending}` for `t` seconds and `n` activities (14 s of drawing, 2.2 s of ending); `(freshness i at)`;
-   `(so-far acts at)`, the totals and the date at that moment.
-5. `src/cljs/coach/year_motion_canvas.cljs`, new: the three drawings and the canvas element with its animation loop.
-   The loop stops at the end, when the card is left and while the page is hidden. The counters are written straight into
-   their elements, not through the app's state, or the whole page would render on every frame.
-6. `src/cljs/coach/views/year/motion.cljs`, new: the three cards. `views/year.cljs`: the third URL in `urls`, the
-   answer for the cards, and `:tangle`, `:month-drawings`, `:layers` after `:tracks`, shown when `:tracks` is.
-7. `app.css`: the canvas and the counters. `i18n_de.cljc`, `i18n_fr.cljc`: the new texts. The wiki's `year-review` entry.
-8. Documents: `docs/architecture.md` (three namespaces, the route), `README.md` and `docs/user-guide.html` (the cards),
-   `docs/img/year.jpg` retaken. The Privacy table doesn't change: nothing new leaves the machine.
+1. `src/cljc/coach/track.cljc`: `(shape segments n)`: the points of all segments, thinned evenly to at most `n` with the
+   first and last kept, scaled as above, as a flat vector `[x y x y …]`, y up. Nil when all points are the same.
+2. `src/cljc/coach/cities.cljc`, new, pure: about 240 cities `{:id :en :de :fr :lat :lon}` from Natural Earth's
+   populated places (public domain; as in the package geopandas 0.14.4), with German and French names where they
+   differ; `(nearest lat lon)`, `(distance-km a b)` on a sphere of 6,371 km, `(target start km)`,
+   `(along start end km)` → `[lat lon]`.
+3. `src/clj/coach/animation.clj`, new, pure: `(answer acts start)` →
+   `{:activities [{:date :family :km :hours :climb_m :shape}] :start "<city id>"}` from the fields that `year/totals`
+   sums, a missing value left out. `src/clj/coach/animation_data.clj`, new: `(animation ds from to)`, `{}` without any.
+   `api.clj`: the route, both dates through `iso-date!`, and `from` after `to` is a 400 with a text.
+4. `src/cljc/coach/motion.cljc`, new, pure: `(state t n)` → `{:at :ending}` for `t` seconds (14 s of drawing, 2.2 s of
+   ending), `(freshness i at n)`, `(so-far acts at)` (totals and date at that moment), `(groups from to)`,
+   `(sampled acts limit)`. Add the new pure namespaces to the `pure` lint group.
+5. `src/cljs/coach/motion_canvas.cljs`, new: the four drawings, the canvas element, its loop and its counters. The loop
+   stops at the end, when the canvas is unmounted and while the page is hidden. The counters are written straight into
+   their elements, or the whole page would render on every frame. `resources/public/land.json`: the outline of the land
+   as a grid of dots every 2° (about 2.4 kB, Natural Earth 110m), made by `dev/land_data.clj`.
+6. `src/cljs/coach/views/animations.cljs`, new: the page; its route in `app.cljs`, its row in `views/more.cljs`.
+7. `src/cljs/coach/views/year/motion.cljs`, new: four story cards after `:tracks`, shown when `:tracks` is; the URL in
+   `views/year.cljs`'s `urls`.
+8. `app.css`, the texts in `i18n_de.cljc` and `i18n_fr.cljc`, and an entry `animations` for the page's "?" in the wiki.
+9. Documents: `docs/architecture.md` (namespaces, route), `README.md` and `docs/user-guide.html` (the page, the cards),
+   `docs/development.md` (the command for `land.json`). Pictures: a new one of the page, `docs/img/year.jpg` retaken.
+   The Privacy table doesn't change: nothing new leaves the machine.
 
 ## Correctness
-- The last values of the counters equal the totals card's, for a whole year and for one in progress.
-- The answer holds no latitude or longitude.
-- The existing cards, their order and both existing answers stay the same.
+- The last values of the counters equal the totals card's for the same dates.
+- The answer holds no latitude or longitude; it names one city.
+- The existing cards, their order and all existing answers stay the same.
 
 ## Tests
 | Test | Input and expected value | Broken on purpose |
 |---|---|---|
-| `track/shape` | A square 0.01° of latitude high and as many metres wide at 60° N: its corners at ±71, by hand (100/√2, rounded) | without the cosine |
-| `track/shape` | 200 points give at most 64, the first and last kept; one repeated point gives nil | the last point dropped |
-| `year/shapes` | One activity without GPS is in the list without `:shape` | it is filtered out |
-| `year-data/shapes` | Sums of km, hours and climb equal `:totals` of `summary` for the same made-up year | one activity skipped |
-| `year-data/shapes` | No `lat`, `lon` or `bbox` key, and no number of a shape beyond ±100 | the raw points sent |
-| `year-motion/state` | 0 activities at 0 s, all at 14 s, `:ending` 1 from 16.2 s, never falling in between | the ending starts early |
-| `api_test` | `/api/year/2020/shapes` is `[200 {}]`, `/api/year/soon/shapes` is 400 | the route left out |
+| `track/shape` | A square 0.01° of latitude high and as many metres wide at 60° N: corners at ±71 (100/√2, by hand) | no cosine |
+| `track/shape` | 200 points give at most 60, first and last kept; one repeated point gives nil | the last point dropped |
+| `cities` | A quarter of the equator is 10,008 km (6,371 · π/2, by hand); `along` for 0 km is the start | degrees as radians |
+| `cities/target` | For the distance from one listed city to another, the target is that city | the farthest is taken |
+| `animation/answer` | An activity without GPS is in the list, without `:shape` | it is filtered out |
+| `animation-data` | Sums of km, hours and climb equal `year/totals` of the same made-up activities | one skipped |
+| `animation-data` | No key `lat`, `lon` or `bbox`; no number of a shape beyond ±100 | the raw points sent |
+| `motion/state` | 0 at 0 s, all at 14 s, `:ending` 1 from 16.2 s, never falling in between | the ending starts early |
+| `motion/groups` | 84 days give weeks, 85 give months; 24 months give months, 25 give years; every date is in one group | a limit moved by one |
+| `motion/sampled` | 2,896 give at most 400 with the first and last; 400 stay as they are | the limit ignored |
+| `api_test` | No activities: `[200 {}]`; `from=soon` and `from` after `to`: 400 | the check left out |
 
 No existing test changes.
 
 ## Done when
 1. `make lint` has 0 warnings; `make test` passes; `make build` has no warnings.
-2. A made-up year of 180 and one of 600 activities: the size and time of `/shapes`, and the frame rate of each card.
+2. Made-up data of one week, one year (180) and twelve years (about 2,900 activities): size and time of the answer, and
+   every animation at 30 frames a second or more in Chromium, the endings included.
 3. Pictures at 390 × 844 and on a desktop, in three languages; with reduced motion the finished drawing shows at once.
-4. The user has watched the three cards, on a phone too.
+4. The user has watched all four on the page and in the story, on a phone too.
 
 ## Risks
-- **A slow phone or a very full year:** draw the finished lines once on a second canvas and only the new ones on each
-  frame. Built only if the 600-activity year falls under 30 frames a second. Layers can't use it while it turns.
-- **The story gets long** (21 cards at most): the user may prefer the drawings on one card. Judged at the look.
+- **A phone is slower than the trial:** lower Layers' limit from 400 or the resolution. Judged at the look.
+- **Many years take long to answer:** measured in "Done when" 2; above 1 s, tell the user before building a cache.
+- **The story gets long** (22 cards at most): judged at the look; the user may keep some on the page only.
 
 ## Out of scope
-- Saving an animation as a video, sound, the globe ("One way"), player cards with levels, photo backgrounds.
-- The Map tab, the existing tracks card and the picture of the summary.
+- Saving an animation as a video file or picture: proposed as the next step, S19.
+- Sound, a choice of sports or colours, player cards with levels, photo backgrounds, the Map tab, the summary's picture.
 
 ## Execute notes
