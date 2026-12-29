@@ -1007,3 +1007,32 @@ For recreational runners. What holds for the 5K stands in the chapter above, and
 15. Bennett BL et al. (2020). Wilderness Medical Society Clinical Practice Guidelines for the Management of Exercise-Associated Hyponatremia: 2019 Update. Wilderness & environmental medicine. https://doi.org/10.1016/j.wem.2019.11.003 (abstract only)
 16. Burgess TL et al. (2025). Assessing the relationship between training load and injury in ultramarathon runners: a novel approach using Generalised Additive Models. South African journal of sports medicine. https://doi.org/10.17159/2078-516x/2025/v37i1a20747 (full text)
 17. Jeukendrup A (2014). A Step Towards Personalized Sports Nutrition: Carbohydrate Intake During Exercise. Sports Medicine. https://doi.org/10.1007/s40279-014-0148-z (abstract only)
+
+## Strength programs for all sports
+
+For the Strength page (S31, 2026-12-29). The sources were read as abstracts or summaries, not in full.
+
+- **Running:** loads of at least 80% of the maximum improved economy a little, lighter ones not clearly [1]. Hip and trunk
+  training: about a third fewer leg injuries in 325 new runners [2]. Stronger calves: 4% less energy in a small trial with
+  isometric work [3]. [B]
+- **Cycling:** 17 studies with 262 cyclists: better time trials and efficiency, low certainty; about 4 leg exercises with 3
+  to 4 sets, twice a week [4]. Trials used half squat, one-leg press, hip flexion and toe raise [5]. Hinge, row and trunk
+  are coaching practice. [B, C]
+- **Swimming:** strength plus swimming beat swimming alone, no method clearly best, mostly young competitors [6]. [B]
+- **Mountains:** strength plus endurance improved marching with a pack in soldiers (see Mountain sports). The choice of
+  exercises is coaching practice. [C]
+- **Triathlon:** 26 weeks, first 8 to 12 repetitions, then 1 to 6: better bike and run economy in 25 athletes [7]. [B]
+- **The same exercises for a season:** changing them often or at random may slow progress; small, planned variation can
+  help (8 studies, young men) [8]. [B]
+- **Weight by repetitions left** works about as well as percentages of a tested maximum [9]. [B]
+- Trials test whole programs. What each exercise adds is not known, and the page says so.
+
+1. Llanos-Lagos C et al. (2024). https://doi.org/10.1007/s40279-023-01978-y
+2. Hip and core training in new runners, randomised trial (2024). https://pubmed.ncbi.nlm.nih.gov/38724071/
+3. Bohm S et al. (2021). https://pmc.ncbi.nlm.nih.gov/articles/PMC7893283/
+4. Llanos-Lagos C et al. (2026). https://doi.org/10.1007/s00421-025-05883-2
+5. Kristoffersen M et al. (2019). https://pmc.ncbi.nlm.nih.gov/articles/PMC6724228/
+6. Fone L et al. (2022). https://pmc.ncbi.nlm.nih.gov/articles/PMC8804114/
+7. Luckin-Baldwin KM et al. (2021). https://doi.org/10.1123/ijspp.2020-0170
+8. Kassiano W et al. (2022). https://pubmed.ncbi.nlm.nih.gov/35438660/
+9. Repetitions in reserve against percentages of the maximum. https://pmc.ncbi.nlm.nih.gov/articles/PMC8762534/

@@ -246,6 +246,19 @@ recoveries, cool-down) with its targets, and four mornings with what the app sug
 - **Save video** makes an upright MP4 (720 × 1280) of any of them, in your browser and without uploading it. In Place by
   place, the areas around your starts and finishes stay empty until you switch that off.
 
+### 🏋️ Strength training with moving figures
+
+- **Your program** in **More › Strength**: two sessions, A and B, that stay the same up to your goal. Only repetitions
+  and weight change. Claude builds it from your sport, goal, equipment and wishes, or you start from the app's own
+  suggestion without Claude. Nothing counts until you accept it.
+- **You decide.** Swap, add or remove exercises, set the weight, mark an exercise as always in, or ask Claude for a
+  change in your own words.
+- **25 exercises as a moving figure** you can turn, with what to do, what you should feel and the common mistakes. Tap a
+  mistake to see it.
+- **Log on your phone**, set by set with a rest timer or all at once afterwards, also without a connection. The app works
+  out next time's weight from it and shows your progress.
+- The week plan says when A and B are due. Exercises aren't sent to Garmin or COROS.
+
 ### 🔧 Gear
 
 <img src="docs/img/gear.png" alt="The Gear page: bikes, shoes and skis with their parts and jobs, each with a bar up to the end of its range and a dotted line where the checks start (made-up data)">
@@ -318,7 +331,7 @@ The guide also covers more athletes on one server.
 | Goes out | Why |
 |---|---|
 | Garmin Connect / COROS | reading your data, and sending a workout or a whole planned route (start and finish included, so often your home) only when you press *Send* |
-| Claude API | the coach: training summaries, what you write in a chat, your athlete document and plans, including names you give your own sessions; for a year's review, when you ask for one, the year's numbers and the names of the summits you reached. Once a day also a look at the list of Claude models and, when there is a new one or the API rejects one, a made-up test request: no personal data |
+| Claude API | the coach: training summaries, what you write in a chat, your athlete document and plans, including names you give your own sessions, your strength program with its goal and equipment, what you lifted and what you ask for; for a year's review, when you ask for one, the year's numbers and the names of the summits you reached. Once a day also a look at the list of Claude models and, when there is a new one or the API rejects one, a made-up test request: no personal data |
 | Map tile servers (including OpenFreeMap) | the map area you look at or fly over, including views in the route builder, and the places of your recorded tracks in the animation Place by place (OpenStreetMap) |
 | GitHub | one download of the routing program BRouter on your first route |
 | brouter.de | which 5° square of roads you need. The app requests its download size first and downloads the square only after you approve that size |

@@ -101,3 +101,7 @@ Findings outside a step's scope, ideas a review left, measurements for later. Mo
   of time (HTTP 200 with a `remark`) for a complete one. `map-names/fetch!` checks it. Do the same for the summit names?
 - The smoke test has two gaps (found before v1.30.0): `sweep.js` doesn't know the pages Gear, Looking back, Animations and Routes, and `serve.sh`
   promises an app without downloads, but naming climbs asks Overpass. Add the pages, and switch the naming off there?
+- S31: after a long break the next weight still follows the last log. Suggest a lighter start after some weeks away?
+- S31: the Strength page can't be opened or reloaded without a connection (the app has no offline copy of itself); only a page that is open
+  goes on working. Keep the page on the phone?
+- S31: sending a session with its exercises to Garmin was left out on purpose, as a step of its own. COROS's official connection takes none.

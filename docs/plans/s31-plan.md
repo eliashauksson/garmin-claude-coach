@@ -67,3 +67,13 @@ Next weight and phases against a table worked out by hand; program checks with b
 ## Out of scope
 
 Sending exercises to Garmin, videos, counting repetitions, maximum tests, stretching (its own step).
+
+## Execute notes
+
+- `strength_logs` has one row per session with its exercises as data, not one per set: a session is always read and sent as a whole.
+- Added: the app's own suggestion per sport without Claude, so that a program can be started and edited without an API key.
+- The next weight isn't stored; it is worked out from the logs on reading, so a corrected or deleted log corrects it too.
+- 25 exercises are in; the equipment is chosen for the program, not for each session.
+- The branch shares `coach.views.figure` and `docs/figures.md` with the stretching step (S32), which builds on it.
+- **Where it stopped (2026-12-29):** built and tested. Open: the user's look, one paid trial of a proposal (only after asking), then
+  both reviews on the user's computer (their choice), `HISTORY.md` and `STATUS.md`, merge only with the user's yes.

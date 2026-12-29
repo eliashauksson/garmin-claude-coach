@@ -62,6 +62,15 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   `CycleSource`/`get_menstrual_calendar_data`, parser `garmin-mcp/cycle-rows` guesses the undocumented shape), `sync!`, `overview` (Today card and Day page), `days` (calendar), `summary` (Trends, `/api/cycle/summary`: stats, history rows, `symptom-map` by cycle day, phase days, patterns; shown as tiles, a bar per cycle with the usual 21–35 band, a symptom heatmap and HRV/RHR by phase). Everything is
   off unless female + tracking on. Evidence says no phase-based periodization: the planner's `cycle-rules` (added to the system prompt only when the
   data has `menstrual_cycle`) adapt to logged symptoms and individual readiness, not to the phase alone
+- strength (cljc): the strength program (S31, pure): `exercises` (25 ids with movement, step, equipment), `phases` from the weeks to the goal,
+  `target` (next time's sets, repetitions and weight from the logs), `error` and `warnings` of a program, `with-details` (what of Claude's answer
+  counts as changed) · strength-sports: pure, the app's own suggestion and its science per main sport · strength-session: pure, the session being
+  written down · exercise-texts: the words of each exercise · strength-data: their DB glue. Tables `strength_programs` (`writing`, `failed`, `proposed`,
+  `active`, `accepted`, `ended`; a change of the program is a row with `change_of`) and `strength_logs` (the id comes from the phone, so a
+  log sent twice is one). Weights are worked out from the logs on reading; only what the athlete set by hand is stored (`:set_at`). A log ticks off
+  the day's planned gym session, and log and recording of a day are one entry (`logs-of-activities`). `planned-letters` says which planned
+  session is A or B, `planner-context` is what the week planner gets · strength-plan: Claude's proposal or change (task `strength_plan`);
+  exercises outside the list or without the equipment are left out, those marked always in stay
 - gear (cljc): wear of bikes, their parts and shoes (S24, pure): the items to add with their published ranges, `next-check`, `learned` (weights
   1, 2 and 1/2), `gear-for` (the default of an activity's day), `things-for` (the other things it counts for) · gear-data: its DB glue. Tables `gear`, `gear_parts` (a replacement ends a row and
   starts the next), `activity_gear` (stored per activity, so another default never changes old ones), `activity_things` (any number of other things
@@ -241,6 +250,10 @@ later step could break are in [conventions.md](conventions.md); the decisions an
 - cljc sky: pure, the night sky behind the 3D globe (sidereal time, precession, camera frame, galactic coords); data in resources/public/sky/ (`make sky`)
 - cljc peak-density: pure, which peaks the map draws at a zoom (prominence bands: 1500 m at the world view, 1000 m from zoom 3, 500 m at 5 … all at zoom 10); the 3D
   map's layers are made from its `tiers`
+- strength-page: the state of the Strength page (`#/strength`, under More) and its actions `[:strength op …]`. The open session and logs not yet
+  sent are kept in localStorage (`strength-live`, `strength-outbox`) and sent on opening the page or when the connection is back · views/strength:
+  its views; the page's class is `strength-page`, as `.chip.strength` exists · views/figure: the moving figure (`stage`, `still`, `controls`,
+  `notes`), used for any move in `resources/public/figures/` (own code, format in docs/figures.md)
 - views/gear: the Gear page (`#/gear`, under More) with its dialogs (`[:ui :gear]`), `today-card` when something is due, and `chooser`, the bike or
   shoes of an activity, inside `views/feedback`
 - views/peaks: the Peaks page (`#/peaks`, under More): stats, the download map (`square_map.cljs`: 1° squares, search), bagged peaks; the Map tab
