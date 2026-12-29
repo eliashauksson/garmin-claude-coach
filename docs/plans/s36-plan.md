@@ -1,8 +1,6 @@
-**Draft, not approved.**
-
 # S36 plan: Your own menu and Today page
 
-Planned by: Opus 5.6, 2026-12-29. S31 to S35 belong to other branches (strength, stretching, eating).
+Planned by: Opus 5.6, 2026-12-29. Approved by the user: 2026-12-29. S31 to S35 belong to other branches (strength, stretching, eating).
 
 ## Goal
 More grows with every step. The athlete decides which pages are in the menu, which are under More and which are hidden, and which cards
