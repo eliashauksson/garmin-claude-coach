@@ -1,10 +1,8 @@
-**Draft, not approved.**
-
 # S18 plan: Animations of any time frame
 
 Planned by: Opus 5.6, 2026-12-29
 Estimated time: building 30 to 45 minutes, checks about 45 minutes (rough: earlier steps recorded no times)
-Approved by user: not yet
+Approved by user: 2026-12-29
 Checked before approval: 21 points, all changed the plan
 
 ## Goal
@@ -156,7 +154,7 @@ has no `:src`, so the count of 59 stays. No other existing test changes.
 - **The story gets long** (22 cards at most): judged at the look; the user may keep some on the page only.
 
 ## Out of scope
-- Saving an animation as a video file or picture: proposed as the next step, S19.
+- Saving an animation as a video file or picture: the next step, S19, by the user's choice (2026-12-29).
 - Sound, a choice of sports or colours, player cards with levels, photo backgrounds, the Map tab, the summary's
   picture.
 
