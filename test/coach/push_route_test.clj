@@ -12,6 +12,8 @@
             [coach.coros-mcp :as coros]
             [coach.db :as db]
             [coach.garmin-courses :as courses]
+            [coach.garmin-mcp :as garmin]
+            [coach.paths :as paths]
             [coach.push :as push]
             [coach.routes :as routes]))
 
@@ -161,9 +163,72 @@ class Garmin:
 print(json.dumps([[courses.answer(r, Garmin) for r in json.loads(sys.argv[2])], asked]))
 ")
 
+(def ^:private python
+  (delay (some #(when (try (zero? (:exit (shell/sh % "--version"))) (catch java.io.IOException _ false)) %)
+               ["python3" "python"])))
+
+(deftest process-test
+  (testing "the script as a process, with a Python that has none of Garmin's packages: each command gets an answer"
+    (when-let [python @python]
+      (with-redefs [garmin/server-cmd (fn [exe path] (is (= "python" exe)) [python "-I" path])
+                    paths/data-file   (constantly (str (java.io.File/createTempFile "coach-push-route" ".log")))]
+        (let [{:keys [^Process process ^java.io.File script] :as client} (courses/start!)]
+          (try
+            (dotimes [_ 2]
+              (is (= :auth (try (courses/call! client "devices" {})
+                                (catch clojure.lang.ExceptionInfo e
+                                  (is (str/starts-with? (ex-message e) "Garmin login failed"))
+                                  (:kind (ex-data e)))))))
+            (finally (courses/stop! client)))
+          (is (false? (.isAlive process)))
+          (is (false? (.exists script)))
+          (is (= :lost (try (courses/call! client "devices" {})
+                            (catch clojure.lang.ExceptionInfo e (:kind (ex-data e)))))
+              "it is gone: Garmin may have done what was asked"))))))
+
+(def ^:private stand-in-library "
+import json, os, types
+class Client:
+    def _note(self, *what):
+        with open(os.environ['ASKED'], 'a') as f: f.write(json.dumps(what) + chr(10))
+    def post(self, domain, path, json=None, api=False):
+        self._note('POST', path, json)
+        return {'courseId': 5} if api else types.SimpleNamespace(status_code=204)
+    def delete(self, domain, path): self._note('DELETE', path, None)
+class Garmin:
+    def __init__(self, is_cn=False): self.client = Client()
+    def login(self, path): print('noise of the library')
+    def get_devices(self): return [{'deviceId': 1, 'productDisplayName': 'Watch', 'courseCapable': True}]
+    def get_device_last_used(self): return {'userDeviceId': 1}
+")
+
+(deftest whole-way-test
+  (testing "from the button to the requests, with only Garmin's library stood in for"
+    (when-let [python @python]
+      (let [ds (temp-ds) id (add! ds)
+            dir   (.toFile (java.nio.file.Files/createTempDirectory
+                            "garmin" (make-array java.nio.file.attribute.FileAttribute 0)))
+            asked (io/file dir "asked")]
+        (io/make-parents (io/file dir "garmin_mcp" "x"))
+        (spit (io/file dir "garminconnect.py") stand-in-library)
+        (spit (io/file dir "garmin_mcp" "__init__.py") "")
+        (spit (io/file dir "garmin_mcp" "token_utils.py") "def get_token_path(): return ''")
+        (db/mark-route-sent! ds id {:garmin_course_id 4})
+        (with-redefs [auth/connected?   (constantly true)
+                      garmin/server-cmd (fn [_ path] [python path])
+                      garmin/python-env (constantly {"PYTHONPATH" (str dir) "ASKED" (str asked)})
+                      paths/data-file   (constantly (str (io/file dir "log")))]
+          (is (= {:device {:id 1 :name "Watch" :others false} :queued true :old_left false} (garmin! ds id))))
+        (let [[[_ _ course] :as requests] (mapv json/read-str (str/split-lines (slurp asked)))]
+          (is (= [["POST" "/course-service/course"] ["POST" "device-service/devicemessage/messages"]
+                  ["DELETE" "/course-service/course/4"]]
+                 (map (partial take 2) requests)))
+          (is (= ["Hill" [500 520] 20] [(course "courseName") (map #(% "elevation") (course "geoPoints"))
+                                        (course "elevationGainMeter")])))
+        (is (= 5 (:garmin_course_id (route ds id))))))))
+
 (deftest script-test
-  (if-let [python (some #(when (try (zero? (:exit (shell/sh % "--version"))) (catch java.io.IOException _ false)) %)
-                        ["python3" "python"])]
+  (if-let [python @python]
     (let [{:keys [out err]} (shell/sh python "-c" stand-in (.getParent (io/file (io/resource "garmin/courses.py")))
                                       (json/write-str [{:command "devices"}
                                                        {:command "create" :course {:courseName "x"}}

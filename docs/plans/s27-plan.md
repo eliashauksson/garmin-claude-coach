@@ -103,3 +103,6 @@ It is deleted again. Queueing couldn't be tried: the login on the user's compute
 phone's size. The rules broken on purpose, each caught.
 
 **Stopped at:** waits for the user's look and one real try to each service; then texts, documents, reviews.
+
+**The user's first try (2026-12-29)** failed before it reached Garmin: starting the script broke on a wrong type for its log file. The tests had
+stood in for the start itself. Now one starts the script as a process and one goes from the button to Garmin's library.

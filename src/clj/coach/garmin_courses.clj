@@ -22,7 +22,8 @@
         _      (spit script (slurp (io/resource "garmin/courses.py")))
         ^java.util.List cmd (garmin/server-cmd "python" (.getPath script))
         pb     (doto (ProcessBuilder. cmd)
-                 (.redirectError (java.lang.ProcessBuilder$Redirect/appendTo (paths/data-file "mcp-server.log"))))]
+                 (.redirectError (java.lang.ProcessBuilder$Redirect/appendTo
+                                  (io/file (paths/data-file "mcp-server.log")))))]
     (.putAll (.environment pb) (garmin/python-env))
     (let [process (try (.start pb)
                        (catch java.io.IOException e
