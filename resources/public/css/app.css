@@ -1233,3 +1233,20 @@ a.story-row:hover { background: var(--row-hover); color: var(--text); }
 .story-build { padding-left: 14px; border-left: 4px solid var(--story-accent); }
 .story-bar { height: 8px; min-width: 4px; border-radius: 4px; }
 .story-meta { font-size: 13px; color: var(--text-2); }
+
+/* --- Flyover of an activity (views/flyover.cljs), on the year in review's dark screen ----------------------- */
+.map-actions { display: flex; justify-content: flex-end; margin-top: 12px; }
+.map-actions a { text-decoration: none; }
+.flyover { display: flex; flex-direction: column; gap: 10px; padding: max(8px, env(safe-area-inset-top)) 16px max(14px, env(safe-area-inset-bottom)); }
+.flyover-top { display: flex; align-items: center; justify-content: space-between; }
+.flyover-top h1 { margin: 0; font-size: 18px; }
+.flyover-box { position: relative; flex: 1 1 0px; min-height: 240px; }
+.flyover-stage { position: absolute; inset: 0; overflow: hidden; }
+.flyover-ground { position: absolute; top: 0; left: 0; visibility: hidden; } /* the map; its picture is on the film */
+.flyover-film { position: absolute; inset: 0; margin: auto; border-radius: 12px; background: var(--surface); }
+.flyover-note { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; margin: 0; padding: 0 24px; text-align: center; color: var(--text); }
+.flyover-controls { min-height: 98px; justify-content: flex-end; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.flyover-controls p { margin: 0; }
+.flyover-options { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 16px; }
+.flyover-progress { width: min(100%, 360px); height: 6px; border-radius: 3px; overflow: hidden; background: var(--track); }
+.flyover-progress span { display: block; height: 100%; background: var(--story-accent); }

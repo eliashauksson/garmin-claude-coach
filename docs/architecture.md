@@ -159,7 +159,7 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   `#/year`, `#/settings`; their active tab is More; the wiki opens `#/metrics`). Activity, Day and Session pages light up Plan. Old links: `#/calendar` →
   Plan calendar view, `#/costs` → Settings' Claude tab, `#/activities` and unknown routes → Today
 - heat: the Map tab's heatmap (canvas; grounds: OSM dark/light, Esri satellite, Tracestrack Topo (athlete's key in config.edn `:tracestrack-key`, Settings → Maps, `/api/map-keys`), OpenTopoMap, CyclOSM, swisstopo, Humanitarian: `extra-grounds`; their tile servers see the viewed area) and activity pins (start points merged by `track/cluster`, a click opens a popup
-  linking to the activity), 2D on Leaflet, 3D terrain on MapLibre GL 6 (not bundled: resources/public/vendor/maplibre/, copied by `npm install`, loaded on first 3D use)
+  linking to the activity), 2D on Leaflet, 3D terrain on MapLibre GL 6 (not bundled: resources/public/vendor/maplibre/, copied by `npm install`, loaded on first 3D use by coach.vendor)
 - own (cljc): pure, the form's choices for the athlete's own sessions and a week's planned and extra time · views/own: the form,
   that line, the correction on an activity's page
 - views/: today (start page; its cards in views/dashboard/), trends (long-term sections, jump bar), plan (`?view=week|calendar|season`),
@@ -171,6 +171,15 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   is the metrics entry its "?" opens; also its row on Today in December and January; the cards are in views/year/: activities,
   fitness, recovery, coach, review (Claude's review), summary (the year as one picture: draws coach.year-picture's layout on a canvas, keeps its PNG
   ready, saves and shares it), and common for what they share)
+- views/flyover (`#/activities/:id/flyover`, opened from the activity's map): an activity's film in full screen, its options (page state) and
+  saving; what the film is doing is under `[:ui :flyover]`. flyover-map draws it: MapLibre's picture of the second is copied to a canvas of
+  the film's size, which gets the texts and is both what is shown and what is filmed
+- cljc flyover: pure, the flight as a function of the film's time: `route` prepares the GPS stream (ends hidden, resampled, a smoothed camera
+  path, its highlights), `clear-view` keeps mountains out of the camera's sight, `at` says for a second where the camera is, how far the
+  athlete has come and which labels show
+- video: any drawing that depends on the time saved as an MP4, frame by frame (`record!`: WebCodecs and mediabunny, in
+  resources/public/vendor/mediabunny/); it knows nothing of what is drawn. files: saving and sharing a file made in the browser.
+  canvas-text: the app's font on a canvas. vendor: loads the libraries under /vendor/ on their first use
 - year-tracks: draws the year's GPS tracks on a canvas, without a map (`draw!` takes any 2D context and rectangle: the
   tracks card and the summary's picture)
 - cljc i18n: `t`/`tk`, language from server · i18n-de / i18n-fr: dictionaries keyed by English text

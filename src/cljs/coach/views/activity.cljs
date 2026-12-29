@@ -328,7 +328,9 @@
           [:div {:replicant/key "map"}
            (ui/card {} (c/route-map {:key (str "map-" (:id a) "-" (count (:summits a))) :latlngs pts
                                      :family family
-                                     :markers (:summits a)}))])
+                                     :markers (:summits a)})
+                    [:div.map-actions
+                     [:a.btn-ink {:href (str "#/activities/" (:id a) "/flyover")} (t "Flyover")]])])
         (when (seq (:exercises a)) (sets-card (:exercises a)))
         (when (seq (:summits a)) (summits-card (:summits a)))
         (when (seq ts)

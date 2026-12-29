@@ -709,3 +709,15 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
     and one rare case (known limits).
   - **Runs:** for a made-up runner without extra training the requests to Claude are the same, byte for byte, as before. Pages checked in Chromium.
   - **Not checked:** a real answer from Claude to the new signals; Safari and a phone; the README's plan pictures lack the new button.
+- S20 (flyover videos): approved 2026-12-29. 581 tests. New library `mediabunny` (MPL-2.0), loaded only on the flyover's page.
+  - **Built:** a button under an activity's map opens a film of its route over 3D satellite terrain, with the numbers, the elevation profile and
+    highlights (highest point, top speed, a run's fastest minute). It is saved as an MP4 in the browser, in portrait or landscape, and uploaded
+    nowhere. Everything saved as a video goes through `coach.video`. Plan: `docs/plans/s20-plan.md`.
+  - **Decided** (user): the first and last 200 m are hidden by default, with a switch; after the first look closer, faster and with highlights "if
+    sensible".
+  - **Measured:** a 10 km run makes a film of 18.5 s, saved in 35 s in Chrome on the user's computer (Intel Iris Xe).
+  - **Reviews:** Codex 10 findings, the `reviewer` 8 and gaps in the tests; all fixed. Among them: a sync that ended threw away a film being saved,
+    failed map tiles left holes, and short routes hid less than 200 m. The fixes were tested, not reviewed again.
+  - **Checks:** full tests, lint and `make build` without warnings from a clean checkout; the rules of `coach.flyover` broken on purpose, each
+    caught. Saving, cancelling, a sync, failing tiles and playing again in Chromium; ten real recordings on the user's computer.
+  - **Not checked:** Safari and phones; the German and French texts by a native speaker. A ridge can still hide a little of the route.

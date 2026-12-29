@@ -34,6 +34,9 @@ What is accepted as it is, each with its reason. Moved out of `STATUS.md` on 202
   is dearer, costs and spending limits read too low until then.
 - The test of a new model shows that it answers in the app's format, not that its plans are as good.
 - Owner-only permissions need a POSIX file system. On Windows the data folder keeps what the user's profile gives it.
+- Flyover: saving needs a browser with a video encoder (WebCodecs, over HTTPS or on localhost); Firefox on Android has none. It was
+  tried in Chrome and Firefox on Linux, not in Safari or on a phone.
+- Flyover: Esri's terms for static maps allow personal use with the credit and don't mention videos. Selling one isn't covered.
 - Own sessions: the load of one ahead is an estimate from minutes and effort (easy 0.65, moderate 0.78, hard 0.90 of the
   threshold, S25). A ski or "other" session counts in the load only once recorded, and in no limit on the week's time. A long own
   ride or hike isn't treated as a long key session by the plan checks.
