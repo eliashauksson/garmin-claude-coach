@@ -78,8 +78,13 @@
       id)))
 
 (defn drop-activity! [ds id]
-  (doseq [t ["activity_streams" "activity_metrics" "activity_gear" "activity_things"]]
+  (doseq [t ["activity_streams" "activity_metrics" "activity_gear" "activity_things" "activity_lines"
+             "place_efforts" "record_exclusions"]]
     (next.jdbc/execute! ds [(str "DELETE FROM " t " WHERE activity_id = ?") id]))
+  ;; a climb or route keeps a piece of a recording: it goes with the last activity on it, unless the athlete named
+  ;; or hid it
+  (next.jdbc/execute! ds ["DELETE FROM places WHERE name IS NULL AND hidden = 0
+                           AND id NOT IN (SELECT place_id FROM place_efforts)"])
   (next.jdbc/execute! ds ["DELETE FROM activities WHERE id = ?" id]))
 
 (defn relink-stored!

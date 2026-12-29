@@ -138,6 +138,20 @@ of the training done and the button Plan the next 12 weeks (made-up data)">
   Garmin never saw (from a COROS bike computer) still count.
 - Race predictions, endurance score and recovery trends, with every metric explained in the app.
 
+### ⏱️ How does this one compare?
+
+<img src="docs/img/looking-back.png" alt="One climb under Looking back: best and last time, climbing rate, all 21 times as dots over
+three years, and two days chosen to compare (made-up data)">
+
+- **At the end of every activity**: your best efforts in it, how it ranks on a route or climb you have done before, and your
+  pace and heart rate against similar activities. Splits per kilometre and per climb open in the charts and on the map.
+- **Your climbs and routes, found by themselves.** Do one three times and it gets its own page: every time, two days
+  side by side, and your times at the same heart rate. The app names it after the map, such as the pass or place at the top or
+  the village at the start. You can rename or hide it at any time.
+- **Records** for distances, climbs and cycling power, with how each improved. A false one can be left out.
+- **Find any old activity** by name, your own notes, sport, date, distance or climbing, and compare this year with
+  earlier ones. It's all under More › Looking back.
+
 ### 📖 A wiki that shows its reasoning
 
 <img src="docs/img/wiki.png" alt="The wiki page How a training is built: a threshold session as blocks (warm-up, 5 × 6 minutes with short
@@ -286,7 +300,7 @@ The guide also covers more athletes on one server.
 | Garmin Connect / COROS | reading your data, and writing a workout only when you press *Send to device* |
 | Claude API | the coach: training summaries, what you write in a chat, your athlete document and plans, including names you give your own sessions; for a year's review, when you ask for one, the year's numbers and the names of the summits you reached. Once a day also a look at the list of Claude models and, when there is a new one or the API rejects one, a made-up test request: no personal data |
 | Map tile servers | the map area you look at or fly over, and the places of your routes in the animation Place by place (OpenStreetMap) |
-| GitHub, Overpass, Nominatim | the peak dataset blocks, summit names and place search |
+| GitHub, Overpass, Nominatim | the peak dataset blocks, summit names and place search. To name the climbs and routes you repeat, Overpass is also asked, by itself, for the names of places on whole map tiles of about 20 × 28 km; it learns roughly which area you train in, never your tracks |
 | GitHub, by the installed app only | whether there is a newer version |
 | Mapterhorn | the elevation tiles of downloaded peak squares, to put summits on the top of the terrain, and terrain for the map area you look at in 3D or fly over |
 

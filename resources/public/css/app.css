@@ -1239,6 +1239,77 @@ a.story-row:hover { background: var(--row-hover); color: var(--text); }
 .story-bar { height: 8px; min-width: 4px; border-radius: 4px; }
 .story-meta { font-size: 13px; color: var(--text-2); }
 
+/* Looking back: "How it compares" on an activity's page, and the page of that name */
+.section-title { font-size: 20px; font-weight: 800; color: var(--text); letter-spacing: -.01em; }
+.compare { display: contents; }
+.compare-head { display: flex; align-items: baseline; gap: 4px 14px; flex-wrap: wrap; margin-top: 6px; }
+.card-slot { flex: 1 1 340px; min-width: 0; display: flex; }
+.card-slot > .card { flex: 1; }
+.good { color: var(--green-ink); }
+.plain-rows th { padding-top: 0; }
+.plain-rows td.r > b { white-space: nowrap; }
+.plain-rows th:first-child, .plain-rows td:first-child { padding-left: 0; }
+.plain-rows th:last-child, .plain-rows td:last-child { padding-right: 0; }
+.plain-rows tbody tr:last-child td { border-bottom: 0; }
+.table-wrap:has(> .plain-rows) { max-height: none; }
+.cmp-bars { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; font-variant-numeric: tabular-nums; }
+.cmp-bars .r { text-align: right; }
+.cmp-bar { height: 10px; min-width: 3px; border-radius: 0 4px 4px 0; background: var(--fam-other); }
+.cmp-bar.run { background: var(--fam-run); } .cmp-bar.bike { background: var(--fam-bike); }
+.cmp-bar.hike { background: var(--fam-hike); } .cmp-bar.ski { background: var(--fam-ski); }
+.splits .bar-col { width: 38%; min-width: 60px; }
+.splits tr.on td { background: var(--surface-2); }
+.splits tr.click:hover td { background: var(--row-hover); }
+.splits tr.click:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+.map .route-mark { stroke: var(--red); stroke-opacity: 1; }
+.thumb { flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius); background: var(--surface-2); }
+.thumb path { fill: none; stroke: var(--fam-other); stroke-width: 2; stroke-linejoin: round; }
+.thumb path.run { stroke: var(--fam-run); } .thumb path.bike { stroke: var(--fam-bike); } .thumb path.hike { stroke: var(--fam-hike); }
+.thumb path.ski { stroke: var(--fam-ski); } .thumb path.swim { stroke: var(--fam-swim); }
+.thumb circle { fill: var(--green); }
+@media (max-width: 640px) {
+  .narrow-hide { display: none; }
+  .splits .bar-col { width: 30%; }
+  .plain-rows th, .plain-rows td { padding-left: 5px; padding-right: 5px; white-space: normal; }
+}
+.look-list { padding: 6px 8px; gap: 0; }
+.look-list > .card-title { padding: 10px 10px 4px; }
+.look-row { display: flex; align-items: center; gap: 14px; width: 100%; padding: 10px; border-radius: var(--radius-sm); font: inherit; text-align: left;
+  color: var(--text); background: none; border: 0; text-decoration: none; cursor: pointer; }
+.look-row:hover { background: var(--row-hover); }
+.look-row:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+.look-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.look-text > * { overflow: hidden; text-overflow: ellipsis; }
+.look-text > .sub { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.look-nums { display: flex; align-items: center; justify-content: flex-end; gap: 4px 16px; flex-wrap: wrap; max-width: 55%; text-align: right; font-variant-numeric: tabular-nums; }
+.look-value { font-size: 17px; }
+.look-text mark { background: var(--tint-amber); color: inherit; border-radius: 3px; }
+.look-find { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: flex-end; }
+.look-field { display: flex; flex-direction: column; gap: 4px; flex: 1 1 130px; min-width: 0; font-size: 12px; font-weight: 600; color: var(--text-2); }
+.look-field.wide { flex: 1 1 100%; }
+.look-field select, .look-field input, .look-select, .look-name input { font: inherit; font-size: 14px; color: var(--text); background: var(--surface-2);
+  border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 8px 10px; min-width: 0; width: 100%; }
+.look-select { width: auto; background: var(--surface); font-weight: 600; }
+.look-head { display: flex; align-items: baseline; gap: 4px 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.look-section { display: flex; flex-direction: column; gap: 8px; }
+.look-section .look-head { margin: 6px 0 0; }
+.look-record + .look-record { border-top: 1px solid var(--line); }
+.look-open { padding: 4px 10px 14px; display: flex; flex-direction: column; gap: 10px; }
+.look-name { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.look-name input { flex: 1 1 220px; width: auto; }
+button.pill { border: 0; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.dot-inline { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+@media (max-width: 640px) {
+  .look-row { flex-wrap: wrap; gap: 4px 12px; padding: 10px 6px; }
+  .look-row .look-text { flex: 1 1 calc(100% - 60px); }
+  .look-nums { flex: 1 1 100%; max-width: none; justify-content: flex-start; gap: 2px 14px; padding-left: 56px; font-size: 13px; }
+  .look-record .look-nums { padding-left: 0; }
+}
+nav.seg { align-self: flex-start; }
+nav.seg a { text-decoration: none; padding: 7px 12px; border-radius: var(--radius-sm); font-size: 13px; font-weight: 600; color: var(--text-2); }
+nav.seg a:hover { color: var(--text); }
+nav.seg a.on { background: var(--ink); color: var(--on-ink); }
+
 /* --- Animations of a time frame (motion_canvas.cljs), on their own page and in the year story, always dark ------ */
 .motion { flex: 1 1 0px; width: 100%; min-height: 420px; display: flex; flex-direction: column; }
 .motion canvas { flex: 1 1 0px; width: 100%; min-height: 0; }

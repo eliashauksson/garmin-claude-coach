@@ -15,11 +15,11 @@
 (defn- unescape [s] (-> s (str/replace "\\\"" "\"") (str/replace "\\\\" "\\")))
 
 (defn marked-texts
-  "Every text in the code marked for translation: (t \"...\") or (tk \"...\")."
+  "Every text in the code marked for translation: (t \"...\"), (apply t \"...\") or (tk \"...\")."
   []
   (into #{}
         (for [f (source-files)
-              [_ s] (re-seq #"\((?:i18n/)?(?:t|tk)\s+\"((?:[^\"\\]|\\.)*)\"" (slurp f))]
+              [_ s] (re-seq #"\((?:apply )?(?:i18n/)?(?:t|tk)\s+\"((?:[^\"\\]|\\.)*)\"" (slurp f))]
           (unescape s))))
 
 (defn- placeholders [s] (set (re-seq #"\{\d+\}" s)))

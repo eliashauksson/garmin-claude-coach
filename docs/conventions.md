@@ -119,7 +119,9 @@ namespace works is in [architecture.md](architecture.md).
 - Never load the whole `peaks` table (11.9 M rows): query by view or by requested square.
 - A peak's id, its square and the name matching use the dataset's position, not the snapped one.
 - Change the Overpass query → bump `peaks/osm-query-version`. Change snapping → bump `peaks/snap-version`.
-- GPS tracks never leave the machine. A new outside service goes into the README's Privacy table.
+- Looking back: change which climbs, routes or efforts are found → bump `repeats/version`; what they are called → `naming/version`;
+  the query for places → `map-names/query-version`. Times count by the clock, stops included. A name the athlete gave always wins.
+- GPS tracks never leave the machine. Overpass is asked for whole tiles only, never for a box around a track. A new outside service goes into the README's Privacy table.
 - The year in review's picture is made in the browser and uploaded nowhere. The tracks are on it only once the athlete
   switches them on, which is page state: never a URL parameter or a stored setting.
 - A flyover is made in the browser too. The first and last 200 m stay out of it until the athlete switches that off (page

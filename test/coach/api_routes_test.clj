@@ -38,6 +38,8 @@
     [:post "/api/coach/chat"] [:put "/api/activities/:id/feedback"] [:post "/api/activities/:id/debrief"]
     [:post "/api/peaks/squares"] [:delete "/api/peaks/squares/:square"]
     [:post "/api/peak-bags"] [:delete "/api/peak-bags/:id"]
+    [:patch "/api/looking-back/places/:id"]
+    [:put "/api/looking-back/records/:record/:id"] [:delete "/api/looking-back/records/:record/:id"]
     [:post "/api/gear"] [:put "/api/gear/:id"] [:delete "/api/gear/:id"] [:post "/api/gear/:id/parts"]
     [:put "/api/gear-parts/:id"] [:delete "/api/gear-parts/:id"] [:post "/api/gear-parts/:id/check"]
     [:post "/api/gear-parts/:id/replace"] [:put "/api/activities/:id/gear"]
@@ -92,7 +94,8 @@
                          #'coach-app/set-pending!    #(swap! seen conj %)
                          #'peaks/request-world!      (note :world)
                          #'peaks/stop-world!         (note :stop-world)
-                         #'jobs/peaks-soon!          (note :peaks)}
+                         #'jobs/peaks-soon!          (note :peaks)
+                         #'jobs/looking-back-soon!   (note :looking-back)}
           #(f send seen))
         (finally (reset! api/started-athletes before)
                  (run! #(context/with-athlete % token/reset-cache!) (conj athletes nil)))))))

@@ -142,7 +142,7 @@
       (json/read-str (.body resp) :key-fn keyword)
       (throw (ex-info (str "Overpass answered HTTP " status) {:status status})))))
 
-(defn- overpass
+(defn overpass
   "The answer to an Overpass query: each server in turn, a few rounds with a pause when all are busy."
   [query]
   (loop [round 1]

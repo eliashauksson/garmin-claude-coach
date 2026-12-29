@@ -314,13 +314,22 @@
   mode inverts them with a CSS filter), and the track, its casing and the start/end dots are
   coloured by CSS classes (.map in app.css), so the theme toggle restyles
   the map without remounting it. `family` is a ui/families id. `markers`: summits passed,
-  [{:lat :lon :name}], drawn as flags with their name."
-  [{:keys [latlngs key family markers]}]
+  [{:lat :lon :name}], drawn as flags with their name. `highlight`: the [lat lng] of a stretch to mark,
+  which may change."
+  [{:keys [latlngs key family markers highlight]}]
   [:div.map
    {:replicant/key key
     :replicant/on-render
     (fn [{:replicant/keys [life-cycle] :as hook}]
-      (let [^js node (:replicant/node hook)]
+      (let [^js node (:replicant/node hook)
+            mark! (fn []
+                    (some-> (.-__mark node) .remove)
+                    (set! (.-__mark node)
+                          (when (> (count highlight) 1)
+                            (.addTo (L/polyline (clj->js highlight)
+                                                #js {:className "route-mark" :weight 7
+                                                     :lineCap "round" :interactive false})
+                                    (.-__map node)))))]
       (case life-cycle
         :replicant.life-cycle/mount
         (let [^js m (L/map node #js {:scrollWheelZoom false :zoomControl false :attributionControl false})
@@ -350,7 +359,9 @@
             (fit!)
             (.addTo (reset-control fit!) m))
           (set! (.-__map node) m)
+          (mark!)
           (observe-resize! node #(.invalidateSize m)))
+        :replicant.life-cycle/update (mark!)
         :replicant.life-cycle/unmount
         (once-gone! node #(do (some-> (.-__ro node) .disconnect)
                               (some-> (.-__map node) .remove)))

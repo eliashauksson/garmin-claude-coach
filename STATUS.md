@@ -4,7 +4,7 @@ Read this first after a break. Rewritten at the end of every step, and kept to a
 
 ## Where it stands
 
-The app is at v1.29.0, released and on the server since 2026-12-25. All steps up to S17, the wiki, are merged. Merged since, not released: the older training rules researched again, with new limits for the threshold gap and the long run; own sessions in the plan (S25); flyover videos of an activity (S20); animations of any time frame (S18); wear of bikes, shoes and other gear (S24); better Claude models while the credit of a Max plan lasts (S30).
+The app is at v1.29.0, released and on the server since 2026-12-25. All steps up to S17, the wiki, are merged. Merged since, not released: the older training rules researched again, with new limits for the threshold gap and the long run; own sessions in the plan (S25); flyover videos of an activity (S20); animations of any time frame (S18); looking back at past activities, with repeated climbs and routes, records and a search (S28); wear of bikes, shoes and other gear (S24); better Claude models while the credit of a Max plan lasts (S30).
 
 M1, the year in review (S1 to S8), is built and released. Its checks on the phone are open, so `m1` is not tagged yet. S9 to S17 came after it without a milestone of their own: training rules and plans for every main sport, the first interview, triathlon, the wiki. The next milestone is not drafted.
 
@@ -15,7 +15,8 @@ M1, the year in review (S1 to S8), is built and released. Its checks on the phon
 3. All sports chosen 2026-12-23 have plans. Once a real sample exists, split multisport watch recordings in a small separate step.
    Sending swims to Garmin is a small step of its own, after a session was sent once to a real account.
 4. S19, saving an animation as a video with `coach.video/record!`: needs a plan of its own.
-5. Draft the next milestone with the user (documents only, approved like a plan).
+5. S29, laps from the watch and the comparison with the last same interval session: needs a plan of its own. The app doesn't store laps yet.
+6. Draft the next milestone with the user (documents only, approved like a plan).
 
 ## Not yet checked
 
@@ -61,6 +62,7 @@ Claude, after the release:
 - S25: a real answer from Claude after an own session was added, moved and removed, and after unplanned training; the form in Safari and on a
   phone. The README's plan pictures need retaking on the user's computer (`docs/img/README.md`).
 - S24: a real sync with gear set up, from Garmin and from COROS, and a ride that both recorded; the page in Safari and Firefox.
+- S28: the pages in Safari and on a real phone; naming after a real sync, as Overpass is often busy; the first run on the server's slower machine.
 - S30: the switch on the server, off until the user claimed the credit for the organization of the app's key: what a month with it costs, and
   the change back to the token-saving models at $90. Seen only in tests, on made-up data and in one paid trial.
 - S10: a real plan for a 5K goal; tried once with a made-up runner only.
