@@ -22,7 +22,7 @@ What the athlete sees:
 2. **More than three pages in the menu.** A computer shows them all. A phone has room for three between Today and More, so the rest stand
    at the top of More. *Recommended*, over a limit of three everywhere.
 3. **One choice for all devices** of an athlete, kept on the server. *Recommended*, over one per device. Each athlete has their own.
-4. **What can't be switched off:** the steps of a new install, errors, and the notices about sync and logins.
+4. **What can't be switched off:** the offer of the next training block, the steps of a new install, errors, and the notices about sync and logins.
 5. **The look:** as in the clickable draft shown with this plan.
 
 ## Approach
