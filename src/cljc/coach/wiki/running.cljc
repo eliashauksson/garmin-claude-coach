@@ -88,20 +88,38 @@
      :items
      [{:text (tk "Take these seriously: pain that stays in one place, such as the shin, the Achilles tendon, the sole, the knee or the hip; a changed stride; pain that grows while you run. Stop what provokes it, switch to something that doesn't hurt, and see a professional if it lasts.")
        :src "Injury precursors"}
+      {:text (tk "If one spot on a bone hurts, such as the shin, foot, hip or groin, stop running. See a doctor before your next run.")
+       :grade :b :src "Pain at one spot on a bone"}
+      {:text (tk "After several poor nights, your runs get no longer or harder until you sleep well again. Poor sleep went with about 36% more injuries in runners.")
+       :grade :b :src "Several poor nights"}
       {:text (tk "The clearest sign of progress: at the same heart rate, your easy pace gets faster.")
        :src "Progress marker"}
       {:text (tk "Running shoes are worn out after about 600–800 km.")
-       :grade :d :src "Flag shoes >600–800 km"}]}
+       :grade :d :src "Flag shoes >600–800 km"}
+      {:text (tk "Runners who switched between at least 2 pairs of shoes had fewer injuries.")
+       :grade :b :src "Flag shoes >600–800 km"}]}
+    {:id "fuel" :title (tk "Fuel, heat and breaks")
+     :items
+     [{:text (tk "On runs over 90 minutes, take 30–60 g of carbohydrate per hour. Over 2.5 hours, you can take up to 90 g per hour from glucose and fructose, once you've practised it.")
+       :grade :b :src "Fuel: runs >90 min"}
+      {:text (tk "Drink when you're thirsty and stop drinking once you've satisfied your thirst.")
+       :grade :b :src "Drinking: by thirst"}
+      {:text (tk "In the heat, follow your heart rate and let your pace drop: at 30 °C the pace at the aerobic threshold was about 7% lower than at 19 °C. Before a hot race, train easily in the heat for 1–2 weeks, starting at least 2 weeks ahead. Leave out hard sessions while you aren't used to it.")
+       :grade :b :src "Heat: steer by HR"}
+      {:text (tk "If you don't run for 7 days or more in the 16 weeks before a marathon, Claude adjusts your goal time and doesn't make up the training. Runners with such a break finished 5–8% slower.")
+       :grade :b :src "≥7 d without running"}]}
     {:id "road" :title (tk "Road, 5K to marathon")
      :from "ROAD (5K–marathon)"
      :items
-     [{:text (tk "The long run takes up to 30% of your weekly running time. For a marathon it ends at 2.5–3 hours: beyond that the pounding costs more recovery than the endurance is worth.")
-       :grade :d :src "Long run ≤30% weekly running time"}
+     [{:text (tk "From 3 runs a week on, the long run takes up to 50% of your running time, but no more than 3 hours, or 35% once that is more. At 3 hours a week that is 90 minutes, at 5 hours 150. With 1–2 runs a week it lasts up to 90 minutes, or 35% if that is more.")
+       :grade :d :src "Long run ≤50% of the week's"}
+      {:text (tk "For a marathon the long run ends at 2.5–3 hours: beyond that the pounding costs more recovery than the endurance is worth.")
+       :grade :d :src "Marathon long run cap"}
       {:text (tk "For a 5K, a long run of 45–75 minutes is enough.")
        :grade :c :src "5K long run 45–75 min"}
       {:text (tk "In the last phase before a 5K there is one VO2max session a week with 12–24 minutes of hard running, such as 5 × 3 minutes at about 5K pace, and one at threshold. If your 5K takes more than about 25 minutes, the threshold session matters just as much. Jumping exercises help on top of heavy strength work, not instead of it.")
        :grade :b :src "5K: weekly VO2max"}
-      {:text (tk "The usual limits stay in place before a 5K: at most 1 hard session a week until you have tested your aerobic threshold, and none with a wide gap between your thresholds.")
+      {:text (tk "The usual limits stay in place before a 5K: at most 1 hard session a week until you have tested your aerobic threshold or with a gap above 10% between your thresholds, and none with a wide gap.")
        :grade :b :src "5K: weekly VO2max"}
       {:text (tk "With 3 runs a week or fewer, only one of these two sessions is planned.")
        :grade :c :src "5K: weekly VO2max"}
@@ -115,8 +133,10 @@
        :grade :b :src "First 5K from no running"}
       {:text (tk "The taper for a 5K lasts about 7 days. The intervals at race pace stay, only the easy running gets shorter.")
        :grade :b :src "Taper: 5K ~7 d"}
-      {:text (tk "For 10K and the half marathon the taper lasts 7–10 days, for a marathon 2–3 weeks.")
-       :grade :d :src "Taper: 5K ~7 d"}]}
+      {:text (tk "For 10K and the half marathon the taper lasts 7–10 days.")
+       :grade :d :src "Taper: 5K ~7 d"}
+      {:text (tk "For a marathon the taper lasts 3 weeks. Your running time falls every week and doesn't go up again in between.")
+       :grade :b :src "Taper: 5K ~7 d"}]}
     {:id "trail" :title (tk "Trail and mountain running")
      :from "TRAIL / MOUNTAIN"
      :items
@@ -135,6 +155,10 @@
      :items
      [{:text (tk "Long days last 3–6 hours or more on your feet, in Z1–Z2. Two long days in a row are better than one extreme one. The longest rarely needs to pass 50–60% of your expected race time.")
        :grade :d :src "Long sessions 3–6 h+"}
+      {:text (tk "Runners who trained less in the 12 weeks before an ultra got injured more often. Claude keeps your running time steady within the limits. If it was too low, a shorter race or a slower goal is wiser.")
+       :grade :b :src "Undertraining is a risk here"}
+      {:text (tk "In an ultra, take 30–50 g of carbohydrate and 150–400 kcal per hour. Practise this on your long days.")
+       :grade :b :src "Race fuel 30–50 g"}
       {:text (tk "Before the race you practise what it will ask of you: eating on the move, your race gear, and running at night if the race goes through one.")
        :src "Specific: back-to-backs"}
       {:text (tk "The taper lasts 2–3 weeks, and the recovery after the race may be longer than usual.")
@@ -153,9 +177,11 @@
        :also "5205 runners the change from week to week"
        :links [["Schuster Brandt Frandsen et al. 2025" "https://doi.org/10.1136/bjsports-2024-109380"]]}
       {:text (tk "No study tests how long the long run for a 5K should be. The 45–75 minutes are a default.")
-       :also "No study tests a long-run length for the 5K."}]}
+       :also "No study tests a long-run length for the 5K."}
+      {:text (tk "No study was found that tests back-to-back long days, or how long the longest run before an ultra should be. Both rules are coaching practice.")
+       :also "No study was found on back-to-back long days"}]}
     {:id "studies" :title (tk "Research findings")
-     :intro (tk "These studies were collected for the 5K. The rules for longer races and for trail come mainly from the book. We read most of the papers only as abstracts.")
+     :intro (tk "These studies cover the 5K up to the ultra. The rules without a label come mainly from the book. We read most of the papers only as abstracts.")
      :items
      [findings/easy-share
       {:text (tk "World-class runners race 1500–5000 m at 90–99% of their VO2max. Amateurs run a 5K at a lower share: in 25 recreational men, its speed matched the critical speed, close to the threshold.")
@@ -182,5 +208,11 @@
       {:text (tk "In the only taper trial over 5 km, 7 days with 85% less volume but with the intervals kept made runners 3% faster (8 in each group).")
        :grade :b :also "The only 5 km trial: 7 days with 85% less volume"
        :links [["Houmard et al. 1994" "https://doi.org/10.1249/00005768-199405000-00016"]]}
+      {:text (tk "Among more than 158,000 recreational marathon runners, a strict taper of 3 weeks went with a finish about 5.5 minutes faster than a minimal one.")
+       :grade :b :also "Strict tapers of 3 weeks went with"
+       :links [["Smyth & Lawlor 2021" "https://doi.org/10.3389/fspor.2021.735220"]]}
+      {:text (tk "Before the Boston Marathon, 42.5% of 546 women and 17.6% of 484 men had signs of eating too little. They ran slower and needed medical help more often.")
+       :grade :b :also "Low energy signs were common in Boston"
+       :links [["Whitney et al. 2025" "https://doi.org/10.1136/bjsports-2024-108181"]]}
       findings/taper]
      :links [findings/document]}]})

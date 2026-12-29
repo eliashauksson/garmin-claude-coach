@@ -505,6 +505,9 @@ is reached, that athlete's new Claude requests stop until the next day or month 
 time). A request already running still finishes, so a limit can be passed by that last request.
 The other athletes don't see that tab at all.
 
+**Claude Max credit.** The switch **I have Claude Max or better** on the same tab counts for all athletes, as they share the key and so
+the credit of $100 a month. Better models cost about twice as much, so an athlete's limit is reached sooner.
+
 **What only the main athlete sees.** The Claude key card, the data folder card and the whole
 Settings › Claude & API costs tab (all athletes' costs, limits and the model choice per task) are
 the main athlete's, and so is everything that stops or changes the app for all: **Update now**,

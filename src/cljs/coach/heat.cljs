@@ -14,7 +14,8 @@
             [coach.peak-density :as density]
             [coach.sky :as sky]
             [coach.track :as track]
-            [coach.ui :as ui]))
+            [coach.ui :as ui]
+            [coach.vendor :as vendor]))
 
 ;; ---------------------------------------------------------------------------
 ;; Colours
@@ -383,7 +384,7 @@
 ;; Ground
 
 (def ^:private osm-url "https://tile.openstreetmap.org/{z}/{x}/{y}.png")
-(def ^:private satellite-url
+(def satellite-url
   "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}")
 ;; TileJSON rather than a tile URL: it carries the max zoom, which differs by region (up to z17 where
 ;; national high-resolution models exist, e.g. swissALTI3D at 0.5 m).
@@ -728,23 +729,6 @@
 
 ;; ---------------------------------------------------------------------------
 ;; 3D (MapLibre GL)
-
-(defonce ^:private maplibre
-  ;; a promise of the MapLibre module, loaded once (its CSS too)
-  (delay
-    (js/Promise.
-     (fn [resolve reject]
-       (let [link (js/document.createElement "link")
-             s    (js/document.createElement "script")]
-         (set! (.-rel link) "stylesheet")
-         (set! (.-href link) "/vendor/maplibre/maplibre-gl.css")
-         (.appendChild js/document.head link)
-         (set! (.-__coachMaplibre js/window) #js {:ok resolve :fail reject})
-         (set! (.-textContent s)
-               (str "import('/vendor/maplibre/maplibre-gl.mjs')"
-                    ".then(function (m) { window.__coachMaplibre.ok(m); },"
-                    " function (e) { window.__coachMaplibre.fail(e); });"))
-         (.appendChild js/document.head s))))))
 
 (defn- merc-x [lng] (/ (+ lng 180) 360))
 (defn- merc-y [lat]
@@ -1356,7 +1340,7 @@
               (set! (.-__peaks node) peaks)
               (set! (.-__peaks-key node) (peaks-key peaks))
               (set! (.-__version node) version)
-              (-> @maplibre
+              (-> (vendor/maplibre)
                   (.then (fn [ml] (when-not (.-__gone node) (mount-3d! ml node tracks))))
                   (.catch (fn [e]
                             (js/console.error e)

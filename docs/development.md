@@ -6,8 +6,8 @@
 - `uv`/`uvx`, which runs the Garmin MCP server
 
 The page makes no outside requests except for map tiles: OpenStreetMap, the other grounds you choose on the
-Map tab (`extra-grounds` in `heat.cljs`), Esri satellite imagery and Mapterhorn terrain for the 3D map
-(`npm install` copies the font and Leaflet's CSS into `resources/public/`). The server talks to Garmin, COROS
+Map tab (`extra-grounds` in `heat.cljs`), Esri satellite imagery and Mapterhorn terrain for the 3D map and an activity's flyover
+(`npm install` copies the font, Leaflet's CSS, MapLibre and mediabunny into `resources/public/`). The server talks to Garmin, COROS
 and Claude (once a day also for the list of its models); for the peaks to GitHub (dataset blocks), Overpass (names), Nominatim (place search) and
 Mapterhorn (elevation tiles); and, in the installed app only, to GitHub for the update check.
 
@@ -99,6 +99,10 @@ line changed. The app only knows the prices of the models it was released with:
 until the next app update, a newer model's cost is an estimate from the price of the one before (marked "≈", as is every sum
 with one in it), also for the spending limits. Costs already logged stay as they are. An answer that was cut off is logged as
 failed, with its cost. The state is in `claude-models.edn` in the app folder.
+
+**Claude Max credit.** The API tells neither the plan nor the credit left, so the main athlete switches it on (`claude-credit.edn` in the
+app folder). While all athletes together spent less than $90 in the last 31 days, tasks without a choice of their own use the better
+models of `ai-settings/credit-defaults`. 31 days because the billing day isn't known and no billing month is longer.
 
 The namespaces and the data flow are described in [architecture.md](architecture.md), the rules of the
 code in [conventions.md](conventions.md). The first specification is [coach-dashboard-spec.md](../coach-dashboard-spec.md).

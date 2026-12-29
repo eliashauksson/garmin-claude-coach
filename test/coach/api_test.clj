@@ -9,6 +9,7 @@
             [coach.backup :as backup]
             [coach.claude :as claude]
             [coach.coros-auth :as coros-auth]
+            [coach.costs :as costs]
             [coach.db :as db]
             [coach.models :as models]
             [coach.paths :as paths]
@@ -272,3 +273,17 @@
                         :tasks (some #(when (= "week_plan" (:id %)) (:line %))))))
     (is (= ["fable" "opus" "sonnet" "haiku"] (map :id (:lines (second (get-json app "/api/ai-settings"))))))
     (is (<= 400 (first (send-json app :put "/api/ai-settings/week_plan" {:line "gpt" :effort "high"}))))))
+
+(deftest claude-credit-test
+  (let [app  (api/app (temp-ds))
+        file (java.io.File/createTempFile "coach-credit" ".edn")]
+    (.delete file)
+    (try
+      (with-redefs [costs/credit-file (constantly file)]
+        (with-redefs [paths/instance (constantly "anna")]
+          (is (= 403 (first (send-json app :put "/api/claude/credit" {:on true}))) "only the main athlete switches it")
+          (is (nil? (:credit (second (get-json app "/api/ai-settings"))))))
+        (is (true? (:on (:credit (second (send-json app :put "/api/claude/credit" {:on true}))))))
+        (is (<= 400 (first (send-json app :put "/api/claude/credit" {:on "yes"}))))
+        (is (true? (:on (:credit (second (get-json app "/api/ai-settings")))))))
+      (finally (.delete file)))))

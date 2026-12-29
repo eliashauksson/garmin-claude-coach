@@ -5,7 +5,9 @@
   The PNG is made right after every drawing, not on the tap: Safari opens the share sheet only straight from a tap.
   It never leaves the browser unless the athlete shares it."
   (:require [clojure.string :as str]
+            [coach.canvas-text :as canvas-text :refer [fit-text!]]
             [coach.charts :as c]
+            [coach.files :as files]
             [coach.i18n :refer [t tk]]
             [coach.ui :as ui]
             [coach.views.dashboard.common :refer [axis-date]]
@@ -39,33 +41,6 @@
 
 ;; ---------------------------------------------------------------------------
 ;; Drawing. A block is drawn from its own corner and at scale 1, `w` wide; `draw!` moves and scales the context.
-
-(def ^:private weights "The font weights on the picture." [600 700 800])
-(defn- font [weight size] (str weight " " size "px " c/font))
-
-(defn- shortened
-  "`text` cut with \"…\" until it is at most `w` wide in the context's font."
-  [^js ctx text w]
-  (loop [text text]
-    (let [cut (str (str/trimr text) "…")]
-      (if (or (= "" text) (<= (.-width (.measureText ctx cut)) w)) cut (recur (subs text 0 (dec (count text))))))))
-
-(defn- fit-text!
-  "Writes `text` with its baseline at `x`, `y` and returns its width. Wider than `w` it gets a smaller font, down to
-  60 %, and is then cut."
-  [^js ctx text {:keys [x y w size weight color align]}]
-  ;; a smaller font is not exactly that much narrower, so it shrinks again until the text fits or is at 60 %
-  (loop [s size]
-    (set! (.-font ctx) (font weight s))
-    (let [wide (.-width (.measureText ctx text))
-          less (max (* 0.6 size) (* s 0.99 (/ w wide)))]
-      (when (and (> wide w) (< less s)) (recur less))))
-  (set! (.-fillStyle ctx) (c/css-var color))
-  (set! (.-textAlign ctx) (or align "left"))
-  ;; half a pixel of grace: a font made to fit can measure a hair wider
-  (let [shown (if (<= (.-width (.measureText ctx text)) (+ w 0.5)) text (shortened ctx text w))]
-    (.fillText ctx shown x y)
-    (.-width (.measureText ctx shown))))
 
 (defn- draw-header! [ctx [over year under] w]
   (fit-text! ctx over {:x 0 :y 38 :w w :size 42 :weight 700 :color "--text-2"})
@@ -144,12 +119,6 @@
 ;; ---------------------------------------------------------------------------
 ;; The canvas and its file
 
-(defn- load-fonts
-  "The picture's fonts, also those the page has not used yet; without them it is drawn in the system's font."
-  []
-  (-> (js/Promise.all (into-array (map #(.load js/document.fonts (font % 40)) weights)))
-      (.catch (fn [_]))))
-
 (defn- png
   "A promise of what the canvas shows now, as a file; nil when the browser can't make one (too little memory)."
   [^js node file-name]
@@ -167,7 +136,7 @@
     (set! (.-__version node) version)
     (set! (.-__file node) nil)
     (set! (.-__making node)
-          (-> (load-fonts)
+          (-> (canvas-text/load-fonts)
               (.then (fn [_] (when (newest?)
                                (draw! node picture drawing)
                                (png node file-name))))
@@ -202,35 +171,10 @@
       (f file false)
       (some-> (.-__making node) (.then #(some-> % (f true)))))))
 
-(defn- save-file! [^js file]
-  (let [url (js/URL.createObjectURL file)
-        a   (js/document.createElement "a")]
-    (set! (.-href a) url)
-    (set! (.-download a) (.-name file))
-    (.click a)
-    ;; Safari still reads it after the click
-    (js/setTimeout #(js/URL.revokeObjectURL url) 60000)))
+(defn download! [] (with-file! (fn [file _] (files/save! file))))
+(defn share! [] (with-file! files/share!))
 
-(defn download! [] (with-file! (fn [file _] (save-file! file))))
-
-(defn share!
-  "Opens the share sheet with the picture. Closing the sheet is fine, and so is a second tap while it opens
-  (InvalidStateError); when it can't open, the picture is saved. A tap before the file was made has lost its
-  permission to share by the time it is there (NotAllowedError in Safari): that is no reason to save, the next tap
-  shares."
-  []
-  (with-file! (fn [file waited?]
-                (-> (.share js/navigator #js {:files #js [file]})
-                    (.catch (fn [^js e]
-                              (when-not (or (#{"AbortError" "InvalidStateError"} (.-name e))
-                                            (and waited? (= "NotAllowedError" (.-name e))))
-                                (save-file! file))))))))
-
-(def ^:private can-share?
-  "Whether the browser can share a PNG; many can't share files, or share nothing at all."
-  (delay (boolean (and (.-canShare js/navigator)
-                       (.canShare js/navigator
-                                  #js {:files #js [(js/File. #js [] "year.png" #js {:type "image/png"})]})))))
+(def ^:private can-share? (delay (files/can-share? "year.png" "image/png")))
 
 ;; ---------------------------------------------------------------------------
 ;; The card

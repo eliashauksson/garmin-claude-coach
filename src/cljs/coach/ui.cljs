@@ -2,6 +2,7 @@
   "Formatting helpers and small shared components."
   (:require [clojure.string :as str]
             [coach.i18n :as i18n :refer [t tk]]
+            [coach.own :as own]
             [coach.sport :as sport]))
 
 ;; The loopback token the server hands this page (coach.app fetches it). Sent
@@ -232,7 +233,18 @@
 (defn session-names
   "A session ID's name in the current language (or `default`)."
   ([id] (session-names id nil))
-  ([id default] (if-let [n (session-names-en id)] (t n) default)))
+  ([id default]
+   (cond (session-names-en id) (t (session-names-en id))
+         (own/family id)       (t (:label (family-by-id (own/family id))))
+         :else                 default)))
+
+(defn workout-name
+  "What a planned workout is called on a card: the name of its session, an own one's title if it has one."
+  [{:keys [own session_id title]}]
+  (or (when own (not-empty title)) (session-names session_id session_id)))
+
+(defn extra-tag "The mark of what came on top of the coach's plan." []
+  [:span.extra-tag {:title (t "The coach didn't plan this training. It counts towards your weekly training load.")} (t "+ Extra")])
 
 ;; ---------------------------------------------------------------------------
 ;; Icons (inline SVG, 24x24 stroke icons from the mockup)
@@ -269,6 +281,7 @@
    :footprints [[:path {:d "M4 16v-2.4C4 11.5 3 10.5 3 8c0-2.7 1.5-6 4.5-6C9.4 2 10 3.8 10 5.5c0 3.1-2 5.7-2 8.7V16a2 2 0 1 1-4 0z"}]
                 [:path {:d "M20 20v-2.4c0-2.1 1-3.1 1-5.6 0-2.7-1.5-6-4.5-6-1.9 0-2.5 1.8-2.5 3.5 0 3.1 2 5.7 2 8.7V20a2 2 0 1 0 4 0z"}]]
    :chat       [[:path {:d "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"}]]
+   :wrench     [[:path {:d "M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9l-3.8 3.8z"}]]
    :mountain   [[:path {:d "m8 3 4 8 5-5 5 15H2L8 3z"}]]
    ;; the route builder
    :gravel-bike [[:circle {:cx 5.5 :cy 15.5 :r 3.5}] [:circle {:cx 18.5 :cy 15.5 :r 3.5}]
@@ -494,7 +507,8 @@
   "The sport family of a planned session: GYM… strength, HIKE and MTN… hike, RIDE… bike, SWIM… swim, else a run."
   [session-id]
   (let [id (str session-id)]
-    (family-by-id (cond (re-find #"^GYM" id)       :strength
+    (family-by-id (cond (own/family id)            (own/family id)
+                        (re-find #"^GYM" id)       :strength
                         (re-find #"^HIKE|^MTN" id) :hike
                         (re-find #"^RIDE" id)      :bike
                         (re-find #"^SWIM" id)      :swim
@@ -533,9 +547,10 @@
   [:div.session-kind (sport-icon fam 15) (t (:label fam))])
 
 (defn activity-card
-  "A recorded activity as a card: green, or yellow when it departed from its planned session (`dev`)."
-  [{:keys [id sport name distance_m tss tss_method] :as a} dev & [{:keys [class]}]]
-  [:a.session.done {:replicant/key id :class (remove nil? [(when dev "off") class])
+  "A recorded activity as a card: green, or yellow when it departed from its planned session (`dev`); with its own
+  colour and a mark when it was `extra`."
+  [{:keys [id sport name distance_m tss tss_method] :as a} dev & [{:keys [class extra]}]]
+  [:a.session.done {:replicant/key id :class (remove nil? [(when dev "off") (when extra "extra") class])
                     :href (str "#/activities/" id)
                     :title (str name (when tss_method (str " · " tss_method)))}
    (kind-line (family sport))
@@ -543,20 +558,24 @@
    [:div.session-big (hms (active-secs a))]
    (when-let [d (distance sport distance_m)] [:div.session-meta d])
    (when tss [:div.session-meta (str (js/Math.round tss) " " (or tss_method "TSS"))])
-   (when dev [:div.session-dev (t (deviation-labels dev))])])
+   (when dev [:div.session-dev (t (deviation-labels dev))])
+   (when extra [:div (extra-tag)])])
 
 (defn planned-card
-  "A planned session as a card: blue while planned, red once missed."
-  [{:keys [id session_id title slot duration_min status] :as w} & [{:keys [class]}]]
+  "A planned session as a card: blue while planned, red once missed; the athlete's own with its mark and its
+  estimated load."
+  [{:keys [id session_id title slot duration_min status own load_est] :as w} & [{:keys [class]}]]
   [:a.session.planned {:replicant/key (str "p" id) :href (str "#/workouts/" id)
-                       :class (remove nil? [status class])
+                       :class (remove nil? [status (when own "extra") class])
                        :title (str slot " · " title)}
    (kind-line (planned-family session_id))
-   [:div.session-name (session-names session_id session_id)]
+   [:div.session-name (workout-name w)]
    (when (pos? duration_min) [:div.session-big (hms (* 60 duration_min))])
    (when-let [d (planned-distance w)] [:div.session-meta d])
    (when-let [up (climbing w)] [:div.session-meta up])
+   (when own [:div.session-meta (str "≈ " load_est " TSS")])
    [:div.session-meta slot]
+   (when own [:div (extra-tag)])
    (when (= "missed" status) [:div.session-miss (t "missed")])])
 
 (defn status-pill [level text]

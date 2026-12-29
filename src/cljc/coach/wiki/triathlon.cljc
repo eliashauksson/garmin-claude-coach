@@ -20,7 +20,7 @@
      :items
      [{:text (tk "Your thresholds vary by sport. Test your aerobic and lactate thresholds separately for cycling and running, and use swim pace in the water. Never copy heart rate zones from one sport to another.")
        :grade :b :src "Thresholds differ by sport"}
-      {:text (tk "If there's a wide gap between your two thresholds (see Shared basics), Claude leaves out Z3–Z5 only in the sport where the gap was found.")
+      {:text (tk "If there's a wide gap between your two thresholds (see Shared basics), Claude leaves out Z3–Z5 only in the sport where the gap was found. With a gap of 10–15%, that sport has 1 hard session a week.")
        :grade :d :src "ADS is per sport"}]}
     {:id "week" :title (tk "The week")
      :items

@@ -59,7 +59,7 @@
         act-s  (when (or (:moving_s a) (:duration_s a))
                  (analysis/training-secs (rules/kind w) a))
         ratio  (when (and (pos? plan-s) (number? act-s)) (/ act-s plan-s))
-        sess   (get rules/sessions (:session_id w))
+        sess   (rules/session w)
         i      (:intensity a)]
     (cond
       (and ratio (> ratio 1.2)) :long
@@ -81,6 +81,48 @@
   [as]
   (drop-while #(not (sport/fulfils? :ride (:sport %))) as))
 
+(defn- own-fulfils?
+  "Whether activity `a` can be the athlete's own session `w`: of the same family, as the athlete chose the sport."
+  [w a]
+  (let [fam (sport/family (:sport a))]
+    (case (:sport (rules/session w))
+      "RUN" (= "run" fam) "RIDE" (= "bike" fam) "SWIM" (= "swim" fam) "HIKE" (= "hike" fam) "GYM" (= "strength" fam)
+      "SKI" (= "ski" fam) "MTN" (or (= "hike" fam) (sport/fulfils? :mountain (:sport a)))
+      (= "other" fam))))
+
+(defn- matches? [w a] (if (rules/own? w) (own-fulfils? w a) (sport/fulfils? (rules/kind w) (:sport a))))
+
+(defn- corrected
+  "{workout-id activity} from the athlete's corrections `links` ({activity-id workout-id, nil: an extra one})."
+  [workouts activities links]
+  (let [by-id (into {} (map (juxt :id identity)) workouts)]
+    (into {} (for [a activities
+                   :let [w (some-> (get links (:id a)) by-id)]
+                   :when (and w (= (:date w) (:date a)) (#{"planned" "done"} (:status w)))]
+               [(:id w) a]))))
+
+(defn- own-matches
+  "{workout-id activity}: on a day with an own session its activities go to the sessions they fit by the closest time,
+  the coach's sessions of that sport included. On a day with a planned brick run only what the own ones got is
+  returned: the order in time decides about the rest (`with-done`)."
+  [workouts activities]
+  (let [open (filter #(#{"planned" "done"} (:status %)) workouts)
+        days (into #{} (comp (filter rules/own?) (map :date)) open)
+        brick? (into #{} (comp (filter rules/brick?) (map :date)) open)
+        gap  (fn [w a] (abs (- (* 60 (or (:duration_min w) 0)) (or (analysis/training-secs (rules/kind w) a) 0))))
+        pairs (sort-by (fn [[w a]] [(gap w a) (:id w)])
+                       (for [w open :when (days (:date w))
+                             a activities :when (and (= (:date w) (:date a)) (matches? w a))]
+                         [w a]))]
+    (->> pairs
+         (reduce (fn [{:keys [ws as] :as m} [w a]]
+                   (if (or (ws (:id w)) (as (:id a)))
+                     m
+                     (-> m (update :ws conj (:id w)) (update :as conj (:id a))
+                         (cond-> (or (rules/own? w) (not (brick? (:date w)))) (assoc-in [:got (:id w)] a)))))
+                 {:ws #{} :as #{} :got {}})
+         :got)))
+
 (defn with-done
   "Status as seen by the athlete: a planned workout is done when an activity
   of the same kind exists that day (each activity matches one workout), and
@@ -88,9 +130,22 @@
   stays done. On a day without a mountain activity a run that no planned run
   took (a treadmill, a hill nearby) stands in for a mountain session. On a day with a planned brick run the
   activities are matched in the order they started, and the first run after a ride is the brick's; without one it gets
-  the run that no other session took."
-  [workouts activities today]
-  (let [open?    #(#{"planned" "done"} (:status %))
+  the run that no other session took.
+  First of all come `links`, the athlete's corrections ({activity-id workout-id, nil: it was an extra one}), then the
+  own sessions (`own-matches`)."
+  [workouts activities today & [links]]
+  (let [fixed    (corrected workouts activities links)
+        taken    (into #{} (map :id) (vals fixed))
+        free     (remove #(or (taken (:id %)) (and (contains? links (:id %)) (nil? (links (:id %))))) activities)
+        fixed    (merge fixed (own-matches (remove (comp fixed :id) workouts) free))
+        taken    (into #{} (map :id) (vals fixed))
+        activities (remove (comp taken :id) free)
+        workouts (map #(if-let [a (fixed (:id %))]
+                         (assoc % :status "done" :activity_id (:id a) :deviation (deviation % a))
+                         %)
+                      workouts)
+        ;; an own session is matched above only, whatever is left
+        open?    #(and (#{"planned" "done"} (:status %)) (not (:activity_id %)) (not (rules/own? %)))
         by-start (fn [by-date date] (update by-date date (partial sort-by :start_time_local)))
         left     (atom (reduce by-start (group-by :date activities)
                                (into #{} (comp (filter rules/brick?) (filter open?) (map :date)) workouts)))
@@ -124,18 +179,90 @@
   [w]
   (cond-> w (coll? (:blocks w)) (update :blocks json/write-str)))
 
+(defn links
+  "The athlete's corrections of activities in [from, to]: {activity-id workout-id}, nil for one that was extra."
+  [ds from to]
+  (into {} (map (juxt :activity_id :workout_id))
+        (db/query ds ["SELECT l.activity_id, l.workout_id FROM activity_plan l JOIN activities a ON a.id = l.activity_id
+                       WHERE a.date BETWEEN ? AND ?" from to])))
+
+(defn- recorded [ds from to]
+  (db/query ds ["SELECT a.id, a.date, a.start_time_local, a.sport, a.name, a.duration_s, a.moving_s, m.intensity, m.tss
+                 FROM activities a
+                 LEFT JOIN activity_metrics m ON m.activity_id = a.id WHERE a.date BETWEEN ? AND ?" from to]))
+
+(defn- resolve-done [ds from to today activities]
+  (mapv parse-blocks
+        (with-done (db/query ds ["SELECT * FROM planned_workouts WHERE date BETWEEN ? AND ? AND status <> 'cancelled'
+                                  ORDER BY date, slot" from to])
+          activities today (links ds from to))))
+
 (defn workouts
   "Planned workouts in [from, to] with done/missed resolved as of `today`.
-  Cancelled ones (removed by an accepted adjustment) are left out."
+  Cancelled ones (removed by an accepted adjustment) are left out. The athlete's own sessions have :own and their
+  estimated load, :load_est."
   ([ds from to] (workouts ds from to (today)))
   ([ds from to today]
-   (mapv parse-blocks
-         (with-done (db/query ds ["SELECT * FROM planned_workouts WHERE date BETWEEN ? AND ? AND status <> 'cancelled'
-                                   ORDER BY date, slot" from to])
-           (db/query ds ["SELECT a.id, a.date, a.start_time_local, a.sport, a.duration_s, a.moving_s, m.intensity
-                         FROM activities a
-                         LEFT JOIN activity_metrics m ON m.activity_id = a.id WHERE a.date BETWEEN ? AND ?" from to])
-           today))))
+   (mapv #(cond-> % (rules/own? %) (assoc :own true :load_est (Math/round (double (rules/own-load %)))))
+         (resolve-done ds from to today (recorded ds from to)))))
+
+(defn extra-of
+  "The activities among `activities` that are extra: those that were one of the athlete's own sessions in `ws`, with its
+  :workout_id and :deviation, and, in a week that has sessions of the coach's, those that no session explains."
+  [ws activities]
+  (let [weeks  (into #{} (comp (remove rules/own?) (map #(season/monday (:date %)))) ws)
+        by-act (into {} (keep #(when (:activity_id %) [(:activity_id %) %])) ws)]
+    (vec (for [a activities
+               :let [w (by-act (:id a))]
+               :when (if w (rules/own? w) (weeks (season/monday (:date a))))]
+           (cond-> a w (assoc :workout_id (:id w) :deviation (:deviation w)))))))
+
+(defn extras
+  "`extra-of` the activities recorded in [from, to]. Whole weeks are looked at, so a day alone knows its week."
+  [ds from to]
+  (let [a (season/monday from)
+        b (season/add-days (season/monday to) 6)]
+    (filterv #(<= (compare from (:date %)) 0 (compare to (:date %)))
+             (extra-of (workouts ds a b) (sort-by :start_time_local (recorded ds a b))))))
+
+(defn link-activity!
+  "The athlete says what activity `id` was: planned workout `workout-id` of the same day, or an extra one (nil)."
+  [ds id workout-id]
+  (let [date (:date (first (db/query ds ["SELECT date FROM activities WHERE id = ?" id])))]
+    (when-not date (throw (ex-info "Unknown activity" {:id id})))
+    (when (and workout-id
+               (empty? (db/query ds ["SELECT 1 FROM planned_workouts WHERE id = ? AND date = ? AND status IN ('planned', 'done')"
+                                     workout-id date])))
+      (throw (ex-info (i18n/t "This session is scheduled for a different day than the activity.")
+                      {:workout workout-id})))
+    (jdbc/with-transaction [tx ds]
+      ;; a session is explained by one activity
+      (when workout-id (jdbc/execute! tx ["DELETE FROM activity_plan WHERE workout_id = ?" workout-id]))
+      (jdbc/execute! tx ["INSERT INTO activity_plan (activity_id, workout_id) VALUES (?, ?)
+                          ON CONFLICT(activity_id) DO UPDATE SET workout_id = excluded.workout_id" id workout-id]))))
+
+(defn request-rows
+  "Planned `workouts` for a request to Claude with the keys `ks`. The athlete's own are marked `own`, with their sport
+  and effort in place of an ID that the session library doesn't have."
+  [workouts ks]
+  (vec (for [w workouts]
+         (cond-> (select-keys w ks)
+           (rules/own? w) (-> (dissoc :session_id)
+                              (merge {:own true} (select-keys (rules/session w) [:sport :effort])))))))
+
+(defn activity-match
+  "For the activity's page: {:extra :workout_id :choices}, :choices the sessions of its day it could have been. Nil in a
+  week without any session."
+  [ds {:keys [id date]}]
+  (when date
+    (let [monday (season/monday date)
+          ws     (workouts ds monday (season/add-days monday 6))
+          w      (some #(when (= id (:activity_id %)) %) ws)]
+      (when (seq ws)
+        {:extra      (if w (rules/own? w) (boolean (some (complement rules/own?) ws)))
+         :workout_id (:id w)
+         :choices    (mapv #(select-keys % [:id :session_id :title :own :activity_id])
+                           (filter #(and (= date (:date %)) (not= "skipped" (:status %))) ws))}))))
 
 (defn workout
   "One planned workout with done/missed resolved (and the matched
@@ -204,6 +331,40 @@
   (jdbc/execute! ds ["DELETE FROM planned_workouts WHERE id = ?" id]))
 
 ;; ---------------------------------------------------------------------------
+;; The athlete's own sessions
+
+(defn own-workout
+  "The fields of an own session from the form's `{:date :slot :sport :effort :title :duration_min :distance_km
+  :ascent_m}`, for an athlete of main sport `main`. Throws where one is missing or makes no sense."
+  [main {:keys [date slot sport effort title duration_min distance_km ascent_m]} today]
+  (let [id    (rules/own-id main sport effort)
+        fail  #(throw (ex-info % {}))
+        whole #(when (and (number? %) (pos? %)) (Math/round (double %)))]
+    (when-not id (fail (i18n/t "Choose a sport and an effort level.")))
+    (when-not (and (string? date) (try (LocalDate/parse date) (catch Exception _ nil)))
+      (fail (i18n/t "Choose a day.")))
+    (when (neg? (compare date today))
+      (fail (i18n/t "This day has already passed. Activities you recorded appear automatically.")))
+    (when-not (and (number? duration_min) (<= 1 duration_min 1440))
+      (fail (i18n/t "Enter the session length in minutes.")))
+    {:date date :slot (if (= "PM" slot) "PM" "AM") :session_id id
+     :title (let [s (str/trim (str title))] (subs s 0 (min 80 (count s))))
+     :duration_min (whole duration_min)
+     :distance_km (if (and (number? distance_km) (pos? distance_km)) distance_km 0)
+     :ascent_m (whole ascent_m) :intensity "" :description "" :reason "" :goal "" :blocks []}))
+
+(defn update-own!
+  "Stores the form's fields `w` for own session `id`. A change of only its name, distance or ascent isn't a new time of
+  change: the coach's plan already knows the session (`adapt/own-key`)."
+  [ds id w]
+  (let [before (first (db/query ds ["SELECT * FROM planned_workouts WHERE id = ?" id]))
+        what   (juxt :date :slot :session_id :duration_min)
+        same?  (= (what before) (what w))]
+    (update-workout! ds id w)
+    (when same?
+      (jdbc/execute! ds ["UPDATE planned_workouts SET updated_at = ? WHERE id = ?" (:updated_at before) id]))))
+
+;; ---------------------------------------------------------------------------
 ;; Proposals
 
 (defn- parse [row & ks]
@@ -264,6 +425,13 @@
                              (:target_id %) (assoc :current (parse-blocks (targets (:target_id %)))))
                           items)))))
 
+(defn withdraw-proposal!
+  "Proposal `id` is overtaken: what is still undecided in it is turned down, what was accepted stays."
+  [ds id]
+  (jdbc/with-transaction [tx ds]
+    (jdbc/execute! tx ["UPDATE proposal_items SET decision = 'rejected' WHERE decision = 'pending' AND proposal_id = ?" id])
+    (jdbc/execute! tx ["UPDATE plan_proposals SET status = 'withdrawn', updated_at = ? WHERE id = ?" (now) id])))
+
 (defn open-proposals
   "Proposals that are generating or still have undecided items."
   [ds]
@@ -321,13 +489,14 @@
 
 (defn accept-all!
   "Accepts every pending item. With `replace?`, planned (not done or skipped)
-  workouts already in that week that didn't come from this proposal are removed.
+  workouts already in that week that didn't come from this proposal are removed, except the athlete's own.
   `replace?` is ignored for adjustments: their items change or remove the
   planned sessions themselves, so clearing the week first would lose them."
   [ds proposal-id replace?]
   (let [{:keys [monday items kind]} (proposal ds proposal-id)]
     (when (and replace? (not= "adjust" kind))
       (jdbc/execute! ds ["DELETE FROM planned_workouts WHERE date BETWEEN ? AND ? AND status = 'planned'
+                          AND session_id NOT LIKE 'OWN!_%' ESCAPE '!'
                           AND (proposal_id IS NULL OR proposal_id <> ?)"
                          monday (season/add-days monday 6) proposal-id]))
     (doseq [i items :when (= "pending" (:decision i))]
@@ -419,10 +588,11 @@
 (defn clear-upcoming!
   "What goes with the season plan when it is deleted: planned sessions from
   `today` on that aren't done are cancelled, and week proposals still running
-  or awaiting review are withdrawn. Done, skipped and past sessions stay.
+  or awaiting review are withdrawn. Done, skipped and past sessions stay, and the athlete's own.
   Returns the number of sessions cancelled."
   [ds today]
-  (let [ids (keep #(when (= "planned" (:status %)) (:id %)) (workouts ds today "9999-12-31"))]
+  (let [ids (keep #(when (and (= "planned" (:status %)) (not (rules/own? %))) (:id %))
+                  (workouts ds today "9999-12-31"))]
     (jdbc/with-transaction [tx ds]
       (doseq [id ids]
         (jdbc/execute! tx ["UPDATE planned_workouts SET status = 'cancelled', updated_at = ? WHERE id = ?" (now) id]))

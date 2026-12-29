@@ -692,3 +692,56 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - **Checks:** the full tests (539), those of the stop hook (five new cases), the branch guard and `check_docs.py` pass. A fresh subagent read the change: 9 findings, 7 fixed. Left: without `heavy.sh`, a failing run by hand may be repeated once by the automatic one; old check numbers in the finished S8 of `IMPLEMENTATION.md`.
   - Not checked: a real step under these rules; the two Codex scripts' tests in full, which fail in the same places on `main` in this cloud container, as it has no `bwrap`.
   - **Stop hook:** it also tests where `heavy.sh` is missing, as in a cloud session; until now it skipped the tests there. Where Clojure is missing it says that nothing was tested and lets Claude stop.
+- Older training rules researched again, and two new training limits (`docs/plans/training-limits-plan.md`). Approved and merged 2026-12-29, not released.
+  - **Asked** (user): research again, with Opus 5.6, what an older model had researched: the general rules, running from 10K to ultra, and the menstrual cycle. The user took all proposed changes and approved the plan of the two that alter warnings.
+  - **Built:** new rule texts in `training-principles.md` and `cycle-science.md`, their evidence in `docs/research/sport-training.md`, and the wiki in three languages. A gap between the thresholds of 10–15% now allows one hard session a week in that sport; above 15% there is no Z3–Z5 (before: none above 10%). From three runs a week on, the long run may take half the endurance time, up to 3 hours, or 35% once that is more.
+  - **Reviews:** Codex and the `reviewer`, on the user's computer. One bug: above 15%, two race-pace sessions gave no warning, while 10–15% did. Also skimo and base texts that contradicted the middle level, a stale cycling line, and "15%" shown for 15.3%. A second look by the `reviewer` found the same bug in weeks that mix race pace with Z3–Z5. All fixed; the fix of that last one was tested, not reviewed again.
+  - **Checks:** full tests, lint and `make build` without warnings from a clean checkout; the new rules broken on purpose, each caught by a test.
+  - Not checked: a real weekly plan from Claude under the new rules; the German and French texts by a native speaker. Codex didn't review `docs/research/sport-training.md`.
+- S25 (own sessions in the plan): approved 2026-12-29. 567 tests. New table `activity_plan`; three new routes.
+  - **Built:** the athlete adds sessions of their own on Plan › Week and the day page (sport, day, minutes, effort). They and recorded training that
+    nobody planned are marked "Extra", count in the load and stand beside the week's planned time. On an activity's page the athlete corrects
+    what the app guessed. A heavy extra session starts a suggested adjustment. Plan: `docs/plans/s25-plan.md`.
+  - **Decided** (user): Claude suggests by itself, nothing changes without a yes; a suggestion from the athlete's average day (CTL) and 30 TSS on; the
+    coach never changes an own session; moving planned sessions is a later step.
+  - **Reviews:** Codex 10 findings, the `reviewer` 14, then 6 each in two looks at the fixes. Most were about when a suggestion starts, is replaced
+    or is taken back; that part was rewritten once (`planner/restart!`, `suggest-around!`). Fixed with tests, except two older flaws (open questions)
+    and one rare case (known limits).
+  - **Runs:** for a made-up runner without extra training the requests to Claude are the same, byte for byte, as before. Pages checked in Chromium.
+  - **Not checked:** a real answer from Claude to the new signals; Safari and a phone; the README's plan pictures lack the new button.
+- S20 (flyover videos): approved 2026-12-29. 581 tests. New library `mediabunny` (MPL-2.0), loaded only on the flyover's page.
+  - **Built:** a button under an activity's map opens a film of its route over 3D satellite terrain, with the numbers, the elevation profile and
+    highlights (highest point, top speed, a run's fastest minute). It is saved as an MP4 in the browser, in portrait or landscape, and uploaded
+    nowhere. Everything saved as a video goes through `coach.video`. Plan: `docs/plans/s20-plan.md`.
+  - **Decided** (user): the first and last 200 m are hidden by default, with a switch; after the first look closer, faster and with highlights "if
+    sensible".
+  - **Measured:** a 10 km run makes a film of 18.5 s, saved in 35 s in Chrome on the user's computer (Intel Iris Xe).
+  - **Reviews:** Codex 10 findings, the `reviewer` 8 and gaps in the tests; all fixed. Among them: a sync that ended threw away a film being saved,
+    failed map tiles left holes, and short routes hid less than 200 m. The fixes were tested, not reviewed again.
+  - **Checks:** full tests, lint and `make build` without warnings from a clean checkout; the rules of `coach.flyover` broken on purpose, each
+    caught. Saving, cancelling, a sync, failing tiles and playing again in Chromium; ten real recordings on the user's computer.
+  - **Not checked:** Safari and phones; the German and French texts by a native speaker. A ridge can still hide a little of the route.
+- S30 (better models while the Max credit lasts): approved 2026-12-29. 598 tests. New file `claude-credit.edn` in the app folder; new route `PUT /api/claude/credit`.
+  - **Built:** a switch on the API costs page says that there is a Claude Max plan with its $100 of API credit a month. Then plans use Fable and chats
+    Opus, both at high effort, until all athletes together spent $90 in 31 days; after that the token-saving models. Plan: `docs/plans/s30-plan.md`.
+  - **Decided** (user): a switch, as the API tells neither the plan nor the credit left; Fable for plans; a choice made by hand always wins.
+  - **Measured:** a paid trial with a made-up cyclist, 2.09 USD, 7 of 7 answers valid. A week plan on Fable takes about two minutes and costs about $0.60, or
+    $0.29 in the batch. An active athlete goes from about $6 to $13 a month; how many requests that means is a guess.
+  - **Reviews:** the `reviewer` 5 findings, Codex 8, the `reviewer` 5 more on those fixes; all fixed. Most were about spending left out of the sum and about
+    choices made on a page that was no longer up to date. The very last fixes were tested, not reviewed again.
+  - **Checks:** full tests, lint and `make build` without warnings from a clean checkout; the rules broken on purpose, each caught by a test. The page in Chromium in
+    three languages, also at a phone's width.
+  - **Not checked:** the switch with real spending on the server; the German and French texts by a native speaker (Claude wrote them, not Codex).
+- S24 (wear of gear): approved 2026-12-29. 627 tests. New tables `gear`, `gear_parts`, `activity_gear` and `activity_things`; new page Gear under More.
+  - **Built:** bikes, shoes and anything else (skis, a backpack), each with parts and jobs, counted in km, hours or days. A part has a range: from its
+    start the app asks for a check, then ever more often. The range learns from what wore out before. Plan: `docs/plans/s24-plan.md`.
+  - **Decided** (user): ranges instead of limits; one default bike and one default pair, changed per activity, and no guessing; parts are never preset;
+    after the first look, also gear that isn't on the list and parts of anything.
+  - **Runs:** on a copy of the user's data the kilometres matched the recorded activities (45 runs and hikes, 1 ride). `/api/gear` took 13 to 75 ms.
+  - **Reviews:** Codex and the `reviewer`, on the user's computer; findings fixed with tests, three left in the open questions. The most important:
+    a choice made by hand could be lost when a COROS ride was joined with its Garmin copy, deleted gear added again got none of its activities, and
+    short ranges were rounded wrongly.
+  - **Checks:** full tests, lint and `make build` without warnings, before the merge of `main` also from a clean checkout; the rules broken on purpose,
+    each caught except one that is guarded twice. The page in Chromium in three languages, also at a phone's width.
+  - **Not checked:** a real sync with Garmin or COROS; Firefox and Safari; the last fixes to the dialogs after `main` was merged in, beyond adding,
+    ranges and choosing; the German and French texts by a native speaker.

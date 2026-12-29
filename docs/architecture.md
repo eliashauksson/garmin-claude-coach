@@ -53,6 +53,10 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   `CycleSource`/`get_menstrual_calendar_data`, parser `garmin-mcp/cycle-rows` guesses the undocumented shape), `sync!`, `overview` (Today card and Day page), `days` (calendar), `summary` (Trends, `/api/cycle/summary`: stats, history rows, `symptom-map` by cycle day, phase days, patterns; shown as tiles, a bar per cycle with the usual 21–35 band, a symptom heatmap and HRV/RHR by phase). Everything is
   off unless female + tracking on. Evidence says no phase-based periodization: the planner's `cycle-rules` (added to the system prompt only when the
   data has `menstrual_cycle`) adapt to logged symptoms and individual readiness, not to the phase alone
+- gear (cljc): wear of bikes, their parts and shoes (S24, pure): the items to add with their published ranges, `next-check`, `learned` (weights
+  1, 2 and 1/2), `gear-for` (the default of an activity's day), `things-for` (the other things it counts for) · gear-data: its DB glue. Tables `gear`, `gear_parts` (a replacement ends a row and
+  starts the next), `activity_gear` (stored per activity, so another default never changes old ones), `activity_things` (any number of other things
+  per activity; `used` 0 is a "no" that stays); `assign-new!` runs after each sync
 - main-sport: pure, `sports` defines running, cycling, mountain, swimming, triathlon and duathlon plans. `combined` builds
   the last two entries from cycling and running (`:parts`), adding swimming for triathlon. Each entry sets the available sessions,
   Claude's instructions (`fill`), field names, limits and texts. Only `:mountain` sets `:climbing?` to plan and check
@@ -67,7 +71,11 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   (`block-weeks`, `block-phases`: no taper, no race week). `next-block?` says when the pages offer the next one; the draft starts
   only on the athlete's click and keeps the weeks that are left (`current_block`)
 - plan: storage for weeks, proposals and accepted workouts. Both `proposal_items` and `planned_workouts` store planned
-  ascent in metres in `ascent_m` · planner: Claude week proposals, adjustments, session structure
+  ascent in metres in `ascent_m`. The athlete's own sessions are rows too, their ID (`OWN_RIDE_EASY`, `plan-rules/own-sessions`)
+  carries sport and effort. `activity_plan` holds the athlete's corrections (activity → session, NULL = extra); `with-done` takes
+  them first, then own sessions by the closest time (`own-matches`), then the rest. `extras`: the recorded activities that came on top
+  · planner: Claude week proposals, adjustments, session structure. `suggest-around!` starts the adjustment after an own session
+  changed (routes `POST /api/plan/workouts`, `PUT /api/plan/workouts/:id/own`), `check!` the one after unplanned training
 - coach-chat: Ask the coach (`#/coach`, `POST /api/coach/chat`): answers from the planner's context + signals + notes; it never changes the plan, it only
   returns an `adjust_note` the athlete can send to the normal adjustment (review/accept on the Plan page)
 - debrief: the coach's short note per workout (`activity_debriefs`; half-price batch after each sync via `jobs/notes-soon!`, instant on a click or
@@ -86,7 +94,8 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   request only makes the app test the model again, once a day (`recheck!`), and go back if it fails. State: `claude-models.edn` in the
   app folder, shared by all athletes, changed under `paths/with-lock`
 - ai-settings: line of models/effort/delivery per task (`tasks`, `defaults`) · costs: per-request Claude cost log, `prices`, `price-of`
-  (a model without a price gets its predecessor's, marked as an estimate)
+  (a model without a price gets its predecessor's, marked as an estimate), `credit` (the monthly API credit of Claude Max: a switch in
+  `claude-credit.edn`, for all athletes, and what they spent in 31 days; anything unknown counts as used up). While it lasts, `ai-settings/in-use` gives the better models
 - translate: translates Claude's texts once into all languages (translations table)
 - athlete: athlete.md read/save/backup, `settings` and the main sport (`sport`) from its overview; the last known sport holds
   while a changed text has no overview yet · athlete-chat: editing athlete.md as a chat with Claude. `system-intro`
@@ -155,7 +164,9 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   `#/year`, `#/settings`; their active tab is More; the wiki opens `#/metrics`). Activity, Day and Session pages light up Plan. Old links: `#/calendar` →
   Plan calendar view, `#/costs` → Settings' Claude tab, `#/activities` and unknown routes → Today
 - heat: the Map tab's heatmap (canvas; grounds: OSM dark/light, Esri satellite, Tracestrack Topo (athlete's key in config.edn `:tracestrack-key`, Settings → Maps, `/api/map-keys`), OpenTopoMap, CyclOSM, swisstopo, Humanitarian: `extra-grounds`; their tile servers see the viewed area) and activity pins (start points merged by `track/cluster`, a click opens a popup
-  linking to the activity), 2D on Leaflet, 3D terrain on MapLibre GL 6 (not bundled: resources/public/vendor/maplibre/, copied by `npm install`, loaded on first 3D use)
+  linking to the activity), 2D on Leaflet, 3D terrain on MapLibre GL 6 (not bundled: resources/public/vendor/maplibre/, copied by `npm install`, loaded on first 3D use by coach.vendor)
+- own (cljc): pure, the form's choices for the athlete's own sessions and a week's planned and extra time · views/own: the form,
+  that line, the correction on an activity's page
 - views/: today (start page; its cards in views/dashboard/), trends (long-term sections, jump bar), plan (`?view=week|calendar|season`),
   calendar (the Plan page's calendar view), heatmap (Map tab), more (the More tab's list), athlete, settings, costs,
   metrics (explains every metric: search and layout, the entries are in coach.wiki), wiki (`#/wiki?p=<page>&s=<section>`: the
@@ -165,12 +176,23 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   is the metrics entry its "?" opens; also its row on Today in December and January; the cards are in views/year/: activities,
   fitness, recovery, coach, review (Claude's review), summary (the year as one picture: draws coach.year-picture's layout on a canvas, keeps its PNG
   ready, saves and shares it), and common for what they share)
+- views/flyover (`#/activities/:id/flyover`, opened from the activity's map): an activity's film in full screen, its options (page state) and
+  saving; what the film is doing is under `[:ui :flyover]`. flyover-map draws it: MapLibre's picture of the second is copied to a canvas of
+  the film's size, which gets the texts and is both what is shown and what is filmed
+- cljc flyover: pure, the flight as a function of the film's time: `route` prepares the GPS stream (ends hidden, resampled, a smoothed camera
+  path, its highlights), `clear-view` keeps mountains out of the camera's sight, `at` says for a second where the camera is, how far the
+  athlete has come and which labels show
+- video: any drawing that depends on the time saved as an MP4, frame by frame (`record!`: WebCodecs and mediabunny, in
+  resources/public/vendor/mediabunny/); it knows nothing of what is drawn. files: saving and sharing a file made in the browser.
+  canvas-text: the app's font on a canvas. vendor: loads the libraries under /vendor/ on their first use
 - year-tracks: draws the year's GPS tracks on a canvas, without a map (`draw!` takes any 2D context and rectangle: the
   tracks card and the summary's picture)
 - cljc i18n: `t`/`tk`, language from server · i18n-de / i18n-fr: dictionaries keyed by English text
 - cljc sky: pure, the night sky behind the 3D globe (sidereal time, precession, camera frame, galactic coords); data in resources/public/sky/ (`make sky`)
 - cljc peak-density: pure, which peaks the map draws at a zoom (prominence bands: 1500 m at the world view, 1000 m from zoom 3, 500 m at 5 … all at zoom 10); the 3D
   map's layers are made from its `tiers`
+- views/gear: the Gear page (`#/gear`, under More) with its dialogs (`[:ui :gear]`), `today-card` when something is due, and `chooser`, the bike or
+  shoes of an activity, inside `views/feedback`
 - views/peaks: the Peaks page (`#/peaks`, under More): stats, the download map (`square_map.cljs`: 1° squares, search), bagged peaks; the Map tab
   draws peaks like komoot: rounded triangles with a white outline (grey, bagged crimson), under the activity pins
 - cljc sport: pure, the sport family of a Garmin type key (`family`), the rides that count for power (`unassisted-ride?`,

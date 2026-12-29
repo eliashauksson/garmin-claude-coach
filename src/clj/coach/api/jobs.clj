@@ -11,6 +11,7 @@
             [coach.costs :as costs]
             [coach.db :as db]
             [coach.debrief :as debrief]
+            [coach.gear-data :as gear-data]
             [coach.load-model :as load-model]
             [coach.paths :as paths]
             [coach.peaks :as peaks]
@@ -91,6 +92,12 @@
   (try (debrief/after-sync! ds)
        (catch Throwable e (println "Coach's notes failed:" (ex-message e)))))
 
+(defn assign-gear!
+  "New rides and runs get the default bike or pair of shoes; a failure here isn't a sync failure."
+  [ds]
+  (try (gear-data/assign-new! ds)
+       (catch Throwable e (println "Assigning gear failed:" (ex-message e)))))
+
 (defn peaks-soon!
   "Peak bagging for the new activities (the dataset's peaks and their names, GPS matching) in the
   background: it can take minutes, and the sync is done without it."
@@ -131,6 +138,7 @@
                  ;; rides from a Coros bike computer: on their own, so a Coros
                  ;; problem never fails the Garmin sync (and the other way round)
                  result (cond-> result (coros-auth/connected?) (assoc :coros (run-coros! ds)))
+                 _      (assign-gear! ds)
                  result (if (and (:ok result) after) (after result) result)
                  done   (str (java.time.Instant/now))
                  result (assoc result :finished_at done)]
@@ -155,6 +163,7 @@
                 (catch Throwable e (println "Daily backup failed:" (ex-message e))))
            (let [r (try (run-coros! ds {:force force})
                         (catch Throwable e {:ok false :message (ex-message e)}))]
+             (assign-gear! ds)
              (swap! sync-state assoc :running false :job nil
                     :finished_at (or (:finished_at r) (str (java.time.Instant/now))))
              (peaks-soon! ds)
