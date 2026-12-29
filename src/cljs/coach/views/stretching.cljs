@@ -30,7 +30,8 @@
 (defn- keep-side!
   "In the guided mode the figure stays on the side being stretched, and in the held position as long as it's held."
   [^js f ^js moves {:keys [id side hold?]}]
-  (let [[b0 b1 b2 b3] (.-beat ^js (aget moves id))
+  (let [^js move (aget moves id)
+        [b0 b1 b2 b3] (.-beat move)
         round (+ b0 b1 b2 b3)
         base  (* side round)
         at    (mod (.-t f) round)]

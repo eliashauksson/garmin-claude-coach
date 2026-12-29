@@ -181,13 +181,21 @@
   (if (< i (count parts)) (part-at p (max 0 i)) (assoc p :done? true)))
 
 (defn advance
-  "The guided mode `secs` later; a phone that slept in between catches up."
+  "The guided mode `secs` later."
   [{:keys [parts i ready? left paused? done?] :as p} secs]
   (cond
     (or paused? done?) p
     (< secs left)      (assoc p :left (- left secs))
     ready?             (recur (assoc p :ready? false :left (:secs (nth parts i))) (- secs left))
     :else              (recur (go-to p (inc i)) (- secs left))))
+
+(def asleep-s "A longer gap between two counts means the phone slept. A tab in the background still counts once a minute." 90)
+
+(defn tick
+  "`advance` for the running clock. After a sleep it pauses where it was: nobody stretched meanwhile, and a routine
+  isn't ticked off for it."
+  [p secs]
+  (if (and (> secs asleep-s) (not (:done? p))) (assoc p :paused? true) (advance p secs)))
 
 (defn progress "How much of the guided mode is over, 0 to 1." [{:keys [parts i ready? left done?]}]
   (if done?

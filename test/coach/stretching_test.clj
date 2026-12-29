@@ -69,6 +69,13 @@
       (is (= [0 1/14 1/2 1] (map #(stretching/progress (stretching/advance p %)) [0 10 70 140]))))
     (testing "a pause stands still"
       (is (= [0 true 10] (now (stretching/advance (assoc p :paused? true) 60)))))
+    (testing "a phone that slept has not stretched: it pauses instead of ending the routine"
+      (is (= [0 true 9] (now (stretching/tick p 1))))
+      (is (= [2 true 10] (now (stretching/tick p 90))) "a tab in the background counts once a minute")
+      (let [slept (stretching/tick p 600)]
+        (is (= [0 true 10] (now slept)))
+        (is (:paused? slept))
+        (is (not (:done? slept)))))
     (testing "back and next"
       (is (= [1 true 10] (now (stretching/go-to p 1))))
       (is (= [0 true 10] (now (stretching/go-to p -1))))

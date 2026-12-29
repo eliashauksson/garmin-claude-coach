@@ -191,7 +191,7 @@
    {:why (tk "Calves, hips and the backs of the thighs carry most of the work in running. For a goal in the hills, the routine adds the ankles and the front of the thighs.")
     :evidence
     [{:grade :c :text (tk "Which muscles to stretch comes from coaching practice. No trial that compares routines for runners was found.")}
-     {:grade :a :text (tk "Stretching wasn't shown to prevent running injuries (6 trials with 5130 people, most of them soldiers).")
+     {:grade :b :text (tk "Stretching wasn't shown to prevent running injuries (6 trials with 5130 people, most of them soldiers).")
       :url (doi "10.1002/14651858.CD001256.pub2")}
      {:grade :b :text (tk "Stretching before a run didn't change running economy (15 small studies). Little is known about months of stretching.")
       :url (doi "10.1186/s40798-025-00859-0")}
@@ -232,7 +232,7 @@
     :url (doi "10.1007/s40279-024-02143-9")}
    {:grade :b :text (tk "Experts don't recommend it as a general protection against injuries, for faster recovery or for a better posture (20 experts, 2025).")
     :url (doi "10.1016/j.jshs.2025.101067")}
-   {:grade :a :text (tk "It wasn't shown to reduce sore muscles after training (11 small trials, very low certainty).")
+   {:grade :b :text (tk "It wasn't shown to reduce sore muscles after training (11 small trials, very low certainty).")
     :url (doi "10.3389/fphys.2021.677581")}
    {:grade :a :text (tk "Stretching a muscle for more than 60 seconds costs 4 to 7.5% of its strength right afterwards. That is why long holds are in the evening, after your training.")
     :url (doi "10.3389/fphys.2019.01468")}

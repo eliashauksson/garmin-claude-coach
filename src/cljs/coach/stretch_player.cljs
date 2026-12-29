@@ -47,7 +47,7 @@
       (when (pos? secs)
         (swap! clock update :last + (* 1000 secs))
         (keep-screen-on!)
-        (change! #(stretching/advance % secs))))
+        (change! #(stretching/tick % secs))))
     (halt!))) ; the page was left
 
 (defn command!
