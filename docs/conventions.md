@@ -119,13 +119,19 @@ namespace works is in [architecture.md](architecture.md).
 - Never load the whole `peaks` table (11.9 M rows): query by view or by requested square.
 - A peak's id, its square and the name matching use the dataset's position, not the snapped one.
 - Change the Overpass query → bump `peaks/osm-query-version`. Change snapping → bump `peaks/snap-version`.
-- GPS tracks never leave the machine. A new outside service goes into the README's Privacy table.
+- Looking back: change which climbs, routes or efforts are found → bump `repeats/version`; what they are called → `naming/version`;
+  the query for places → `map-names/query-version`. Times count by the clock, stops included. A name the athlete gave always wins.
+- GPS tracks never leave the machine. Overpass is asked for whole tiles only, never for a box around a track. A new outside service goes into the README's Privacy table.
 - The year in review's picture is made in the browser and uploaded nowhere. The tracks are on it only once the athlete
   switches them on, which is page state: never a URL parameter or a stored setting.
 - A flyover is made in the browser too. The first and last 200 m stay out of it until the athlete switches that off (page
   state again), also out of the camera's path; its distance and climbing are the activity's own totals. A
   highlight in the hidden part is left out, and the next best is never shown as the fastest or highest.
 - The credits of Esri and Mapterhorn stand in every frame of a film. Everything saved as a video goes through `coach.video`.
+- A film of Place by place leaves out what lies within 400 m of the middle of any area with a start or finish (`coach.hidden`), until the athlete
+  switches that off (page state). The areas come from a fixed grid: never around a start itself, or several starts from one door would give it
+  away. Camera, dots and flights use the area's middle too.
+- Tiles of openstreetmap.org are only asked for what is in the picture and for the next second, also while filming, and the film shows its credit in every frame.
 
 ## Kept in step by hand
 Rules that exist more than once, with no test that holds all the copies together:
@@ -133,7 +139,9 @@ Rules that exist more than once, with no test that holds all the copies together
   (`wiki-test` recalculates the worked examples only).
 - The wording of a rule in `training-principles.md` ↔ its item on the wiki's page, in three languages (`wiki-test` holds the rest).
 - Optional data: the column in `analysis/available` ↔ the `ui/has?` checks of the views that show it.
-- Privacy: the README's table ↔ the list at the top of docs/development.md ↔ the Peaks privacy entry in docs/architecture.md.
+- Privacy: the README's table ↔ the list at the top of docs/development.md ↔ the privacy entries of peaks and routing in docs/architecture.md.
+- The route builder: which surfaces are paved, gravel or natural in `route/ground` ↔ in `resources/brouter/bike.brf` and `foot.brf`; the hundreds, tens
+  and ones of `route/setting` ↔ the head comments and formulas there; the ground colours in `route-map`'s `light` and `dark` ↔ `--paved` … `--straight` in app.css.
 
 `conventions_test` holds the pure namespaces to the lint list, and the files the app reads from the repository root to
 `build.clj` and the stop hook.

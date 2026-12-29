@@ -26,6 +26,7 @@
             [coach.gear-data :as gear-data]
             [coach.i18n :as i18n]
             [coach.interview :as interview]
+            [coach.looking-back :as looking-back]
             [coach.models :as models]
             [coach.overview :as overview]
             [coach.paths :as paths]
@@ -35,6 +36,8 @@
             [coach.push :as push]
             [coach.readiness :as readiness]
             [coach.readiness-estimate :as readiness-estimate]
+            [coach.routes :as planned]
+            [coach.routing :as routing]
             [coach.season :as season]
             [coach.season-plan :as season-plan]
             [coach.sync :as sync]
@@ -554,6 +557,64 @@
                                           (peaks/unbag! ds (parse-long (:id path-params)))
                                           (ok (peaks/summary ds))))}]])
 
+(defn- planned-route-routes
+  "The route builder: finding a way, round trips, the athlete's saved routes, the roads to download."
+  [ds]
+  (let [or-404 (fn [r] (if r (ok r) (json-response 404 {:error "not found"})))
+        id     #(parse-long (get-in % [:path-params :id]))]
+    [["/routes" {:get  (fn [_] (ok (planned/overview ds)))
+                 :post (guarded (fn [req] (ok (planned/save! ds (body req)))))}]
+     ["/routes/find" {:post (guarded (fn [req] (ok (planned/find! (body req)))))}]
+     ["/routes/loop" {:post (guarded (fn [req] (ok (planned/find-loop! (body req)))))}]
+     ;; the roads are shared by every athlete here, as the peaks are; each may load what they need
+     ["/routes/squares" {:get  (fn [_] (ok (routing/squares)))
+                         :post (guarded (fn [req]
+                                          (routing/load-squares! (:squares (body req)))
+                                          (ok (routing/squares))))}]
+     ["/routes/saved/:id" {:get    (fn [req] (or-404 (planned/open ds (id req))))
+                           :patch  (guarded (fn [req] (or-404 (planned/rename! ds (id req) (:name (body req))))))
+                           :delete (fn [req] (or-404 (planned/delete! ds (id req))))}]]))
+
+(defn- looking-back-routes
+  "Past activities compared: under one activity, and the tabs of More › Looking back."
+  [ds]
+  (let [id     #(parse-long (get-in % [:path-params %2]))
+        number #(some-> (get %1 %2) not-empty parse-double)]
+    [;; asked for on its own, so that the activity page doesn't wait for it
+     ["/activities/:id/compare"
+      {:get (fn [req] (if-let [r (looking-back/compared ds (id req :id))]
+                        (ok r)
+                        (json-response 404 {:error "not found"})))}]
+     ["/looking-back/activities"
+      {:get (guarded (fn [{:keys [query-params]}]
+                       (let [text #(not-empty (get query-params %))]
+                         (ok (looking-back/search
+                              ds {:q      (text "q") :family (text "family") :sort (text "sort")
+                                  :from   (some-> (text "from") iso-date!) :to (some-> (text "to") iso-date!)
+                                  :min_km (number query-params "km") :min_up (number query-params "up")
+                                  :n      (some-> (text "n") parse-long)}
+                              (season/today))))))}]
+     ["/looking-back/places" {:get (fn [_] (ok (looking-back/places ds)))}]
+     ["/looking-back/places/:id"
+      {:get   (fn [req] (if-let [p (looking-back/place ds (id req :id) (season/today))]
+                          (ok p)
+                          (json-response 404 {:error "not found"})))
+       :patch (guarded (fn [req]
+                         (looking-back/change-place! ds (id req :id) (select-keys (body req) [:name :hidden]))
+                         (ok (looking-back/place ds (id req :id) (season/today)))))}]
+     ["/looking-back/records"
+      {:get (fn [{:keys [query-params]}]
+              (ok (looking-back/records ds (get query-params "family")
+                                        (some-> (get query-params "year") parse-long))))}]
+     ["/looking-back/records/:record/:id"
+      {:put    (guarded (fn [{:keys [path-params] :as req}]
+                          (looking-back/leave-out! ds (id req :id) (:record path-params) false)
+                          (ok {:ok true})))
+       :delete (guarded (fn [{:keys [path-params] :as req}]
+                          (looking-back/leave-out! ds (id req :id) (:record path-params) true)
+                          (ok {:ok true})))}]
+     ["/looking-back/years" {:get (fn [_] (ok (looking-back/years ds)))}]]))
+
 (defn- gear-routes
   "Bikes, shoes, other things and their parts (coach.gear-data). Each change answers with the whole list."
   [ds]
@@ -747,6 +808,8 @@
     ["/quit" {:post (admin-only (fn [_] (quit-soon!) (ok {:ok true})))}]
     (activity-routes ds)
     (peak-routes ds)
+    (planned-route-routes ds)
+    (looking-back-routes ds)
     (gear-routes ds)
     (cycle-routes ds)
     (trend-routes ds)
@@ -896,6 +959,8 @@
                   (catch Throwable e (println "Heatmap tracks failed:" (ex-message e)))))
      ;; peaks for activities from before peak bagging existed (and any tiles still missing)
      (jobs/peaks-soon! ds)
+     ;; climbs, routes and best efforts of activities from before they were looked for
+     (jobs/looking-back-soon! ds)
      (start-batch-poller! ds)
      (when-not @update-checker (start-update-checker!)) ; once, however many athletes
      (swap! started-athletes #(vec (distinct (conj % (context/athlete)))))
@@ -918,7 +983,8 @@
   (when-let [ex @model-checker] (.shutdownNow ex) (reset! model-checker nil))
   (doseq [a @started-athletes] (context/with-athlete a stop-athlete!))
   (stop-athlete!) ; started without start! (tests)
-  (reset! started-athletes []))
+  (reset! started-athletes [])
+  (routing/stop!))
 
 (defn- open-browser!
   "Opens `url` in the default browser."

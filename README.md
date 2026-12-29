@@ -138,6 +138,20 @@ of the training done and the button Plan the next 12 weeks (made-up data)">
   Garmin never saw (from a COROS bike computer) still count.
 - Race predictions, endurance score and recovery trends, with every metric explained in the app.
 
+### ⏱️ How does this one compare?
+
+<img src="docs/img/looking-back.png" alt="One climb under Looking back: best and last time, climbing rate, all 21 times as dots over
+three years, and two days chosen to compare (made-up data)">
+
+- **At the end of every activity**: your best efforts in it, how it ranks on a route or climb you have done before, and your
+  pace and heart rate against similar activities. Splits per kilometre and per climb open in the charts and on the map.
+- **Your climbs and routes, found by themselves.** Do one three times and it gets its own page: every time, two days
+  side by side, and your times at the same heart rate. The app names it after the map, such as the pass or place at the top or
+  the village at the start. You can rename or hide it at any time.
+- **Records** for distances, climbs and cycling power, with how each improved. A false one can be left out.
+- **Find any old activity** by name, your own notes, sport, date, distance or climbing, and compare this year with
+  earlier ones. It's all under More › Looking back.
+
 ### 📖 A wiki that shows its reasoning
 
 <img src="docs/img/wiki.png" alt="The wiki page How a training is built: a threshold session as blocks (warm-up, 5 × 6 minutes with short
@@ -170,6 +184,20 @@ recoveries, cool-down) with its targets, and four mornings with what the app sug
   the Milky Way, the sun and the moon where they are right now.
 
 <img src="docs/img/globe.jpg" alt="The satellite globe in space with the sun, stars and the Milky Way">
+
+### 🧭 Plan your next ride, hike or run
+
+<img src="docs/img/route.jpg" alt="The route builder: a 35 km gravel round trip with its surfaces, climbing, time and height profile (made-up route)">
+
+- Tap anywhere worldwide under **Routes** on the **Map** tab. Follow real roads and paths, mixing in straight
+  lines where there’s no path. Or choose length and direction for up to three suggested round trips.
+- Choose traffic levels for road cycling, gravel content for gravel, signed trails for hiking or mostly trails
+  for trail running. Avoid climbs in any sport.
+- Explore 3D, satellite and swisstopo maps. See distance, climbing, surfaces, elevation profile and estimated
+  time. General estimates become personal once you’ve recorded 5 activities
+  longer than 3 km in that sport within the past year.
+- Save, rename or download routes as GPX. Direct sending to Garmin or COROS isn’t available yet.
+  Import the GPX there.
 
 ### ⛰️ Peak bagging for the whole planet
 
@@ -211,6 +239,8 @@ recoveries, cool-down) with its targets, and four mornings with what the app sug
   or one you pick. You see the countries and cities you'd have passed.
 - **Place by place** starts all routes of your most frequent place at once, on the map. The camera pulls back as they
   grow, then flies to the next place.
+- **Save video** makes an upright MP4 (720 × 1280) of any of them, in your browser and without uploading it. In Place by
+  place, the areas around your starts and finishes stay empty until you switch that off.
 
 ### 🔧 Gear
 
@@ -285,13 +315,16 @@ The guide also covers more athletes on one server.
 |---|---|
 | Garmin Connect / COROS | reading your data, and writing a workout only when you press *Send to device* |
 | Claude API | the coach: training summaries, what you write in a chat, your athlete document and plans, including names you give your own sessions; for a year's review, when you ask for one, the year's numbers and the names of the summits you reached. Once a day also a look at the list of Claude models and, when there is a new one or the API rejects one, a made-up test request: no personal data |
-| Map tile servers | the map area you look at or fly over, and the places of your routes in the animation Place by place (OpenStreetMap) |
-| GitHub, Overpass, Nominatim | the peak dataset blocks, summit names and place search |
+| Map tile servers (including OpenFreeMap) | the map area you look at or fly over, including views in the route builder, and the places of your recorded tracks in the animation Place by place (OpenStreetMap) |
+| GitHub | one download of the routing program BRouter on your first route |
+| brouter.de | which 5° square of roads you need. The app requests its download size first and downloads the square only after you approve that size |
+| GitHub, Overpass, Nominatim | the peak dataset blocks, summit names and place search. To name the climbs and routes you repeat, Overpass is also asked, by itself, for the names of places on whole map tiles of about 20 × 28 km; it learns roughly which area you train in, never your tracks |
 | GitHub, by the installed app only | whether there is a newer version |
-| Mapterhorn | the elevation tiles of downloaded peak squares, to put summits on the top of the terrain, and terrain for the map area you look at in 3D or fly over |
+| Mapterhorn | the elevation tiles of downloaded peak squares, to put summits on the top of the terrain, and terrain for the map area you look at in 3D or fly over, plus elevation tiles roughly 7 km wide crossed by straight route segments |
 
 Your GPS tracks, health data and plans **never leave your machine** except as summaries sent to
-Claude. The app listens only on `127.0.0.1`.
+Claude. The app sends planned routes nowhere, even to Claude.
+The app listens only on `127.0.0.1`.
 
 ## Built with
 
@@ -309,7 +342,9 @@ how to make a release.
 
 Summits from Andrew Kirmse and Jonathan de Ferranti's world prominence dataset; names from
 [swisstopo](https://www.swisstopo.admin.ch) swissNAMES3D and [OpenStreetMap](https://www.openstreetmap.org)
-contributors. Terrain by [Mapterhorn](https://mapterhorn.com), satellite imagery by Esri, stars from the
+contributors. Routing by [BRouter](https://github.com/abrensch/brouter) (MIT), roads © OpenStreetMap contributors,
+map by [OpenFreeMap](https://openfreemap.org) and [OpenMapTiles](https://openmaptiles.org).
+Terrain by [Mapterhorn](https://mapterhorn.com), satellite imagery by Esri, stars from the
 Yale Bright Star Catalogue, Milky Way by ESO/S. Brunier. Garmin and COROS are trademarks of their
 owners; this project is not affiliated with either.
 

@@ -3,6 +3,7 @@
             [coach.charts :as c]
             [coach.i18n :refer [t tk]]
             [coach.ui :as ui]
+            [coach.views.compare :as compare]
             [coach.views.debrief :as debrief]
             [coach.views.feedback :as feedback]
             [coach.views.gear :as gear]
@@ -37,7 +38,9 @@
   [v]
   (str (/ (js/Math.round (* v 10)) 10)))
 
-(defn- stream-chart [{:keys [key title data y-fmt y-inverse unit color area? tip clip?]}]
+(defn- stream-chart
+  "One channel over time. `band`: a stretch [start end] in seconds to mark, the split chosen on the page."
+  [{:keys [key title data y-fmt y-inverse unit color area? tip clip? band]}]
   (let [[lo hi] (when clip? (percentile-bounds data))]
   (ui/card {:flex "1 1 420px"}
    [:div.lab title]
@@ -54,7 +57,11 @@
                                         (c/tooltip-rows (t "at {0}" (elapsed-fmt secs))
                                                         [{:label unit :value (tip y)
                                                           :color (c/css-var color)}])))})
-              {:series [(cond-> (c/line title color data) area? c/area-wash)]})
+              {:series [(cond-> (c/line title color data)
+                                   area? c/area-wash
+                                   band  (assoc :markArea {:silent true
+                                                           :itemStyle {:color (c/alpha "--text-3" 0.2)}
+                                                           :data [[{:xAxis (first band)} {:xAxis (second band)}]]}))]})
               ;; the clipped ends fall between ticks: no label there
               (cond-> clip? (update-in [:yAxis :axisLabel] assoc :showMinLabel false :showMaxLabel false))))}))))
 
@@ -310,7 +317,11 @@
                (let [pts (keep (fn [[la lo]] (when (and la lo) [la lo])) (map vector lat lon))
                      step (max 1 (quot (count pts) 3000))]
                  (vec (take-nth step pts))))
-        speed (some-> (:speed s) (rolling 15))]
+        speed (some-> (:speed s) (rolling 15))
+        cmp   (get data (compare/url (:id a)))
+        ;; the split or climb chosen in the table
+        band  (when cmp (compare/chosen cmp (:id a) (:splits ui-state)))
+        chart #(stream-chart (assoc % :band band))]
     [:div {:style {:display "contents"}}
      [:div [:button.link-back {:on {:click [[:back]]}} (t "← Back")]]
      (when-let [e (get errors url)] [:div.error (t "Could not load: {0}" e)])
@@ -329,29 +340,35 @@
           [:div {:replicant/key "map"}
            (ui/card {} (c/route-map {:key (str "map-" (:id a) "-" (count (:summits a))) :latlngs pts
                                      :family family
+                                     :highlight (when band
+                                                  (vec (keep (fn [[sec la lo]]
+                                                               (when (and la lo
+                                                                          (<= (first band) sec (second band))) [la lo]))
+                                                             (map vector ts lat lon))))
                                      :markers (:summits a)})
                     [:div.map-actions
                      [:a.btn-ink {:href (str "#/activities/" (:id a) "/flyover")} (t "Flyover")]])])
+        (when cmp (compare/splits-card cmp a (:splits ui-state)))
         (when (seq (:exercises a)) (sets-card (:exercises a)))
         (when (seq (:summits a)) (summits-card (:summits a)))
         (when (seq ts)
           [:div.row {:replicant/key "streams"}
            (when (some some? (:hr s))
-             (stream-chart {:key "hr" :title (t "Heart rate") :unit "bpm" :color "--red"
+             (chart {:key "hr" :title (t "Heart rate") :unit "bpm" :color "--red"
                             :data (series-data ts (:hr s)) :tip #(str (js/Math.round %))}))
            (when (some some? speed)
              (if-let [{:keys [per unit still]} (paces family)]
-               (stream-chart {:key "pace" :title (t "Pace (15 s smoothed)") :unit unit :color "--blue"
+               (chart {:key "pace" :title (t "Pace (15 s smoothed)") :unit unit :color "--blue"
                               :y-inverse true :clip? true :y-fmt #(ui/hms %) :tip #(ui/hms %)
                               :data (series-data ts (map #(when (and % (> % still)) (/ per %)) speed))})
-               (stream-chart {:key "speed" :title (t "Speed (15 s smoothed)") :unit "km/h" :color "--blue"
+               (chart {:key "speed" :title (t "Speed (15 s smoothed)") :unit "km/h" :color "--blue"
                               :clip? true :tip #(ui/fixed % 1)
                               :data (series-data ts (map #(some-> % (* 3.6)) speed))})))
            (when (some some? (:alt s))
-             (stream-chart {:key "alt" :title (t "Elevation") :unit "m" :color "--green" :area? true
+             (chart {:key "alt" :title (t "Elevation") :unit "m" :color "--green" :area? true
                             :tip #(str (js/Math.round %)) :data (series-data ts (:alt s))}))
            (when (some some? (:power s))
-             (stream-chart {:key "power" :title (t "Power") :unit "W" :color "--amber"
+             (chart {:key "power" :title (t "Power") :unit "W" :color "--amber"
                             :tip #(str (js/Math.round %)) :data (series-data ts (:power s))}))])
         [:div.row {:replicant/key "zones"}
          (when (seq (:hr_zones_s a))
@@ -380,4 +397,6 @@
                 (when-let [ftp (some-> (:ftp th) js/Math.round)]
                   (if (= "estimate" (:ftp_source th)) (t ", estimated FTP {0}" ftp) (t ", FTP {0}" ftp)))
                 (t ", resting HR {0}." (:rest_hr th)))
-           " " (ui/info "lthr")])))]))
+           " " (ui/info "lthr")])
+        ;; last: first what this activity was, then how it stands against the others
+        (when cmp (compare/section cmp a))))]))

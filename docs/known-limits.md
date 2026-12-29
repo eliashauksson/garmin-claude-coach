@@ -27,11 +27,19 @@ What is accepted as it is, each with its reason. Moved out of `STATUS.md` on 202
 - One way's pins stand up on the globe, so they hide behind the line where it runs due north or south.
 - The borders on One way's globe are Natural Earth's, which show who controls an area, not who claims it.
 - Place by place: starts on both sides of the 180th meridian are framed as if they were a world apart.
+- A film of Place by place hides where in its 300 m cell a start is, not the cell. A door at a cell's border can get either circle in films of
+  different time frames, which together narrow it down.
+- Saving an animation as a video was tried in Chrome on a computer; a phone, Safari and Firefox were not.
 - The animations ran smoothly in Chromium at a phone's size, on a computer. A real phone may be slower: `motion/max-layers` limits Layers;
   Place by place with 2,500 routes in one place drops to about 10 frames a second for moments.
 - The wiki's research findings rest on `docs/research/sport-training.md`: most papers were read only as abstracts, and most trials are small, with young, trained men. The pages say so.
-- Each dictionary has about 2,680 entries. The jar build fails at about 4,500 ("Method code too large"): split them by area before 3,700 (measured for S17).
+- Each dictionary has about 3,350 entries (S26). The jar build fails at about 4,500 ("Method code too large"): split them by area before 3,700 (measured for S17).
 - `wiki-test` compares figures, labels and links with the source line, not the meaning, and a wrong figure that stands elsewhere on the same line passes. A new or changed rule is read beside its source.
+- Route builder: tried in Chromium only, with made-up rides: no real phone, Safari, Windows or small server (the engine needs about 320 MB while routes
+  are drawn). Climbing and time were not compared with real rides.
+- Route builder: in deep valleys only some directions give a round trip. A surface OpenStreetMap doesn't name is assumed from the kind of way,
+  and shown so. A straight line isn't checked for cliffs, water or private ground, and its time counts it as natural ground, a guess.
+- Route builder: a route across the date line (180° longitude, some islands of Fiji) is measured the wrong way round the earth.
 - Restoring a backup needs a browser that sends `Sec-Fetch-Site` (Safari from 16.4, 2023): only such a page gets the token.
 - The 3D map was checked without terrain tiles and with software graphics; how the snapped summits sit on the terrain was not.
 - The year's best cycling power was compared with the activities on made-up data only: no stored ride has power, so the card

@@ -5,21 +5,25 @@
             [coach.i18n :as i18n :refer [t]]
             [coach.motion-film :as motion-film]
             [coach.own :as own]
+            [coach.route-page :as route-page]
             [coach.ui :as ui]
             [coach.views.activity :as activity]
             [coach.views.animations :as animations]
             [coach.views.athlete :as athlete]
             [coach.views.calendar :as calendar]
             [coach.views.coach :as coach]
+            [coach.views.compare :as compare]
             [coach.views.costs :as costs]
             [coach.views.day :as day]
             [coach.views.flyover :as flyover]
             [coach.views.gear :as gear]
             [coach.views.heatmap :as heatmap]
+            [coach.views.looking-back :as looking-back]
             [coach.views.metrics :as metrics]
             [coach.views.more :as more]
             [coach.views.peaks :as peaks]
             [coach.views.plan :as plan]
+            [coach.views.routes :as routes]
             [coach.views.season :as season]
             [coach.views.settings :as settings]
             [coach.views.status :as status]
@@ -51,10 +55,11 @@
                      {:page :today :params {}})
       ;; old link: the calendar is a view of the Plan page
       "calendar"   {:page :plan :params (assoc params :view "calendar")}
-      "map"        {:page :map :params params}
+      "map"        {:page (if (= "routes" (second segs)) :routes :map) :params params}
       "peaks"      {:page :peaks :params params}
       "gear"       {:page :gear :params {}}
       "year"       {:page :year :params params}
+      "looking-back" {:page :looking-back :params params}
       "animations" {:page :animations :params params}
       ;; one planned session's card
       "workouts"   (if-let [id (second segs)] {:page :workout :id id} {:page :plan :params {}})
@@ -76,19 +81,22 @@
   (let [qs (str/join "&" (for [[k v] params :when (some? v)]
                            (str (name k) "=" (js/encodeURIComponent v))))]
     (str "#/" (case page :today "" :activity (str "activities/" id) :flyover (str "activities/" id "/flyover")
-              :workout (str "workouts/" id) (name page))
+              :workout (str "workouts/" id)
+              :routes "map/routes" (name page))
          (when (seq qs) (str "?" qs)))))
 
 (defn urls [{:keys [page id] :as route}]
   (case page
     :day        [(day/url (:date route))]
-    :activity   [(str "/api/activities/" id "?streams=true") gear/url]
+    :activity   [(str "/api/activities/" id "?streams=true") (compare/url id) gear/url]
     :flyover    [(str "/api/activities/" id "?streams=true")]
     :workout    [(workout/url id)]
     :map        [heatmap/url heatmap/peaks-url heatmap/map-keys-url]
+    :routes     routes/urls
     :peaks      [peaks/url peaks/squares-url]
     :gear       [gear/url]
     :year       (year/urls route)
+    :looking-back (looking-back/urls route)
     :animations (animations/urls route)
     :plan       (plan/urls route (:ui @state))
     :today      (today/urls route)
@@ -100,7 +108,7 @@
 ;; ---------------------------------------------------------------------------
 ;; Data
 
-(declare load-route! refresh!)
+(declare load-route! on-hash! refresh!)
 
 (defn fetch! [url & [{:keys [force]}]]
   (when (or force (not (contains? (:data @state) url)))
@@ -120,8 +128,8 @@
                    (swap! state #(-> % (assoc-in [:data url] data)
                                      (update :loading disj url) (update :errors dissoc url)))
                    ;; a proposal, the athlete summary, an activity's coach's note or a year's review is
-                   ;; being generated: check again shortly
-                   (if (or (= "running" (:status data)) (:summarising data)
+                   ;; being generated, or the past activities are being looked through: check again shortly
+                   (if (or (= "running" (:status data)) (:summarising data) (:updating data)
                            (= "pending" (get-in data [:debrief :status]))
                            (= "pending" (get-in data [:review :status])))
                      (js/setTimeout #(fetch! url {:force true}) 4000)
@@ -453,6 +461,14 @@
 (defn- set-param! [[k v]]
   (set-hash! (route-hash (assoc-in (:route @state) [:params k] v))))
 
+(defn- replace-params!
+  "Changes parameters in the address without a history entry of their own (a search while typing, the two days
+  compared); an empty value takes one out."
+  [[changes]]
+  (let [params (into {} (remove (fn [[_ v]] (or (nil? v) (= "" v)))) (merge (get-in @state [:route :params]) changes))]
+    (.replaceState js/history nil "" (route-hash (assoc (:route @state) :params params)))
+    (on-hash!)))
+
 (defn- api-action! [[method url body]]
   (swap! state dissoc :flash)
   (api! method url body))
@@ -681,12 +697,15 @@
                                :selected (set (remove asked squares))
                                :error (when too_big (t "That place is too big: zoom in and tap squares instead.")))))))
 
+(declare handle)
+
 (def actions
   "Action keyword -> function of the action's arguments. Replicant's event
   handlers dispatch these as data (see `dispatch`)."
   {:navigate          (fn [[h]] (set-hash! h))
    :replace-hash      (fn [[h]] (.replace js/location h)) ; no history entry of its own
    :set-param         set-param!
+   :replace-params    replace-params!
    :set-ui            (fn [[k v]] (swap! state assoc-in [:ui k] v))
    :set-in-ui         (fn [args] (swap! state assoc-in (into [:ui] (butlast args)) (last args)))
    :api               api-action!
@@ -737,12 +756,17 @@
    :heat-dim          (heat-setting :heat-dim)
    :heat-base         (heat-setting :heat-base)
    :heat-colors       (heat-setting :heat-colors)
+   :choose-splits     (fn [[id tab]] (swap! state assoc-in [:ui :splits] {:id id :tab tab}))
+   ;; an element that acts like a button: Enter does what a click does
+   :on-enter-key      (fn [[action ev]] (when (= "Enter" (.-key ev)) (handle action)))
    :cal-extend        (fn [[n]] (calendar/extend! state fetch! n))
    :cal-jump          (fn [[d]] (calendar/jump! state fetch! d))
    :cal-month         (fn [[m]] (calendar/jump! state fetch! (calendar/month-monday m)))
    :scroll-to         scroll-to!
    :scroll-top        (fn [_] (js/window.scrollTo 0 0))
    :back              back!
+   :route             route-page/handle
+   :route-key         (on-enter (fn [_] (route-page/handle [:name-save])))
    :flyover           flyover-map/command!
    :film              motion-film/command!
    :film-state        (fn [[changes]] (swap! state update-in [:ui :film] merge changes))
@@ -783,17 +807,24 @@
 
 (defn dispatch [event-data actions]
   (let [ev (:replicant/dom-event event-data)]
-    (doseq [action actions]
+    (doseq [action actions :when action]
       (case (first action)
         :open-vital     (open-vital! ev (second action))
+        :prevent-default (.preventDefault ev) ; a form sent by its actions instead
         ;; only a click on the backdrop itself, not one inside the card
         :backdrop-close (when (identical? (.-target ev) (.-currentTarget ev))
                           (handle (or (second action) [:set-param :vital nil])))
         (handle (cond
+                  ;; the typed or chosen value inside a map of parameters
+                  (= :replace-params (first action))
+                  [:replace-params (update-vals (second action)
+                                                #(if (= :event/target-value %) (.. ev -target -value) %))]
                   (= :event/target-value (last action)) (conj (vec (butlast action)) (.. ev -target -value))
                   (= :athlete-chat-key (first action))  [:athlete-chat-key ev]
                   (= :coach-chat-key (first action))    [:coach-chat-key ev]
                   (= :square-key (first action))        [:square-key ev]
+                  (= :route-key (first action))         [:route-key ev]
+                  (= :on-enter-key (first action))      [:on-enter-key (second action) ev]
                   (= :garmin-login-key (first action))  [:garmin-login-key (second action) ev]
                   (= :restore-file (first action))      [:restore-file ev]
                   (= :athlete-upload (first action))    [:athlete-upload ev]
@@ -816,7 +847,8 @@
         active (case page
                  (:activity :flyover :day :workout) :plan
                  :coach :today
-                 (:metrics :wiki :settings :athlete :peaks :gear :year :animations) :more
+                 :routes :map
+                 (:metrics :wiki :settings :athlete :peaks :gear :year :looking-back :animations) :more
                  page)]
     [:div.shell
      [:nav.side {:aria-label (t "Main")}
@@ -826,12 +858,13 @@
              :aria-current (when (= k active) "page")
              :on {:click [[:scroll-top]]}}
          (ui/nav-icon icon) [:span (t label)]])]
-     [:main {:class (remove nil? [(when (and (seq loading) (not (and (calendar-view? s) (calendar/loaded? s))))
+     [:main {:class (remove nil? [(when (and (seq loading) (not (and (calendar-view? s) (calendar/loaded? s)))
+                                            (not (looking-back/keeps-shown? s)))
                                    "loading")
-                                 (when (= :map page) "wide")
+                                 (when (#{:map :routes} page) "wide")
                                  (when (= :plan page) "plan")
                                  (when (calendar-view? s) "cal")
-                                 (when (= :map page) "full")])}
+                                 (when (#{:map :routes} page) "full")])}
       (status/view s)
       (case page
         :day        (day/view s (first (urls route)) (:date route))
@@ -839,6 +872,7 @@
         :flyover    (flyover/view s (first (urls route)))
         :workout    (workout/view s (first (urls route)))
         :map        (heatmap/view s)
+        :routes     (routes/view s)
         :plan       (plan/view s (urls route))
         :today      (today/view s)
         :trends     (trends/view s)
@@ -851,6 +885,7 @@
         :peaks      (peaks/view s)
         :gear       (gear/view s)
         :year       (year/view s)
+        :looking-back (looking-back/view s)
         :animations (animations/view s))]]))
 
 (defn render! []
@@ -869,7 +904,10 @@
                       (merge (:heat-next ui)))))))
 
 (defn on-hash! []
-  (swap! state enter-route (parse-route (.-hash js/location)))
+  (let [before (get-in @state [:route :page])
+        route  (parse-route (.-hash js/location))]
+    (swap! state enter-route route)
+    (when (and (= :routes (:page route)) (not= :routes before)) (route-page/enter!)))
   (load-route!))
 
 (defn ^:dev/after-load reload! [] (render!))
@@ -885,6 +923,7 @@
                         (cond (get-in @state [:ui :gear])              (handle [:set-in-ui :gear nil])
                               (get-in @state [:route :params :vital]) (handle [:set-param :vital nil]))))
   (calendar/install! state fetch!)
+  (route-page/install! state)
   (apply-theme!)
   (set! (.. js/document -documentElement -lang) @i18n/lang)
   (load-lang!)

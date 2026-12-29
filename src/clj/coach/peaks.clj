@@ -142,7 +142,7 @@
       (json/read-str (.body resp) :key-fn keyword)
       (throw (ex-info (str "Overpass answered HTTP " status) {:status status})))))
 
-(defn- overpass
+(defn overpass
   "The answer to an Overpass query: each server in turn, a few rounds with a pause when all are busy."
   [query]
   (loop [round 1]
@@ -832,6 +832,31 @@
     (if tiles
       {:zoom z :snap (terrain/snap (terrain/stitched z tiles) z lat lon)}
       {})))
+
+(defonce ^:private line-tiles (atom nil))
+(def ^:private line-zoom "13 m a pixel at 46° N; only where there is finer data than the global 30 m." 12)
+(def ^:private line-most-tiles "A long line is read from a coarser zoom." 8)
+
+(defn heights
+  "The heights of the terrain at places [lon lat], nil where there is none. Mapterhorn sees which of its tiles, some
+  7 km wide, they are on."
+  [places]
+  (let [tiles-of (fn [z] (distinct (map (fn [[lon lat]] (terrain/tile-at z lat lon)) places)))
+        zoom     (or (first (filter #(<= (count (tiles-of %)) line-most-tiles) (range line-zoom 5 -1))) 5)
+        read-at  (fn [z]
+                   (let [tiles (locking line-tiles
+                                 (let [cache (or @line-tiles (reset! line-tiles (tile-cache)))]
+                                   (into {} (keep (fn [[x y]] (when-let [t (tile! cache [z x y])] [[x y] t])))
+                                         (tiles-of z))))
+                         at    (terrain/stitched z tiles)]
+                     (mapv (fn [[lon lat]]
+                             (let [[x y] (terrain/world-px z lat lon)]
+                               (at (Math/floor (double x)) (Math/floor (double y)))))
+                           places)))
+        hs       (read-at zoom)]
+    (if (and (= zoom line-zoom) (some nil? hs))
+      (mapv #(or %1 %2) hs (read-at terrain/coarse-zoom))
+      hs)))
 
 (defn- sweep-key
   "Summits sorted by this share tiles with those just before them: blocks of 4 × 4 fine tiles, row by row."

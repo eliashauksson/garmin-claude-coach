@@ -636,3 +636,22 @@
             (is (pos? (:snapped (#'peaks/run-once! ds))))
             (is (= summits/version (checked)))
             (is (= 1 (count (peaks/activity-summits ds 12))) "once")))))))
+
+(deftest heights-along-a-line
+  (let [asked (atom [])
+        ;; every pixel its own column, so a height tells where it was read
+        east  (float-array (for [_ (range 512) x (range 512)] x))
+        run   (fn [tile places]
+                (reset! asked [])
+                (reset! @#'peaks/line-tiles nil)
+                (with-terrain (fn [z x y] (swap! asked conj [z x y]) (tile z x y)) #(peaks/heights places)))
+        ;; the middle of pixel 100 of a tile
+        [lat lon] (terrain/lat-lon 12 (+ (* 512 2133) 100.5) (+ (* 512 1444) 200.5))]
+    (is (= [100.0 100.0] (run (constantly east) [[lon lat] [lon lat]])))
+    (is (= [[12 2133 1444]] @asked) "one tile, asked for once")
+    (testing "where there is only the global data"
+      (is (= [(+ 256.0 50)] (run (fn [z _ _] (when (= z 11) east)) [[lon lat]])) "tile 2133 is the right half of 1066")
+      (is (= [nil] (run (constantly nil) [[lon lat]]))))
+    (testing "a long line takes few tiles"
+      (is (= 60 (count (run (constantly east) (for [i (range 60)] [(+ 7 (/ i 20.0)) 46.0])))))
+      (is (<= (count @asked) 8)))))

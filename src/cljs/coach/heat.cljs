@@ -392,7 +392,7 @@
 
 (def ^:private osm-credit "&copy; <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a>")
 (def ^:private esri-credit "Imagery &copy; Esri")
-(def ^:private terrain-credit "Terrain <a href=\"https://mapterhorn.com/attribution\">&copy; Mapterhorn</a>")
+(def terrain-credit "Terrain <a href=\"https://mapterhorn.com/attribution\">&copy; Mapterhorn</a>")
 
 (def extra-grounds
   "Ground ids besides dark, light and satellite, in the order the picker shows them."
@@ -426,7 +426,7 @@
   [tracestrack-key]
   (filterv #(extra-def % tracestrack-key) extra-grounds))
 
-(defn- ground-def
+(defn ground-def
   "{:url :subs :max-native :credit} of any ground; dark, light and anything unavailable are OpenStreetMap."
   [ground tracestrack-key]
   (cond
@@ -434,10 +434,10 @@
     (extra-def ground tracestrack-key) (extra-def ground tracestrack-key)
     :else {:url osm-url :max-native 19 :credit osm-credit}))
 
-(defn- expand-subs [{:keys [url subs]}]
+(defn expand-subs "The ground's tile addresses, one for each of its servers." [{:keys [url subs]}]
   (if (seq subs) (mapv #(str/replace url "{s}" %) subs) [url]))
 
-(defonce ^:private camera
+(defonce camera
   ;; the last view, shared by 2D and 3D so the Map tab (and a switch between them) keeps the place.
   ;; :zoom is on Leaflet's scale (MapLibre's is one less).
   (atom nil))

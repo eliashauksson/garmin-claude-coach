@@ -74,5 +74,5 @@ Saving from the year in review's cards (a past year can be picked as own dates),
 - Measured in Chromium with software graphics, the map's tiles from the disk: 6 to 15 s to save a short film (15 MB), 43 s for Place by place (46 MB).
 - `motion_map` keeps at most 300 darkened tiles, before 1,500 images: they are pixels in memory now.
 
-**Where it stopped (2026-12-29):** built and tried on made-up data; waits for the user's look. Then README, user guide, conventions, architecture, the
-reviews, the test from a clean checkout and his approval of the merge.
+**Where it stopped (2026-12-29):** built and tried on made-up data; the user on his own data: "the animations look good". README, user guide and conventions
+are written. Still to do: the reviews, the test from a clean checkout and his approval of the merge.
