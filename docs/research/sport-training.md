@@ -58,9 +58,10 @@ studies add. Most of these studies are about running and cycling.
 - How athletes feel followed their training load better than common measurements did (review) [20]. [A]
 
 ### Where the app differs
-- **The gap between the thresholds:** with a tested gap over 10% the app allows no Z3–Z5 sessions. No study was found
-  behind that figure, and more than half of the runners in [1] would exceed it (the app's own estimate from the means
-  and standard deviations).
+- **The gap between the thresholds:** the book withholds hard sessions above 10%. No study was found behind that
+  figure, and more than half of the runners in [1] would exceed it (the app's own estimate from the means and standard
+  deviations). The app allows one hard session a week above 10% and none above 15%, which about a fifth would exceed.
+  The 15% is a default as well.
 
 ### Not found
 - A study that validates the 3.5% and 5% of the heart rate drift test, or compares recovery every third week with other
@@ -903,8 +904,9 @@ For beginners to trained amateurs. The app uses these rules already.
   week; that reason is the app's own.
 
 ### Where the app differs
-- **Stricter than the trials:** at most one hard session a week until the aerobic threshold is tested, and none with a
-  tested gap over 10%. Recreational runners improved with intervals without such a gate [8, 11].
+- **Stricter than the trials:** at most one hard session a week until the aerobic threshold is tested or with a
+  gap over 10%, and none with a tested gap over 15%. Recreational runners improved with intervals without such a gate
+  [8, 11].
 - **Run and walk time count together** in the weekly limit. On running minutes alone 10% a week would stretch a first
   5K to about 14 weeks.
 
@@ -980,8 +982,8 @@ For recreational runners. What holds for the 5K stands in the chapter above, and
   heat over 1–2 weeks adapts the body [12]; guidelines name 10–14 days, begun at least 2 weeks before the race [13]. [B]
 
 ### Where the app differs
-- **The long run on the road** is limited to 30% of the weekly running time, less than marathon plans give it [1]. With
-  three runs a week no plan can meet that.
+- **The long run on the road** may take half of the weekly running time up to 3 hours, or 35% once that is more. That
+  is close to marathon plans of low and middle volume [1]; the ceiling and the 35% are defaults.
 
 ### Not found
 - No study was found on back-to-back long days, on the longest run before an ultra as a share of the race, or on uphill

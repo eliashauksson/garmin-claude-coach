@@ -1,8 +1,7 @@
-**Draft, not approved.**
-
 # Training limits plan: three levels for the threshold gap, and a longer long run
 
 Planned by: Opus 5.6, 2026-12-29
+Approved by user: 2026-12-29
 
 **Goal.** Two warnings become less strict, because the research redone in December 2026 found no study behind them
 (`docs/research/sport-training.md`, "General rules" and "Running, 10K to ultra"). The other rule changes are texts and are

@@ -24,18 +24,19 @@ Use tested values > Garmin estimates (flag estimates). Untested AeT: assume LT_H
 ### ADS (key diagnostic)
 gap = (LT_HR − AeT_HR)/LT_HR, per sport; only a tested AeT can lead to ADS.
 - Untested AeT (estimated, provisional, Garmin): no ADS conclusion; plan the AeT test in the next suitable week; ≤1 hard session/wk until then (d). A higher number in athlete.md doesn't lift this limit before the test, a lower one counts. If athlete.md itself says to treat an untested athlete as ADS, that holds.
-- gap >10% = ADS: ~95–100% Rec/Z1–Z2; no Z3–Z5 sessions; allowed: hill sprints, strides, general/max strength. Retest AeT every 4–6 wk (d). Correction takes months; explain to athlete why intensity is withheld.
+- gap >15% = ADS (d; no study sets the figure, the book draws the line at 10%): ~95–100% Rec/Z1–Z2; no Z3–Z5 sessions; allowed: hill sprints, strides, general/max strength. Retest AeT every 4–6 wk (d). Correction takes months; explain to athlete why intensity is withheld.
+- gap >10–15%: base first, ≥90% Rec/Z1–Z2; ≤1 hard session/wk in that sport, Z3 before Z4. Retest AeT every 4–6 wk. (d)
 - gap ≤10%: add Z3→Z4→Z5 progressively; Z1–Z2 stays majority.
 
 ### Intensity distribution
 - Base (non-ADS): 80–90% Z1–Z2.
-- Specific: Z1–Z2 still majority; ≤2 hard sessions/wk (d; untested AeT ≤1, see ADS), never consecutive days, done fresh.
+- Specific: Z1–Z2 still majority; ≤2 hard sessions/wk (d; untested AeT or gap >10% ≤1, see ADS), never consecutive days, done fresh.
 - Easy must stay easy; no Z3 drift on Z1–Z2 days.
 
 ### Load & recovery
 - Weekly increase ≤10% from last build week (d); ≤15–20% only if <5 h/wk or returning to recently held volume. Year-over-year ≤~10%.
 - Recovery week: 3:1 build:recovery (d); 2:1 if older, high life stress, post-illness. Recovery wk = 50–70% volume, keep small intensity touch.
-- Long session ≤30–35% weekly endurance time (d); ultra/expedition may use back-to-backs.
+- Long session ≤30–35% weekly endurance time (d), runs: see ROAD; ultra/expedition may use back-to-backs.
 - Hard/long day → next day easy/rest/strength-only. ≥1 rest day/wk (d).
 - Return after break: <1 wk → 80%; 1–3 wk → 50–70%, ramp 2–3 wk. Fever/below-neck illness → no training until resolved, then easy several days.
 
@@ -120,11 +121,12 @@ Terrain-specific sessions: see TRAIL.
 - ≥7 d without running in the 16 wk before a marathon: such runners finished 5–8% slower → adjust the goal time, don't catch up. [B]
 
 ### ROAD (5K–marathon)
-- Long run ≤30% weekly running time (d); marathon long run cap 2.5–3 h (d) — beyond that, road impact/recovery cost outweighs aerobic gain.
+- Long run ≤50% of the week's running time but ≤3 h; ≤35% once that is more. 3 h/wk → 90 min, 5 h → 150 min. The 50% count from 3 runs a week on; with 1–2 runs ≤90 min or 35%. (d)
+- Marathon long run cap 2.5–3 h (d) — beyond that, road impact/recovery cost outweighs aerobic gain.
 - 5K long run 45–75 min (d) [C]. Grades here: [B] single trials, observational or consensus, [C] coaching practice.
 - Pace usable as guidance on flat road; easy runs still capped by HR.
 - Specific:
-  - 5K: weekly VO2max (12–24 min hard, e.g. 5 × 3 min or 12 × 2 min/1 min rec, ~5K pace) + weekly threshold, inside the usual limits (ADS none, untested AeT ≤1 hard/wk) [B]; only 1 of them if ≤3 runs/wk (d) [C]. 5K time >~25 min: threshold matters as much [B]. Add plyometrics to heavy strength, not instead of it [B].
+  - 5K: weekly VO2max (12–24 min hard, e.g. 5 × 3 min or 12 × 2 min/1 min rec, ~5K pace) + weekly threshold, inside the usual limits (ADS none; untested AeT or gap >10% ≤1 hard/wk) [B]; only 1 of them if ≤3 runs/wk (d) [C]. 5K time >~25 min: threshold matters as much [B]. Add plyometrics to heavy strength, not instead of it [B].
   - 10K/HM: threshold + VO2max emphasis; 2 quality + long run.
   - Marathon: long run + race-pace blocks, threshold, high aerobic volume, race fueling practice; downhill conditioning if course has descents.
 - First 5K from no running: run-walk 3×/wk, rest day between, 1 min run/1.5 min walk → 30 min continuous in ≥9 wk [C]; repeat a week freely; no hard sessions [B]. Weekly limit counts run + walk time (d) [C].
@@ -385,7 +387,7 @@ Structure: this section holds only what combining the sports changes. Rules for 
 - Weekly increase: ≤10% for the total and for running; swimming and cycling ≤10% or +20 min, whichever is more, inside the total's 10% (d); this replaces SWIMMING's 10% too. Check each sport, run first: a stable total can hide a run spike. [B]
 - After a break the total and running still grow by ≤10%: no +20% back to a level already held. A sport without any time in the week compared with has no limit of its own that week. (d)
 - Hard sessions: ≤2/wk over all sports together, a hard swim counts; ≤1 in a sport whose AeT is untested (swimming: CSS). Never on consecutive days, even in different sports. (d)
-- ADS is per sport: in running or cycling it withholds Z3–Z5 in that sport only. (d)
+- ADS is per sport: in running or cycling it withholds Z3–Z5 in that sport only; a gap >10–15% allows 1 hard session/wk in that sport. (d)
 - Long sessions: long ride, long run and longest swim each ≤30–35% of the week's endurance time over all sports. CYCLING's 50% doesn't apply. (d)
 - Long run, instead of ROAD's limits: ≤50% of the week's running time but ≤90 min (SHORT) or ≤2 h (LONG); ≤30% once that is more. 3 h running/wk → 90 min, 4 h → 90 min or 2 h. The 50% counts from 3 runs a week on, a run off the bike included. (d) Duathlon: SHORT up to ~4 h race time, else LONG. RUNNING's single-run limit still holds. (d)
 - Long ride and long run never on consecutive days: long run midweek. The day after either is easy, swim or rest. [C]
@@ -463,7 +465,7 @@ Structure: this section holds only what combining the sports changes. Rules for 
 
 ## PLAN PROCEDURE
 1. Assess: thresholds (tested/est.), AeT/LT gap, actual volume last 4–8 wk per sport/zone, consistency, recovery signals.
-2. Classify: ADS y/n/untested; current period from weeks to goal; sport subsections + modifiers (e.g. ROAD + MULTI-RACE, TRAIL + ULTRA).
+2. Classify: ADS y/n/untested, or gap >10–15%; current period from weeks to goal; sport subsections + modifiers (e.g. ROAD + MULTI-RACE, TRAIL + ULTRA).
 3. Weekly load: progress from actual (not planned) volume; place recovery weeks.
 4. Distribute: zones per distribution; place long session, quality (if allowed), strength/ME, rest days; hard/easy; fit availability.
 5. Each session: sport, duration, zone (HR primary, pace/power secondary), structure (WU/main/CD), 1-line purpose.

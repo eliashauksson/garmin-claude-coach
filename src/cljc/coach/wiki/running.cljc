@@ -111,13 +111,15 @@
     {:id "road" :title (tk "Road, 5K to marathon")
      :from "ROAD (5K–marathon)"
      :items
-     [{:text (tk "The long run takes up to 30% of your weekly running time. For a marathon it ends at 2.5–3 hours: beyond that the pounding costs more recovery than the endurance is worth.")
-       :grade :d :src "Long run ≤30% weekly running time"}
+     [{:text (tk "From 3 runs a week on, the long run takes up to 50% of your running time, but no more than 3 hours, or 35% once that is more. At 3 hours a week that is 90 minutes, at 5 hours 150. With 1–2 runs a week it lasts up to 90 minutes, or 35%.")
+       :grade :d :src "Long run ≤50% of the week's"}
+      {:text (tk "For a marathon the long run ends at 2.5–3 hours: beyond that the pounding costs more recovery than the endurance is worth.")
+       :grade :d :src "Marathon long run cap"}
       {:text (tk "For a 5K, a long run of 45–75 minutes is enough.")
        :grade :c :src "5K long run 45–75 min"}
       {:text (tk "In the last phase before a 5K there is one VO2max session a week with 12–24 minutes of hard running, such as 5 × 3 minutes at about 5K pace, and one at threshold. If your 5K takes more than about 25 minutes, the threshold session matters just as much. Jumping exercises help on top of heavy strength work, not instead of it.")
        :grade :b :src "5K: weekly VO2max"}
-      {:text (tk "The usual limits stay in place before a 5K: at most 1 hard session a week until you have tested your aerobic threshold, and none with a wide gap between your thresholds.")
+      {:text (tk "The usual limits stay in place before a 5K: at most 1 hard session a week until you have tested your aerobic threshold or with a gap above 10% between your thresholds, and none with a wide gap.")
        :grade :b :src "5K: weekly VO2max"}
       {:text (tk "With 3 runs a week or fewer, only one of these two sessions is planned.")
        :grade :c :src "5K: weekly VO2max"}

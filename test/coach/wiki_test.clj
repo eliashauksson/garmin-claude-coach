@@ -82,9 +82,9 @@
   "Section of training-principles.md -> its page and the section's SHA-256, by
   awk '/^## /{on=($0==\"## CYCLING\")} on' training-principles.md | sha256sum"
   {"GENERAL" ["basics"
-    "9bdaa8f3bda49f4d17064f4fdb300a1c20caa62b9a4207202e7c0149e67fdc43"]
+    "16478fce1caa6b8b92b3740e054b2219a5810c9a87ec44d6c79f092ac9affa44"]
    "RUNNING" ["running"
-    "b87541fbb9409213086739c75daaa92f357cff369146dfdb43b520e2663d4b15"]
+    "103dd2dcc4501718b30b3e156335c0845b6d118842e6ee15f9b6c8deb2701e8e"]
    "CYCLING" ["cycling"
     "f45574ca42e01316b7e82896713fc2f9e7c2f5fe18f28d3b394880be087e0254"]
    "MOUNTAIN SPORTS" ["mountain"
@@ -92,7 +92,7 @@
    "SWIMMING" ["swimming"
     "2b4b986500f76c8f67dd090f0a4f4d987b3e3e5ef97b799437da85f27c9ed5b8"]
    "TRIATHLON / DUATHLON" ["triathlon"
-    "410f5113426e2ee049641039f38fa4b5a4e9090f9670b201148c33753ae69d82"]})
+    "bc2b5e8b474a25b4308963cd1455a6d8d0fb9f88b8271e169d685e12bf0724ee"]})
 
 (deftest every-discipline-has-a-chapter
   (let [headings (for [title (keys (dissoc pages-of "GENERAL"))
@@ -296,13 +296,16 @@
 (deftest training-page-has-the-apps-figures
   (let [text       (str/join "\n" (mapcat #(cons (:intro %) (map :text (:items %))) (:sections training/page)))
         long-limit (:long-limit (main-sport/of :running))
-        [_ road]   (re-find #"Long run ≤(\d+)% weekly running time" (principles-section "RUNNING"))
+        [_ road more] (re-find #"Long run ≤(\d+)% of the week's running time but ≤3 h; ≤(\d+)% once"
+                               (principles-section "RUNNING"))
         [_ rest-week] (re-find #"Recovery wk = (\d+–\d+)% volume" (principles-section "GENERAL"))
         [_ growth] (re-find #"Weekly increase ≤(\d+)%" (principles-section "GENERAL"))]
     (doseq [phrase [(str "blocks of " season-plan/block-weeks " weeks")
                     (str "The next " planner/horizon-weeks " weeks are always kept planned")
-                    (str "more than " (Math/round (double (long-limit 100 5))) "% of your endurance time")
-                    (str "within " road "% of the week's running time")
+                    (str "up to " road "% of the week's running time")
+                    (str "up to " (Math/round (double (long-limit 100 5))) "% of the week's running time")
+                    (str "at most " (long-limit 400 5) " minutes, or " more "% once")
+                    (str "or " (Math/round (/ (double (long-limit 1000 5)) 10)) "% once")
                     (str "recovery weeks have " rest-week "% of the usual volume")
                     (str "the load grows by at most " growth "%")]]
       (is (true? (str/includes? text phrase)) phrase))))

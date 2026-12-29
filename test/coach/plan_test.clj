@@ -73,7 +73,21 @@
   (testing "long run: the cap, share of the week"
     (is (has? (rules/check-week "2026-11-23" ok-week (assoc opts :settings {:long_run_max_min 90}))
               "over the 90 min cap"))
-    (is (has? (rules/check-week "2026-11-23" (conj (pop ok-week) (w "2026-11-29" "LONG" 150)) opts) "35%")))
+    (is (has? (rules/check-week "2026-11-23" (conj (pop ok-week) (w "2026-11-29" "LONG" 220)) opts)
+              "Long run 220 min is over the limit of 180 min: half of the week's 480 min endurance time")))
+  (testing "long run: half of the endurance time up to 3 h, 35% once that is more; from three runs a week on"
+    (let [over? (fn [runs others long-min]
+                  (boolean (has? (rules/check-week "2026-11-23"
+                                                   (concat (repeat (dec runs) (w "2026-11-24" "EASY" 30))
+                                                           [(w "2026-11-25" "HIKE" (- others (* 30 (dec runs))))
+                                                            (w "2026-11-29" "LONG" long-min)])
+                                                   {})
+                                 "Long run")))]
+      ;; [runs, endurance time without the long run, the longest long run allowed]
+      (doseq [[runs others most] [[3 90 90] [3 150 150] [3 180 180] [3 320 180] [5 390 210] ; 390 + 210 = 10 h
+                                  [2 90 90] [1 0 90] [2 60 90] [2 195 105]]]               ; 35% of 5 h
+        (is (not (over? runs others most)) (pr-str runs others most))
+        (is (over? runs others (inc most)) (pr-str runs others (inc most))))))
   (testing "hard sessions with a tested AeT: limit, ADS"
     (let [hard   (conj ok-week (w "2026-11-25" "THR" 50 "PM") (w "2026-11-27" "TEMPO" 50 "PM"))
           tested (fn [ws & [settings]]
@@ -85,6 +99,22 @@
         (is (not (has? (tested three {:quality_max 3}) "hard sessions"))))
       (is (has? (tested hard {:lt_hr 174 :easy_hr_max 140}) "AeT-LT gap is 20% (ADS)"))
       (is (not (has? (tested hard {:lt_hr 174 :easy_hr_max 160}) "ADS")))
+      (testing "a gap over 10% allows one hard session, over 15% none"
+        (let [one   (conj ok-week (w "2026-11-25" "THR" 50 "PM"))
+              found (fn [ws aet & [own]]
+                      (filter #(re-find #"hard sessions;|AeT-LT gap" %)
+                              (tested ws (cond-> {:lt_hr 200 :easy_hr_max aet} own (assoc :quality_max own)))))
+              limit (fn [pct] [(str "2 hard sessions; the limit is 1 a week with an AeT-LT gap of " pct "% (ADS).")])
+              ads   (fn [pct] [(str "AeT-LT gap is " pct "% (ADS): no Z3-Z5 sessions, only strides, hill sprints and "
+                                    "strength (ADS).")])]
+          (is (= [[] []] [(found one 180) (found hard 180)]) "exactly 10%")
+          (is (= [[] (limit 11)] [(found one 179) (found hard 179)]) "10.5%")
+          (is (= [[] (limit 15)] [(found one 170) (found hard 170)]) "exactly 15%")
+          (is (= [(ads 16) (ads 16)] [(found one 169) (found hard 169)]) "15.5%")
+          (is (= [] (found ok-week 169)) "no hard session")
+          (is (= (limit 13) (found hard 174 3)) "the athlete's own limit doesn't raise it")
+          (is (= ["1 hard sessions; the limit is 0 a week (Intensity distribution)."] (found one 174 0))
+              "a lower one of their own holds")))
       (is (not (has? (tested (conj ok-week (w "2026-11-25" "LT_TEST" 50 "PM")) {:lt_hr 174 :easy_hr_max 140}) "ADS"))
           "tests are allowed")))
   (testing "hard sessions with an untested AeT: one a week, and the gap says nothing"

@@ -247,18 +247,31 @@
 
 (deftest aerobic-gap-test
   (let [run-gap  (merge tested {:easy_hr_max 140 :lt_hr 170 :ride_easy_hr_max 140 :ride_lt_hr 150})
-        ride-gap (merge tested {:easy_hr_max 160 :lt_hr 170 :ride_easy_hr_max 130 :ride_lt_hr 150})
+        ride-gap (merge tested {:easy_hr_max 160 :lt_hr 170 :ride_easy_hr_max 126 :ride_lt_hr 150})
         gaps     (fn [settings & ids]
                    (matching #"\(ADS\)" (check (map-indexed #(w (* 2 %1) %2 40) ids) {:settings settings})))]
     (is (= [(str "In running, the gap between your aerobic and lactate thresholds is 18% (ADS). Build your aerobic base "
                  "first. Skip runs in Z3–Z5. Keep hard efforts to strides, hill sprints and strength work "
                  "(Triathlon / Duathlon: Replaces in GENERAL).")] (gaps run-gap "THR" "RIDE_THR" "SWIM_THR")))
-    (is (= [(str "On the bike, the gap between your aerobic and lactate thresholds is 13% (ADS). Build your aerobic base "
+    (is (= [(str "On the bike, the gap between your aerobic and lactate thresholds is 16% (ADS). Build your aerobic base "
                  "first. Skip rides in Z3–Z5 (Triathlon / Duathlon: Replaces in GENERAL).")]
            (gaps ride-gap "THR" "RIDE_THR" "SWIM_THR")))
     (is (= 1 (count (gaps run-gap "BRICK_RP"))) "a run off the bike at race effort too")
     (is (= [] (gaps run-gap "RIDE_THR" "SWIM_THR" "BRICK" "LT_TEST") (gaps ride-gap "THR" "RIDE_FTP_TEST")))
-    (is (= [] (gaps (dissoc run-gap :aet_tested) "THR")) "untested")))
+    (is (= [] (gaps (dissoc run-gap :aet_tested) "THR")) "untested")
+    (testing "a gap of 10-15%: one hard session a week in that sport"
+      (let [found (fn [settings & ids]
+                    (matching #"the gap between" (check (map-indexed #(w (* 2 %1) %2 40) ids)
+                                                        {:settings (merge tested settings)})))
+            ride  {:easy_hr_max 160 :lt_hr 170 :ride_easy_hr_max 130 :ride_lt_hr 150}
+            run   {:easy_hr_max 148 :lt_hr 170 :ride_easy_hr_max 140 :ride_lt_hr 150}]
+        (is (= [] (found ride "RIDE_THR" "THR" "SWIM_THR") (found run "THR" "RIDE_THR")))
+        (is (= [(str "You have 2 hard rides. Keep to 1 a week: on the bike, the gap between your aerobic and lactate "
+                     "thresholds is 13% (Triathlon / Duathlon: Replaces in GENERAL).")]
+               (found ride "RIDE_THR" "RIDE_VO2")))
+        (is (= [(str "You have 2 hard runs. Keep to 1 a week: in running, the gap between your aerobic and lactate "
+                     "thresholds is 13% (Triathlon / Duathlon: Replaces in GENERAL).")]
+               (found run "THR" "VO2")))))))
 
 (deftest bricks-and-rest-days-test
   (testing "a brick run needs a ride in its slot"

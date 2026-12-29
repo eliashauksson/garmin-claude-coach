@@ -29,10 +29,12 @@
        :src "Plan load in time per zone"}
       {:text (tk "The gap between your threshold heart rates, as a percentage of your lactate threshold heart rate, shows how well developed your aerobic base is. The book calls a wide gap aerobic deficiency syndrome (ADS). Claude assesses each sport separately and only uses a tested aerobic threshold.")
        :src "gap = (LT_HR"}
-      {:text (tk "With a gap above 10%, 95–100% of your training stays below or in Z1–Z2, with no Z3–Z5 sessions. Hill sprints, strides and strength training are still allowed. Closing the gap takes months, and Claude explains why you hold off on intensity.")
-       :src "gap >10% = ADS"}
-      {:text (tk "While the gap is wide, you repeat your aerobic threshold test every 4–6 weeks.")
-       :grade :d :src "gap >10% = ADS"}
+      {:text (tk "With a gap above 15%, 95–100% of your training stays below or in Z1–Z2, with no Z3–Z5 sessions. Hill sprints, strides and strength training are still allowed. Closing the gap takes months, and Claude explains why you hold off on intensity. The book draws this line at 10%, but no study sets a figure.")
+       :grade :d :src "gap >15% = ADS"}
+      {:text (tk "While the gap is above 10%, you repeat your aerobic threshold test every 4–6 weeks.")
+       :grade :d :src "gap >15% = ADS"}
+      {:text (tk "With a gap of 10–15%, your aerobic base comes first. At least 90% of your training stays below or in Z1–Z2, and you do at most 1 hard session a week in that sport, first in Z3, later in Z4.")
+       :grade :d :src "gap >10–15%"}
       {:text (tk "With a gap of at most 10%, you gradually add Z3, then Z4, then Z5. Most of your training stays in Z1–Z2.")
        :src "gap ≤10%"}
       {:text (tk "Until you test your aerobic threshold, Claude draws no conclusion from the gap. Claude plans the test for the next suitable week and at most 1 hard session a week until then. Your athlete file can lower that limit but not raise it.")
@@ -62,11 +64,11 @@
      :items
      [{:text (tk "In the base period, if you have no wide gap between your thresholds, you spend 80–90% of your training time in Z1–Z2.")
        :src "Base (non-ADS)"}
-      {:text (tk "In the specific period, most of your training stays in Z1–Z2. You do at most 2 hard sessions a week, or 1 until you test your aerobic threshold. You always start rested and never do them on consecutive days.")
+      {:text (tk "In the specific period, most of your training stays in Z1–Z2. You do at most 2 hard sessions a week. It's 1 until you test your aerobic threshold, or with a gap above 10% between your thresholds. You always start rested and never do them on consecutive days.")
        :grade :d :src "Specific: Z1–Z2 still majority"}
       {:text (tk "On easy days planned for Z1–Z2, keep the effort easy throughout and stay out of Z3.")
        :src "Easy must stay easy"}
-      {:text (tk "Your long session takes at most 30–35% of your weekly endurance time. For an ultra or expedition, Claude may plan long days back to back.")
+      {:text (tk "Your long session takes at most 30–35% of your weekly endurance time. Long runs have their own limit on the page Running. For an ultra or expedition, Claude may plan long days back to back.")
        :grade :d :src "Long session ≤30–35%"}
       {:text (tk "After a hard or long day, you train easily, rest or do strength work only. You have at least 1 rest day a week.")
        :grade :d :src "Hard/long day"}
