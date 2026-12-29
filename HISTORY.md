@@ -1,6 +1,6 @@
 # History
 
-The full record of every step, newest at the end, never rewritten. The format is in `development-workflow.md`, section 10. Only the "Fixes needed after merge" lines are filled in later, by buffer steps.
+The full record of every step, newest at the end, never rewritten. The skill `step`, "Merge", says what an entry has. Entries until 2026-12-27 have a longer form, whose "Fixes needed after merge" lines buffer steps filled in.
 What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` releases.
 
 - S1 (the year's numbers): approved 2026-12-13. 311 tests (302 before), passing with `make test`. A new read-only route; no
@@ -687,3 +687,6 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - **Found:** the tests in `peaks_test.clj` went through the peak worker's own pauses, up to 10 s each while the processor is over 60 % busy (`peaks/cpu-limit`). Beside other jobs they ran into the stop hook's limit of 800 s. The tests now switch the pause off; the app keeps it.
   - **Checks:** the tests of the guard, of the stop hook, of both Codex scripts and of `check_docs.py`. Six rules broken on purpose in copies, each caught: the guard's line in the git hook, the lock between two runs of the stop hook, the guard on `claude/...`, the stop hook's change of folder, `REVIEW_BASE`, and a lint error in a commit on a branch.
   - Not checked: the guard and the stop hook inside a running Claude Code session.
+- A smaller workflow (the workflow's files and records only): asked for by the user 2026-12-29, after the one that landmotun got the same day, on `chore/slim-workflow`. The app is unchanged. `CLAUDE.md` and the skills `step` and `write-docs` are rewritten; `checks.md`, the skill `buffer-step` and `development-workflow.md` are gone, with the `executor`, the bounded change, the fresh reader of plans, the separate tester, and `/code-review` and `/simplify` in ordinary steps (`PLAN.md`, decision log). The `reviewer` is now in this repository, `.claude/agents/`.
+  - **Moved:** the lists of `STATUS.md`, word for word, to `docs/known-limits.md`, `docs/open-questions.md`, `docs/step-notes.md` and `docs/out-folder.md`. Left out were only the two paragraphs on the workflow of 2026-12-25 and the entry on how much time its faster checks save.
+  - **Stop hook:** it also tests where `heavy.sh` is missing, as in a cloud session; until now it skipped the tests there. Where Clojure is missing it says that nothing was tested and lets Claude stop.
