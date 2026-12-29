@@ -54,7 +54,7 @@ Output fields: `reply` (your answer) and `adjust_note`.")
     (-> (planner/context ds monday)
         (dissoc :proposed_previous_week)
         (assoc :plan_next_two_weeks
-               (planner/plan-rows (plan/workouts ds today (season/add-days monday 13)) fields)
+               (plan/request-rows (plan/workouts ds today (season/add-days monday 13)) fields)
                :signals (mapv #(select-keys % [:severity :message :principle])
                               (planner/open-signals ds today))
                :coach_notes (debrief/recent ds today 14 6)))))

@@ -458,19 +458,21 @@
   (when (get-in @state [:route :params :own]) (set-hash! "#/plan")))
 
 (defn- own-save!
-  "Saves the form of the athlete's own session `id` (:new for one more), kept under [:ui :own id]. Its :note then says
-  whether the coach looks at the days around it."
+  "Saves the form of the athlete's own session `id` (:new or the day for one more), kept under [:ui :own id]. A :note
+  then says for a while whether the coach looks at the days around it."
   [[id fields]]
   (swap! state update-in [:ui :own id] assoc :busy true :error nil)
-  (-> (if (= :new id)
+  (-> (if-not (number? id)
         (post-json "/api/plan/workouts" (own/form-values fields))
         (send-json "PUT" (str "/api/plan/workouts/" id "/own") (own/form-values fields)))
       (.then (fn [{:keys [proposal]}]
                (own-close! [id])
-               (swap! state assoc-in [:ui :own id]
-                      {:note (if proposal
+               (let [at (if (number? id) id :new)]
+                 (js/setTimeout #(swap! state update-in [:ui :own at] dissoc :note) 15000)
+                 (swap! state assoc-in [:ui :own at]
+                        {:note (if proposal
                                (t "Saved. The coach is looking at the days around it, the suggestion appears on the Plan page.")
-                               (t "Saved."))})
+                               (t "Saved."))}))
                (refresh!)))
       (.catch (fn [e] (swap! state update-in [:ui :own id] assoc :busy nil :error (.-message e))))))
 

@@ -1,18 +1,27 @@
 (ns coach.own-sessions-test
   "The athlete's own sessions and extra training: matching, protection, load, and the suggestion they start."
   (:require [clojure.data.json :as json]
+            [clojure.java.io :as io]
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
             [coach.adapt :as adapt]
+            [coach.api :as api]
             [coach.athlete :as athlete]
+            [coach.auth :as auth]
             [coach.claude :as claude]
+            [coach.coros-auth :as coros-auth]
+            [coach.coros-mcp :as coros]
             [coach.db :as db]
+            [coach.garmin-mcp :as garmin]
             [coach.plan :as plan]
             [coach.plan-rules :as rules]
             [coach.planner :as planner]
+            [coach.push :as push]
             [coach.readiness :as readiness]
             [coach.season :as season]
-            [next.jdbc :as jdbc]))
+            [coach.translate :as translate]
+            [next.jdbc :as jdbc]
+            [reitit.ring :as ring]))
 
 (def today "2027-01-14") ; a Thursday
 (def monday "2027-01-11")
@@ -187,37 +196,143 @@
     (testing "not where the coach planned the week with the own session in it, or it is dropped"
       (is (= [] (sigs {:workouts [run (ride 120 :updated_at "2027-01-09T08:00:00Z")]})))
       (is (= [] (sigs {:workouts [run (ride 120 :status "skipped")]}))))
-    (testing "a dropped hard one of one's own is no missed key session"
-      (is (= [] (sigs {:workouts [run (ride 90 :date "2027-01-12" :session_id "OWN_RIDE_HARD" :status "missed")]}))))))
+    (testing "over the end of the week: up to 3 days after it"
+      (let [on #(vector (assoc run :date %) (ride 120 :date "2027-01-17"))]
+        (is (= [:own-session] (sigs {:workouts (on "2027-01-20")})))
+        (is (= [] (sigs {:workouts (on "2027-01-21")})))))
+    (testing "what has had its suggestion is left out, what came later the same day counts by itself"
+      (let [two [{:id 9 :date "2027-01-13" :tss 60} {:id 10 :date "2027-01-13" :tss 150}]]
+        (is (= [] (sigs {:workouts [run] :extra (take 1 two) :asked [9]})))
+        (is (= [:extra] (sigs {:workouts [run] :extra two :asked [9]})))
+        (is (= [] (sigs {:workouts [run] :asked [9] :extra [(first two) (assoc (second two) :tss 49)]})))))
+    (testing "a dropped one of one's own is no missed key session, nor missing time of the coach's plan"
+      (is (= [] (sigs {:workouts [run (ride 90 :date "2027-01-12" :session_id "OWN_RUN_HARD" :status "missed")]}))))))
+
+(defn- fake-adjust!
+  "Stands in for the request: the proposal is stored as Claude's answer would be, with session `target` made shorter."
+  [target]
+  (fn [ds sigs note & _]
+    (let [id (plan/create-proposal! ds monday "test" {:kind "adjust" :scope-end "2027-01-24" :signals sigs})]
+      (plan/finish-proposal! ds id {:context {:athlete_note note} :warnings [] :usage {}
+                                    :response {:summary "s" :warnings []
+                                               :changes [(assoc (session "2027-01-16" "TEMPO" 30)
+                                                                :op "change" :workout_id target)]}})
+      id)))
+
+(defmacro with-claude
+  "Runs `body` with a fresh database and the ID of a coach session on 16 January, bound to the two names."
+  [[ds target] & body]
+  `(pinned
+    (let [~ds     (temp-ds)
+          ~target (plan/add-workout! ~ds (session "2027-01-16" "TEMPO" 60))]
+      (Thread/sleep 5) ; the coach planned first
+      (with-redefs [claude/api-key? (constantly true) athlete/content (constantly "x")
+                    planner/plan-ahead! (constantly [])
+                    planner/propose-adjustment! (fake-adjust! ~target)]
+        ~@body))))
+
+(defn- own! [ds mins] (plan/add-workout! ds (session "2027-01-15" "OWN_RIDE_EASY" mins)))
+(defn- mins! [ds id mins] (plan/update-own! ds id (session "2027-01-15" "OWN_RIDE_EASY" mins)))
+(defn- status [ds p] (:status (plan/proposal ds p)))
+(defn- signal-ids [ds p] (mapv :id (:signals (plan/proposal ds p))))
 
 (deftest suggestion-test
+  (with-claude [ds _]
+    (is (nil? (planner/suggest-around! ds (own! ds 30))) "too light")
+    (let [id (own! ds 120) p1 (planner/suggest-around! ds id)]
+      (is (= "open" (status ds p1)))
+      (is (nil? (planner/suggest-around! ds id)) "once")
+      (is (= [] (filter (comp #{:own-session} :id) (planner/open-signals ds today))) "asked for, so no longer shown")
+      (plan/update-own! ds id (assoc (session "2027-01-15" "OWN_RIDE_EASY" 120) :title "With friends"))
+      (is (nil? (planner/suggest-around! ds id)) "a new name is no new question")
+      (mins! ds id 180)
+      (let [p2 (planner/suggest-around! ds id)]
+        (is (= ["withdrawn" "open"] [(status ds p1) (status ds p2)]) "the new one takes the old one's place")
+        (is (= [p2] (map :id (plan/open-proposals ds))) "and nothing stays open out of sight"))
+      (mins! ds id 120)
+      (is (some? (planner/suggest-around! ds id)) "changed back: again")))
+  (with-redefs [claude/api-key? (constantly false)]
+    (is (nil? (planner/suggest-around! (temp-ds) 1)) "works without a Claude key")))
+
+(deftest rename-after-planning-test
   (pinned
-   (let [ds    (temp-ds)
-         asked (atom [])
-         start (fn [_ sigs note] (swap! asked conj [(map :id sigs) note]) (count @asked))]
-     (with-redefs [claude/api-key? (constantly true) athlete/content (constantly "x")
-                   planner/propose-adjustment! start]
-       (plan/add-workout! ds (session "2027-01-16" "TEMPO" 60))
-       (Thread/sleep 5)
-       (let [small (plan/add-workout! ds (session "2027-01-15" "OWN_RIDE_EASY" 30))
-             big   (plan/add-workout! ds (session "2027-01-15" "OWN_RIDE_EASY" 120))]
-         (is (nil? (planner/suggest-around! ds small)))
-         (is (= 1 (planner/suggest-around! ds big)))
-         (is (nil? (planner/suggest-around! ds big)) "once")
-         (is (= [] (filter (comp #{:own-session} :id) (planner/open-signals ds today))) "asked for, so no longer shown")
-         (plan/update-workout! ds big {:duration_min 180})
-         (is (= 2 (planner/suggest-around! ds big)) "changed: again")
-         (testing "removing it: only where a suggestion was made for it"
-           (is (nil? (planner/suggest-around! ds small {:date "2027-01-15"})))
-           (is (= 3 (planner/suggest-around! ds big {:date "2027-01-15"}))))))
-     (with-redefs [claude/api-key? (constantly false)]
-       (is (nil? (planner/suggest-around! ds 1)) "works without a Claude key")))))
+   (let [ds (temp-ds) id (own! ds 120)]
+     (Thread/sleep 5)
+     (plan/add-workout! ds (session "2027-01-16" "TEMPO" 60))
+     (Thread/sleep 5)
+     (plan/update-own! ds id (assoc (session "2027-01-15" "OWN_RIDE_EASY" 120) :title "With friends"))
+     (is (= [] (planner/open-signals ds today)) "the coach planned with it: its name changes nothing")
+     (mins! ds id 150)
+     (is (= [:own-session] (map :id (planner/open-signals ds today)))))))
+
+(deftest lighter-or-gone-test
+  (testing "nothing of the suggestion was accepted: it is taken back, without a new request"
+    (doseq [change [(fn [ds id] (mins! ds id 30) (planner/suggest-around! ds id))
+                    (fn [ds id] (let [w (plan/workout ds id)]
+                                  (plan/delete-workout! ds id)
+                                  (planner/suggest-around! ds id w)))]]
+      (with-claude [ds _]
+        (let [id (own! ds 120) p (planner/suggest-around! ds id)]
+          (is (nil? (change ds id)))
+          (is (= "withdrawn" (status ds p)))
+          (is (= [] (plan/open-proposals ds)))))))
+  (testing "it was accepted: asked how the days go back"
+    (with-claude [ds target]
+      (let [id (own! ds 120) p1 (planner/suggest-around! ds id)]
+        (plan/accept-all! ds p1 false)
+        (is (= 30 (:duration_min (plan/workout ds target))))
+        (mins! ds id 30)
+        (let [p2 (planner/suggest-around! ds id)]
+          (is (re-find #"lighter" (:message (first (:signals (plan/proposal ds p2))))))
+          (is (nil? (planner/suggest-around! ds id)) "once")))))
+  (testing "skipped and taken up again: the question is open again"
+    (with-claude [ds _]
+      (let [id (own! ds 120)]
+        (planner/suggest-around! ds id)
+        (let [w (plan/workout ds id)]
+          (plan/update-workout! ds id {:status "skipped"})
+          (is (nil? (planner/suggest-around! ds id w))))
+        (plan/update-workout! ds id {:status "planned"})
+        (is (some? (planner/suggest-around! ds id))))))
+  (testing "a light one never had a suggestion"
+    (with-claude [ds _]
+      (let [id (own! ds 30)] (is (nil? (planner/suggest-around! ds id {:id id :date "2027-01-15"})))))))
+
+(deftest other-adjustments-test
+  (testing "one that is open for another reason: its signals and note go along"
+    (with-claude [ds _]
+      (let [p1 (planner/propose-adjustment! ds [{:id :pain :message "knee"}] "sick since Monday")
+            p2 (planner/suggest-around! ds (own! ds 120))]
+        (is (= "withdrawn" (status ds p1)))
+        (is (= ["own-session" "pain"] (signal-ids ds p2)))
+        (is (str/includes? (:context (first (db/query ds ["SELECT context FROM plan_proposals WHERE id = ?" p2])))
+                           "sick since Monday")))))
+  (testing "one the athlete just asked for is left to finish; the signal stays open"
+    (with-claude [ds _]
+      (let [p1 (plan/create-proposal! ds monday "test" {:kind "adjust" :scope-end "2027-01-24" :signals []})]
+        (is (nil? (planner/suggest-around! ds (own! ds 120))))
+        (is (= "running" (status ds p1)))
+        (is (= [:own-session] (map :id (planner/open-signals ds today))))))))
+
+(deftest failed-request-test
+  (with-claude [ds _]
+    (with-redefs [planner/propose-adjustment!
+                  (fn [ds sigs & _] (let [id (plan/create-proposal! ds monday "t" {:kind "adjust" :signals sigs})]
+                                      (plan/fail-proposal! ds id "limit reached") id))]
+      (db/upsert-activities! ds [(activity 7 "2027-01-13" "cycling" 120)])
+      (db/upsert-metrics! ds [{:activity_id 7 :tss 200.0 :tss_method "hrTSS" :peaks {}}])
+      (planner/suggest-around! ds (own! ds 400))
+      (planner/replan! ds nil))
+    (is (= #{:own-session :extra} (set (map :id (planner/open-signals ds today)))) "a failed request asks again")
+    (planner/replan! ds nil)
+    (is (= []
+           (map :id (planner/open-signals ds today))) "an answered one doesn't, also when the athlete asked for it")))
 
 (deftest request-test
   (pinned
    (with-redefs [athlete/race (constantly nil)]
      (let [ds   (temp-ds)
-           rows #(planner/plan-rows (plan/workouts ds today "2027-01-24") [:id :date :session_id :title])
+           rows #(plan/request-rows (plan/workouts ds today "2027-01-24") [:id :date :session_id :title])
            msg  (fn [sigs] (planner/adjust-message {:plan_in_scope (rows) :signals sigs} today "2027-01-24"))]
        (plan/add-workout! ds (session "2027-01-16" "TEMPO" 60))
        (is (= #{:id :date :session_id :title} (set (keys (first (rows))))) "the coach's sessions as before")
@@ -246,3 +361,61 @@
        (db/migrate! ds)
        (is (= before (db/query ds ["SELECT * FROM planned_workouts"])))
        (is (= ["TEMPO"] (ids ds today "2027-01-24")))))))
+
+(deftest names-test
+  (testing "the names the athlete gives are neither sent to be translated nor replaced"
+    (pinned
+     (let [ds (temp-ds)]
+       (plan/add-workout! ds (assoc (session "2027-01-16" "OWN_RIDE_EASY" 60) :title "Long easy ride"))
+       (plan/add-workout! ds (assoc (session "2027-01-16" "RIDE" 60) :title "Quiet hill ride"))
+       (with-redefs [athlete/summary (constantly nil)]
+         (is (= ["Quiet hill ride"] (filter #(str/includes? % "ride") (translate/current-texts ds)))))
+       (translate/store! ds "de" [["Long easy ride" "Lange lockere Fahrt"]])
+       (is (= {:workouts [{:own true :title "Long easy ride"} {:title "Lange lockere Fahrt"}]}
+              (translate/localize ds "de" {:workouts [{:own true :title "Long easy ride"}
+                                                      {:title "Long easy ride"}]}))))))
+  (testing "a warning names an own session by its name, or its sport"
+    (is (= ["TEMPO" "\"With friends\"" "RIDE"]
+           (map rules/shown-id [{:session_id "TEMPO" :title "Tempo"} {:session_id "OWN_RIDE_HARD" :title "With friends"}
+                                {:session_id "OWN_RIDE_HARD" :title ""}])))))
+
+(deftest never-sent-to-a-device-test
+  (let [ds (temp-ds) sent (atom 0) day (season/add-days (season/today) 1)]
+    (with-redefs [auth/connected? (constantly true) coros-auth/connected? (constantly true)
+                  garmin/start-writer! (fn [& _] (swap! sent inc)) coros/connect! (fn [& _] (swap! sent inc))]
+      (doseq [id ["OWN_RUN_EASY" "OWN_RIDE_HARD" "OWN_SWIM_MOD"]
+              :let [w (plan/add-workout! ds (session day id 60))]]
+        (is (= [:unsupported :unsupported] (map :reason (vals (push/info (plan/workout ds w))))))
+        (is (thrown? clojure.lang.ExceptionInfo (push/garmin! ds w)))
+        (is (thrown? clojure.lang.ExceptionInfo (push/coros! ds w)))))
+    (is (zero? @sent))))
+
+(deftest routes-test
+  (let [ds    (temp-ds)
+        day   (season/today)
+        asked (atom [])
+        app   (ring/ring-handler (ring/router ["/api" (api/plan-routes ds)]))
+        call  (fn [method uri & [data]]
+                (let [r (app {:request-method method :uri uri
+                              :body (some-> data json/write-str .getBytes io/input-stream)})]
+                  [(:status r) (some-> (:body r) (json/read-str :key-fn keyword))]))
+        form  {:date day :slot "PM" :sport "RIDE" :effort "EASY" :title "x" :duration_min 90}]
+    (with-redefs [athlete/sport (constantly :running)
+                  planner/suggest-around! (fn [_ id & [w]] (swap! asked conj [id (boolean w)]) 77)]
+      (let [coach (plan/add-workout! ds (session day "EASY" 40))
+            [s {:keys [id proposal]}] (call :post "/api/plan/workouts" form)
+            uri   (str "/api/plan/workouts/" id)]
+        (is (= [201 77] [s proposal]))
+        (is (= 400 (first (call :post "/api/plan/workouts" (dissoc form :duration_min)))))
+        (is (= 200 (first (call :put (str uri "/own") (assoc form :duration_min 60)))))
+        (is (= 60 (:duration_min (plan/workout ds id))))
+        (is (= 400 (first (call :put (str "/api/plan/workouts/" coach "/own") form))) "only one's own")
+        (is (= "EASY" (:session_id (plan/workout ds coach))))
+        (call :patch uri {:status "skipped"})
+        (call :patch uri {:status "planned"})
+        (call :delete uri)
+        (is (nil? (plan/workout ds id)))
+        (is (= [[id false] [id false] [id true] [id false] [id true]] @asked)
+            "added, changed, skipped, undone, removed")
+        (call :patch (str "/api/plan/workouts/" coach) {:status "skipped"})
+        (is (= 5 (count @asked)) "the coach's sessions start none")))))

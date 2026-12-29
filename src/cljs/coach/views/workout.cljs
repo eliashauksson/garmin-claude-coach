@@ -119,7 +119,7 @@
   (ui/card {}
            [:div.lab (t "Your own session")]
            (if open
-             (own/form w nil st)
+             (own/form id w nil st)
              (list
               [:div (t "It counts in your week, and the coach plans around it without changing it.")]
               (when note [:div.sub note])

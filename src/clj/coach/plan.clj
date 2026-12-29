@@ -239,6 +239,15 @@
       (jdbc/execute! tx ["INSERT INTO activity_plan (activity_id, workout_id) VALUES (?, ?)
                           ON CONFLICT(activity_id) DO UPDATE SET workout_id = excluded.workout_id" id workout-id]))))
 
+(defn request-rows
+  "Planned `workouts` for a request to Claude with the keys `ks`. The athlete's own are marked `own`, with their sport
+  and effort in place of an ID that the session library doesn't have."
+  [workouts ks]
+  (vec (for [w workouts]
+         (cond-> (select-keys w ks)
+           (rules/own? w) (-> (dissoc :session_id)
+                              (merge {:own true} (select-keys (rules/session w) [:sport :effort])))))))
+
 (defn activity-match
   "For the activity's page: {:extra :workout_id :choices}, :choices the sessions of its day it could have been. Nil in a
   week without a plan of the coach's."
@@ -342,6 +351,16 @@
      :distance_km (if (and (number? distance_km) (pos? distance_km)) distance_km 0)
      :ascent_m (whole ascent_m) :intensity "" :description "" :reason "" :goal "" :blocks []}))
 
+(defn update-own!
+  "Stores the form's fields `w` for own session `id`. A change of only its name, distance or ascent isn't a new time of
+  change: the coach's plan already knows the session."
+  [ds id w]
+  (let [before (first (db/query ds ["SELECT * FROM planned_workouts WHERE id = ?" id]))
+        same?  (= (map before [:date :session_id :duration_min]) (map w [:date :session_id :duration_min]))]
+    (update-workout! ds id w)
+    (when same?
+      (jdbc/execute! ds ["UPDATE planned_workouts SET updated_at = ? WHERE id = ?" (:updated_at before) id]))))
+
 ;; ---------------------------------------------------------------------------
 ;; Proposals
 
@@ -402,6 +421,13 @@
              :items (mapv #(cond-> (parse-blocks (parse % :prev))
                              (:target_id %) (assoc :current (parse-blocks (targets (:target_id %)))))
                           items)))))
+
+(defn withdraw-proposal!
+  "Proposal `id` is overtaken: what is still undecided in it is turned down, what was accepted stays."
+  [ds id]
+  (jdbc/with-transaction [tx ds]
+    (jdbc/execute! tx ["UPDATE proposal_items SET decision = 'rejected' WHERE decision = 'pending' AND proposal_id = ?" id])
+    (jdbc/execute! tx ["UPDATE plan_proposals SET status = 'withdrawn', updated_at = ? WHERE id = ?" (now) id])))
 
 (defn open-proposals
   "Proposals that are generating or still have undecided items."

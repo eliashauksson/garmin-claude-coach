@@ -121,6 +121,13 @@
   [w]
   (or (sessions (:session_id w)) (own-sessions (:session_id w))))
 
+(defn shown-id
+  "How a warning names planned workout `w`: the ID of the coach's session, the name or the sport of an own one."
+  [{:keys [title session_id] :as w}]
+  (if-let [{:keys [own? sport]} (session w)]
+    (cond (not own?) session_id (str/blank? title) sport :else (str "\"" title "\""))
+    session_id))
+
 (defn own? [w] (boolean (:own? (own-sessions (:session_id w)))))
 
 (defn own-load
@@ -306,7 +313,7 @@
         :when (flag me :three-easy-after?)
         w  workouts :when (and (key-session? w) (<= 1 (season/days-between (:date me) (:date w)) 3))]
     (t "{0} on {1} falls in the 3 days after MTN_ME on {2}. Keep all 3 days easy (Mountain sports: Sessions)."
-       (:session_id w) (:date w) (:date me))))
+       (shown-id w) (:date w) (:date me))))
 
 (defn- compared-with
   "Which wording names the week that `prev` (see `check-week`) is of: the key of a main sport's :texts."
@@ -542,4 +549,4 @@
                           hrs   (- (* 24 gap-d) (if (= "PM" (:slot gym)) 10 0))]
                     :when (and (not (identical? k gym)) (<= 0 hrs 47))]
                 (t "{0} on {1} is less than 48 h before {2} on {3} (Strength / ME)."
-                   (:session_id gym) (:date gym) (:session_id k) (:date k))))))))
+                   (shown-id gym) (:date gym) (shown-id k) (:date k))))))))

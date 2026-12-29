@@ -103,32 +103,39 @@
        [{:key (str "ef-up:" monday suffix) :id :fitter :severity :info :trigger? false :principle "Zones"
          :message (t (:fitter texts) (format "%.0f" (* 100 (- (/ ef-now ef-before) 1))))}])}))
 
+(defn own-key
+  "The key of own session `w`'s signal: a change of its day, sport, effort or minutes is a new question."
+  [w]
+  (str "own:" (str/join ":" (map w [:id :date :session_id :duration_min]))))
+
 (def extra-min-load "Load (TSS) an extra session has at least before the days around it are looked at again (d)." 30)
 
 (defn- extra-signals
   "Extra training as heavy as the athlete's average day (`ctl`) or more, while the coach still has sessions planned to
-  adapt: own sessions still ahead in a week the coach planned before they were added, and what was recorded today or
-  yesterday without a plan (`extra`, `plan/extra-of`). An own session that went about as planned isn't extra twice."
-  [{:keys [today workouts extra ctl]}]
+  adapt: own sessions still ahead, with sessions in their week or the 3 days after that the coach planned before they
+  were added, and what was recorded today or yesterday without a plan (`extra`, `plan/extra-of`), except the activities
+  in `asked`, which have had their suggestion. An own session that went about as planned isn't extra twice."
+  [{:keys [today workouts extra asked ctl]}]
   (let [limit  (max extra-min-load (or ctl 0))
         ahead  (filter #(and (= "planned" (:status %)) (>= (compare (:date %) today) 0)) workouts)
         coming (remove rules/own? ahead)
         monday #(season/monday (:date %))
+        near?  (fn [own w] (or (= (monday own) (monday w)) (<= 0 (season/days-between (:date own) (:date w)) 3)))
         older? (fn [w own] (neg? (compare (str (:created_at w)) (str (:updated_at own)))))]
     (when (seq coming)
       (concat
        (for [w (filter rules/own? ahead)
              :let [load (rules/own-load w)]
-             :when (and (>= load limit) (some #(and (= (monday w) (monday %)) (older? % w)) coming))]
-         {:key (str "own:" (str/join ":" (map w [:id :date :session_id :duration_min]))) :id :own-session
+             :when (and (>= load limit) (some #(and (near? w %) (older? % w)) coming))]
+         {:key (own-key w) :id :own-session
           :workout_id (:id w) :severity :info :trigger? true :principle "Load & recovery"
           :message (t "You added a session of your own on {0} ({1} min, about {2} TSS): fit the days around it"
                       (:date w) (:duration_min w) (Math/round (double load)))})
-       (for [[date as] (sort-by key (group-by :date extra))
+       (for [[date as] (sort-by key (group-by :date (remove (comp (set asked) :id) extra)))
              :let [as-meant? #(and (:workout_id %) (not (#{:long :hard} (:deviation %))))
                    load      (reduce + 0 (keep :tss (remove as-meant? as)))]
              :when (and (<= (compare (season/add-days today -1) date) 0) (>= load limit))]
-         {:key (str "extra:" date) :id :extra :severity :info :trigger? true :principle "Load & recovery"
+         {:key (str "extra:" (str/join "," (sort (map :id as)))) :id :extra :severity :info :trigger? true :principle "Load & recovery"
           :message (t "Extra training on {0} that wasn't planned ({1} TSS): fit the days after it"
                       date (Math/round (double load)))})))))
 
@@ -139,7 +146,7 @@
   `ctx`: {:today :acts (last 6 weeks, newest last, with metrics/feedback)
           :wellness (last 3 days, oldest first) :workouts (from 6 weeks back, like
           :acts, to the end of next week, with status) :tsb :phase (season plan, or nil)
-          :ctl :extra (the activities of :acts that were extra, `plan/extra-of`)
+          :ctl :extra (the activities of :acts that were extra, `plan/extra-of`) :asked (IDs)
           :settings (the athlete's thresholds: :steady_hr :rhr_high, athlete.md: Baselines; a
           signal without its threshold is skipped) :sport (the main sport, nil: running; easy, long and hard
           sessions and missed minutes are those of this sport, for a mountain athlete runs too, for a triathlete

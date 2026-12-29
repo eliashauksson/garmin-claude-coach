@@ -20,11 +20,10 @@
    (for [[v label] options] [:option {:replicant/key v :value v :selected (= v value)} label])])
 
 (defn form
-  "The form for a new session (`w` nil) on `date`, or own session `w`. `st` is its state: :fields typed so far, :busy
-  and :error."
-  [w date {:keys [fields busy error]}]
-  (let [id    (or (:id w) :new)
-        shown (merge (defaults w date) fields)
+  "The form for a new session (`w` nil) on `date`, or own session `w`. `st` is its state, kept in [:ui :own id]: :fields
+  typed so far, :busy and :error."
+  [id w date {:keys [fields busy error]}]
+  (let [shown (merge (defaults w date) fields)
         put   (fn [k] [:set-in-ui :own id :fields k :event/target-value])
         input (fn [k label attrs]
                 [:label {:replicant/key (name k)} label
@@ -49,12 +48,14 @@
 
 (defn add-card
   "On the Plan page: the button, or the form once it is open. `date` comes from the address (a day's \"Add own
-  session\") and opens it too."
+  session\") and opens it too; what is typed there is kept for that day alone."
   [ui-state date]
-  (let [{:keys [open note] :as st} (get-in ui-state [:own :new])]
+  (let [id   (or date :new)
+        note (get-in ui-state [:own :new :note])
+        {:keys [open] :as st} (get-in ui-state [:own id])]
     [:div {:replicant/key "own"}
      (if (or open date)
-       (ui/card {} [:h2.week-title (t "Your own session")] (form nil (or date (ui/iso-today)) st))
+       (ui/card {} [:h2.week-title (t "Your own session")] (form id nil (or date (ui/iso-today)) st))
        [:div.own-add
         [:button.pill {:on {:click [[:set-in-ui :own :new {:open true}]]}} (t "+ Add own session")]
         (when note [:span.sub note])])]))

@@ -162,10 +162,7 @@
    ["/adjust"    {:post (guarded (fn [req]
                                    (claude/api-key)
                                    (claude/principles) ; fails without athlete info
-                                   (let [note (not-empty (:note (body req)))
-                                         sigs (filter :trigger?
-                                                      (planner/open-signals ds (season/today)))]
-                                     (json-response 202 {:id (planner/propose-adjustment! ds sigs note)}))))}]
+                                   (json-response 202 {:id (planner/replan! ds (not-empty (:note (body req))))})))}]
    ["/open"      {:get (fn [_] (ok (plan/open-proposals ds)))}]
    ["/proposals"
     ["" {:get  (fn [{:keys [query-params]}]
@@ -198,7 +195,7 @@
                                                w  (plan/own-workout (athlete/sport) (body req) (season/today))]
                                            (when-not (:own (plan/workout ds id))
                                              (throw (ex-info (i18n/t "Workout not found.") {})))
-                                           (plan/update-workout! ds id w)
+                                           (plan/update-own! ds id w)
                                            (ok {:id id :proposal (planner/suggest-around! ds id)}))))}]
    ["/workouts/:id/send/garmin" {:post (guarded (fn [{:keys [path-params]}]
                                                   (let [w (push/garmin! ds (parse-long (:id path-params)))]
@@ -212,10 +209,14 @@
                                  (json-response 404 {:error "not found"})))
                      :patch  (guarded (fn [{:keys [path-params] :as req}]
                                         (let [id (parse-long (:id path-params))
+                                              changes (body req)
                                               {was :status :as w} (plan/workout ds id)]
-                                          (plan/update-workout! ds id (body req))
-                                          (when (and (:own w) (= ["planned" "skipped"] [was (:status (body req))]))
-                                            (planner/suggest-around! ds id w))
+                                          (plan/update-workout! ds id changes)
+                                          (when (:own w)
+                                            (case [was (:status changes)]
+                                              ["planned" "skipped"] (planner/suggest-around! ds id w)
+                                              ["skipped" "planned"] (planner/suggest-around! ds id)
+                                              nil))
                                           (ok {:ok true}))))
                      :delete (guarded (fn [{:keys [path-params]}]
                                         (let [id (parse-long (:id path-params))
