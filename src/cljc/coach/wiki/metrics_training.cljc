@@ -381,4 +381,15 @@
       :how (tk "The heights and prominences come from the world prominence dataset of Andrew Kirmse and Jonathan de Ferranti (2023), worked out from a 30 m elevation model; the app calculates nothing itself. Names and surveyed heights come from swisstopo's swissNAMES3D (Switzerland) and OpenStreetMap contributors.")
       :read (tk "The usual rule for a summit of its own is 30 m, and that is the smallest summit the app shows (the dataset has nothing below it). The elevation model is smoothed, so prominences of sharp alpine summits are a little low.")
       :see ["peaks-bagged"]
-      :more {:limits (tk "It tells you how much a summit stands out from its surroundings, not how high, hard or beautiful it is. A famous peak on a long ridge can have little prominence.")}}]}])
+      :more {:limits (tk "It tells you how much a summit stands out from its surroundings, not how high, hard or beautiful it is. A famous peak on a long ridge can have little prominence.")}}]}
+   {:id "gear" :title (tk "Gear")
+    :intro (tk "The Gear page shows how much you've used your bikes, shoes and other gear, and their parts.")
+    :items
+    [{:id "gear-wear" :name (tk "Wear of your gear") :src :app
+      :what (tk "See how many kilometres, hours or days you've used a chain, a tyre or a pair of shoes, or how long it's been since a job like waxing the chain. You'll see when to check again. The bar ends at the upper limit of the range. The dotted line marks the first check.")
+      :how (tk "Each new ride counts for your default bike and each new run or hike for your default shoes. For other gear, like skis or a backpack, you choose which types of activity count automatically. To choose different gear for an activity, go to \"How did it go?\" on Today or open the activity's page. For bikes and shoes, indoor rides, e-bike rides and walks count only if you choose them. For other gear, indoor rides and walks count automatically only if it goes with all activities.")
+      :read (tk "Green means you're below the range, amber means you're in it and red means you're past it. Amber means it's time to check for wear. If you select Still good, the app reminds you again at shorter intervals each time.")
+      :more {:formula (tk "After each check, the next is due a third of the way to the upper limit of the range. The gap is at least 5% of that limit. The app adjusts the range using gear you wore out for the same use. The usual value counts once, each item of the same model twice and each of another model half as much as the usual value. For gear with no usual range, the range extends from 20% below to 20% above the lifespan of the first item you wear out.")
+             :limits (tk "Distance is only a guide. Rain, dirt, your weight and your power affect how fast your gear wears out. The app ignores these factors. The weights given to earlier parts were chosen for the app and don't come from a study.")
+             :known (tk "Starting ranges: chain 3000 to 5000 km, chain waxing 300 to 400 km, tyre sealant 90 to 180 days, shoes 600 to 800 km. You can set your own range for each.")
+             :links [[(tk "Cycling Weekly: when to replace a chain") "https://www.cyclingweekly.com/products/how-often-should-you-replace-your-chain-and-cassette-and-does-cross-chaining-really-matter"]]}}]}])

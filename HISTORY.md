@@ -732,3 +732,16 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - **Checks:** full tests, lint and `make build` without warnings from a clean checkout; the rules broken on purpose, each caught by a test. The page in Chromium in
     three languages, also at a phone's width.
   - **Not checked:** the switch with real spending on the server; the German and French texts by a native speaker (Claude wrote them, not Codex).
+- S24 (wear of gear): approved 2026-12-29. 627 tests. New tables `gear`, `gear_parts`, `activity_gear` and `activity_things`; new page Gear under More.
+  - **Built:** bikes, shoes and anything else (skis, a backpack), each with parts and jobs, counted in km, hours or days. A part has a range: from its
+    start the app asks for a check, then ever more often. The range learns from what wore out before. Plan: `docs/plans/s24-plan.md`.
+  - **Decided** (user): ranges instead of limits; one default bike and one default pair, changed per activity, and no guessing; parts are never preset;
+    after the first look, also gear that isn't on the list and parts of anything.
+  - **Runs:** on a copy of the user's data the kilometres matched the recorded activities (45 runs and hikes, 1 ride). `/api/gear` took 13 to 75 ms.
+  - **Reviews:** Codex and the `reviewer`, on the user's computer; findings fixed with tests, three left in the open questions. The most important:
+    a choice made by hand could be lost when a COROS ride was joined with its Garmin copy, deleted gear added again got none of its activities, and
+    short ranges were rounded wrongly.
+  - **Checks:** full tests, lint and `make build` without warnings, before the merge of `main` also from a clean checkout; the rules broken on purpose,
+    each caught except one that is guarded twice. The page in Chromium in three languages, also at a phone's width.
+  - **Not checked:** a real sync with Garmin or COROS; Firefox and Safari; the last fixes to the dialogs after `main` was merged in, beyond adding,
+    ranges and choosing; the German and French texts by a native speaker.

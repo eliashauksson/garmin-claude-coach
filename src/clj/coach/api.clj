@@ -22,6 +22,7 @@
             [coach.cycle-data :as cycle-data]
             [coach.db :as db]
             [coach.debrief :as debrief]
+            [coach.gear-data :as gear-data]
             [coach.i18n :as i18n]
             [coach.interview :as interview]
             [coach.models :as models]
@@ -459,8 +460,10 @@
     {:get (fn [_] (ok (debrief/latest ds (season/today) 2)))}]
    ;; recent activities waiting for "How did it go?"
    ["/feedback/due"
-    {:get (fn [{:keys [query-params]}] (ok (with-training-time
-                                             (analysis/feedback-due ds (get query-params "date" (season/today))))))}]
+    {:get (fn [{:keys [query-params]}] (->> (analysis/feedback-due ds (get query-params "date" (season/today)))
+                                                (gear-data/with-gear ds)
+                                                with-training-time
+                                                ok))}]
    ["/activities/:id/feedback"
     {:put (guarded (fn [{:keys [path-params] :as req}]
                      (analysis/save-feedback! ds (parse-long (:id path-params)) (body req))
@@ -483,7 +486,7 @@
     {:get (fn [{:keys [path-params query-params]}]
             (let [id (parse-long (:id path-params))]
               (if-let [a (analysis/activity ds id)]
-                (ok (cond-> a
+                (ok (cond-> (first (gear-data/with-gear ds [a]))
                       ;; with the watch's all-day heart rate where the activity has none
                       (= "true" (get query-params "streams")) (assoc :streams (first (analysis/stream-with-hr ds a)))
                       ;; the peaks its track passed
@@ -536,6 +539,27 @@
    ["/peak-bags/:id" {:delete (guarded (fn [{:keys [path-params]}]
                                           (peaks/unbag! ds (parse-long (:id path-params)))
                                           (ok (peaks/summary ds))))}]])
+
+(defn- gear-routes
+  "Bikes, shoes, other things and their parts (coach.gear-data). Each change answers with the whole list."
+  [ds]
+  (let [answer  (fn [_] (ok (gear-data/overview ds (season/today))))
+        by-id   (fn [req] (parse-long (get-in req [:path-params :id])))
+        changes (fn [f] (guarded (fn [req] (f req) (answer req))))]
+    [["/gear" {:get  answer
+               :post (changes #(gear-data/add! ds (body %)))}]
+     ["/gear/:id" {:put    (changes #(gear-data/change! ds (by-id %) (body %)))
+                   :delete (changes #(gear-data/delete! ds (by-id %)))}]
+     ["/gear/:id/parts" {:post (changes #(gear-data/add-part! ds (by-id %) (body %)))}]
+     ["/gear-parts/:id" {:put    (changes #(gear-data/change-part! ds (by-id %) (body %)))
+                         :delete (changes #(gear-data/delete-part! ds (by-id %)))}]
+     ;; still good: the next check comes later
+     ["/gear-parts/:id/check" {:post (changes #(gear-data/check! ds (by-id %)))}]
+     ;; a part replaced, a job done: the count starts again
+     ["/gear-parts/:id/replace" {:post (changes #(gear-data/replace! ds (by-id %) (body %)))}]
+     ["/activities/:id/gear" {:put (changes (fn [req]
+                                                (let [{:keys [gear_id used]} (body req)]
+                                                  (gear-data/choose! ds (by-id req) gear_id used))))}]]))
 
 (defn- cycle-routes
   "Sex and cycle tracking (Settings): the choices, the phases per day, the athlete's own log."
@@ -709,6 +733,7 @@
     ["/quit" {:post (admin-only (fn [_] (quit-soon!) (ok {:ok true})))}]
     (activity-routes ds)
     (peak-routes ds)
+    (gear-routes ds)
     (cycle-routes ds)
     (trend-routes ds)
     (claude-routes ds)
