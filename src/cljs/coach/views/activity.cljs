@@ -330,7 +330,6 @@
          [:div.sub (str (ui/sport-label (:sport a)) " · " (ui/date-long (:date a))
                               (some->> (ui/time-of (:start_time_local a)) (str " · ")))]]
         [:div {:replicant/key "tiles"} (tile-row a family)]
-        (when cmp (compare/section cmp a))
         (debrief/activity-card a)
         (feedback/activity-card ui-state a)
         (when-let [p (:planned a)] (planned-section p s))
@@ -393,4 +392,6 @@
                 (when-let [ftp (some-> (:ftp th) js/Math.round)]
                   (if (= "estimate" (:ftp_source th)) (t ", estimated FTP {0}" ftp) (t ", FTP {0}" ftp)))
                 (t ", resting HR {0}." (:rest_hr th)))
-           " " (ui/info "lthr")])))]))
+           " " (ui/info "lthr")])
+        ;; last: first what this activity was, then how it stands against the others
+        (when cmp (compare/section cmp a))))]))
