@@ -23,9 +23,11 @@
             [coach.cycle-data :as cycle-data]
             [coach.db :as db]
             [coach.debrief :as debrief]
+            [coach.eating-data :as eating-data]
             [coach.gear-data :as gear-data]
             [coach.i18n :as i18n]
             [coach.interview :as interview]
+            [coach.layout-data :as layout-data]
             [coach.looking-back :as looking-back]
             [coach.models :as models]
             [coach.overview :as overview]
@@ -234,16 +236,21 @@
                                           (when (and (:own w) (= "planned" status)) (planner/suggest-around! ds id w))
                                           (ok {:ok true}))))}]])
 
+(defn- athlete-page
+  "The Athlete page's data: the file, its overview and how the athlete eats."
+  [ds status]
+  (assoc (athlete-tr ds status) :eats (eating-data/how)))
+
 (defn athlete-routes [ds]
   ["/athlete"
-   ["" {:get    (fn [_] (ok (athlete-tr ds (merge (athlete/status)
-                                       (when (claude/api-key?) (athlete-chat/ensure-summary!))))))
+   ["" {:get    (fn [_] (ok (athlete-page ds (merge (athlete/status)
+                                                    (when (claude/api-key?) (athlete-chat/ensure-summary!))))))
         :put    (guarded (fn [req]
                            (let [{:keys [content summary source]} (body req)]
                              (athlete/save! content summary source)
                              (when summary
                                (claude/translate-soon! (translate/overview-texts summary))) ; the chat's new overview
-                             (ok (athlete-tr ds (athlete/status))))))
+                             (ok (athlete-page ds (athlete/status))))))
         :delete (guarded (fn [_] (athlete/delete!) (ok (athlete/status))))}]
    ["/chat"    {:post (guarded (fn [req]
                                  (claude/api-key)
@@ -393,10 +400,12 @@
                             ;; the goal time and race legs come from the athlete summary:
                             ;; an older summary without them is rewritten in the background
                             (let [date (iso-date! (get query-params "date" (season/today)))
-                                  job  (when (claude/api-key?) (athlete-chat/ensure-summary!))]
+                                  job  (when (claude/api-key?)
+                                         (athlete-chat/ensure-summary! (when (eating-data/on? ds) :eating)))]
                               (ok (cond-> (update (overview/overview ds date) :recent with-training-time)
                                     (:summarising job) (assoc :summarising true)
-                                    (cycle-data/tracking? ds) (assoc :cycle (cycle-data/overview ds date)))))))}]
+                                    (cycle-data/tracking? ds) (assoc :cycle (cycle-data/overview ds date))
+                                    (eating-data/on? ds) (assoc :eating (eating-data/today-card ds date)))))))}]
    ;; the year in review
    ["/year/:year"  {:get (guarded
                           (fn [{:keys [path-params]}]
@@ -672,6 +681,17 @@
                                                                        (season/today)))
                             :delete (changes #(strength-data/delete-log! ds (get-in % [:path-params :id])))}]]))
 
+(defn- eating-routes
+  "The eating suggestions and their two switches."
+  [ds]
+  ["/eating" {:get (fn [_]
+                     ;; an overview from before it said how the athlete eats is rewritten once they switch this on
+                     (let [job (when (and (eating-data/on? ds) (claude/api-key?))
+                                 (athlete-chat/ensure-summary! :eating))]
+                       (ok-tr ds (cond-> (eating-data/page ds (season/today))
+                                   (:summarising job) (assoc :summarising true)))))
+              :put (guarded (fn [req] (ok (eating-data/save-settings! ds (body req)))))}])
+
 (defn- cycle-routes
   "Sex and cycle tracking (Settings): the choices, the phases per day, the athlete's own log."
   [ds]
@@ -773,6 +793,9 @@
                                       ;; with "selected language only", fill in the new language
                                       (claude/translate-soon!)
                                       (ok {:lang lang}))))}]
+   ;; which pages the menu shows and which cards Today shows; a `choice` of null is back to the default
+   ["/layout"      {:get (fn [_] (ok (layout-data/current ds)))
+                    :put (guarded (fn [req] (ok (layout-data/save! ds (body req)))))}]
    ["/sync"        {:get  (fn [_] (ok (assoc @jobs/sync-state :auth (auth-status ds) :claude (claude-status ds)
                                          :coros (jobs/coros-status ds)
                                          :admin (nil? (paths/instance)) :admin_name (paths/main-name)
@@ -848,6 +871,7 @@
     (looking-back-routes ds)
     (gear-routes ds)
     (strength-routes ds)
+    (eating-routes ds)
     (cycle-routes ds)
     (trend-routes ds)
     (claude-routes ds)
