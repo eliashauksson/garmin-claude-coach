@@ -98,7 +98,8 @@ animations of S18 (S19).
   - Highlights: the flight slows to about half around them, a label shows, and again over the whole route at the end. Fastest: a ride's or
     ski tour's best 5 s, a run's best minute (the windows of "Peak values" on the activity's page), if a quarter faster than the
     average. Highest: 100 m between bottom and top and 50 m above the start. One in the hidden 200 m is left out, not replaced.
-  - Closer up, ridges hid the route: `clear-view` tries 160 places against the terrain and lets the camera look down more steeply there.
+  - Closer up, ridges hid the route: `clear-view` tries 160 places against the terrain and lets the camera look down more steeply there, with room below its sight, so that
+    the route just done stays visible.
 
 **Where it stopped (2026-12-29):** the user looks again; a phone can be tried once the app is on the server. Then:
 his changes; README (feature, Privacy table), user guide and a picture; the final review (his computer with Codex, or

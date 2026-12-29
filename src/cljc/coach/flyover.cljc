@@ -220,7 +220,10 @@
 
 (def ^:private tilt "How far the camera looks up from straight down during the flight, in degrees." 65.0)
 (def ^:private looks "Places along the route at which `clear-view` looks for mountains in between." 160)
-(def ^:private clearance-m "How far above the ground the line of sight passes." 25.0)
+(def ^:private clearance
+  "How far above the ground the line of sight passes, for each metre away from the athlete: with room below it, so that
+  the route just done is in sight too, and no near summit fills the picture."
+  0.15)
 
 (defn clear-view
   "The `route` with a camera that looks down more steeply where a mountain would stand between it and the athlete.
@@ -237,7 +240,7 @@
                                      ground (height-at (+ lat (/ (* m (Math/cos back)) degree-m))
                                                        (+ lon (/ (* m (Math/sin back))
                                                                  (* degree-m (Math/cos (* degree lat))))))]
-                                 (or (nil? ground) (> (+ alt (* k high)) (+ ground clearance-m)))))
+                                 (or (nil? ground) (> (+ alt (* k high)) (+ ground 5.0 (* clearance m))))))
                              (map #(/ % 24.0) (range 1 25)))))
           best   (mapv (fn [i]
                          (let [p (/ i (dec looks) 1.0)

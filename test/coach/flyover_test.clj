@@ -201,6 +201,8 @@
     (testing "at 65 degrees the sight is cos 65 = 0.423 of the way up: half way 0.211 of the distance"
       (is (near? 65 0.01 (pitch (wall 0.5 (* 0.05 away)))) "far below it, also for the seconds around")
       (is (> 58 (pitch (wall 0.5 (* 0.3 away))))))
+    (testing "a wall that the sight passes with little room is in the way too"
+      (is (> 64.5 (pitch (wall 0.5 (* 0.125 away))))))
     (testing "a wall in the north, ahead, doesn't matter"
       (is (= 65.0 (pitch (fn [lat _] (if (> lat 47.2) 3000.0 500.0))))))
     (testing "without heights the camera stays as it is"
