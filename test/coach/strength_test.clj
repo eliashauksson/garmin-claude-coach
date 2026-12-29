@@ -62,6 +62,12 @@
       (is (= [6 52.5 :back] (after squat 6 30 (log 3 6 60 [6 60 3] [6 60 2] [6 60 1])))))
     ;; 60 × 42 / 38 = 66.3, so 65; × 0.9 = 58.5
     (is (= [6 57.5 :back] (after squat 6 35 (log 3 10 60 [10 60 2] [10 60 2] [10 60 2]))) "into another phase")
+    (is (= [[6 65 :phase] [6 60 :pause]] (map #(after squat 6 % (log 3 10 60 [10 60 2] [10 60 2] [10 60 2])) [14 20]))
+        "a new phase asks for no more either")
+    (is (= [12 42.5 :phase] (after squat 12 20 (log 3 6 50 [6 50 2] [6 50 2] [6 50 2])))
+        "but for less, 50 × 38 / 44 = 43.2")
+    (is (= [6 55 :pause] (after squat 6 20 (log 3 6 60 [6 55 2] [6 55 2] [6 55 2])))
+        "what was done, not what was planned")
     (is (= [12 2 :back] (after {:exercise "calf" :sets 1 :reps 12} nil 60 (log 1 12 2 [12 2 2]))) "never nothing")
     (is (= [12 1 :back] (after {:exercise "calf" :sets 1 :reps 12} nil 60 (log 1 12 1 [12 1 2]))) "never more")
     (testing "without weight, the repetitions"

@@ -205,25 +205,27 @@
              (and (:step (exercise entry)) (not= "none" equipment)))))
 
 (def break-days
-  "How long after an exercise's last log its weight no longer grows (:pause), and from when it starts lighter (:back).
+  "How many days after the last strength training no weight grows (:pause), and from when it starts lighter (:back).
+  Counted from any strength session: an exercise of A alone comes only every two weeks where there is one a week.
   Judgement, not from a study."
   {:pause 15 :back 28})
 
 (defn- after-break
-  "[value change], the weight or the repetitions the rules made in steps of `step`, `away` days after the last log.
-  `held`: what was done in it."
+  "[value change], the weight or the repetitions the rules made in steps of `step`, `away` days after the last strength
+  training. `held`: what was done in the last log."
   [[value change] held step away]
+  ;; a new phase may ask for more, too
   (let [again (if (= :up change) held value)]
     (cond (nil? away)                   [value change]
           (>= away (:back break-days))  [(min again (max step (floor-to step (* 0.9 again)))) :back]
-          (and (>= away (:pause break-days)) (= :up change)) [again :pause]
+          (and (>= away (:pause break-days)) held (> value held)) [held :pause]
           :else                         [value change])))
 
 (defn target
   "What to do for `entry` next time: {:sets :reps :kg :change}. `logs`: this exercise's logged sessions, the newest
   first, each {:at :plan {:sets :reps :kg} :sets [{:reps :kg :left}]}; `reps`: those of the heavy exercises now
   (`reps-in`); `keep?`: only two sets. What the athlete set by hand (:set_at) counts until the next log.
-  `away`: days from the newest log to the session, nil right after it (`break-days`).
+  `away`: days from the last strength training to the session, nil right after it (`break-days`).
   :change says why: :start, :find (weight not known yet), :phase, :up, :close, :missed, :less, :top, :pause, :back."
   [entry {:keys [equipment reps keep? logs away]}]
   (let [{:keys [step timed heavy]} (exercise entry)

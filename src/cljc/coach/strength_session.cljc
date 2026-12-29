@@ -155,7 +155,8 @@
 
 (defn next-time
   "What the rule makes of this session: [{:exercise :name :target}], :target nil for an exercise left out. `ctx`: the
-  program's :equipment, :reps and :keep? now. Worked out here too, so that it is there without a connection."
+  program's :equipment, :reps and :keep? now, and the days since
+  (:away). Worked out here too, so that it is there without a connection."
   [{:keys [items]} ctx at]
   (vec (for [{:keys [entry plan last] :as it} items :let [sets (done it)]]
          (assoc (select-keys it [:exercise :name])

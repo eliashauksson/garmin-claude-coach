@@ -334,12 +334,12 @@
 ;; The program on a day
 
 (defn- on-day
-  "Where the program `p` stands on `day`: {:day :week :phase :phases :per_week :equipment :reps :days-left}."
+  "Where the program `p` stands on `day`: {:week :phase :phases :per_week :equipment :reps :days-left}."
   [{:keys [weeks goal_date equipment] :as p} day]
   (let [phases (strength/phases weeks (nil? goal_date))
         week   (max 1 (week-of p day))
         phase  (strength/phase-of phases week)]
-    {:day day :week week :phases phases :phase (:id phase) :per_week (strength/per-week weeks phase)
+    {:week week :phases phases :phase (:id phase) :per_week (strength/per-week weeks phase)
      :equipment equipment
      :reps (strength/reps-in equipment phases week)
      :days-left (when goal_date (season/days-between day goal_date))}))
@@ -347,10 +347,10 @@
 (defn- session-on
   "The entries of a session with their :target on that day, the last log of each (:last), and :rest where the goal is
   too near for it."
-  [entries {:keys [day equipment reps phase days-left]} logs]
+  [entries {:keys [equipment reps phase days-left away]} logs]
   (vec (for [e entries :let [ls (of-exercise logs e)]]
          (cond-> (assoc e :target (strength/target e {:equipment equipment :reps reps :keep? (= :keep phase) :logs ls
-                                                       :away (some-> (:date (first ls)) (season/days-between day))}))
+                                                       :away away}))
            (seq ls) (assoc :last (first ls))
            (strength/rests? e equipment days-left) (assoc :rest true)))))
 
@@ -426,15 +426,25 @@
       sessions (assoc :warnings (strength/warnings sessions equipment))
       (stuck? p) (assoc :status "failed" :error (t "It took too long. Try again.")))))
 
-(defn- sessions-on [p day logs]
-  (into {} (for [l strength/letters] [l (session-on (get-in p [:sessions l]) day logs)])))
+(defn- last-training "The day of the last strength session up to `until`, written down or only recorded by the watch."
+  [ds logs until]
+  (->> (db/query ds ["SELECT date, sport FROM activities WHERE date <= ? AND sport LIKE '%strength%'" until])
+       (filter strength-activity?)
+       (concat (filter #(<= (compare (:date %) until) 0) logs))
+       (map :date) sort last))
+
+(defn- sessions-on
+  "Both sessions of `p` as they are on `date`, from `logs` and from what was trained up to `until`."
+  [ds p date logs until]
+  (let [day (assoc (on-day p date) :away (some-> (last-training ds logs until) (season/days-between date)))]
+    (into {} (for [l strength/letters] [l (session-on (get-in p [:sessions l]) day logs)]))))
 
 (defn day-sessions
   "What the program asked for on `date`, for a log written down later: {:A :B}, from the logs before that day."
   [ds date]
   (when-not (iso? date) (fail! (t "Choose a day that has begun.")))
   (if-let [p (active ds)]
-    (sessions-on p (on-day p date) (filter #(neg? (compare (:date %) date)) (logs ds)))
+    (sessions-on ds p date (filter #(neg? (compare (:date %) date)) (logs ds)) (season/add-days date -1))
     (gone!)))
 
 (defn overview
@@ -460,7 +470,7 @@
                                                 (assoc w :phases (strength/phases (:weeks w) (nil? (:goal_date w)))))})
                   :next (or (some-> (first planned) :session keyword) (next-letter ds p logs today))
                   :planned planned
-                  :today (sessions-on p day logs)}))
+                  :today (sessions-on ds p today logs today)}))
       ;; the page asks again while this says so
       (= "writing" (:status shown)) (assoc :status "running"))))
 
