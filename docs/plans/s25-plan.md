@@ -100,5 +100,13 @@ Not tried: how good Claude's suggestions are. That needs a key and a real week.
   the console. Week and adjustment requests of a runner without anything extra are identical to `main`'s, byte for byte.
 - **Not checked:** a real answer from Claude to the new signals.
 
-**Where it stopped (2026-12-29):** built, waiting for the user's look. Then: the review, `reviewer`, the documents
-(README, user guide, architecture, conventions, known limits), the merge.
+- **The user's look (2026-12-29):** approved, from pictures of the made-up runner. After it the wording changed (Codex) and the
+  suggestions work as below; nothing else that is visible.
+- **Editing** has a route of its own, `PUT /api/plan/workouts/:id/own`, as the form's fields need checking.
+- **Reviews** (Codex 10 findings, `reviewer` 9 faults and 5 gaps in the tests): all held up. Fixed, among them: skipping an own
+  session started nothing; a new suggestion left the older one open out of sight, which stopped all automatic ones; a
+  failed request lost the signal; making a session lighter, undoing a skip and own sessions late in the week started
+  nothing; a day's own sessions were weighed one by one; the names of own sessions were translated; a recording could tick off the
+  wrong planned ride. Two older flaws went to `docs/open-questions.md`.
+- **When a suggestion is taken back:** if an own session goes or gets light and nothing of its suggestion was accepted, the suggestion
+  is withdrawn without a request. If some of it was, or the coach had planned with the session, Claude is asked how the days go back.

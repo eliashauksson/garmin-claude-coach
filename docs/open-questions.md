@@ -84,3 +84,9 @@ Findings outside a step's scope, ideas a review left, measurements for later. Mo
   so later weeks’ checks miss its undecided sessions. Codex found this pre-existing issue. Look for the latest open proposal instead?
 - Two wordings for swimmers are missing in the interview's instructions (`interview/instructions`, noted by the S15 session): that `swim_min` includes the rests at the wall, so that
   no pace is worked out from it, and to ask whether they swim in a pool or in open water. The live interview with a made-up swimmer went well without them. Add them?
+- Accepting a week with "replace" also deletes sessions of that week that a recording has fulfilled, as their stored status is
+  still `planned` (found by Codex in S25, not new). A correction the athlete made to such an activity then points to nothing. Keep what is done?
+- "Re-plan rest of week" and "Re-plan week" can leave an older adjustment open that no page shows, and `planner/check!` starts nothing
+  while one is open (found in S25, not new; `suggest-around!` withdraws the older one). Do the same for the buttons?
+- Moving a planned session to another day (the user, 2026-12-29: a later, separate step). `PATCH /api/plan/workouts/:id` already
+  takes a date; the button and the check of the week are missing.
