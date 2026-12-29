@@ -88,6 +88,16 @@
       (gear-data/assign-new! ds)
       (is (= {1 nil, 3 nil, 5 2, 6 nil, 7 2} (assigned ds)) "the next sync doesn't give them to the default"))))
 
+(deftest gear-added-again-gets-the-deleted-ones-activities
+  (let [ds (temp-ds)]
+    (db/upsert-activities! ds [(activity 1 -5 "cycling" 100) (activity 2 -4 "cycling" 60) (activity 3 -3 "cycling" 30)])
+    (gear-data/add! ds {:kind "bike" :name "Rde" :use "road" :from (day -10) :default true})
+    (gear-data/choose! ds 1 1)
+    (gear-data/choose! ds 2 nil)
+    (gear-data/delete! ds 1)
+    (gear-data/add! ds {:kind "bike" :name "Red" :use "road" :from (day -10)})
+    (is (= {1 2, 2 nil, 3 2} (assigned ds)) "all but the ride for which the athlete chose none")))
+
 (deftest a-default-from-yesterday-still-holds-for-a-late-sync
   (let [ds (temp-ds)]
     (gear-data/add! ds {:kind "bike" :name "Old" :use "road" :default true})

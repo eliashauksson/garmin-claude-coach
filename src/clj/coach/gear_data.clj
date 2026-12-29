@@ -239,7 +239,8 @@
       (throw (ex-info (t "That gear is no longer there. Reload the page.") {}))))
 
 (defn- give-from!
-  "The recorded activities from `day` on that fit the gear become its own: for a bike or shoes, those that have none."
+  "The recorded activities from `day` on that fit the gear become its own: for a bike or shoes, those
+  that have none, unless the athlete chose none."
   [ds g day]
   (if (= "other" (:kind g))
     (doseq [{:keys [id sport]} (db/query ds ["SELECT id, sport FROM activities WHERE date >= ?" day])
@@ -247,9 +248,11 @@
       (add-thing! ds id (:id g)))
     (doseq [{:keys [id sport]} (db/query ds ["SELECT a.id, a.sport FROM activities a
                                               LEFT JOIN activity_gear x ON x.activity_id = a.id
-                                              WHERE x.activity_id IS NULL AND a.date >= ?" day])
+                                              WHERE x.gear_id IS NULL AND coalesce(x.by_hand, 0) = 0
+                                                AND a.date >= ?" day])
             :when (= (gear/default-kind sport) (:kind g))]
-      (jdbc/execute! ds ["INSERT INTO activity_gear (activity_id, gear_id) VALUES (?, ?)" id (:id g)]))))
+      (jdbc/execute! ds ["INSERT INTO activity_gear (activity_id, gear_id) VALUES (?, ?)
+                          ON CONFLICT(activity_id) DO UPDATE SET gear_id = excluded.gear_id" id (:id g)]))))
 
 (defn add!
   "A new bike, pair of shoes or other thing (:kind \"other\", counted in `unit`). `from`: the day from which recorded
@@ -294,8 +297,8 @@
   (jdbc/with-transaction [tx ds]
     (rows! tx ["DELETE FROM gear WHERE id = ?" id])
     (jdbc/execute! tx ["DELETE FROM gear_parts WHERE gear_id = ?" id])
-    ;; an answer still: else the next sync would give them to the default
-    (jdbc/execute! tx ["UPDATE activity_gear SET gear_id = NULL WHERE gear_id = ?" id])
+    ;; a row still: else the next sync would give them to the default. Not by_hand, so gear added again gets them
+    (jdbc/execute! tx ["UPDATE activity_gear SET gear_id = NULL, by_hand = 0 WHERE gear_id = ?" id])
     (jdbc/execute! tx ["DELETE FROM activity_things WHERE gear_id = ?" id])))
 
 (defn add-part!
