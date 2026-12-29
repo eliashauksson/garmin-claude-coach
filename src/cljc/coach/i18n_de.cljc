@@ -4082,4 +4082,5 @@
    "fast" "schnell"
    "warm-up" "Einlaufen"
    "cool-down" "Auslaufen"
-   "Lap" "Runde"})
+   "Lap" "Runde"
+   "Decide on Claude's suggestion first." "Entscheide zuerst über Claudes Vorschlag."})

@@ -4084,4 +4084,5 @@
    "fast" "rapide"
    "warm-up" "échauffement"
    "cool-down" "retour au calme"
-   "Lap" "Tour"})
+   "Lap" "Tour"
+   "Decide on Claude's suggestion first." "Décide d'abord de la suggestion de Claude."})

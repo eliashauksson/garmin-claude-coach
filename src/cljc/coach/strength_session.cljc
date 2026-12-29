@@ -2,6 +2,7 @@
   "Pure. A strength session while the athlete writes it down, set by set in the gym or all at once afterwards. The page
   keeps it in the browser (coach.strength-page), so it survives a lost connection; `payload` is what the server gets."
   (:require [clojure.string :as str]
+            [coach.i18n :refer [t]]
             [coach.strength :as strength]))
 
 (defn number
@@ -40,6 +41,12 @@
   [{:keys [id date session exercises]} equipment]
   (goto {:id id :date date :session session :equipment equipment :after? true :again? true
          :items (mapv #(update % :sets vec) exercises)} 0))
+
+(defn set-aside
+  "`correction`, a reopened log, with the session `open` kept behind it; one being corrected already gives way."
+  [open correction]
+  (let [kept (if (:again? open) (:behind open) open)]
+    (cond-> correction kept (assoc :behind kept))))
 
 (defn nudge
   "The repetitions or the weight of the set to come, one step up or down (`dir` 1 or -1)."
@@ -96,6 +103,18 @@
   {:date date :session session
    :exercises (vec (for [it items :let [sets (done it)] :when (seq sets)]
                      (assoc (select-keys it [:exercise :name :plan]) :sets sets)))})
+
+(defn problem
+  "Why the server wouldn't take the session as typed, or nil. `last-day`: the latest day allowed."
+  [{:keys [date items]} last-day]
+  (let [typed   (fn [k] (remove #(or (nil? %) (and (string? %) (str/blank? %))) (map k (mapcat :sets items))))
+        fits?   (fn [most x] (when-let [n (number x)] (<= 0 n most)))
+        {:keys [kg seconds]} strength/limits]
+    (cond (or (str/blank? date) (pos? (compare date last-day))) (t "Choose a day that has begun.")
+          (not-every? #(and (fits? (* 2 seconds) %) (== (number %) (long (number %)))) (typed :reps))
+          (t "Enter the repetitions as a number.")
+          (not-every? #(fits? kg %) (typed :kg))   (t "Enter a weight up to {0} kg." kg)
+          (every? (comp empty? done) items)        (t "Write down at least one set."))))
 
 (defn progress "The share of the planned sets that is done, 0 to 1." [{:keys [items]}]
   (let [planned (reduce + (map #(get-in % [:plan :sets]) items))]

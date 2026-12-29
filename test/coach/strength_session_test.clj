@@ -75,3 +75,21 @@
     (is (= [150000 90000] (map #(:rest-until (did %)) ["gym" "none"])) "the long rest is for lifted weight")
     (is (= [1/2 1 1] (map #(session/progress (nth (iterate (fn [s] (session/set-done s 0)) (start "gym")) %)) [1 2 3]))
         "a set more than planned isn't more than all of it")))
+
+(deftest a-correction-loses-nothing
+  (let [open  {:id "gym" :session "A"}
+        first-log (session/set-aside open (session/reopen {:id "one" :exercises []} "gym"))]
+    (is (= ["one" open] ((juxt :id :behind) first-log)) "the open session waits behind it")
+    (is (= ["two" open] ((juxt :id :behind) (session/set-aside first-log (session/reopen {:id "two" :exercises []} "gym"))))
+        "also behind a second correction")
+    (is (not (contains? (session/set-aside nil (session/reopen {:id "one" :exercises []} "gym")) :behind)))))
+
+(deftest what-the-server-would-refuse
+  (let [with    (fn [sets & [date]] {:date (or date "2026-12-29") :items [{:exercise "squat" :sets sets}]})
+        problem #(some? (session/problem % "2026-12-29"))]
+    (is (= [false false false]
+           (map problem [(with [{:reps "10" :kg "72,5"}]) (with [{:reps 10 :kg 400} {:reps "" :kg ""}])
+                         (with [{:reps "360" :kg nil}])])))
+    (is (every? problem [(with [{:reps "10" :kg "725"}]) (with [{:reps "10" :kg "60 kg"}]) (with [{:reps "361"}])
+                         (with [{:reps "8.5"}]) (with [{:reps "ten"}]) (with [{:reps ""}]) (with [])
+                         (with [{:reps 10}] "2026-12-30") (with [{:reps 10}] "") ]))))

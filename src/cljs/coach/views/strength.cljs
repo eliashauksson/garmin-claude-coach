@@ -352,7 +352,9 @@
      "failed"   (failed-card proposal)
      "proposed" (when (:change proposal) (change-view {:proposal proposal :today today :sport sport} u))
      nil)
-   (editor program sport today u)
+   ;; accepting a change replaces the sessions, so an edit made meanwhile would get lost
+   (when-not (and (:change proposal) (#{"writing" "proposed"} (:status proposal)))
+     (editor program sport today u))
    (when-not proposal (ask-card (cond-> u (:id draft) (dissoc :error)) claude?))
    (weeks-card program)
    (science-card sport)
@@ -583,6 +585,7 @@
                         (t "The log of {0} waits for a connection. It is kept on this device and sent by itself." (ui/date-short date)))]
                 (when error
                   [:div.strength-buttons
+                   (button {:class "btn-ink" :on {:click [(act :correct-waiting id)]}} (t "Correct"))
                    (button {:class "btn-ghost" :on {:click [(act :send-again id)]}} (t "Try again"))
                    (button {:class "btn-ghost" :on {:click [(act :drop-waiting id)]}} (t "Delete"))])]))))
 

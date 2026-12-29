@@ -161,22 +161,29 @@
 (defn- finish! []
   (let [{:keys [id again? ctx] :as live} (:live (now))
         body (session/payload live)]
-    (if (empty? (:exercises body))
-      (set-now! assoc :error (t "Write down at least one set."))
+    (if-let [problem (session/problem live (ui/iso-today))]
+      (set-now! assoc :error problem)
       (do (outbox! assoc id body)
           (set-now! assoc :error nil
                     :saved {:session (:session live) :sets (reduce + (map (comp count :sets) (:exercises body)))
                             :kg (session/moved-kg live)
                             :next (when-not again? (session/next-time live ctx (.toISOString (js/Date.))))})
-          (live! (constantly nil))
+          (live! :behind)
           (go! "saved")
           (flush!)))))
+
+(defn- correct! "Opens a log again; a session still open waits behind it." [log]
+  (live! session/set-aside (session/reopen log (get-in (data) [:program :equipment])))
+  (set-now! dissoc :error)
+  (go! "after"))
 
 (defn handle [[op & args]]
   (case op
     :suggest  (request! "POST" "/proposals" {:equipment (first args) :suggested true} nil)
     :ask      (request! "POST" "/proposals" {:equipment (first args) :note (:wish (now))} #(set-now! dissoc :wish))
-    :change   (request! "POST" "/proposals" {:change true :note (:wish (now))} #(set-now! dissoc :wish))
+    ;; what is edited but not saved goes into the program first, so that Claude sees it
+    :change   (save-draft! (fn [] (request! "POST" "/proposals" {:change true :note (:wish (now))}
+                                            #(set-now! dissoc :wish))))
     :accept   (save-draft! (fn [] (request! "POST" (str "/programs/" (first args) "/accept") {} #(go! nil))))
     :drop     (request! "DELETE" (str "/programs/" (first args)) nil #(set-now! dissoc :draft))
     :end      (when (js/confirm (t "End this program? What you logged stays."))
@@ -195,9 +202,10 @@
     :day      (live! assoc :date (first args))
     :finish   (finish!)
     :throw-away (when (js/confirm (t "Throw away what you wrote down for this session?"))
-                  (live! (constantly nil)) (go! nil))
-    :correct  (do (live! (constantly (session/reopen (first args) (get-in (data) [:program :equipment]))))
-                  (go! "after"))
+                  (live! :behind) (set-now! dissoc :error) (go! nil))
+    :correct  (correct! (first args))
+    ;; one the server didn't take: saving it again takes its place
+    :correct-waiting (let [id (first args)] (correct! (assoc (get-in (now) [:outbox id]) :id id)))
     :delete-log (when (js/confirm (t "Delete this log?"))
                   (request! "DELETE" (str "/logs/" (first args)) nil nil))
     :send-again (do (outbox! update (first args) dissoc :error) (flush!))

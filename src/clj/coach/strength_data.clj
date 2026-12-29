@@ -115,11 +115,23 @@
                                  (entry (cond-> e c (assoc :reps (:reps c) :kg (:kg c) :set_at at)))))
                              (get sessions letter))]))))
 
+(def stuck-after-min "A proposal being written for longer was cut off: the app stopped meanwhile." 15)
+
+(defn- stuck? [{:keys [status updated_at]}]
+  (and (= "writing" status)
+       (neg? (compare updated_at (str (.minusSeconds (Instant/now) (* 60 stuck-after-min)))))))
+
+(defn- open-change? "Whether Claude's change of the program `id` is being written or waits for the yes." [ds id]
+  (let [{:keys [status change_of] :as p} (proposal ds)]
+    (and (= id change_of) (#{"writing" "proposed"} status) (not (stuck? p)))))
+
 (defn save-sessions!
   "The athlete's own changes to the active program or the open proposal `id`."
   [ds id {:keys [sessions equipment]}]
   (let [{:keys [status] :as p} (program ds id)]
     (when-not (#{"active" "proposed"} status) (gone!))
+    ;; accepting it would throw the edit away
+    (when (open-change? ds id) (fail! (t "Decide on Claude's suggestion first.")))
     (when-not (and (map? sessions) (every? #(and (sequential? %) (every? map? %)) (vals sessions)))
       (fail! (t "The program could not be read.")))
     (when-not (or (nil? equipment) (strength/equipment-ids equipment)) (fail! (t "Choose your equipment.")))
@@ -136,7 +148,8 @@
           current (active tx)]
       (when-not (= "proposed" status) (gone!))
       (if (and current (= change_of (:id current)))
-        (do (set-columns! tx change_of {:sessions (json/write-str (strength/with-pinned (:sessions current) sessions))
+        (do (set-columns! tx change_of {:sessions (json/write-str (strength/with-pinned (:sessions current) sessions
+                                                                                              equipment))
                                         :equipment equipment})
             (set-columns! tx id {:status "accepted"}))
         (do (when current (set-columns! tx (:id current) {:status "ended"}))
@@ -155,12 +168,18 @@
 
 (defn- new-weeks
   "The weeks the active program `p` would get for today's goal, nil when they are those it has. One that is over starts
-  again."
+  again; so does one whose goal has passed once there is a new goal, and one that the new weeks would end at once."
   [p today]
-  (let [g     (goal today)
-        over? (> (week-of p today) (:weeks p))]
-    (when (or over? (not= (:date g) (:goal_date p)))
-      (assoc (fit (if over? (season/monday today) (:start_monday p)) g) :over over?))))
+  (let [g       (goal today)
+        over?   (> (week-of p today) (:weeks p))
+        passed? (and (:goal_date p) (not (neg? (compare today (:goal_date p)))))
+        kept    (fit (:start_monday p) g)]
+    (cond
+      (or over? (and passed? (:date g)))                   (assoc (fit (season/monday today) g) :over true)
+      ;; the days between the goal and the end of its week
+      (or passed? (= (:date g) (:goal_date p)))            nil
+      (> (week-of p today) (:weeks kept))                  (assoc (fit (season/monday today) g) :over false)
+      :else                                                (assoc kept :over false))))
 
 (defn refit!
   "Fits the active program `id` to today's goal, on the athlete's word."
@@ -352,19 +371,15 @@
                   :points (vec (for [{:keys [date] :as l} ls :let [kg (strength/best-kg l)]]
                                  {:date date :kg (when (pos? kg) kg) :reps (apply max (map :reps (:sets l)))})))))))
 
-(def stuck-after-min "A proposal being written for longer was cut off: the app stopped meanwhile." 15)
-
 (defn- shown-proposal
-  [{:keys [status updated_at change_of sessions equipment] :as p} current today]
-  (let [stuck?  (and (= "writing" status)
-                     (neg? (compare updated_at (str (.minusSeconds (Instant/now) (* 60 stuck-after-min))))))
-        change? (and current (= change_of (:id current)))
+  [{:keys [status change_of sessions equipment] :as p} current today]
+  (let [change? (and current (= change_of (:id current)))
         weeks   (if change? current (assoc (fit (season/monday today) (goal today)) :equipment equipment))]
     (cond-> (merge (select-keys p [:id :equipment :sessions :note :reply :error])
                    (select-keys weeks [:start_monday :weeks :goal_date :goal_name])
                    {:status status :change (boolean change?) :phases (:phases (on-day weeks today))})
       sessions (assoc :warnings (strength/warnings sessions equipment))
-      stuck?   (assoc :status "failed" :error (t "It took too long. Try again.")))))
+      (stuck? p) (assoc :status "failed" :error (t "It took too long. Try again.")))))
 
 (defn overview
   "What the Strength page shows."

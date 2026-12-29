@@ -35,8 +35,9 @@ Choosing exercises:
 - What the athlete wants counts more than your preference; where it works against the goal, do it and say so.
 
 Numbers:
-- `reps`: seconds for exercises with `seconds`, per side with `per_side`. For exercises with `heavy` write 10: the app
-  sets them by phase.
+- `reps`: seconds for exercises with `seconds`, per side with `per_side`. For exercises with `heavy` write 10, as the app
+  sets them by phase; not with the equipment `none`, where they grow like the others. In a change, repeat those in
+  `program` otherwise.
 - `kg`: of one dumbbell with `each_dumbbell`, else the total. Only from what the athlete has lifted; otherwise 0, and
   the athlete finds the weight in the first session. Never estimate it from body weight or sex. In a change, repeat the
   weight in `program`.
@@ -135,8 +136,8 @@ Texts, to the athlete (\"you\"), in plain words:
   sessions; :shown, the same with their targets; :logged, the logged exercises; :note."
   [{:keys [equipment A B]} {:keys [before shown] :as opts} at]
   (let [sessions (->> {:A (usable A equipment opts) :B (usable B equipment opts)}
-                      (#(strength/with-details (or shown {}) % at))
-                      (strength/with-pinned (or before {})))]
+                      (#(strength/with-details (or shown {}) % equipment at))
+                      (#(strength/with-pinned (or before {}) % equipment)))]
     (when-let [e (strength/error sessions)]
       (throw (ex-info (t "Claude's program can't be used: {0} Try again." e) {})))
     sessions))

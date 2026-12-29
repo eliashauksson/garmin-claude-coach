@@ -89,6 +89,45 @@
           (is (= [22 "2026-08-01" nil]
                  ((juxt :weeks :goal_date :new_weeks) (:program (data/overview ds today))))))))))
 
+(deftest a-goal-that-is-gone
+  (with-athlete {:date "2026-07-18"}
+    (fn [ds]
+      (let [id    (started ds {:A [squat] :B [plank]})
+            weeks #(get-in (data/overview ds %) [:program :new_weeks])
+            race  (fn [date] (constantly {:name "Test race" :date date}))]
+        (is (nil? (weeks "2026-07-18")) "race day")
+        (is (nil? (weeks "2026-07-19")) "and the rest of its week")
+        (is (= [true 12 "2026-07-20"] ((juxt :over :weeks :start_monday) (weeks "2026-07-20"))) "then the next block")
+        (with-redefs [athlete/race (race "2026-10-10")]
+          (is (= [true 13 "2026-07-13"] ((juxt :over :weeks :start_monday) (weeks "2026-07-19")))
+              "a new goal begins a program of its own: 13 July to 10 October"))
+        (with-redefs [athlete/race (race nil)]
+          (is (= [12 "2026-03-02"] ((juxt :weeks :start_monday) (weeks "2026-03-18"))) "week 3 of 12")
+          (is (= [12 "2026-06-08"] ((juxt :weeks :start_monday) (weeks "2026-06-10"))) "not over at once in week 15")
+          (data/refit! ds id "2026-06-10")
+          (is (= 1 (get-in (data/overview ds "2026-06-10") [:program :week]))))))))
+
+(deftest no-edit-gets-lost-in-a-change
+  (with-athlete {}
+    (fn [ds]
+      (let [id     (started ds {:A [squat] :B [plank]})
+            edit   #(data/save-sessions! ds id {:sessions {:A [(assoc squat :kg 70 :changed true)] :B [plank]}})
+            change (data/add-proposal! ds {:status "proposed" :change_of id :equipment "gym"
+                                           :sessions {:A [squat] :B [plank]}})]
+        (is (thrown-with-msg? Exception #"Decide on Claude" (edit)))
+        (data/drop! ds change)
+        (edit)
+        (is (= 70 (get-in (data/active ds) [:sessions :A 0 :kg])))
+        (data/add-proposal! ds {:status "proposed" :equipment "gym" :sessions {:A [squat] :B [plank]}})
+        (is (nil? (:error (edit))) "a new program doesn't touch the running one")))))
+
+(deftest legs-rest-on-the-page
+  (with-athlete {:date "2026-07-18"}
+    (fn [ds]
+      (started ds {:A [squat plank] :B [plank]})
+      (let [rests #(mapv (comp boolean :rest) (get-in (data/overview ds %) [:today :A]))]
+        (is (= [[false false] [true false]] (map rests ["2026-07-07" "2026-07-08"])) "10 days before the goal")))))
+
 (deftest a-change-keeps-the-weeks-and-what-is-always-in
   (with-athlete {:date "2026-07-18"}
     (fn [ds]
