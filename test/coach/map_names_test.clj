@@ -45,6 +45,12 @@
     (with-redefs [map-names/fetch! (constantly answer)]
       (is (seq (map-names/around [46.1 46.1 8.1 8.1]))))))
 
+(deftest an-answer-cut-short-is-a-failure
+  (with-redefs [peaks/overpass (constantly {:elements answer})]
+    (is (= answer (map-names/fetch! [46.0 8.0 46.25 8.25]))))
+  (with-redefs [peaks/overpass (constantly {:elements [] :remark "runtime error: Query timed out"})]
+    (is (thrown? Exception (map-names/fetch! [46.0 8.0 46.25 8.25])))))
+
 (deftest the-question
   (is (str/includes? (map-names/query [46.0 8.0 46.25 8.25]) "|locality|"))
   (is (str/includes? (map-names/query [46.0 8.0 46.25 8.25]) "[\"mountain_pass\"=\"yes\"](46.0,8.0,46.25,8.25);")))

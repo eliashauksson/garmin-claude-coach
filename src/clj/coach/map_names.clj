@@ -2,7 +2,8 @@
   "Names on the map (passes, summits, huts, viewpoints, villages) from OpenStreetMap, to call climbs and routes by
   (`coach.naming`). Fetched from Overpass a whole 0.25° tile at a time, as `coach.peaks` does for summit names, and kept
   in the shared database: Overpass sees the tile, never a track or a point of it."
-  (:require [coach.db :as db]
+  (:require [clojure.string :as str]
+            [coach.db :as db]
             [coach.paths :as paths]
             [coach.peaks :as peaks]
             [coach.summits :as summits]
@@ -35,9 +36,12 @@
       {:id (str type "/" id) :kind kind :name (:name tags) :lat lat :lon lon :ele (peaks/parse-ele (:ele tags))})))
 
 (defn fetch!
-  "Asks Overpass for a box (coach.map-names-test replaces it)."
+  "Asks Overpass for a box. It also answers 200 when the question took too long, with a part of the places and a remark:
+  that is a failure, or the tile would count as fetched."
   [box]
-  (:elements (peaks/overpass (query box))))
+  (let [{:keys [elements remark]} (peaks/overpass (query box))]
+    (when (some-> remark (str/includes? "error")) (throw (ex-info (str "Overpass: " remark) {})))
+    elements))
 
 (defn- fetched? [tile]
   (seq (db/query (peaks/shared) ["SELECT 1 FROM map_name_tiles WHERE tile = ? AND query_version >= ?"

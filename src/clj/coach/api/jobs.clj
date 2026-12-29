@@ -209,7 +209,8 @@
 (defn run-history!
   "Loads everything before the first sync (coach.sync/load-history!)."
   [ds]
-  (run-job! ds "history" #(sync/load-history! % ds)))
+  (run-job! ds "history" #(sync/load-history! % ds)
+            (fn [result] (looking-back-soon! ds) result)))
 
 (defn load-sync-state!
   "After a restart: the last recorded result, so a failure is still shown."

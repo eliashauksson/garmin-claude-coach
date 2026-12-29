@@ -147,8 +147,9 @@
           :when (not-any? #(repeats/covers? (:line %) climb) (places-near ds "climb" family box))
           :let [others (remove #{id} (lines-near ds family box))
                 shares (into {} (keep (fn [o] (some->> (repeats/shared climb (line-for o)) (vector o)))) others)]
-          :when (seq shares)
-          :let [cut  (repeats/part climb (repeats/trimmed climb (vals shares)))
+          ;; up it again in the same outing needs no other recording
+          :when (or (seq shares) (>= (count (climbed climb line)) 2))
+          :let [cut  (if (seq shares) (repeats/part climb (repeats/trimmed climb (vals shares))) climb)
                 done (filterv #(seq (climbed cut (line-for %))) others)]
           ;; twice in one recording is a climb done again too
           :when (>= (+ (count done) (count (climbed cut line))) 2)]
@@ -203,19 +204,20 @@
           (let [line-for #(if (= id %) line (line-for %))]
             (match-climbs! tx line-for id family line)
             (match-route! tx line-for id family line))))
-      (jdbc/execute! tx ["UPDATE activity_metrics SET efforts = ?, efforts_checked = ? WHERE activity_id = ?"
-                         (when (seq best) (json/write-str best)) repeats/version id]))))
+      (jdbc/execute! tx ["UPDATE activity_metrics SET efforts = ?, efforts_checked = ?, efforts_sport = ? WHERE activity_id = ?"
+                         (when (seq best) (json/write-str best)) repeats/version sport id]))))
 
 ;; ---------------------------------------------------------------------------
 ;; Keeping up
 
 (defn- pending
-  "The activities with a recording that this version hasn't looked at, oldest first."
+  "The activities with a recording that this version hasn't looked at, or not as the sport they are now (corrected in
+  Garmin Connect), oldest first."
   [ds]
   (db/query ds ["SELECT a.id, a.sport FROM activities a
                  JOIN activity_metrics m ON m.activity_id = a.id
                  JOIN activity_streams s ON s.activity_id = a.id AND s.data IS NOT NULL
-                 WHERE m.efforts_checked IS NULL OR m.efforts_checked < ?
+                 WHERE m.efforts_checked IS NULL OR m.efforts_checked < ? OR m.efforts_sport IS NOT a.sport
                  ORDER BY a.start_time_local, a.id" repeats/version]))
 
 (defn- forget-old-version!
@@ -245,13 +247,16 @@
           (reset! running :running)
           (let [todo     (pending ds)
                 line-for (line-cache ds)]
-            (doseq [{:keys [id] :as a} todo]
+            (doseq [{:keys [id sport] :as a} todo]
               (try (look-at! ds line-for a)
+                   ;; the database was busy, say: the next sync tries again
+                   (catch java.sql.SQLException e
+                     (println "Looking back: activity" id "not stored:" (ex-message e)))
                    (catch Exception e
                      ;; marked all the same, or it would be tried again after every sync
                      (println "Looking back: activity" id "failed:" (ex-message e))
-                     (jdbc/execute! ds ["UPDATE activity_metrics SET efforts_checked = ? WHERE activity_id = ?"
-                                        repeats/version id]))))
+                     (jdbc/execute! ds ["UPDATE activity_metrics SET efforts_checked = ?, efforts_sport = ? WHERE activity_id = ?"
+                                        repeats/version sport id]))))
             (if (= :again @running) (recur (+ n (count todo))) (+ n (count todo)))))
         (finally (reset! running nil))))))
 

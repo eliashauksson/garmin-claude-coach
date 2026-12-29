@@ -553,10 +553,11 @@
    ["activity_metrics" "track" "TEXT"]
    ;; the coach.summits detector version that last looked at the activity (peak bagging)
    ["activity_metrics" "summits_checked" "INTEGER"]
-   ;; the fastest distances and climbs in it (coach.efforts/best) as JSON, and the coach.repeats version they and
-   ;; its climbs and routes were looked for with
+   ;; the fastest distances and climbs in it (coach.efforts/best) as JSON, and the coach.repeats version and the
+   ;; sport they and its climbs and routes were looked for with
    ["activity_metrics" "efforts" "TEXT"]
    ["activity_metrics" "efforts_checked" "INTEGER"]
+   ["activity_metrics" "efforts_sport" "TEXT"]
    ;; what the map calls a climb or route (coach.naming's answer as JSON), and the naming/version that
    ;; asked; `name` is the athlete's own
    ["places" "map_name" "TEXT"]

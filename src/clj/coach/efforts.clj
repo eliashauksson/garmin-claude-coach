@@ -65,11 +65,15 @@
     (let [ts   (double-array t)
           ds   (double-array d)
           n    (alength ds)
-          jump (into #{} (mapcat (fn [[i j]] (let [m (- (aget ds j) (aget ds i))]
-                                               ;; judged by its speed: a gap in the recording makes one long step
-                                               (when (< (- (aget ts j) (aget ts i)) (* sprint-s (/ m sprint-m)))
-                                                 (range i j)))))
-                     (windows ds sprint-m))
+          ;; faster than anyone ever was, over 100 m or a shorter record distance inside this one
+          jump (into #{} (mapcat (fn [[m sec]]
+                                   (mapcat (fn [[i j]]
+                                             ;; judged by its speed: a gap in the recording makes one long step
+                                             (when (< (- (aget ts j) (aget ts i))
+                                                      (* (double sec) (/ (- (aget ds j) (aget ds i)) (double m))))
+                                               (range i j)))
+                                           (windows ds m))))
+                     (cons [sprint-m sprint-s] (filter #(< (key %) metres) world-records)))
           bad  (marks-before jump n)
           ;; a point early and a point late, the distance reached in between in a straight line
           exact (fn [i j] (let [i (long i) j (long j)
@@ -187,9 +191,10 @@
     :else (:sec (get efforts id))))
 
 (defn- better?
-  "Whether `a` beats `b`, by more than a rounding."
+  "Whether `a` beats `b` as shown: in whole seconds, watts and metres, a distance in steps of 10 m."
   [kind a b]
-  (if (lower-is-better? kind) (< a (- b 0.5)) (> a (* b 1.0005))))
+  (let [shown #(Math/round (/ (double %) (if (= :distance_m (:field kind)) 10 1)))]
+    (if (lower-is-better? kind) (< (shown a) (shown b)) (> (shown a) (shown b)))))
 
 (defn- candidates
   "The activities that count for a record, oldest first: [{:activity :value}]. `left-out`: #{[activity-id record-id]}."

@@ -22,6 +22,11 @@
     (is (near? (:sec (efforts/fastest s 5000)) (+ 1250 600) 1))
     (is (near? (:sec (efforts/fastest s 4000)) 1000 1) "4 km fit in after the stop")))
 
+(deftest a-kilometre-nobody-ever-ran-spoils-the-longer-ones
+  ;; 9 km at 3 m/s with one at 8 m/s (125 s, the record is 131 s) after 6 km: too slow to be a jump over 100 m
+  (let [s (tracks/recording [[0 0 500] [9000 0 500]] {:speed-at #(if (<= 6000 % 6999) 8 3)})]
+    (is (near? (:sec (efforts/fastest s 5000)) (/ 5000 3) 1))))
+
 (deftest a-gps-jump-is-no-record
   ;; 3 m/s, with 400 m in 10 s after 2 km
   (let [s (tracks/recording [[0 0 500] [9000 0 500]] {:speed-at #(if (<= 2000 % 2399) 40 3)})]
@@ -96,6 +101,14 @@
     (let [more (conj runs (run 9 "2025-09-01" 1300))
           s    (first (filter #(= "d5000" (:id %)) (efforts/standing (runs 7) more #{[4 "d5000"]})))]
       (is (= 1 (:rank s)))
+      (testing "the records and the place on the day agree on what is a tie: 1500, 1500 and 1499 s as shown"
+        (let [slow  (for [i (range 6)] (run (+ 20 i) (str "2025-01-0" (inc i)) 1600))
+              acts  (concat slow [(run 31 "2025-02-01" 1500) (run 32 "2025-02-02" 1499.6)
+                                  (run 33 "2025-02-03" 1499.2)])
+              rank  (fn [id] (:rank (first (filter #(= "d5000" (:id %))
+                                                   (efforts/standing (first (filter #(= id (:id %)) acts)) acts #{})))))]
+          (is (= [20 31 33] (map (comp :id :activity) (efforts/history five acts #{}))))
+          (is (= [1 2 1] (map rank [31 32 33])))))
       (is (= 9 (get-in s [:beaten :activity :id]))))))
 
 (deftest which-values-count
@@ -122,6 +135,12 @@
       (let [counts? (fn [m] (boolean (of (conj (vec (rest four)) (merge (like 5 {}) m)))))]
         (is (= [true false] [(counts? {:distance_m 7400}) (counts? {:distance_m 7600})]))
         (is (= [true false] [(counts? {:elev_gain_m 85}) (counts? {:elev_gain_m 95})]))
+        (is (= [true false] [(counts? {:distance_m 4600}) (counts? {:distance_m 4400})]))
+        (testing "in the hills 35 % of the climbing: 30 m per km, so up to 40.5"
+          (let [hilly   (run 99 "2025-08-01" 1500 {:elev_gain_m 180})
+                counts? (fn [up] (boolean (efforts/similar hilly (map #(like % {:elev_gain_m (if (= 4 %) up 180)})
+                                                                      [1 2 3 4]) "2024-08-01" 50)))]
+            (is (= [true false] [(counts? 242) (counts? 244)]))))
         (is (= [true false] [(counts? {:date "2024-08-01"}) (counts? {:date "2024-07-31"})]))
         (is (not (counts? {:date "2025-08-02"})))
         (is (not (counts? {:sport "cycling"})))

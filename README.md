@@ -140,6 +140,9 @@ of the training done and the button Plan the next 12 weeks (made-up data)">
 
 ### ⏱️ How does this one compare?
 
+<img src="docs/img/looking-back.png" alt="One climb under Looking back: best and last time, climbing rate, all 21 times as dots over
+three years, and two days chosen to compare (made-up data)">
+
 - **At the end of every activity**: your best efforts in it, how it ranks on a route or climb you have done before, and your
   pace and heart rate against similar activities. Splits per kilometre and per climb open in the charts and on the map.
 - **Your climbs and routes, found by themselves.** Do one three times and it gets its own page: every time, two days
@@ -284,7 +287,7 @@ The guide also covers more athletes on one server.
 | Garmin Connect / COROS | reading your data, and writing a workout only when you press *Send to device* |
 | Claude API | the coach: training summaries, what you write in a chat, your athlete document and plans, including names you give your own sessions; for a year's review, when you ask for one, the year's numbers and the names of the summits you reached. Once a day also a look at the list of Claude models and, when there is a new one or the API rejects one, a made-up test request: no personal data |
 | Map tile servers | the map area you look at or fly over |
-| GitHub, Overpass, Nominatim | the peak dataset blocks, summit names and place search. To name the climbs and routes you repeat, Overpass is also asked, by itself, for the names of places on whole map tiles of about 20 × 28 km; it learns that you train somewhere on such a tile, not where |
+| GitHub, Overpass, Nominatim | the peak dataset blocks, summit names and place search. To name the climbs and routes you repeat, Overpass is also asked, by itself, for the names of places on whole map tiles of about 20 × 28 km; it learns roughly which area you train in, never your tracks |
 | GitHub, by the installed app only | whether there is a newer version |
 | Mapterhorn | the elevation tiles of downloaded peak squares, to put summits on the top of the terrain, and terrain for the map area you look at in 3D or fly over |
 

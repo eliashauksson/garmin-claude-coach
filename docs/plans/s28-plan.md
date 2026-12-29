@@ -100,13 +100,19 @@ user's first look. 4. The four tabs: the second look. S20 and S25 also change th
 
 ## Execute notes
 
-- Built in full: matcher and efforts, activity page, the four tabs. The matcher went over the user's 745 activities in 33 s:
-  12 climbs and 17 routes. Whether they make sense is for them to say.
+- Built in full: matcher and efforts, activity page, the four tabs. It ran on the user's real recordings without errors, and the user approved what
+  they saw.
 - The user, after the first look: the comparison stands at the end of the activity page; climbs and routes get names by
   themselves and can be renamed at any time.
 - Names (`naming`, `map-names`) come from OpenStreetMap through Overpass, which already gave the summits their names. It is asked
-  for whole 0.25° tiles, but now by itself, for tiles the athlete trains on. Two places with one name also show their length.
+  for whole 0.25° tiles, but now by itself, for tiles the athlete trains on (against "Privacy" above; the user
+  was told). Two places with one name also show their length.
 - Two outings are one route if their lengths differ by 3 % at most. Nothing going up faster than 2,200 m an hour is a climb:
   it is a lift. A known climb gets shorter if later outings share only a part of it, and is then named again.
 - 2,000 made-up activities: 34 s for the whole history, `/compare` within 0.13 s.
+- Reviews (Codex and the `reviewer`, 2026-12-29): fixed are a sport corrected later, pages that kept a half-finished answer, old
+  activities after "load history", Overpass answers cut short, a kilometre nobody could have run inside a longer record, ties, a
+  climb done three times in one outing, the line of a climb whose last activity goes, a busy database, and the wiki's words on
+  climbing records. Left as they are: a route's time runs from the first to the last GPS fix, so waiting for a fix isn't in it; a
+  climb of exactly 400 m can miss the record by the smoothing of the height.
 - Out of the plan: nothing. Not checked: Safari, a real phone.

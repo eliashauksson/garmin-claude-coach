@@ -1,5 +1,6 @@
 (ns coach.looking-back-test
   (:require [clojure.test :refer [deftest is testing]]
+            [coach.context :as context]
             [coach.db :as db]
             [coach.looking-back :as looking-back]
             [coach.map-names :as map-names]
@@ -94,6 +95,32 @@
         (is (= 1 (count (of-kind "route" (:places (looking-back/places ds))))))
         (is (= 0 (looking-back/update! ds)))))))
 
+(deftest a-corrected-sport-is-looked-at-again
+  (let [ds    (temp-ds)
+        count-of (fn [kind] (:count (first (of-kind kind (:places (looking-back/places ds))))))]
+    (hill-runs ds)
+    (is (= [4 3] [(count-of "climb") (count-of "route")]))
+    (jdbc/execute! ds ["UPDATE activities SET sport = 'e_bike_fitness' WHERE id = 2"])
+    (is (= 1 (looking-back/update! ds)))
+    (is (= [3 3] [(count-of "climb") (count-of "route")]) "no longer a run up the hill")
+    (is (= 0 (looking-back/update! ds)))))
+
+(deftest one-athlete-never-sees-anothers
+  (let [anna (temp-ds) ben (temp-ds) seen (atom nil) look! looking-back/look-at!]
+    (with-redefs [looking-back/look-at!
+                  (fn [& args]
+                    (when-not @seen
+                      (reset! seen [(looking-back/updating?) (context/with-athlete "ben" looking-back/updating?)
+                                    (context/with-athlete "ben" #(looking-back/update! ben))
+                                    ;; more came in meanwhile: this one goes round again
+                                    (do (save! anna 5 "2026-05-10" there-and-over {:speed 3})
+                                        (looking-back/update! anna))]))
+                    (apply look! args))]
+      (context/with-athlete "anna" #(is (= 5 (hill-runs anna)))))
+    (is (= [true false 0 nil] @seen) "hers runs, his is his own, and hers runs only once")
+    (is (= 2 (count (:places (context/with-athlete "anna" #(looking-back/places anna))))))
+    (is (= [] (:places (context/with-athlete "ben" #(looking-back/places ben)))))))
+
 (deftest a-later-road-trims-the-climb
   ;; the first two came up a longer way, 400 m more at the bottom
   (let [ds       (temp-ds)
@@ -116,6 +143,22 @@
     (looking-back/update! ds)
     (let [climb (first (of-kind "climb" (:places (looking-back/places ds))))]
       (is (= [4 4] [(:count climb) (:activity_id (:last climb))])))))
+
+(deftest three-times-up-in-one-outing-is-a-climb
+  (let [ds (temp-ds) up tracks/hill down (rest (reverse up))]
+    (save! ds 1 "2026-01-10" (concat [[500 0 500]] up down (rest up) down (rest up)) {:speed 4 :noise 3})
+    (looking-back/update! ds)
+    (is (= [["climb" 3]] (map (juxt :kind :count) (:places (looking-back/places ds)))))))
+
+(deftest a-busy-database-is-tried-again
+  (let [ds (temp-ds) look! looking-back/look-at!]
+    (with-redefs [looking-back/look-at! (fn [ds line-for a]
+                                          (case (long (:id a))
+                                            1 (throw (java.sql.SQLException. "database is locked"))
+                                            2 (throw (ex-info "a broken recording" {}))
+                                            (look! ds line-for a)))]
+      (hill-runs ds))
+    (is (= 1 (looking-back/update! ds)) "the busy one, not the broken one")))
 
 (deftest twice-is-not-yet-a-place
   (let [ds (temp-ds)
@@ -172,7 +215,18 @@
     (looking-back/leave-out! ds 3 "d1000" true)
     (sources/drop-activity! ds 3)
     (is (= [0 0 0] (for [t ["activity_lines" "place_efforts" "record_exclusions"]]
-                     (:n (first (db/query ds [(str "SELECT count(*) AS n FROM " t " WHERE activity_id = 3")]))))))))
+                     (:n (first (db/query ds [(str "SELECT count(*) AS n FROM " t " WHERE activity_id = 3")]))))))
+    (testing "the last one on a climb or route takes its line along, except for one the athlete named or hid"
+      (let [left  #(count (db/query ds ["SELECT id FROM places"]))
+            climb (:id (first (of-kind "climb" (:places (looking-back/places ds)))))]
+        (is (= 2 (left)))
+        (looking-back/change-place! ds climb {:hidden true})
+        (run! #(sources/drop-activity! ds %) [1 2 4])
+        (is (= 1 (left)))
+        (is (= 0 (:hidden (do (looking-back/change-place! ds climb {:hidden false})
+                              (first (db/query ds ["SELECT hidden FROM places"]))))))
+        (sources/drop-activity! ds 1)
+        (is (= 0 (left)))))))
 
 (deftest the-records-of-a-sport
   (let [ds (temp-ds)]
@@ -211,7 +265,45 @@
         (is (near? (get-in r [:year :this :km]) (+ 15 (/ (tracks/length from-south) 1000)) 0.01))
         (is (nil? (get-in r [:year :before])) "2025 isn't whole: the records begin in it")
         (is (= 1 (get-in r [:year :week :n])))))
+    (testing "3 m/s first, then 4: a record on its day, and still"
+      (let [route #(first (of-kind "route" (:places (looking-back/compared ds %))))]
+        (is (= [1 false] ((juxt :rank :record_then) (route 3))))
+        (save! ds 6 "2026-05-10" there-and-over {:speed 4.5})
+        (looking-back/update! ds)
+        (is (= [2 true] ((juxt :rank :record_then) (route 3))) "beaten since")))
+    (testing "the year before: same sport, up to the same day"
+      (save! ds 91 "2024-06-01" [[0 9000 500] [4000 9000 500]] {:speed 3})
+      (save! ds 92 "2025-04-10" [[0 9000 500] [6000 9000 500]] {:speed 3})
+      (save! ds 93 "2025-04-11" [[0 9000 500] [8000 9000 500]] {:speed 3})
+      (save! ds 94 "2025-03-01" [[0 9000 500] [9000 9000 500]] {:speed 6} {:sport "cycling"})
+      (let [b (get-in (looking-back/compared ds 4) [:year :before])]
+        (is (= 2 (:n b)))
+        (is (near? (:km b) (+ 4 6) 0.01))))
     (is (nil? (looking-back/compared ds 999)))))
+
+(deftest power-records-come-from-the-power-curve
+  (let [ds (temp-ds)]
+    (doseq [[id date watts] [[1 "2026-01-10" 250] [2 "2026-02-10" 270]]]
+      (save! ds id date [[0 0 400] [9000 0 400]] {:speed 8} {:sport "cycling"})
+      ;; as coach.analysis stores it
+      (db/upsert-metrics! ds [{:activity_id id :peaks {:power {300 watts}}}]))
+    (is (= [[1 250] [2 270]]
+           (map (juxt :id :value) (:history (first (filter #(= "p300" (:id %))
+                                                           (:records (looking-back/records ds "bike" nil))))))))))
+
+(deftest the-resting-heart-rate-of-the-last-90-nights
+  (let [ds    (temp-ds)
+        usual (fn [day] (let [id (:id (first (of-kind "climb" (:places (looking-back/places ds)))))]
+                          (:fair (second (:efforts (looking-back/place ds id day))))))
+        sec   (fn [] (let [id (:id (first (of-kind "climb" (:places (looking-back/places ds)))))]
+                       (:sec (second (:efforts (looking-back/place ds id today))))))]
+    (hill-runs ds)
+    (db/upsert-wellness! ds [{:date "2025-01-01" :rhr 70 :raw {}} {:date "2026-06-01" :rhr 50 :raw {}}])
+    ;; at 130 bpm against a usual 150
+    (is (near? (usual today) (* (/ 80 100) (sec)) 1)
+        "50: the old night is out")
+    (is (near? (usual "2025-02-01") (* (/ 60 80) (sec)) 1) "70, the only one until then")
+    (is (near? (usual "2024-06-01") (* (/ 60 80) (sec)) 1) "no night in the 90 days: the median of all")))
 
 (deftest finding-activities-again
   (let [ds (temp-ds)]
@@ -258,7 +350,8 @@
     ;; as before this step: none of its tables and columns
     (doseq [t ["activity_lines" "places" "place_efforts" "record_exclusions"]]
       (jdbc/execute! ds [(str "DROP TABLE " t)]))
-    (doseq [c ["efforts" "efforts_checked"]] (jdbc/execute! ds [(str "ALTER TABLE activity_metrics DROP COLUMN " c)]))
+    (doseq [c ["efforts" "efforts_checked" "efforts_sport"]]
+      (jdbc/execute! ds [(str "ALTER TABLE activity_metrics DROP COLUMN " c)]))
     (let [rows   #(db/query ds ["SELECT * FROM activities"])
           before (rows)]
       (db/migrate! ds)

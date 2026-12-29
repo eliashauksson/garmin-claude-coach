@@ -286,7 +286,7 @@
                     :sub (t "on your best day")})))
       (ui/tile {:label (t "Times done") :value (str (count efforts)) :tint "purple" :size "sm"
                 :sub (t "since {0}" (ui/date-long (:date (first efforts))))})]
-     [:div {:replicant/key "times"} (times-card place pair (:fair-times ui-state) best)]
+     [:div {:replicant/key "times"} (times-card place pair (and (:usual_hr place) (:fair-times ui-state)) best)]
      (when (second pair) [:div {:replicant/key "pair"} (side-by-side place days pair best)])
      [:div.row {:replicant/key "last"}
       (fastest-card place best)
