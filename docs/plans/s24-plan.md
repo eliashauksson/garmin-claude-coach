@@ -6,17 +6,19 @@ Planned by: Opus 5.6, 2026-12-29. S18 to S20 belong to other branches; S21 to S2
 
 ## Goal
 A page **Gear** under More. The athlete adds bikes and shoes. Every new ride or run counts towards one of them by itself. A bike
-has parts (chain, tyres …) and jobs that come round again (wax the chain, top up the sealant), each with a limit in km or days.
-"Replaced" or "Done" starts the count again and keeps the old one as history. What is due stands on Today.
+has parts (chain, front tyre, rear tyre …) and jobs (wax or oil the chain, top up the sealant …). A new bike has none: the athlete picks from
+a list or types a name. A part has a **range** instead of a limit. From its start, a dotted line on the bar, the app asks for a check, and
+the longer the part is used, the closer together the checks come. The ranges learn from what wore out before.
 
-Asked for by the user (2026-12-29): km per chain, tyre and shoe, and service reminders.
+Asked for by the user (2026-12-29): km per chain, tyre and shoe, and service reminders. The range, the checks, the learning and the
+free choice of parts and jobs are the user's own ideas from the same day.
 
 ## Choices for the user
 1. **Where the list lives:** in the app only. *Recommended.* Garmin's list has bikes and shoes but no parts, COROS gave no gear for the
    ride tried, and writing to Garmin would break the app's promise.
 2. **Which bike a ride belongs to:** one bike gets all new rides, and a ride on another is corrected on its page. *Recommended*,
    see the trial. A bike can also be tied to a type of ride, such as gravel, where the recording names it.
-3. **Where a reminder shows:** on Gear from 90% of the limit, on Today once it is due. *Recommended.* Phone notifications are on hold.
+3. **Where a reminder shows:** on Gear always, on Today only when a check or a job is due. *Recommended.* Phone notifications are on hold.
 4. **The look:** as in the drawing shown with this plan.
 
 ## Approach
@@ -24,12 +26,24 @@ Asked for by the user (2026-12-29): km per chain, tyre and shoe, and service rem
 and a watch may record plain "cycling". So the type can't tell road from gravel. The pinned Garmin server
 has `get_gear`, but it isn't needed.
 
-- **`src/clj/coach/gear.clj`,** new, pure: `(used activities part)` → km, hours and days since the part's start; `(state used
-  limit)` → `:ok`, `:soon` from 90%, `:due` from 100%, by whichever of km and days is further; `(gear-for activity gears)` → the gear a new
-  activity gets.
+- **`src/clj/coach/gear.clj`,** new, pure: `(used activities part)` → km, hours and days since the part's start; `(next-check range
+  last-check)`; `(state …)`; `(learned published past)`; `(gear-for activity gears)` → the gear a new activity gets.
+- **States:** `:ok` (green) before the range, `:check` (amber) in it, `:past` (red) beyond it. The bar ends at the range's upper end.
+- **Checks:** the first at the lower end. After "Still good" the next comes after a third of what is left to the upper end, but at least
+  5% of the upper end; beyond the range every 5%. A chain of 3000 to 5000 km: 3000, 3667, 4111, 4407, 4657, 4907. A late check
+  counts from the km at which it was made.
+- **Learning:** "Replaced" asks "Was it worn out?". Only a yes teaches, so a lost shoe or a cut tyre doesn't. The expected life is a
+  weighted mean: the middle of the published range counts 1, each worn-out item of the **same model** 2, each of **another model** 1/2,
+  and only items with the same use (road, gravel, trail, hiking …, chosen when adding). Both ends of the range are scaled by it. Shoes of
+  600 to 800 km after two pairs of the same model that lasted 560 and 520 km: (700 + 2 · 560 + 2 · 520) / 5 = 572, so 490 to 654 km. The
+  page says why the range has moved. The weights are the app's own choice, not from a study.
+- **Without a published range** (tyres, cassette …) the first worn-out one gives the range: its life minus and plus 20%.
+- **Same model** is the same typed name, ignoring case and spaces; the names used before are offered for picking.
+- **Jobs** have a range too, or none: then they are only noted, with the date and km. They don't learn.
 - **`src/clj/coach/gear_data.clj`,** new: its DB glue, and `assign-new!`, run after each sync.
 - **Tables** (new ones only, no change to old ones; the backup copies the whole database): `gear` (kind, name, start km, counts from, new
-  activities of, limit, retired), `gear_parts` (gear, name, part or job, limit km, limit days, started, start km, ended),
+  activities of, model, use, range, retired), `gear_parts` (gear, name, model, part or job, range in km or days, started, start km, last check, ended,
+  worn out or not),
   `activity_gear` (activity, gear or none, by hand or not). The gear is stored per activity, so changing the default bike never
   changes old rides.
 - **Adding a bike** asks for its name, its km so far, and "count recorded rides from" a date. Rides from then on without a bike are
@@ -37,15 +51,15 @@ has `get_gear`, but it isn't needed.
 - **Which activities:** rides for bikes, runs and hikes for shoes. Indoor and virtual rides get no bike by themselves, as they wear a
   chain but no tyres; the athlete can choose one. E-bikes get none either.
 - **`relink-stored!`** gives an activity a new id: its gear moves along, like the feedback.
-- **Starting limits,** all editable:
+- **Starting ranges,** all editable:
 
-| | Limit | From |
+| | Range | From |
 |---|---|---|
-| Chain | 3000 km, "measure it" | Cycling Weekly: every 3000 to 5000 km. BikeRadar: distance is no exact measure, so the text says measure, not replace |
-| Wax the chain | 300 km | Silca: 200 to 250 miles (320 to 400 km) in good conditions |
-| Top up the sealant | 90 days | BikeRadar: every 3 to 6 months |
-| Shoes | 700 km | the app's own rule, 600 to 800 km |
-| Tyres, cassette, brake pads, others | none until typed in | no source good enough found; they count without a reminder |
+| Chain | 3000 to 5000 km, "measure it" | Cycling Weekly: every 3000 to 5000 km. BikeRadar: measure, distance is not exact |
+| Wax the chain | 300 to 400 km | Silca: 200 to 250 miles (320 to 400 km) in good conditions |
+| Tyre sealant | 90 to 180 days | BikeRadar: every 3 to 6 months |
+| Shoes | 600 to 800 km | the app's own rule |
+| Oil, tyres, cassette, brake pads, others | none | no good source found: noted and counted only |
 
 - **Routes:** `GET /api/gear`, `POST`/`PUT`/`DELETE` for gear and parts, `PUT /api/activities/:id/gear`; those that change something go on
   the list of `api_routes_test`. Deleting asks first; "Retired" keeps the figures.
@@ -58,8 +72,12 @@ has `get_gear`, but it isn't needed.
 |---|---|---|
 | `used`: km, hours, days | three hand-written rides, added by hand | the ride on the first day left out |
 | `used` after "Replaced" | only the rides after it; the old count stays | counting from the bike's start |
-| `state` at 89, 90, 99.9 and 100% | by hand | `>` for `>=` |
-| `state` with km and days | the further one decides | km only |
+| `next-check`, chain and shoes | the series above, by hand | a fixed distance between checks |
+| `next-check` after a late check, and beyond the range | 3150 → 3767; then every 250 km | counted from the planned check |
+| `state` just below, at and above both ends | by hand | `>` for `>=` |
+| `learned`: none, one, two pairs; another model; another use | 700; 607; 572; 653; 700 (by hand) | equal weights; use ignored |
+| `learned`: replaced but not worn out | the range stays | every end teaches |
+| `learned` without a published range | 4000 km worn out → 3200 to 4800 | no range |
 | `gear-for`: road, gravel tied by type, e-bike, virtual, run | the rules above | type ignored |
 | Changing the default bike | old rides keep theirs | the gear worked out on reading |
 | A choice by hand, then a sync | it stays | `assign-new!` overwrites |
@@ -68,12 +86,13 @@ has `get_gear`, but it isn't needed.
 
 ## Done when
 1. `make lint` 0 warnings, `make test` passes, `make build` without warnings.
-2. With made-up data in the browser: add two bikes and shoes, correct a ride, replace a chain, see and clear a reminder on Today, in both
+2. With made-up data in the browser: add two bikes and shoes, correct a ride, answer a check with "Still good" and with "Replaced", note an oiled chain, see a new
+   pair of the same shoe start with the learned range, in both
    themes, at phone width and in three languages.
 3. The user has looked at the page.
 
-Estimated time: about an hour to build and test, then the user's look and the reviews.
+Estimated time: one to two hours to build and test, then the user's look and the reviews.
 
 ## Out of scope
 Phone notifications, gear from or to Garmin, moving a part or wheels from one bike to another, prices, wear by weather or
-power, the coach taking gear into account.
+power, learning from other athletes, the coach taking gear into account.
