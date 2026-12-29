@@ -38,7 +38,11 @@ def create(garmin, request):
 
 
 def delete(garmin, request):
-    garmin.client.delete("connectapi", f"{COURSES}/{int(request['course_id'])}")
+    try:
+        garmin.client.delete("connectapi", f"{COURSES}/{int(request['course_id'])}")
+    except Exception as e:
+        if not str(e).startswith("API Error 404"):  # the athlete has deleted it already
+            raise
     return {"deleted": True}
 
 

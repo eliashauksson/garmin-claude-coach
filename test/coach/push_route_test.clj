@@ -84,7 +84,14 @@
       (is (= 101 (:garmin_course_id (route ds id)))))
     (testing "the connection breaks while it is made: Garmin may have it, and the athlete is told"
       (with-garmin [watch] {"create" (fails :lost)}
-        #(is (thrown-with-msg? clojure.lang.ExceptionInfo #"may have arrived" (garmin! ds id)))))))
+        #(is (thrown-with-msg? clojure.lang.ExceptionInfo #"may have arrived" (garmin! ds id)))))
+    (testing "so for any error but a clear no"
+      (doseq [[message sure?] [["API Error 502 - Bad Gateway" false] ["API Error 400 - Bad course" true]
+                               ["('Connection aborted.', RemoteDisconnected('Remote end closed connection'))" false]]]
+        (with-garmin [watch] {"create" (fn [_] (throw (ex-info message {:kind :other})))}
+          #(is (thrown-with-msg? clojure.lang.ExceptionInfo (if sure? #"Bad course" #"may have arrived")
+                                 (garmin! ds id))
+               message))))))
 
 (deftest choice-of-device-test
   (let [ds (temp-ds) id (add! ds)]
@@ -100,6 +107,9 @@
       (is (= {:id 22 :name "Bike computer" :others true} (:device (:garmin (push/route-services ds))))))
     (testing "0 asks for the list again"
       (with-garmin [watch bike] {} #(is (:choose (garmin! ds id 0)))))
+    (testing "asked for the list, or for a device that is gone: nothing is sent to the one that is left"
+      (doseq [device [0 22]]
+        (with-garmin [watch] {} #(is (= {:choose [{:id 11 :name "Watch"}]} (garmin! ds id device))))))
     (testing "no device that takes courses: it goes to Garmin Connect only"
       (is (= ["devices" "create" "delete" :stop]
              (map first (with-garmin [scale] {} #(is (false? (:queued (garmin! ds id)))))))))))
@@ -130,12 +140,28 @@
           (reset! answer a)
           (is (thrown-with-msg? clojure.lang.ExceptionInfo #"already has this route" (coros! ds id))))
         (is (nil? (:coros_sent_at (route ds id)))))
+      (testing "the connection breaks: COROS may have it, and the athlete is told; a refusal stays one"
+        (doseq [[e message] [[(ex-info "Coros: timed out" {:kind :timeout}) #"may have arrived: look in the Coros app"]
+                             [(ex-info "Coros: HTTP 502" {:kind :other} (ex-info "HTTP 502" {:kind :server-error}))
+                              #"may have arrived"]
+                             [(ex-info "Coros: log in again" {:kind :auth}) #"log in again"]]]
+          (reset! answer (fn [_] (throw e)))
+          (is (thrown-with-msg? clojure.lang.ExceptionInfo message (coros! ds id)))))
       (reset! answer (constantly "Accepted."))
       (reset! calls [])
       (is (= {:old_left false} (coros! ds id)))
       (is (= [["uploadRouteFile" 1 "Hill"]] (map (fn [[tool a]] [tool (a "routeType") (a "routeName")]) @calls)))
       (is (some? (:coros_sent_at (route ds id))))
       (is (= {:old_left true} (coros! ds id)) "the earlier copy stays in the COROS app"))))
+
+(deftest send-test
+  (testing "the page's request reaches the right service, with the device"
+    (let [ds (temp-ds) id (add! ds)]
+      (with-redefs [push/garmin-route! (fn [_ r device] [:garmin (:id r) device])
+                    push/coros-route!  (fn [_ r] [:coros (:id r)])]
+        (is (= [[:garmin id 22] [:garmin id nil] [:coros id]]
+               (map :sent [(routes/send! ds id "garmin" 22) (routes/send! ds id "garmin" nil)
+                           (routes/send! ds id "coros" nil)])))))))
 
 (deftest only-four-commands-test
   (is (= #{"devices" "create" "delete" "queue"} courses/commands))
@@ -153,7 +179,10 @@ class Client:
     def post(self, domain, path, json=None, api=False):
         asked.append(['POST', path, json])
         return {'courseId': 5} if api else types.SimpleNamespace(status_code=204)
-    def delete(self, domain, path): asked.append(['DELETE', path, None])
+    def delete(self, domain, path):
+        asked.append(['DELETE', path, None])
+        if path.endswith('404'): raise RuntimeError('API Error 404 - Not Found')
+        if path.endswith('500'): raise RuntimeError('API Error 500')
 class Garmin:
     client = Client()
     def get_devices(self):
@@ -169,7 +198,7 @@ print(json.dumps([[courses.answer(r, Garmin) for r in json.loads(sys.argv[2])], 
 
 (deftest process-test
   (testing "the script as a process, with a Python that has none of Garmin's packages: each command gets an answer"
-    (when-let [python @python]
+    (if-let [python @python]
       (with-redefs [garmin/server-cmd (fn [exe path] (is (= "python" exe)) [python "-I" path])
                     paths/data-file   (constantly (str (java.io.File/createTempFile "coach-push-route" ".log")))]
         (let [{:keys [^Process process ^java.io.File script] :as client} (courses/start!)]
@@ -181,10 +210,23 @@ print(json.dumps([[courses.answer(r, Garmin) for r in json.loads(sys.argv[2])], 
                                   (:kind (ex-data e)))))))
             (finally (courses/stop! client)))
           (is (false? (.isAlive process)))
-          (is (false? (.exists script)))
+          (is (false? (.exists (.getParentFile script))))
           (is (= :lost (try (courses/call! client "devices" {})
                             (catch clojure.lang.ExceptionInfo e (:kind (ex-data e)))))
-              "it is gone: Garmin may have done what was asked"))))))
+              "it is gone: Garmin may have done what was asked")))
+      (println "No Python here: the start of the script for Garmin courses isn't tested."))))
+
+;; Whether a real process that dies leaves bytes unsent is a race, so it is stood in for.
+(deftest stop-test
+  (let [folder (.toFile (java.nio.file.Files/createTempDirectory
+                         "garmin" (make-array java.nio.file.attribute.FileAttribute 0)))
+        script (doto (io/file folder "courses.py") (spit ""))
+        dead   (proxy [Process] []
+                 (getOutputStream [] (proxy [java.io.OutputStream] []
+                                       (close [] (throw (java.io.IOException. "Broken pipe")))))
+                 (waitFor [_ _] true))]
+    (courses/stop! {:process dead :script script})
+    (is (false? (.exists folder)) "the script died with a command unread: stopping it still tidies up, without an error")))
 
 (def ^:private stand-in-library "
 import json, os, types
@@ -204,7 +246,7 @@ class Garmin:
 
 (deftest whole-way-test
   (testing "from the button to the requests, with only Garmin's library stood in for"
-    (when-let [python @python]
+    (if-let [python @python]
       (let [ds (temp-ds) id (add! ds)
             dir   (.toFile (java.nio.file.Files/createTempDirectory
                             "garmin" (make-array java.nio.file.attribute.FileAttribute 0)))
@@ -225,7 +267,8 @@ class Garmin:
                  (map (partial take 2) requests)))
           (is (= ["Hill" [500 520] 20] [(course "courseName") (map #(% "elevation") (course "geoPoints"))
                                         (course "elevationGainMeter")])))
-        (is (= 5 (:garmin_course_id (route ds id))))))))
+        (is (= 5 (:garmin_course_id (route ds id)))))
+      (println "No Python here: the whole way to Garmin isn't tested."))))
 
 (deftest script-test
   (if-let [python @python]
@@ -234,16 +277,19 @@ class Garmin:
                                                        {:command "create" :course {:courseName "x"}}
                                                        {:command "queue" :course_id 5 :device_id 1 :name "x"}
                                                        {:command "delete" :course_id 5} {:command "rename" :course_id 5}
-                                                       {:command "delete" :course_id "5/../6"}])
+                                                       {:command "delete" :course_id "5/../6"}
+                                                       {:command "delete" :course_id 500}
+                                                       {:command "delete" :course_id 404}])
                                       :env (assoc (into {} (System/getenv)) "PYTHONDONTWRITEBYTECODE" "1"))
           [answers asked] (when (str/blank? err) (json/read-str out :key-fn keyword))]
       (is (= "" err))
       (is (= [true false] (map :courses (:devices (first answers)))))
       (is (= [{:course_id 5} {:queued true} {:deleted true}] (subvec (vec answers) 1 4)))
-      (is (every? :error (drop 4 answers)) "no fifth command, and a number is a number")
+      (is (every? :error (subvec (vec answers) 4 7)) "no fifth command, and a number is a number")
+      (is (= {:deleted true} (last answers)) "gone already is as good as deleted")
       (is (= [["POST" "/course-service/course"] ["POST" "device-service/devicemessage/messages"]
               ["DELETE" "/course-service/course/5"]]
-             (map (partial take 2) asked)))
+             (map (partial take 2) (take 3 asked))))
       (is (= {:deviceId 1 :messageType "courses" :metaDataId 5
               :messageUrl "course-service/course/fit/5/1?elevation=true"}
              (select-keys (first (last (second asked))) [:deviceId :messageType :metaDataId :messageUrl]))))

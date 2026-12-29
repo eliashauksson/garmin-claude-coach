@@ -113,7 +113,7 @@
          (list [:p (t "Downloading: {0}%" (js/Math.round (/ (reduce + (map :percent busy)) (count busy))))]
                [:progress {:max 100 :value (/ (reduce + (map :percent busy)) (count busy))}])
          (list
-          [:p (t "The app finds your route itself and never sends it anywhere. For that it needs this area's roads and paths from OpenStreetMap, a one-time download of {0} MB."
+          [:p (t "The app finds your route on the computer it runs on. For that it needs this area's roads and paths from OpenStreetMap, a one-time download of {0} MB."
                  (if (pos? mb) mb "?"))]
           (when failed [:p.route-error failed])
           [:button.btn-ink {:type "button" :on {:click [[:route :download (mapv :square need)]]}}

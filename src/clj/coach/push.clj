@@ -131,23 +131,31 @@
 
 (defn- pick-device!
   "The device a course goes to: the one asked for, the one chosen before, or the only one there is. {:choose devices}
-  when the athlete has to say (`device-id` 0: wants to), {} when none takes courses."
+  when the athlete has to say (`device-id` 0: wants to; or the one asked for is gone), {} when none takes courses."
   [ds client device-id]
   (let [devices (filterv :courses (:devices (courses/call! client "devices" {})))
         chosen  (or device-id (:id (db/state-json ds :course-device)))
         device  (or (first (filter #(= chosen (:id %)) devices))
-                    (when (= 1 (count devices)) (first devices)))]
+                    (when (and (nil? device-id) (= 1 (count devices))) (first devices)))]
     (cond device        (let [d (assoc (select-keys device [:id :name]) :others (< 1 (count devices)))]
                           (db/set-state! ds :course-device (json/write-str d))
                           {:device d})
           (seq devices) {:choose (mapv #(select-keys % [:id :name]) devices)}
           :else         {})))
 
-(defn- unsure
-  "An error after which Garmin may have the course all the same."
+(defn- garmin-unsure
+  "An error while the course was made, for the athlete: unless Garmin said no, it may have the course all the same."
   [e]
-  (if (#{:timeout :lost :unreachable} (:kind (ex-data e)))
+  (if (or (#{:auth :rate-limit} (:kind (ex-data e))) (re-find #"(API Error|HTTP) 4\d\d" (str (ex-message e))))
+    e
     (ex-info (t "The connection broke off. The route may have arrived: look in Garmin Connect before you send it again.")
+             (ex-data e) e)))
+
+(defn- coros-unsure
+  "The same for COROS, whose connector tells a broken connection (its error is the cause) from a refusal."
+  [e]
+  (if (some #{:timeout :unreachable :server-error} [(:kind (ex-data e)) (:kind (ex-data (ex-cause e)))])
+    (ex-info (t "The connection broke off. The route may have arrived: look in the Coros app before you send it again.")
              (ex-data e) e)
     e))
 
@@ -171,7 +179,7 @@
            (if choose
              {:choose choose}
              (let [new-id (:course_id (try (courses/call! client "create" {:course (course/garmin-course route)})
-                                           (catch clojure.lang.ExceptionInfo e (throw (unsure e)))))]
+                                           (catch clojure.lang.ExceptionInfo e (throw (garmin-unsure e)))))]
                (when-not new-id (throw (ex-info (t "Garmin didn't say which course it made.") {:kind :garmin})))
                (db/mark-route-sent! ds id {:garmin_course_id new-id :garmin_sent_at (now)})
                (let [queued?  (when device
@@ -198,7 +206,8 @@
     (try
       (let [answer (try (coros/call-write client "uploadRouteFile" (course/coros-file route))
                         (catch clojure.lang.ExceptionInfo e
-                          (if (= :known (course/coros-refusal (ex-message e))) (refuse! :known e) (throw e))))]
+                          (when (= :known (course/coros-refusal (ex-message e))) (refuse! :known e))
+                          (throw (coros-unsure e))))]
         (when-let [why (course/coros-refusal answer)] (refuse! why nil))
         (db/mark-route-sent! ds id {:coros_sent_at (now)})
         {:old_left (some? coros_sent_at)})

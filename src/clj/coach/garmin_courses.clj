@@ -9,6 +9,8 @@
             [coach.i18n :refer [t]]
             [coach.paths :as paths])
   (:import (java.io BufferedReader File)
+           (java.nio.file Files)
+           (java.nio.file.attribute FileAttribute)
            (java.util.concurrent TimeUnit)))
 
 (def commands #{"devices" "create" "delete" "queue"})
@@ -18,7 +20,9 @@
 (defn start!
   "The script, waiting for commands. Stop it with `stop!`."
   []
-  (let [script (doto (File/createTempFile "garmin-courses" ".py") (.deleteOnExit))
+  (let [;; a folder of its own, only for this user: Python looks for its modules beside the script first
+        folder (.toFile (Files/createTempDirectory "garmin-courses" (make-array FileAttribute 0)))
+        script (io/file folder "courses.py")
         _      (spit script (slurp (io/resource "garmin/courses.py")))
         ^java.util.List cmd (garmin/server-cmd "python" (.getPath script))
         pb     (doto (ProcessBuilder. cmd)
@@ -27,15 +31,16 @@
     (.putAll (.environment pb) (garmin/python-env))
     (let [process (try (.start pb)
                        (catch java.io.IOException e
-                         (.delete script)
+                         (.delete script) (.delete folder)
                          (throw (ex-info (ex-message e) {:kind :server} e))))]
       {:process process :script script :in (io/writer (.getOutputStream process) :encoding "UTF-8")
        :out (io/reader (.getInputStream process) :encoding "UTF-8")})))
 
 (defn stop! [{:keys [^Process process ^File script]}]
-  (.close (.getOutputStream process))
+  (try (.close (.getOutputStream process)) (catch java.io.IOException _)) ; it has died: what it did still counts
   (when-not (.waitFor process 2 TimeUnit/SECONDS) (.destroyForcibly process))
-  (.delete script))
+  (.delete script)
+  (.delete (.getParentFile script)))
 
 (defn call!
   "Runs one of `commands` and returns its answer. Throws ex-info with :kind when Garmin or the script reports an error;

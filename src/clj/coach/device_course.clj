@@ -90,6 +90,7 @@
 (defn coros-refusal
   "Why COROS didn't take the file, from its answer: :known when it has it already, :refused, or nil when it took it."
   [answer]
-  (let [s (str answer)]
-    (cond (re-find #"(?i)already (been )?(imported|exist|upload|process)|being processed|duplicate" s) :known
+  (let [none #"(?i)\"?\w*(duplicate|fail)\w*\"?\s*[:=]?\s*\"?(0|false|null|nil)\b" ; "failed": 0
+        s    (str/replace (str answer) none "")]
+    (cond (re-find #"(?i)already (been )?(imported|exist|upload|process|being)|still being processed|duplicate" s) :known
           (re-find #"(?i)\b(reject|refus|fail|invalid|unsupported)" s)                                 :refused)))
