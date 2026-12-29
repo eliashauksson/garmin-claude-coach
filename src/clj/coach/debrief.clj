@@ -90,20 +90,23 @@ How to write:
                  pace (assoc :pace_100m pace)
                  (:garmin_load a) (assoc :garmin_load (r0 (:garmin_load a))))
      :planned  (when planned
-                 (-> (select-keys planned [:title :session_id :duration_min :distance_km :intensity :description
-                                           :goal :deviation])
+                 (-> (first (plan/request-rows [planned] [:title :session_id :duration_min :distance_km :intensity
+                                                          :description :goal :deviation]))
                      (assoc :steps_vs_actual (steps-vs-actual (:blocks planned) stream))))
      :feedback (not-empty (into {} (remove (comp nil? val))
                                 {:rpe (some-> (analysis/effective-rpe a) r0)
                                  :pain (when (pos? (or (:pain a) 0)) true)
                                  :pain_location (:pain_location a) :note (:note a)}))
-     :week     (vec (for [w (plan/workouts ds monday (season/add-days monday 6))]
-                      (select-keys w [:date :slot :session_id :title :duration_min :status])))
+     :week     (plan/request-rows (plan/workouts ds monday (season/add-days monday 6))
+                                  [:date :slot :session_id :title :duration_min :status])
      :load     (select-keys pmc [:ctl :atl :tsb])
      :readiness_that_morning (select-keys well [:readiness :hrv_avg :hrv_status :rhr :sleep_score])}))
 
 (defn user-message [ctx]
-  (str "Write the coach's note for this workout.\n\n" (json/write-str ctx)))
+  (str "Write the coach's note for this workout."
+       (when (some :own (cons (:planned ctx) (:week ctx)))
+         " Sessions marked `own` were added by the athlete, not planned by you.")
+       "\n\n" (json/write-str ctx)))
 
 ;; ---------------------------------------------------------------------------
 ;; Storage

@@ -61,7 +61,7 @@
         monday     (season/monday today)
         week-ago   (season/add-days today -7)
         recent     (filter #(>= (compare (:date %) week-ago) 0) acts)
-        session-of #(when-let [w (planned-by-act (:id %))] (get rules/sessions (:session_id w) {}))
+        session-of #(when-let [w (planned-by-act (:id %))] (or (rules/session w) {}))
         easy?      #(and (ours? %) (if-let [planned (session-of %)] (:easy? planned) (< (secs %) long-s)))
         long?      #(and (ours? %) (or (:long? (session-of %)) (>= (secs %) long-s)))
         too-hard   (filter #(and steady-hr (<= (compare monday (:date %)) 0) (easy? %)
@@ -103,6 +103,54 @@
        [{:key (str "ef-up:" monday suffix) :id :fitter :severity :info :trigger? false :principle "Zones"
          :message (t (:fitter texts) (format "%.0f" (* 100 (- (/ ef-now ef-before) 1))))}])}))
 
+(defn own-key
+  "The key of own session `w`'s signal: a change of its day, half of the day, sport, effort or minutes is a new
+  question."
+  [w]
+  (str "own:" (str/join ":" (map w [:id :date :slot :session_id :duration_min]))))
+
+(defn near?
+  "Whether planned session `w` lies where own session `own` matters: in its week or up to 3 days after it."
+  [own w]
+  (or (= (season/monday (:date own)) (season/monday (:date w)))
+      (<= 0 (season/days-between (:date own) (:date w)) 3)))
+
+(def extra-min-load "Load (TSS) an extra session has at least before the days around it are looked at again (d)." 30)
+
+(defn- extra-signals
+  "Extra training as heavy as the athlete's average day (`ctl`) or more, while the coach still has sessions planned to
+  adapt: own sessions still ahead, with sessions in their week or the 3 days after that the coach planned before they
+  were added, and what was recorded today or yesterday without a plan (`extra`, `plan/extra-of`), except the activities
+  in `asked`, which have had their suggestion; and own sessions that are no longer what the days around them were fitted
+  to (`back`, `planner/back-questions`). An own session that went about as planned isn't extra twice."
+  [{:keys [today workouts extra asked back ctl]}]
+  (let [limit  (max extra-min-load (or ctl 0))
+        ahead  (filter #(and (= "planned" (:status %)) (>= (compare (:date %) today) 0)) workouts)
+        coming (remove rules/own? ahead)
+        older? (fn [w own] (neg? (compare (str (:created_at w)) (str (:updated_at own)))))]
+    (when (seq coming)
+      (concat
+       (for [{:keys [key id date]} back]
+         {:key key :id :own-session :workout_id id :severity :info :trigger? true :principle "Load & recovery"
+          :message (t "Your own session on {0} is off, lighter or on another day now: see if the days around it can go back to normal"
+                      date)})
+       (for [[_ day] (sort-by key (group-by :date (filter rules/own? ahead)))
+             :when (>= (reduce + (map rules/own-load day)) limit) ; a day's sessions count together
+             w day
+             :let [load (rules/own-load w)]
+             :when (some #(and (near? w %) (older? % w)) coming)]
+         {:key (own-key w) :id :own-session
+          :workout_id (:id w) :severity :info :trigger? true :principle "Load & recovery"
+          :message (t "You added a session of your own on {0} ({1} min, about {2} TSS): fit the days around it"
+                      (:date w) (:duration_min w) (Math/round (double load)))})
+       (for [[date as] (sort-by key (group-by :date (remove (comp (set asked) :id) extra)))
+             :let [as-meant? #(and (:workout_id %) (not (#{:long :hard} (:deviation %))))
+                   load      (reduce + 0 (keep :tss (remove as-meant? as)))]
+             :when (and (<= (compare (season/add-days today -1) date) 0) (>= load limit))]
+         {:key (str "extra:" (str/join "," (sort (map :id as)))) :id :extra :severity :info :trigger? true :principle "Load & recovery"
+          :message (t "Extra training on {0} that wasn't planned ({1} TSS): fit the days after it"
+                      date (Math/round (double load)))})))))
+
 (defn signals
   "All current signals. Each is {:key :id :severity (:info :warn :high)
   :trigger? :message :principle}. `key` is stable per occurrence, so the same
@@ -110,6 +158,7 @@
   `ctx`: {:today :acts (last 6 weeks, newest last, with metrics/feedback)
           :wellness (last 3 days, oldest first) :workouts (from 6 weeks back, like
           :acts, to the end of next week, with status) :tsb :phase (season plan, or nil)
+          :ctl :extra (the activities of :acts that were extra, `plan/extra-of`) :asked (IDs)
           :settings (the athlete's thresholds: :steady_hr :rhr_high, athlete.md: Baselines; a
           signal without its threshold is skipped) :sport (the main sport, nil: running; easy, long and hard
           sessions and missed minutes are those of this sport, for a mountain athlete runs too, for a triathlete
@@ -143,9 +192,10 @@
         resp-high    (nights-over :resp_sleep :resp_limit >=)
         spo2-low     (nights-over :spo2_avg :spo2_floor <=)
         this-week  (filter #(<= (compare monday (:date %)) 0 (compare (season/add-days monday 6) (:date %))) workouts)
-        missed     (filter #(= "missed" (:status %)) this-week)
+        ;; an own session that was dropped is no hole in the coach's plan
+        missed     (filter #(and (= "missed" (:status %)) (not (rules/own? %))) this-week)
         planned-min (fn [ws] (rules/minutes (filter #(volume-kinds (rules/kind %)) ws)))
-        week-min   (planned-min this-week)
+        week-min   (planned-min (remove rules/own? this-week))
         missed-min (planned-min missed)]
     (vec
      (concat
@@ -182,6 +232,7 @@
       (when (and (pos? week-min) (> missed-min (* 0.3 week-min)))
         [{:key (str "missed-vol:" monday) :id :missed-volume :severity :warn :trigger? true :principle "Monitoring"
           :message (t (:missed texts) (long missed-min) (long week-min))}])
+      (extra-signals ctx)
       (mapcat :fitter by-part)
       (cycle-signals today monday cycle workouts)
       (when (and tsb (< tsb -30))

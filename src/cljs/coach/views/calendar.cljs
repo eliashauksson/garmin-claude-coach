@@ -4,6 +4,7 @@
   sessions (dashed). A day's health block or date opens the day page."
   (:require [clojure.string :as str]
             [coach.i18n :refer [t tk]]
+            [coach.own :as own]
             [coach.ui :as ui]
             [coach.views.status :as status]))
 
@@ -151,7 +152,7 @@
 (defn- activity-item
   "Green when it matched its planned session (or none was planned), yellow when it didn't."
   [by-act a]
-  (ui/activity-card a (:deviation (by-act (:id a))) {:class "cal-item"}))
+  (ui/activity-card a (:deviation (by-act (:id a))) {:class "cal-item" :extra (:extra (by-act (:id a)))}))
 
 (def health-metrics
   "Shown in a day's metrics card, with the day page's icons and colours."
@@ -184,13 +185,15 @@
 (defn- planned-item [w]
   (ui/planned-card w {:class "cal-item"}))
 
-(defn- week-summary [monday acts planned load-by-date today]
+(defn- week-summary [monday acts planned load-by-date today by-act]
   (let [sunday  (ui/add-days monday 6)
         end     (min-date sunday today)
         future? (pos? (compare monday today))
         sum     #(reduce + 0 (keep % acts))
         todo    (remove #(= "done" (:status %)) planned)
-        plan-s  (* 60 (reduce + 0 (keep :duration_min planned)))
+        extra   (filter #(:extra (by-act (:id %))) acts)
+        extra-s (* 60 (own/extra-min planned extra ui/active-secs))
+        plan-s  (* 60 (reduce + 0 (keep :duration_min (remove :own planned))))
         by-fam  (->> acts (group-by #(:id (ui/family (:sport %))))
                      (map (fn [[fid as]] [fid (reduce + 0 (keep ui/active-secs as))])))
         fams    (keep (fn [f] (when-let [s (some #(when (= (:id f) (first %)) (second %)) by-fam)] [f s]))
@@ -213,8 +216,14 @@
      (if (and (empty? acts) (empty? todo))
        [:div.sub (if future? (t "Nothing planned yet") (t "Rest week"))]
        [:div.cal-sums
-        (row (t "Total duration") (str (ui/hm total) (when (and (pos? plan-s) (not= plan-s total))
-                                                       (str " / " (ui/hm plan-s)))))
+        (let [of         (fn [secs all]
+                           (str (ui/hm secs) (when (and (pos? all) (not= all secs)) (str " / " (ui/hm all)))))
+              extra-done (reduce + 0 (keep ui/active-secs extra))]
+          (if (pos? extra-s)
+            (list (row (t "Total duration") (ui/hm total))
+                  (row (t "Planned") (of (- total extra-done) plan-s))
+                  (row (t "Extra") (of extra-done extra-s)))
+            (row (t "Total duration") (of total plan-s))))
         (when (pos? tss) (row "TSS" (js/Math.round tss)))
         (for [[f sec] fams]
           (row (t (:label f)) (ui/hm sec) (:color f) (js/Math.round (* 100 (/ sec (max total 1))))))
@@ -250,7 +259,7 @@
         (health-item d (well-by-date d))
         (map #(activity-item by-act %) (acts-by-date d))
         (map planned-item (remove #(= "done" (:status %)) (plan-by-date d)))])
-     (week-summary monday (mapcat acts-by-date days) (mapcat plan-by-date days) load-by-date today)]))
+     (week-summary monday (mapcat acts-by-date days) (mapcat plan-by-date days) load-by-date today by-act)]))
 
 (defn- scroll-hook
   "Brings the week asked for (a jump, else the one of ?week= / today when the calendar opens) to the top."
@@ -293,6 +302,8 @@
         well-by (into {} (map (juxt :date identity)) (got :well))
         cyc-by  (into {} (map (juxt :date identity)) (mapcat #(:days (get data (:cyc %))) chunks))
         by-act  (into {} (keep #(when (:activity_id %) [(:activity_id %) %])) (mapcat val plan-by))
+        by-act  (reduce #(assoc-in %1 [(:id %2) :extra] true) by-act
+                        (mapcat :extra (map #(get data (:plan %)) chunks)))
         mondays (take-while #(not (pos? (compare % to))) (iterate #(ui/add-days % 7) from))
         shown   (or (get-in ui [:cal :month]) (subs (ui/add-days (anchor route) 3) 0 7))]
     [:div {:style {:display "contents"}}
