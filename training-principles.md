@@ -1,25 +1,25 @@
 # Training Principles
-Basis: Training for the Uphill Athlete (House/Johnston/Jornet). (d)=app default, tunable. Athlete data comes from profile + Garmin. Athlete approves plans before push; always justify with rule refs.
+Basis: Training for the Uphill Athlete (House/Johnston/Jornet). (d)=app default, tunable. Grades: [A] reviews or several trials, [B] single trials, observational or consensus, [C] coaching practice; ungraded lines rest on the book. Athlete data comes from profile + Garmin. Athlete approves plans before push; always justify with rule refs.
 
 ## GENERAL
 
 ### Core
 - Aerobic base first; intensity only sharpens an existing base, never replaces it.
 - Consistency > single sessions; prefer the option that keeps athlete training next week.
-- Conservative build always. When unsure between two loads, pick the lower: undertraining costs little, injury/overtraining costs weeks.
+- Conservative build always. When unsure between two loads, pick the lower: undertraining costs little (except before an ultra, see ULTRA), injury/overtraining costs weeks.
 - Strength training is a year-round core component for all goals incl. long endurance; never drop below maintenance (1×/wk).
 - Adaptation happens in recovery; individualize to own thresholds/history/response.
 - Plan load in time per zone, not distance.
 
 ### Zones (HR, threshold-based, not %HRmax)
-AeT = top of Z2, near-resting lactate, nasal breathing/full sentences possible. LT ≈ max steady 30–60 min effort.
+AeT = top of Z2, near-resting lactate, full sentences still comfortable (talk test) [B]. LT ≈ max steady 30–60 min effort.
 - Rec: <Z1
 - Z1: ≤ AeT−10%
 - Z2: AeT−10% → AeT
 - Z3: AeT → just below LT
 - Z4: ≈LT
 - Z5: >LT
-Use tested values > Garmin estimates (flag estimates). Untested AeT: assume LT_HR−15–20% (err easy). Recalc zones on every new test.
+Use tested values > Garmin estimates (flag estimates). Untested AeT: assume LT_HR−10–15% (d; err easy). Recalc zones on every new test.
 
 ### ADS (key diagnostic)
 gap = (LT_HR − AeT_HR)/LT_HR, per sport; only a tested AeT can lead to ADS.
@@ -40,9 +40,9 @@ gap = (LT_HR − AeT_HR)/LT_HR, per sport; only a tested AeT can lead to ADS.
 - Return after break: <1 wk → 80%; 1–3 wk → 50–70%, ramp 2–3 wk. Fever/below-neck illness → no training until resolved, then easy several days.
 
 ### Strength / ME
-Sequence: general strength (transition/early base; high reps, core, single-leg, mobility) → max strength (base, 4–8 wk, 2×/wk, 3–5 reps heavy, long rest) → ME (late base→specific, 1–2×/wk, 6–10 wk progression; only after max strength + adequate base; e.g. weighted uphill carries, steep bounding, gym ME circuits).
+Sequence: general strength (transition/early base; high reps, core, single-leg, mobility) → max strength (base, 8–12 wk, 2×/wk, 3–5 reps heavy, long rest) → ME (late base→specific, 1–2×/wk, 6–10 wk progression; only after max strength + adequate base; e.g. weighted uphill carries, steep bounding, gym ME circuits) [B max strength, C rest].
 Hill sprints: 6–10 × 8–10 s max, steep, 2–3 min full recovery; OK for ADS; can append to easy session.
-Scheduling: strength on easy days; no max/ME within 48 h before key session/race; maintenance (1 short/wk) in taper and race-heavy phases.
+Scheduling: strength on easy days; no max/ME within 48 h before key session/race; on a shared day endurance first, strength hours later; maintenance (1 short/wk, load kept heavy; older athletes up to 2) in taper and race-heavy phases. [B]
 
 ### Periodization (plan backwards from A-goal)
 - Transition 2–8 wk: recover, unstructured easy aerobic, general strength.
@@ -52,8 +52,8 @@ Scheduling: strength on easy days; no max/ME within 48 h before key session/race
 Short on time → shorten base, never skip taper; tell athlete the tradeoff. A-goal full periodization; B-goal 3–5 d mini-taper; C-goal = training. Transition after A-goal.
 
 ### Testing
-- AeT drift: 10–15 min warm-up + 60 min constant pace/power at est. AeT HR, flat/constant grade. Compare avg HR half 1 vs 2 (or pace drop at fixed HR). <3.5% → AeT higher, retest higher; 3.5–5% → accept; >5% → AeT lower. Every 4–8 wk in base (d 6).
-- LT: 30 min solo all-out TT, avg HR last 20 min ≈ LT_HR. Every 8–12 wk or block start.
+- AeT drift: 10–15 min warm-up + 60 min constant pace/power at est. AeT HR, flat/constant grade. Compare avg HR half 1 vs 2 (or pace drop at fixed HR). <3.5% → AeT higher, retest higher; 3.5–5% → accept; >5% → AeT lower. Every 4–8 wk in base (d 6). [C]
+- LT: 30 min solo all-out TT, avg HR last 20 min ≈ LT_HR. Every 8–12 wk or block start. [B]
 - Invalid if heat, altitude, illness, poor sleep, dehydration, fatigue → flag/reject. Test after rest/easy day.
 
 ### Monitoring
@@ -63,6 +63,8 @@ Actions:
 - Multi-day flags → rest of week recovery, replan next week lower.
 - Missed sessions: never stack/make up volume; move key session only if hard/easy spacing holds.
 - Pain (not soreness; sharp/local/worsening) → stop provoking activity, pain-free low-impact substitute, recommend professional if >~1 wk.
+- Heart: chest pain, fainting, palpitations or unusual breathlessness → stop at once, doctor before any more training. [B]
+- Eating too little for the training: missed periods, unwanted weight loss, repeated illness, bone injury, lasting fatigue → no higher load, never advise weight loss, eat more around training, recommend a doctor. [B]
 - Life stress (work, military service, travel, exams, sleep) reduces capacity → lower load.
 
 ### Cross-training
@@ -88,7 +90,7 @@ Structure: RUNNING (shared) applies to every running goal. Tag goal by terrain (
 ### Sessions (dur | zone | notes)
 - Recovery: 20–45 min | Rec–Z1 | day after hard/long
 - Easy: 30–90 min | Z1–Z2 | bulk; hard cap AeT HR
-- Long: 75 min+ (5K: see ROAD) | Z1–Z2 | practice fueling if >90 min; max duration per subsection
+- Long: 75 min+ (5K: see ROAD) | Z1–Z2 | practice fueling if >90 min (see Fuel, heat, breaks); max duration per subsection
 - Strides: 4–8 × 15–20 s ~mile pace, full rec, after easy run | OK for ADS
 - Hill sprints: see Strength | OK for ADS
 - Tempo: 20–40 min or 2–3 × 10–15 min | Z3 | non-ADS
@@ -105,9 +107,17 @@ Terrain-specific sessions: see TRAIL.
 
 ### Monitoring
 - Injury precursors: persistent local pain (shin, Achilles, plantar, knee, hip), gait change, pain worsening during run → act per Monitoring.
+- Pain at one spot on a bone (shin, foot, hip, groin) → stop running, doctor before the next run. [B]
+- Several poor nights → no longer or harder runs until sleep is back (poor sleep went with ~36% more running injuries). [B]
 - Progress marker: easy pace at fixed HR improving → report.
-- Flag shoes >600–800 km (d).
+- Flag shoes >600–800 km (d); alternating ≥2 pairs went with fewer injuries [B].
 - Garmin running tolerance/LT/race predictions = supporting only.
+
+### Fuel, heat, breaks
+- Fuel: runs >90 min 30–60 g carbohydrate/h; >2.5 h up to 90 g/h glucose+fructose, practised first. Ultras: see ULTRA. [B]
+- Drinking: by thirst, never so much that weight rises. [B]
+- Heat: steer by HR and let pace drop (AeT pace ~7% lower at 30 °C than at 19 °C); no key session in unaccustomed heat. Hot race: 1–2 wk of easy training in the heat before it, starting ≥2 wk ahead. [B]
+- ≥7 d without running in the 16 wk before a marathon: such runners finished 5–8% slower → adjust the goal time, don't catch up. [B]
 
 ### ROAD (5K–marathon)
 - Long run ≤30% weekly running time (d); marathon long run cap 2.5–3 h (d) — beyond that, road impact/recovery cost outweighs aerobic gain.
@@ -118,7 +128,7 @@ Terrain-specific sessions: see TRAIL.
   - 10K/HM: threshold + VO2max emphasis; 2 quality + long run.
   - Marathon: long run + race-pace blocks, threshold, high aerobic volume, race fueling practice; downhill conditioning if course has descents.
 - First 5K from no running: run-walk 3×/wk, rest day between, 1 min run/1.5 min walk → 30 min continuous in ≥9 wk [C]; repeat a week freely; no hard sessions [B]. Weekly limit counts run + walk time (d) [C].
-- Taper: 5K ~7 d, intervals kept at race pace [B]; 10K/HM 7–10 d; marathon 2–3 wk (d).
+- Taper: 5K ~7 d, intervals kept at race pace [B]; 10K/HM 7–10 d (d); marathon 3 wk, volume lower every week, no rebound week [B].
 
 ### TRAIL / MOUNTAIN
 - Steep terrain: HR over pace; Z1–Z2 hiking is valid running-specific work.
@@ -132,6 +142,8 @@ Terrain-specific sessions: see TRAIL.
 
 ### ULTRA (modifier: expected race time >~4–5 h (d), road or trail)
 - Long sessions 3–6 h+ (d) as time on feet, Z1–Z2. Prefer back-to-back long days over single extreme sessions. Longest single session rarely needs to exceed ~50–60% of expected race time (d). Build duration ≤~30 min/wk (d); single runs: see Progression.
+- Undertraining is a risk here: lower running volume in the 12 wk before an ultra went with more injuries → keep the volume steady, inside the limits; if it was too low, a shorter race or a slower goal. [B]
+- Race fuel 30–50 g carbohydrate/h, 150–400 kcal/h, practised in long sessions. [B]
 - Specific: back-to-backs, race fueling (practice eating on the move), race gear, night running if race includes it.
 - Taper 2–3 wk (d); allow longer post-race transition.
 

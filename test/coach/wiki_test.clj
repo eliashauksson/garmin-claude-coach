@@ -82,9 +82,9 @@
   "Section of training-principles.md -> its page and the section's SHA-256, by
   awk '/^## /{on=($0==\"## CYCLING\")} on' training-principles.md | sha256sum"
   {"GENERAL" ["basics"
-    "9a9c54dc084f5ef8f73df53aa5c8a1caf78ead679c23cb406b2546b2ed889754"]
+    "9bdaa8f3bda49f4d17064f4fdb300a1c20caa62b9a4207202e7c0149e67fdc43"]
    "RUNNING" ["running"
-    "51c4d0f8d3295abce2e2f65a7a48afe9b26997a2098870c5f871ce8182c30405"]
+    "b87541fbb9409213086739c75daaa92f357cff369146dfdb43b520e2663d4b15"]
    "CYCLING" ["cycling"
     "f45574ca42e01316b7e82896713fc2f9e7c2f5fe18f28d3b394880be087e0254"]
    "MOUNTAIN SPORTS" ["mountain"
@@ -260,6 +260,9 @@
   has. The words tell the rule from another item of the same source line."
   [["Fever/below-neck illness" #"fever.* stop training"]
    ["Pain (not soreness" #"pain.* stop .*professional"]
+   ["Heart: chest pain" #"chest pain.* stop at once"]
+   ["Eating too little for the training" #"eat too little.* see a doctor"]
+   ["Pain at one spot on a bone" #"stop running\. See a doctor"]
    ["Low energy intake is common" #"miss periods.* stop losing weight"]
    ["Palpitations, fainting, chest pain" #"palpitations.* stop"]
    ["Crash: head hit" #"concussion, stop"]
@@ -281,7 +284,7 @@
    ["Breathlessness, cough or pink sputum" #"stop, get out.* See a doctor first"]])
 
 (deftest safety-rules-are-there
-  (is (= 20 (count (distinct (map first safety-rules)))) "the plan names 20 lines")
+  (is (= 23 (count (distinct (map first safety-rules)))) "20 from S17's plan, 3 for every athlete")
   (let [lines (source-lines (slurp "training-principles.md"))]
     (doseq [[phrase words] safety-rules
             :let [[line :as found] (filter #(str/includes? % phrase) lines)
