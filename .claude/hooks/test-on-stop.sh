@@ -129,7 +129,8 @@ if ! $always && passed=$(cat "$passes/$code" 2>/dev/null); then
     exit 0
 fi
 
-# Not a failure of the code, so Claude may stop, but it has to say so.
+# Not a failure of the code, so Claude may stop. In an automatic run only the user
+# sees this line; CLAUDE.md tells Claude to say it too.
 if [ -n "${needs:-}" ] && ! command -v "$needs" >/dev/null; then
     echo "Stop hook: the tests did not run, as $needs is not installed here. Install it, or tell the user that this code is not tested." >&2
     exit 1

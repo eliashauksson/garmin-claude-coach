@@ -18,7 +18,7 @@ Claude decides the rest and says what it chose. Ask one question at a time, with
 
 ## Two sizes of work
 
-- **Direct:** fixes, documents, and behaviour changes that are clear from what was asked. No plan. If program behaviour changes: tests, then `/code-review medium`.
+- **Direct:** fixes, documents, and behaviour changes that are clear from what was asked. No plan. If program behaviour changes: tests, then `/code-review medium`. The record is one line in `HISTORY.md`; `STATUS.md` only if it no longer holds.
 - **A step:** a numbered step, or anything that leaves a real design choice open or touches a risky part:
   - writes to Garmin or COROS (`push`, `write-tools`), `api.security`, `context` and per-athlete state
   - `sync`, database migrations, `backup`
@@ -30,11 +30,11 @@ Claude decides the rest and says what it chose. Ask one question at a time, with
 
 OpenAI's Codex **reviews every step at the end** and **writes the texts for readers**: README, guides, research, texts around pictures, interface text (skill `write-docs`). Claude writes plans, records, conventions, comments, prompts and the model inputs `training-principles.md` and `cycle-science.md`.
 
-It runs only on the user's computer (`codex login status`). If it is missing, fails or its limit is used up, go on without it: `/code-review high` takes the review's place, Claude writes the texts, and the summary says so. Never work around its fence.
+It runs only on the user's computer (`codex login status`). If it fails there or its limit is used up, go on without it: `/code-review high` takes the review's place, Claude writes the texts, and the summary says so. In a cloud session, where it is always missing, the same holds for texts; for a step's review the user chooses first (skill `step`, "Finish"). Never work around its fence.
 
 ## Always
 
-- **Branch first,** from an up-to-date `main`: `step/`, `fix/`, `docs/`, `chore/` or `plan/`. A hook refuses edits on `main` and `claude/...`. Another session's unsaved work: use a worktree. Commit each working stage. Only `main` is pushed; a cloud session also pushes its own branch, or the work is lost with it.
+- **Branch first,** from an up-to-date `main`: `step/`, `fix/`, `docs/`, `chore/` or `plan/`. A hook refuses edits on `main` and `claude/...`. Another session's unsaved work: use a worktree. Commit each working stage. Before starting or resuming a step, look for its branch, here and on GitHub: an unfinished step says at the end of its plan where it stopped. Only `main` is pushed; a cloud session also pushes its own branch, or the work is lost with it.
 - **Every code change has tests.** Expected values come from a formula, a second definition or real data, never from the new code's own output. See each new test fail once with its rule broken.
 - **Build only what is asked.** Other findings go into `docs/open-questions.md`.
 - **Report the result first,** in plain sentences, then what the user has to decide and what was not checked. Give a rough time with a plan or a long run.
@@ -42,7 +42,7 @@ It runs only on the user's computer (`codex login status`). If it is missing, fa
 
 ## This project
 
-- **Lint and test:** `echo '{}' | .claude/hooks/test-on-stop.sh` (log in `out/stop-hook/claude-stop-hook.log`). It runs by itself when Claude stops, and skips code that has passed. By hand: `make lint` (0 warnings) and `make test`; while a local app runs, with `COACH_SHARED_DIR=$(mktemp -d)` in front (peak locks).
+- **Lint and test:** `echo '{}' | .claude/hooks/test-on-stop.sh` (log in `out/stop-hook/claude-stop-hook.log`). It runs by itself when Claude stops, and skips code that has passed. Where Clojure is missing nothing is tested: install it, or say so. By hand: `make lint` (0 warnings) and `make test`; while a local app runs, with `COACH_SHARED_DIR=$(mktemp -d)` in front (peak locks).
 - **Frontend:** if `src/cljs` or `src/cljc` changed, also `make build`, without warnings.
 - **Second definitions:** Garmin's own values for `epoc`, `load-model`, `readiness-score` and `readiness-estimate`. When these, or summit snapping or matching, change, run the command in `docs/development.md`, "Run", before and after.
 - **Rules that exist twice:** change every copy. Conventions has the list, "Kept in step by hand".

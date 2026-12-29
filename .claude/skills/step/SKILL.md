@@ -20,19 +20,21 @@ description: Runs a numbered step (S12) or another large change, from plan to me
 
 ## Build
 
-Build it yourself, with the tests, and commit each working stage. Settle details yourself and note under "## Execute notes" where you left the plan. Go back to the user only if the goal, one of their choices or the design no longer holds.
+Build it yourself, with the tests, and commit each working stage. Settle details yourself and note under "## Execute notes" where you left the plan. Go back to the user only if the goal, one of their choices or the design no longer holds. If you stop before the end, write there where the step stands and what comes next, commit, and in a cloud session push.
 
 If something visible changed, ask the user for a look as soon as it works and its tests pass, before the reviews. Name the page, the data and what to look for.
 
 ## Finish
 
-1. Merge `main` in. Read your own diff once: remove dead code, debug output and doubles.
-2. Interface text, if any, comes from Codex now (`write-docs`), as it is code. Then the tests and `make build` pass.
+1. Bring the local `main` up to date (`git fetch origin main:main`; if git refuses because another folder has it checked out, use `origin/main` below, for Codex with `REVIEW_BASE=origin/main`). Merge it in. Read your own diff once: remove dead code, debug output and doubles.
+2. Interface text, if any, comes from Codex now (`write-docs`), as it is code. Then the tests and `make build` pass. Commit, so that the diff has the new files too.
 3. **Two reviews**, side by side, with the code left alone meanwhile:
    - **Codex:** `tools/codex-review.sh sNN docs/plans/sNN-plan.md`
    - **The `reviewer` subagent**, with the paths of the plan and of the diff (`git diff --merge-base main -- . ':(exclude)docs/plans' > out/sNN/step.diff`), and nothing else.
 
    Meanwhile Codex writes the documents, and you take new pictures for the README if something visible changed (`docs/img/README.md`).
+
+   Read the finished documents and look at the pictures yourself, against the code and for personal data: the reviews may not have seen them.
 
    In a cloud session Codex is missing. Then ask the user whether to finish the step on their computer, with Codex (recommended), or here, with `/code-review high` in its place.
 4. Check each finding against the code. Fix what holds up and belongs to the step; put the rest into `docs/open-questions.md`. No second round, unless a fix changes a risky part (`CLAUDE.md`): then the `reviewer` sees that fix.
