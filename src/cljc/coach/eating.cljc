@@ -514,7 +514,7 @@
               (item (tk "Protein powder") (tk "practical")
                     (tk "Handy when you can't eat after training. It isn't better than food."))
               (item (tk "Beetroot juice") (tk "uncertain") (tk "Helped people hold out longer in tests, but time trials didn't get faster. It does less for trained athletes."))
-              (item (tk "Bicarbonate") (tk "narrow use") (tk "For very hard efforts of about 30 seconds to 12 minutes. Stomach trouble is common."))
+              (item (tk "Bicarbonate") (tk "narrow use") (tk "For very hard efforts of about 30 seconds to 12 minutes. It can upset the stomach."))
               (item (tk "Salt") (tk "long and hot") (tk "300 to 600 mg of sodium an hour in long efforts. It doesn't protect you if you drink too much, and it hasn't been shown to stop cramps.")))
        (group (tk "Better leave out")
               (item (tk "High doses of vitamins C and E") (tk "can hold you back") (tk "They can blunt what the muscles learn from training. Fruit and vegetables don't."))

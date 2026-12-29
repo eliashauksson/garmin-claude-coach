@@ -3676,7 +3676,7 @@
    "For example a small sandwich or a bar, and something to drink." "Par exemple un petit sandwich ou une barre, et quelque chose à boire."
    "For example rice cakes and dried fruit, and something to drink." "Par exemple des galettes de riz et des fruits secs, et quelque chose à boire."
    "For training and races, if you want" "Pour l'entraînement et les courses, si tu veux"
-   "For very hard efforts of about 30 seconds to 12 minutes. Stomach trouble is common." "Pour des efforts très durs d'environ 30 secondes à 12 minutes. Les maux d'estomac sont fréquents."
+   "For very hard efforts of about 30 seconds to 12 minutes. It can upset the stomach." "Pour des efforts très durs d'environ 30 secondes à 12 minutes. Il peut causer des maux d'estomac."
    "From how you eat" "Selon ta façon de manger"
    "From what is in your athlete information, amounts should come from a doctor or a dietitian, so the coach names none." "D'après tes informations d'athlète, les quantités devraient venir d'un médecin ou d'une diététicienne. Le coach n'en indique donc pas."
    "Fruit juice" "Jus de fruits"
