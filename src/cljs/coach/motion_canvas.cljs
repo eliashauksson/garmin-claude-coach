@@ -413,12 +413,12 @@
         {:keys [now] :as sums} (motion/so-far acts (.-sums scene) at)]
     (.clearRect ctx 0 0 (.-w scene) (.-h scene))
     ((draws (.-kind scene)) scene state s)
-    (put! (.-box scene)
-          (assoc (totals sums)
-                 :now (cond now (str (ui/date-short (:date now))
-                                     (when (:km now) (str " · " (.toFixed (:km now) 1) " km")))
-                            (.-journey scene) (or (journey-end (.-journey scene)) "")
-                            :else "")))))
+    ((.-tell scene)
+     (assoc (totals sums)
+            :now (cond now (str (ui/date-short (:date now))
+                                (when (:km now) (str " · " (.toFixed (:km now) 1) " km")))
+                       (.-journey scene) (or (journey-end (.-journey scene)) "")
+                       :else "")))))
 
 (defn sized-canvas!
   "Makes the pixels of the canvas `node` fit its size on the page and gives its context, which counts in CSS pixels."
@@ -429,13 +429,14 @@
     (.scale ratio ratio)
     (js/Object.assign #js {:lineJoin "round" :lineCap "round"})))
 
-(defn pixel-ratio [] (min 2 (or js/window.devicePixelRatio 1)))
+(defn pixel-ratio "A film (`:sharp`) has the same pixels on every screen." [^js scene]
+  (or (.-sharp scene) (min 2 (or js/window.devicePixelRatio 1))))
 
 (defn- fit!
   "Gives the scene the canvas's size; the finished lines are drawn anew."
   [^js scene]
   (let [^js node (.-node scene)
-        w (.-clientWidth node) h (.-clientHeight node) ratio (pixel-ratio)]
+        w (.-clientWidth node) h (.-clientHeight node) ratio (pixel-ratio scene)]
     (js/Object.assign scene #js {:ctx (sized-canvas! node w h ratio) :w w :h h :ratio ratio
                                  :baked 0 :lines nil :grid nil})))
 
@@ -465,7 +466,7 @@
 (defn still? "Does the athlete want no movement?" []
   (.-matches (js/window.matchMedia "(prefers-reduced-motion: reduce)")))
 
-(defn- scene!
+(defn scene!
   "One of this namespace's animations on the canvas `node`."
   [^js node {:keys [kind answer start]}]
   (let [acts  (:activities answer)
@@ -491,8 +492,9 @@
   "A new scene on `node`, in place of the one before."
   [^js node make opts]
   (stop! node)
-  (let [^js scene (make node opts)]
-    (js/Object.assign scene #js {:box (.closest node ".motion") :s (if (still?) (.-total scene) 0)})
+  (let [^js scene (make node opts)
+        box       (.closest node ".motion")]
+    (js/Object.assign scene #js {:tell #(put! box %) :s (if (still?) (.-total scene) 0)})
     (set! (.-__scene node) scene)
     ((.-fit scene) scene)
     (play! scene)))
@@ -500,7 +502,7 @@
 (defn on-render
   "Starts the animation when what it shows, or `:run`, is another; the app renders the page more often than that.
   `make` [node opts] gives its scene: a JS object with `node`, its running time `total`, `frame`, which draws the moment
-  `s`, and `fit`, which takes the node's size over as `w` and `h`."
+  `s` and gives the counters' texts to `tell`, and `fit`, which takes the node's size over as `w` and `h`."
   [make {:keys [kind answer start run] :as opts}]
   (fn [{:replicant/keys [life-cycle] :as hook}]
     (let [^js node (:replicant/node hook)

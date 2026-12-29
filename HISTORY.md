@@ -782,3 +782,23 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - **Checks:** full tests, lint and a release build without warnings from a clean checkout, `main` with S18 and S28 included; the rules broken
     once each; the page in Chromium at desktop and phone size, in three languages.
   - Not checked: a real phone, Safari, Windows, the server; climbing and time against real rides.
+- S19 (an animation as a video): approved 2026-12-29. 749 tests. No new route, table or library.
+  - **Built:** "Save video" on the Animations page makes an upright MP4 (720 x 1280) of any of the five animations, in the browser, through `coach.video`.
+    The map of Place by place is darkened tile by tile instead of by CSS, so that page and film look the same. Plan: `docs/plans/s19-plan.md`.
+  - **Decided** (user): in Place by place the areas around starts and finishes stay empty by default, with a switch.
+  - **Changed from the plan:** the empty circles come from a fixed grid of 300 m (`coach.hidden`). Circles moved by chance would have pointed at a door
+    as soon as several starts from it lay on each other.
+  - **Measured:** a film of 17.7 s saved in 4.9 s in Chrome on the user's computer (6 MB); Place by place, 60 s of film, in 43 s in Chromium with software
+    graphics (46 MB).
+  - **Reviews:** the `reviewer` 5 findings, Codex 7, three of them the same; fixed, or written down as a limit. The most important: a map tile that failed once stopped the film, another
+    start city while saving let a film begin again by itself, and the guide promised too much about how well a home is hidden. The fixes were tested, not reviewed again.
+  - **Checks:** full tests, lint and a release build without warnings from a clean checkout; the rules of `coach.hidden` broken on purpose, each caught. All five
+    saved in Chromium on made-up data; cancelling, failing tiles, a browser without an encoder.
+  - **Not checked:** a phone, Safari and Firefox; a sync that ends while a film is saved; the German and French texts by a native speaker.
+- v1.30.0 (S18, S20, S24, S25, S26, S28, S30, the training rules of 2026-12-29): released 2026-12-29 from f930396 and put on the server the same day, after a backup for each athlete.
+  It answered with the new version after 12 to 15 s, 20 of 20 pages and API addresses per athlete answer, and the installed file has the published checksum. The one-time look through the old activities
+  took under a minute, naming the climbs and routes about two; the app peaked at 288 MB. GitHub's run passed at the first try, as did two trial runs without publishing.
+  - **Before it:** the full smoke test in Chromium, and the update from v1.29.0 on a copy of the made-up data: no old row lost or changed, 279 answers compared, 239 with new fields only, 1 other file path.
+  - **Decided** (user): released with the findings unfixed. The Garmin "Log in" stays grey when the browser fills in the fields without an input event (old, form unchanged since v1.29.0); one climb can be listed
+    several times under Repeats (S28); "Longest time" in the records is elapsed time, the list shows moving time. Fixes are made on branches of their own.
+  - A cloud session can't push a tag or edit a release (HTTP 403): the tag was pushed from the user's computer.

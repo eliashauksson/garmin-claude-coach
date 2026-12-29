@@ -84,6 +84,16 @@
       (is (< 50 (apply max (map width (flight near far))) 200))
       (is (> (apply min (map :zoom (flight near (assoc near :x 100.05)))) 10.5)))))
 
+(deftest dark-test
+  (testing "the CSS filters' matrices (W3C, Filter Effects) one after the other, by hand"
+    ;; white: inverted 0, brightness 0, contrast 127.5 - 1.05 * 127.5 = -6.4, held at 0
+    (is (= [0 0 0] (motion/dark [255 255 255])))
+    ;; black: 255 after the inversion, 204 after the brightness, 127.5 + 1.05 * 76.5 = 207.8
+    (is (= [208 208 208] (motion/dark [0 0 0])))
+    ;; red: inverted [0 255 255]; turned [401.4 146.4 146.4], held at [255 146.4 146.4]; its grey is 169.5;
+    ;; 0.2 of it and 0.8 of the grey [186.6 164.9 164.9]; brightness [149.3 131.9 131.9]; contrast
+    (is (= [150 132 132] (motion/dark [255 0 0])))))
+
 (deftest year-before-test
   (testing "every day of a leap year and the years around it, as java.time has it"
     (doseq [i (range 1100)
