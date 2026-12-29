@@ -35,7 +35,7 @@
 
 (defn- box-of [{:keys [south north west east]}] [south north west east])
 
-(def ^:private cached-lines "How many lines a round keeps unpacked, about 30 KB each." 300)
+(def ^:private cached-lines "How many lines a round keeps unpacked, about 30 KB each." 2500)
 
 (defn- line-cache
   "(fn [activity-id]) to its line, keeping the last ones: a round compares each recording with many."
@@ -83,10 +83,21 @@
        (filter #(repeats/boxes-meet? box (box-of %)))
        (mapv :activity_id)))
 
+(def ^:private place-lines "The lines of the places used last, by [id created_at points]: unpacking them takes longest."
+  (context/per-athlete-atom {}))
+
+(defn- with-line [{:keys [id created_at points data] :as place}]
+  (let [k    [id created_at points]
+        line (or (get @place-lines k)
+                 (let [l (unpack-line data)]
+                   (swap! place-lines #(assoc (if (< (count %) 100) % {}) k l))
+                   l))]
+    (assoc place :line line)))
+
 (defn- places-near [ds kind family box]
   (->> (db/query ds ["SELECT * FROM places WHERE kind = ? AND family = ? ORDER BY id" kind family])
        (filter #(repeats/boxes-meet? box (box-of %)))
-       (mapv #(assoc % :line (unpack-line (:data %))))))
+       (mapv with-line)))
 
 (defn- climbed
   "The stretches where a recording went up `climb`, without those of a lift."
@@ -282,7 +293,7 @@
 
 (defn- place-row [ds id]
   (when-let [p (first (db/query ds ["SELECT * FROM places WHERE id = ?" id]))]
-    (assoc p :line (unpack-line (:data p)))))
+    (with-line p)))
 
 (defn places
   "The climbs and routes done `listed-from` times or more, most often first. Hidden ones are in it, marked."
@@ -290,10 +301,10 @@
   (let [by-place (efforts-of ds)]
     {:updating (updating?)
      :places   (->> (db/query ds ["SELECT * FROM places"])
-                    (keep (fn [{:keys [id data] :as p}]
+                    (keep (fn [{:keys [id] :as p}]
                             (let [times (vec (by-place id))]
                               (when (>= (count times) listed-from)
-                                (assoc (summary (assoc p :line (unpack-line data)) times) :times (mapv :sec times))))))
+                                (assoc (summary (with-line p) times) :times (mapv :sec times))))))
                     (sort-by (juxt (comp - :count) :id))
                     vec)}))
 

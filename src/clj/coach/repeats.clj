@@ -217,14 +217,15 @@
 ;; ---------------------------------------------------------------------------
 ;; One line on another. Points are metres on a flat map around the reference's start
 
-(defn- xs ^doubles [{:keys [lon]} lat0]
-  (let [k (* metres-per-degree (Math/cos (Math/toRadians lat0)))]
-    (double-array (map #(* k (double %)) lon))))
+(defn- scaled ^doubles [degrees k]
+  (let [a (double-array degrees) k (double k)]
+    (dotimes [i (alength a)] (aset a i (* k (aget a i))))
+    a))
 
-(defn- ys ^doubles [{:keys [lat]}]
-  (double-array (map #(* metres-per-degree (double %)) lat)))
-
-(defn- on-plane [line lat0] {:x (xs line lat0) :y (ys line) :n (count (:lat line))})
+(defn- on-plane [{:keys [lat lon]} lat0]
+  {:x (scaled lon (* metres-per-degree (Math/cos (Math/toRadians lat0))))
+   :y (scaled lat metres-per-degree)
+   :n (count lat)})
 
 (defn- distances
   "Metres from each point of the plane line to the point [px py]."
@@ -290,6 +291,24 @@
                 (recur (rest starts) i1 (conj out [i0 i1]))
                 (recur (rest starts) free out)))))))))
 
+(def ^:private probes 8)
+
+(defn- may-share?
+  "A quick look before the exact one: whether the line comes near enough of a few points spread along the reference."
+  [{rx :x ry :y rn :n} {px :x py :y pn :n}]
+  (let [^doubles rx rx ^doubles ry ry ^doubles px px ^doubles py py rn (long rn) pn (long pn)
+        n (long probes) enough (long (Math/floor (* 0.75 kept n)))]
+    (loop [k 0 hits 0]
+      (cond (>= hits enough)             true
+            (< (+ hits (- n k)) enough)  false
+            :else
+            (let [j (quot (* (inc (* 2 k)) rn) (* 2 n)) x (aget rx j) y (aget ry j)]
+              (recur (inc k)
+                     (long (loop [i 0]
+                             (cond (>= i pn) hits
+                                   (< (Math/hypot (- (aget px i) x) (- (aget py i) y)) near-m) (inc hits)
+                                   :else (recur (inc i)))))))))))
+
 (defn shared
   "The longest stretch of `ref` that the line follows too, in the same direction; nil when that is less than `kept` of it."
   [ref line]
@@ -303,7 +322,7 @@
         x1   (+ (double (areduce rx i a (- Double/MAX_VALUE) (max a (aget rx i)))) m)
         y0   (- (double (areduce ry i a Double/MAX_VALUE (min a (aget ry i)))) m)
         y1   (+ (double (areduce ry i a (- Double/MAX_VALUE) (max a (aget ry i)))) m)
-        in   (filterv #(and (<= x0 (aget px %) x1) (<= y0 (aget py %) y1)) (range (:n p)))
+        in   (delay (filterv #(and (<= x0 (aget px %) x1) (<= y0 (aget py %) y1)) (range (:n p))))
         try-group
         (fn [g]
           (when (>= (count g) (* 0.5 n))
@@ -322,7 +341,7 @@
                     (when (and (>= (/ (double (count ks)) (inc (- j i))) follows)
                                (<= (* 0.85 (- j i)) moved (* 1.2 (- j i))))
                       [i j])))))))]
-    (->> (groups in 25)
+    (->> (when (may-share? r p) (groups @in 25))
          (keep try-group)
          (reduce (fn [a b] (if (and a (>= (- (peek a) (first a)) (- (peek b) (first b)))) a b)) nil))))
 
