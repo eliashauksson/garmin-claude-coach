@@ -109,6 +109,15 @@ models of `ai-settings/credit-defaults`. 31 days because the billing day isn't k
 The namespaces and the data flow are described in [architecture.md](architecture.md), the rules of the
 code in [conventions.md](conventions.md). The first specification is [coach-dashboard-spec.md](../coach-dashboard-spec.md).
 
+### The animations' globe
+The land, borders and names on the globe of the animation One way are `resources/public/world.json`, made from Natural Earth's
+1:50 m countries (public domain). Making it again needs three npm packages the app doesn't use, so do it in an empty folder:
+```
+curl -fO https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_50m_admin_0_countries.geojson
+npm install topojson-server topojson-client topojson-simplify
+node <this repository>/dev/world_data.mjs ne_50m_admin_0_countries.geojson <this repository>/resources/public/world.json
+```
+
 ## How it is developed
 In small steps with Claude Code. Each is planned and approved first, built with its tests, reviewed by OpenAI's Codex and by a
 subagent that sees only the plan and the change, and merged only after approval. The rules are in

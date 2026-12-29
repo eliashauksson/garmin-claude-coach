@@ -86,6 +86,33 @@
         (last pts)))
 
 ;; ---------------------------------------------------------------------------
+;; For the animations: a route's shape
+
+(defn evenly
+  "At most `n` of `xs`, evenly chosen, the first and the last among them."
+  [xs n]
+  (let [xs (vec xs)
+        c  (count xs)]
+    (if (<= c n) xs (mapv #(xs (quot (* % (dec c)) (dec n))) (range n)))))
+
+(defn shape
+  "Only the form of a route, without the place: the points of all its `segments`, at most `n`, as [x y x y ...] in
+  whole numbers around the middle of the route's frame, the farthest 100 away, north up. A gap becomes a straight
+  line. Nil when all points are the same."
+  [segments n]
+  (let [pts (evenly (apply concat segments) n)]
+    (when (seq pts)
+      (let [lats  (map first pts)
+            lat0  (/ (+ (apply min lats) (apply max lats)) 2)
+            ps    (map #(xy lat0 %) pts)
+            mid   (fn [vs] (/ (+ (apply min vs) (apply max vs)) 2))
+            c     [(mid (map first ps)) (mid (map second ps))]
+            r     (apply max (map #(dist c %) ps))
+            whole (fn [v] (long (Math/round (double (* 100 (/ v r))))))]
+        (when (pos? r)
+          (into [] (mapcat (fn [[x y]] [(whole (- x (c 0))) (whole (- y (c 1)))])) ps))))))
+
+;; ---------------------------------------------------------------------------
 ;; Encoded polyline (https://developers.google.com/maps/documentation/utilities/polylinealgorithm)
 
 (defn- round5 [x] (long (Math/round (* (double x) 1e5))))

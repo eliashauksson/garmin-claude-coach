@@ -28,6 +28,8 @@
           :sub (t "Use of your bikes, shoes, other gear and their parts")})
     (row {:href "#/year" :icon :nav-calendar :accent "--pink" :tint "--chip-ski-bg" :title (t "Year in review")
           :sub (t "Your hours, sports, biggest days and streaks, card by card")})
+    (row {:href "#/animations" :icon :play :accent "--amber" :tint "--tint-amber" :title (t "Animations")
+          :sub (t "Your routes in motion, for any time frame")})
     (row {:href "#/wiki" :icon :nav-metrics :accent "--purple" :tint "--tint-purple" :title (t "Wiki")
           :sub (t "The numbers, how a training is built and the principles behind it")})
     (row {:href "#/settings" :icon :nav-settings :accent "--text-2" :tint "--surface-2" :title (t "Settings")

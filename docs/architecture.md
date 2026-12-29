@@ -37,6 +37,10 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   year-data: its DB glue, rows through `overview/activity`, peaks through `peaks/peaks-by-ids`, CTL through `analysis/pmc`,
   planned sessions through `plan/workouts`, the FTP estimates, measured VO2 max, race predictions, health days, adjustments
   and coach's notes from their tables; answers `/api/year/:year` and, fetched apart because it is large, `/api/year/:year/tracks`
+- animation: pure, what the animations of a time frame are drawn from: `groups` (weeks, months or years, at most 24), the
+  city One way begins in, and `answer`: the activities with their totals and shapes, never a coordinate or name of a place
+  passed (`:start` is only the nearest listed city) · animation-data: its DB glue, answers `/api/animation?from=&to=`
+  and, with the real routes of each place, `/api/animation/places` (`places`, for the one animation on a map)
 - readiness: pure morning readiness check · adapt: signals that the plan should adapt. Sleep breathing rate and SpO2 are judged
   against the athlete's own 60 days (`analysis/wellness-with-limits`, limits in metrics.clj)
 - **Data the device never measured is hidden**: `analysis/available` (any value in the last 180 days) is sent as `:has` with
@@ -177,14 +181,15 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   linking to the activity), 2D on Leaflet, 3D terrain on MapLibre GL 6 (not bundled: resources/public/vendor/maplibre/, copied by `npm install`, loaded on first 3D use by coach.vendor)
 - own (cljc): pure, the form's choices for the athlete's own sessions and a week's planned and extra time · views/own: the form,
   that line, the correction on an activity's page
-- views/: today (start page; its cards in views/dashboard/), trends (long-term sections, jump bar), plan (`?view=week|calendar|season`),
+- views/: today (start page; its cards in views/dashboard/), animations (`#/animations?a=<animation>&p=year|12m|all|own&from=&to=`, under More: the time frame, the
+  five animations, One way's start city), trends (long-term sections, jump bar), plan (`?view=week|calendar|season`),
   calendar (the Plan page's calendar view), heatmap (Map tab), more (the More tab's list), athlete, settings, costs,
   metrics (explains every metric: search and layout, the entries are in coach.wiki), wiki (`#/wiki?p=<page>&s=<section>`: the
   start page, "How a training is built" with its drawings, the training principles), day, activity, feedback, load, season, status (error banner), workout (a planned
   session's card), structure (block profile/list, planned vs actual bits), year (the year in review `#/year?y=…&c=<card>`:
   full-screen story, `cards` is its list, a card that needs more than the year's answer has its own URL in `urls`, `:info`
   is the metrics entry its "?" opens; also its row on Today in December and January; the cards are in views/year/: activities,
-  fitness, recovery, coach, review (Claude's review), summary (the year as one picture: draws coach.year-picture's layout on a canvas, keeps its PNG
+  fitness, recovery, coach, motion (the five animations of the year), review (Claude's review), summary (the year as one picture: draws coach.year-picture's layout on a canvas, keeps its PNG
   ready, saves and shares it), and common for what they share)
 - views/flyover (`#/activities/:id/flyover`, opened from the activity's map): an activity's film in full screen, its options (page state) and
   saving; what the film is doing is under `[:ui :flyover]`. flyover-map draws it: MapLibre's picture of the second is copied to a canvas of
@@ -202,6 +207,14 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   route being drawn with undo and redo; a point `[lon lat true]` is reached in a straight line
 - year-tracks: draws the year's GPS tracks on a canvas, without a map (`draw!` takes any 2D context and rectangle: the
   tracks card and the summary's picture)
+- motion-canvas: draws four of the animations (Tangle, Month by month, Layers, One way) on a canvas and plays all five; finished
+  lines are baked onto canvases of their own, so a frame costs only the new ones. With reduced motion only the end shows
+- motion-map: the fifth, Place by place: the map (OpenStreetMap tiles, drawn here and not by Leaflet), the routes and the
+  camera's flights from place to place, each on its canvas (`motion/flight-view` is the path)
+- cljc motion: pure, the animations' timing: what is drawn after some seconds, how bright a line is, the counters
+- cljc cities: pure, 238 cities with their names in three languages, and the great-circle maths One way needs.
+- motion-globe: the globe under One way: land, borders and countries' names from resources/public/world.json
+  (`dev/world_data.mjs`), so without a map service. An outline that reaches the far side is moved out to the globe's rim
 - cljc i18n: `t`/`tk`, language from server · i18n-de / i18n-fr: dictionaries keyed by English text
 - cljc sky: pure, the night sky behind the 3D globe (sidereal time, precession, camera frame, galactic coords); data in resources/public/sky/ (`make sky`)
 - cljc peak-density: pure, which peaks the map draws at a zoom (prominence bands: 1500 m at the world view, 1000 m from zoom 3, 500 m at 5 … all at zoom 10); the 3D
@@ -214,7 +227,8 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   no e-bikes), session matching (`fulfils?` uses `session-kind` for non-mountain sessions) and what counts in the plan's
   checks (`trains?`). Every other namespace asks here
 - cljc track: pure, GPS tracks for the heatmap (split, simplify, encoded polyline); stored in `activity_metrics.track`;
-  for the year in review the area most tracks start in (`busiest-area`) and coarser lines (`thin`)
+  for the year in review the area most tracks start in (`busiest-area`) and coarser lines (`thin`); for the animations a
+  track as a shape without a place (`shape`)
 - cljc year-picture: pure, what is on the year in review's picture (`blocks`) and where (`layout`)
 - cljc wiki/: pure, the wiki's texts as data. pages (their shape, the list of the principles' pages and `metrics`, the Metrics page's groups):
   basics, running, cycling, mountain, swimming, triathlon; findings (the research findings that several pages share); training (the example of "How a training is built": season, week, session and mornings, held to the app's own rules

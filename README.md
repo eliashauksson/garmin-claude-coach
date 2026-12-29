@@ -213,6 +213,19 @@ recoveries, cool-down) with its targets, and four mornings with what the app sug
 - Totals, peak fitness, best power, sleep and resting heart rate with their change from the same dates of the year
   before. It's on the More tab, and on Today in December and January.
 
+### 🎬 Your routes in motion
+
+<img src="docs/img/animations.jpg" alt="Four animations: every route in one circle, the routes as a stack by date, the year's distance as a line across the globe, and the routes of a place on the map (made-up data)">
+
+- **Five animations** of any time frame: this year, the last 12 months, everything or your own dates. They're under
+  More › Animations, and the year in review has all five for its year.
+- **Tangle** draws every route in one circle, **Month by month** gives each month its own small drawing, and
+  **Layers** stacks your routes by date.
+- **One way** lays all your kilometres end to end across the globe, from the large city nearest to most of your starts,
+  or one you pick. You see the countries and cities you'd have passed.
+- **Place by place** starts all routes of your most frequent place at once, on the map. The camera pulls back as they
+  grow, then flies to the next place.
+
 ### 🔧 Gear
 
 <img src="docs/img/gear.png" alt="The Gear page: bikes, shoes and skis with their parts and jobs, each with a bar up to the end of its range and a dotted line where the checks start (made-up data)">
@@ -286,7 +299,7 @@ The guide also covers more athletes on one server.
 |---|---|
 | Garmin Connect / COROS | reading your data, and writing a workout only when you press *Send to device* |
 | Claude API | the coach: training summaries, what you write in a chat, your athlete document and plans, including names you give your own sessions; for a year's review, when you ask for one, the year's numbers and the names of the summits you reached. Once a day also a look at the list of Claude models and, when there is a new one or the API rejects one, a made-up test request: no personal data |
-| Map tile servers (including OpenFreeMap) | the map area you look at or fly over, including views in the route builder |
+| Map tile servers (including OpenFreeMap) | the map area you look at or fly over, including views in the route builder, and the places of your recorded tracks in the animation Place by place (OpenStreetMap) |
 | GitHub | one download of the routing program BRouter on your first route |
 | brouter.de | which 5° square of roads you need. The app requests its download size first and downloads the square only after you approve that size |
 | GitHub, Overpass, Nominatim | the peak dataset blocks, summit names and place search |
