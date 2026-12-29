@@ -160,7 +160,14 @@
     (is (= ["A normal day of eating" "Eat a bit more today" "Eat more today" "Eat a lot more today"]
            (map #(title % []) [[] [(run 60)] [(run 120)] [(ride 240)]])))
     (is (= "Eat a bit more, for tomorrow" (title [] very-long) (title [(run 60)] very-long)))
-    (is (= "Eat more today" (title [(run 120)] very-long)) "a long day already asks for more")))
+    (is (= "Eat more today" (title [(run 120)] very-long)) "a long day already asks for more")
+    (doseq [[s n] [[[(run 60)] []] [[(run 120)] []] [[(ride 240)] []] [[] very-long]]]
+      (is (not (re-find #"today|tomorrow" (:later_title (eating/day s n me)))) "another day isn't called today"))))
+
+(deftest the-whole-session
+  (is (some #{{:text "About {0} g over the whole session." :args [180]}}
+            (mapcat :lines (:meals (eating/day [(ride 240)] [] me))))
+      "4 hours at 45 g, the middle of 30 and 60"))
 
 (deftest keto-is-respected
   (let [day (eating/day [(ride 240)] [] (assoc me :way "keto"))]

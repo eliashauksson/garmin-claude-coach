@@ -117,6 +117,9 @@
   [athlete prefs]
   (let [out (ruled-out athlete)] (remove #(some out (:has (foods %))) prefs)))
 
+(def ^:private replaces "A special kind of food, and the usual one it stands in for."
+  {:oats-gf :oats :milk-lf :milk :yoghurt-lf :yoghurt})
+
 (defn- pick [athlete & prefs] (first (allowed athlete prefs)))
 
 (def ^:private plants? #{"mostly-plants" "vegetarian" "vegan"})
@@ -354,6 +357,7 @@
                        (tk "For example rice cakes and dried fruit, and something to drink.")
                        (during-foods hi)))
                (text (tk "Start in the first half hour, before you feel hungry, and drink to your thirst."))]
+        grams? (conj (text (tk "About {0} g over the whole session.") (r10 (* (middle per_hour) (/ (:min s) 60.0)))))
         (> hi 60) (conj (text (tk "Build up to this amount over a few weeks.")))
         (= "lower-carb" (:way athlete)) (conj (text (tk "Lower carb fits other meals better than this one.")))))))
 
@@ -383,6 +387,9 @@
 (def titles {0 (tk "A normal day of eating") 1 (tk "Eat a bit more today") 2 (tk "Eat more today")
              3 (tk "Eat a lot more today")})
 (def eve-title (tk "Eat a bit more, for tomorrow"))
+(def later-titles "The same for a day that isn't today."
+  {0 (tk "A normal day of eating") 1 (tk "Eat a bit more") 2 (tk "Eat more") 3 (tk "Eat a lot more")})
+(def ^:private later-eve-title (tk "Eat a bit more, for the day after"))
 
 (def ^:private meanings
   {0 (tk "About a quarter of your plate is pasta, rice, potatoes or bread.")
@@ -409,6 +416,7 @@
         shown  (if eve? (max 1 level) level)]
     (cond-> {:level shown :eve eve?
              :title    (if eve? eve-title (titles level))
+             :later_title (if eve? later-eve-title (later-titles level))
              :meaning  (cond k? (keto-meanings shown) eve? eve-meaning :else (meanings level))
              :minutes  (total-min sessions) :tomorrow_min (total-min tomorrow)
              :sessions (mapv #(select-keys % [:title :kind :min :id]) sessions)
@@ -430,7 +438,8 @@
         no-dairy? (or vegan? (no? "milk"))
         entry (fn [label prefs & notes]
                 {:name  label
-                 :foods (mapv #(:label (foods %)) (take 7 (allowed athlete prefs)))
+                 :foods (let [ids (allowed athlete prefs)]
+                          (mapv #(:label (foods %)) (take 7 (remove (comp (set ids) replaces) ids))))
                  :notes (vec (remove nil? notes))})]
     (vec
      (remove

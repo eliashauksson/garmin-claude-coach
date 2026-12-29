@@ -3606,7 +3606,7 @@
    "{0} slices" "{0} Scheiben"
    "15 µg a day is the Swiss advice when you get little sun. It corrects a lack, it doesn't make you faster." "15 µg pro Tag lautet die Schweizer Empfehlung, wenn du wenig Sonne hast. Das behebt einen Mangel, schneller macht es dich nicht."
    "300 to 600 mg of sodium an hour in long efforts. It doesn't protect you if you drink too much, and it hasn't been shown to stop cramps." "300 bis 600 mg Natrium pro Stunde bei langen Belastungen. Es schützt dich nicht, wenn du zu viel trinkst, und dass es Krämpfe verhindert, ist nicht belegt."
-   "A normal day of eating" "Heute normal essen"
+   "A normal day of eating" "Ein normaler Esstag"
    "Eat a bit more today" "Heute etwas mehr essen"
    "Eat more today" "Heute mehr essen"
    "Eat a lot more today" "Heute deutlich mehr essen"
@@ -3831,4 +3831,9 @@
    "uncertain" "unsicher"
    "without {0}" "ohne {0}"
    "works" "wirkt"
-   "{0} to {1} g of carbohydrate each hour." "Jede Stunde {0} bis {1} g Kohlenhydrate."})
+   "{0} to {1} g of carbohydrate each hour." "Jede Stunde {0} bis {1} g Kohlenhydrate."
+   "Eat a bit more" "Etwas mehr essen"
+   "Eat more" "Mehr essen"
+   "Eat a lot more" "Deutlich mehr essen"
+   "Eat a bit more, for the day after" "Etwas mehr essen, für den Tag danach"
+   "About {0} g over the whole session." "Rund {0} g über die ganze Einheit."})

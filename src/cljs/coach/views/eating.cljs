@@ -3,12 +3,17 @@
   (coach.eating, worked out on the server), the nutrients to look after and supplements. Also its card on Today and its
   switches for Settings."
   (:require [clojure.string :as str]
-            [coach.i18n :refer [t]]
+            [coach.i18n :as i18n :refer [t]]
             [coach.ui :as ui]))
 
 (def url "/api/eating")
 
 (defn- line [{:keys [text args]}] (apply t text args))
+(defn- inside
+  "A food's name in the middle of a phrase: nouns keep their capital in German only."
+  [label]
+  (let [s (t label)] (if (= "de" @i18n/lang) s (str (str/lower-case (subs s 0 1)) (subs s 1)))))
+(defn- title-of [i day] (t ((if (zero? i) :title :later_title) day)))
 (defn- time-of [minutes] (ui/hm (* 60 minutes)))
 (defn- g-range [[low high]] (str (ui/thousands low) "–" (ui/thousands high) " g"))
 
@@ -70,7 +75,7 @@
   [:li {:replicant/key label}
    [:span (t label)
     (when alt
-      [:span.sub (str (t "or {0}" (t (:label alt))) (when-let [a (amount-of alt)] (str ", " a)))])]
+      [:span.sub (str (t "or {0}" (inside (:label alt))) (when-let [a (amount-of alt)] (str ", " a)))])]
    (when-let [a (amount-of item)] [:b a])])
 
 (defn- meal [i {:keys [name items lines session]}]
@@ -91,9 +96,10 @@
      [:div.sub {:replicant/key "w"}
       (t "Worked out for {0} kg. A starting point, not a limit: if you're hungry, eat more." (ui/fixed (:kg weight) 0))])))
 
-(defn- day-button [i chosen {:keys [date level title minutes]}]
+(defn- day-button [i chosen {:keys [date level minutes] :as day}]
   (let [d (ui/parse-date date)]
-    [:button.eat-day {:replicant/key date :class (when (= i chosen) "on") :aria-pressed (= i chosen) :title (t title)
+    [:button.eat-day {:replicant/key date :class (when (= i chosen) "on") :aria-pressed (= i chosen)
+                      :title (title-of i day)
                       :on {:click [[:set-ui :eating-day i]]}}
      [:b (if (zero? i) (t "Today") (ui/weekdays (.getDay d)))]
      (level-bars level)
@@ -107,7 +113,7 @@
       (map-indexed (fn [i x] (day-button i chosen x)) days)]
      [:div.row {:replicant/key "day"}
       (ui/card {:flex "1 1 320px" :class "eat-today"}
-               [:h2 (t (:title day))]
+               [:h2 (title-of chosen day)]
                [:p.sub (why day (zero? chosen))]
                [:p (t (:meaning day))]
                (plate (:plate day) keto?)
@@ -125,7 +131,7 @@
            (ui/label-row {:icon :heart :accent "--blue" :tint "--tint-blue" :soft? true :label (t "How you eat")
                           :right [:a.link {:href "#/athlete"} (t "Change")]})
            [:div.pills [:span.pill.current (t (:label way))]
-            (for [a avoid] [:span.pill {:replicant/key a} (t "without {0}" (t a))])]
+            (for [a avoid] [:span.pill {:replicant/key a} (t "without {0}" (inside a))])]
            [:p (if (:known way)
                  (t (:note way))
                  (t "The coach doesn't know yet how you eat, so this is for someone who eats everything. Tell it under Athlete, with Edit with Claude: for example that you eat vegetarian, what you don't tolerate and which supplements you take."))]
@@ -145,7 +151,7 @@
             (for [{:keys [name foods notes]} nutrients]
               [:div {:replicant/key name}
                [:h3 (t name)]
-               (when (seq foods) [:p (str/join ", " (map t foods))])
+               (when (seq foods) [:p (str/join " · " (map t foods))])
                (for [n notes] [:p.sub {:replicant/key n} (t n)])])]))
 
 (defn- supplement-card [groups words-only?]

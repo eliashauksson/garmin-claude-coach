@@ -646,9 +646,10 @@
   [ds]
   ["/eating" {:get (fn [_]
                      ;; an overview from before it said how the athlete eats is rewritten once they switch this on
-                     (let [job (when (and (eating-data/on? ds) (claude/api-key?)) (athlete-chat/ensure-summary! :eating))]
+                     (let [job (when (and (eating-data/on? ds) (claude/api-key?))
+                                 (athlete-chat/ensure-summary! :eating))]
                        (ok-tr ds (cond-> (eating-data/page ds (season/today))
-                             (:summarising job) (assoc :summarising true)))))
+                                   (:summarising job) (assoc :summarising true)))))
               :put (guarded (fn [req] (ok (eating-data/save-settings! ds (body req)))))}])
 
 (defn- cycle-routes

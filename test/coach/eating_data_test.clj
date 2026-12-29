@@ -75,7 +75,9 @@
   (let [ds (temp-ds)]
     (on! ds)
     (db/upsert-activities! ds [(activity 1 "cycling" 130)])
-    (eats nil (is (= [130 0 0 0 0 0 0] (minutes ds))))))
+    (eats nil
+      (is (= [130 0 0 0 0 0 0] (minutes ds)))
+      (is (= "ride" (name (:kind (first (:sessions (first (:days (data/page ds today)))))))) "its sport counts too"))))
 
 (deftest when-amounts-are-shown
   (let [ds    (temp-ds)

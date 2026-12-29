@@ -3833,4 +3833,9 @@
    "uncertain" "incertain"
    "without {0}" "sans {0}"
    "works" "efficace"
-   "{0} to {1} g of carbohydrate each hour." "{0} à {1} g de glucides par heure."})
+   "{0} to {1} g of carbohydrate each hour." "{0} à {1} g de glucides par heure."
+   "Eat a bit more" "Mange un peu plus"
+   "Eat more" "Mange plus"
+   "Eat a lot more" "Mange beaucoup plus"
+   "Eat a bit more, for the day after" "Mange un peu plus, pour le lendemain"
+   "About {0} g over the whole session." "Environ {0} g sur toute la séance."})

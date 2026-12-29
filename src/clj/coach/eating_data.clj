@@ -116,7 +116,7 @@
        :supplements_taken (:supplements athlete)
        :words_only    (:words-only athlete)
        :days (mapv (fn [d]
-                     {:date (:date d) :suggestion (:title d) :meaning (:meaning d)
+                     {:date (:date d) :suggestion ((if (= today (:date d)) :title :later_title) d) :meaning (:meaning d)
                       :carbohydrate_g (:carbs d) :protein_g (:protein d)
                       :during (vec (for [m (:meals d) :let [g (:per_hour (:session m))] :when g]
                                      {:session (:title (:session m)) :carbohydrate_g_per_hour g}))})

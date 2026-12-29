@@ -1617,7 +1617,7 @@ nav.seg a.on { background: var(--ink); color: var(--on-ink); }
 .eat-supplements summary { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 0; font-size: 14px; cursor: pointer; }
 .eat-supplements summary::-webkit-details-marker { display: none; }
 @media (max-width: 480px) {
-  .eat-week { gap: 4px; }
+  .eat-week { gap: 4px; grid-template-columns: minmax(0, 1.6fr) repeat(6, minmax(0, 1fr)); }
   .eat-day { padding: 9px 1px; font-size: 12px; }
   .eat-day .sub { font-size: 11px; }
 }
