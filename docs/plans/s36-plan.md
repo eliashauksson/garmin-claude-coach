@@ -27,8 +27,8 @@ What the athlete sees:
 - **`src/cljc/coach/layout.cljc`,** new, pure: the ids of the pages and cards in their default order, and `(arrange known saved)`. It
   drops ids that are gone and repeated ones. A page or card that the saved choice doesn't know goes to its default group, after its
   nearest default neighbour before it. So a new page is under More and a new card is on Today for everyone, including those who edited.
-- **Stored** as JSON in the athlete's own database: `db/set-state!` under `:layout`, no new table. Only what differs from the default is
-  kept: a page or part never edited follows later defaults.
+- **Stored** as JSON in the athlete's own database: `db/set-state!` under `:layout_pages` and `:layout_cards`, no new table. A part (the menu
+  or Today) that was never edited isn't kept and follows later defaults.
 - **Route** `/api/layout`, GET and PUT, `guarded` like `/api/lang`, and in the list of `api_routes_test`. Unknown ids are refused.
 - **No jump on load:** the browser keeps a copy in localStorage and draws from it, as it does for the language. The server's wins.
 - **Menu:** `app.cljs`'s `nav-items` and `more.cljs`'s rows come from one list of pages (title, line, icon, link). A page that is in the
@@ -65,5 +65,8 @@ Another start page than Today, several saved layouts, dragging, editing Trends o
   places and sizes as before for an athlete who arranged nothing (compared with `main` in Chromium, 390 and 1280 px).
 - The edit lists are pages of their own address (`#/more?edit=1`, `#/?edit=1`), so that "back" and a reload work.
 - Fitness and form also shows the ramp rate, as on Trends.
-- **Where it stands:** waits for the user's look. Then: merge `main` in (strength, stretching and eating may be there; their pages and
+- The look was approved on 2026-12-29. The reviews (Codex 10 findings, the `reviewer` 9) led to: the server's choice is loaded before a tap counts, each
+  part is stored on its own, readiness keeps its place among the four values, "← More" goes away on a page in the menu, tests of the route.
+- Kept as it is: before there is any health data, the edit list offers the four values, as Today shows them then too (`ui/has?`).
+- **Where it stands:** reviewed. Next: merge `main` in (strength, stretching and eating may be there; their pages and
   cards go into `coach.layout`), README, user guide, architecture, new pictures, the review, a clean checkout.

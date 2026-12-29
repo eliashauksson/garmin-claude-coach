@@ -396,8 +396,8 @@
     (js/setTimeout (fn [] (.then (.. js/document -fonts -ready) #(.scrollIntoView node #js {:block block}))) 0)))
 
 (defn back-link
-  "The way back from a page: \"← More\" for one opened from the More tab, or `label` to `href`."
-  ([] (back-link "#/more" (t "← More")))
+  "The way back from a page: \"← More\" for one opened from the More tab (hidden while the page is in the menu), or `label` to `href`."
+  ([] (update (back-link "#/more" (t "← More")) 1 assoc :class "to-more"))
   ([href label] [:a.back {:href href} label]))
 
 (defn card

@@ -146,27 +146,6 @@
       "race"  (not (:ongoing (:race d)))
       (or (nil? has) (ui/has? d has)))))
 
-(def ^:private morning-ids #{"readiness" "sleep" "hrv" "rhr" "bb"})
-
-(defn- morning-group
-  "Neighbours among readiness and the tiles share a grid: the tiles together, readiness before them if it comes first."
-  [cards]
-  (let [ready  (some (fn [[id el]] (when (= "readiness" id) el)) cards)
-        tiles  (for [[id el] cards :when (not= "readiness" id)] el)
-        tiles  (when (seq tiles) [:div.vitals {:replicant/key "vitals"} tiles])
-        first? (= "readiness" (ffirst cards))]
-    [:div.morning {:replicant/key (str "morning-" (ffirst cards))}
-     (if first? (list ready tiles) (list tiles ready))]))
-
-(defn- in-order
-  "The [id element] pairs drawn in their order."
-  [cards]
-  (mapcat (fn [group]
-            (if (morning-ids (ffirst group))
-              [(morning-group group)]
-              (for [[id el] group] [:div {:replicant/key id :style {:display "contents"}} el])))
-          (partition-by (comp boolean morning-ids first) cards)))
-
 (defn- card
   "The card `id` of coach.layout/cards; nil when it has nothing to show today."
   [{:keys [data route] ui-state :ui} id d today]
@@ -188,18 +167,22 @@
       "form"      (load/today-card (get data load-url)))))
 
 (defn- cards
-  "What the athlete chose to see, in their order. The offer to plan the next block always shows: behind today's
-  training or, without that card, first."
+  "What the athlete chose to see, in their order, and the offer to plan the next block, which always shows."
   [{:keys [data] {{:keys [shown]} :cards} :layout :as s} d today]
-  (let [block (when (:block_ending (get data (week/plan-url))) [["block" (season/today-card)]])
-        drawn (for [id shown :let [el (card s id d today)] :when el] [id el])
-        [a b] (split-with #(not= "today" (first %)) drawn)]
-    (cond
-      (and (empty? shown) (not block))
-      [:section.card {:replicant/key "none"}
-       [:div (t "You have hidden every card.") " " [:a {:href "#/?edit=1"} (t "Edit Today")]]]
-      (seq b) (in-order (concat a (take 1 b) block (rest b)))
-      :else   (in-order (concat block drawn)))))
+  (let [drawn (into {} (for [id shown :let [el (card s id d today)] :when el] [id el]))
+        drawn (cond-> drawn (:block_ending (get data (week/plan-url))) (assoc "offer" (season/today-card)))]
+    (list
+     (when (not-any? #(listed? d %) shown)
+       [:section.card {:replicant/key "none"}
+        [:div (t "You have hidden every card.") " " [:a {:href "#/?edit=1"} (t "Edit Today")]]])
+     (for [row (layout/rows (filter drawn (layout/with-offer shown)))]
+       (if (string? row)
+         [:div {:replicant/key row :style {:display "contents"}} (drawn row)]
+         [:div.morning {:replicant/key (str "morning-" (first (flatten row)))}
+          (for [part row]
+            (if (string? part)
+              (drawn part)
+              [:div.vitals {:replicant/key (str "vitals-" (first part))} (map drawn part)]))])))))
 
 (defn view [{:keys [data errors sync route] :as s}]
   (let [d     (get data url)

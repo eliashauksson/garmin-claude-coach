@@ -1126,7 +1126,8 @@ a.back:hover { color: var(--text); }
 .more-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
 .more-text b { font-size: 15px; font-weight: 700; }
 .more-chevron { font-size: 24px; color: var(--text-3); line-height: 1; }
-@media (min-width: 761px) { .more-list.phone-only { display: none; } }
+@media (min-width: 761px) { .more-list.phone-only, main.menu-beyond .back.to-more { display: none; } }
+main.menu-page .back.to-more { display: none; }
 /* "Edit" on More and Today: the lists of coach.views.arrange */
 .edit-link { text-decoration: none; min-height: 36px; }
 .edit-link svg { width: 15px; height: 15px; }

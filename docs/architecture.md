@@ -190,8 +190,8 @@ later step could break are in [conventions.md](conventions.md); the decisions an
 ## Namespaces (src/cljs, src/cljc)
 - app: state, routing, `fetch!` of /api URLs · ui: formatters + shared components · charts: ECharts/Leaflet mount
   (`*tokens*`: the element an ECharts option reads its colour tokens from)
-  Tabs: Today `#/`, Plan `#/plan?view=…`, Trends `#/trends`, Map `#/map`, More `#/more` (opens `#/athlete`, `#/wiki`,
-  `#/year`, `#/settings`; their active tab is More; the wiki opens `#/metrics`). Activity, Day and Session pages light up Plan. Old links: `#/calendar` →
+  Tabs: Today `#/`, More `#/more` and between them the pages the athlete chose (`coach.layout`; by default Plan `#/plan?view=…`, Trends `#/trends`,
+  Map `#/map`). The active tab of a page that isn't in the menu, and of Settings, is More; the wiki opens `#/metrics`. Activity, Day and Session pages light up Plan. Old links: `#/calendar` →
   Plan calendar view, `#/costs` → Settings' Claude tab, `#/activities` and unknown routes → Today
 - heat: the Map tab's heatmap (canvas; grounds: OSM dark/light, Esri satellite, Tracestrack Topo (athlete's key in config.edn `:tracestrack-key`, Settings → Maps, `/api/map-keys`), OpenTopoMap, CyclOSM, swisstopo, Humanitarian: `extra-grounds`; their tile servers see the viewed area) and activity pins (start points merged by `track/cluster`, a click opens a popup
   linking to the activity), 2D on Leaflet, 3D terrain on MapLibre GL 6 (not bundled: resources/public/vendor/maplibre/, copied by `npm install`, loaded on first 3D use by coach.vendor)
@@ -242,7 +242,7 @@ later step could break are in [conventions.md](conventions.md); the decisions an
 - cljc peak-density: pure, which peaks the map draws at a zoom (prominence bands: 1500 m at the world view, 1000 m from zoom 3, 500 m at 5 … all at zoom 10); the 3D
   map's layers are made from its `tiers`
 - layout (cljc): pure, the one list of the menu's and More's `pages` and of Today's `cards` (S36), and the rules for the athlete's choice (`arrange`:
-  every item exactly once, a new one at its default place) · layout-data: keeps it in sync_state `:layout`, only what isn't the default; `/api/layout`
+  every item exactly once, a new one at its default place) · layout-data: keeps it in sync_state `layout_pages` and `layout_cards`, null while it is the default; `/api/layout`
   · views/arrange: the edit lists (`#/more?edit=1`, `#/?edit=1`); `app/arrange!` saves each tap, `views/today`'s `card` draws a card by its id
 - views/gear: the Gear page (`#/gear`, under More) with its dialogs (`[:ui :gear]`), `today-card` when something is due, and `chooser`, the bike or
   shoes of an activity, inside `views/feedback`

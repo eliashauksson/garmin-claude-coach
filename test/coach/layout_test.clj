@@ -1,8 +1,11 @@
 (ns coach.layout-test
   "The expected orders are written by hand from the rules in coach.layout's docstrings."
-  (:require [clojure.java.io :as io]
+  (:require [clojure.data.json :as json]
+            [clojure.java.io :as io]
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
+            [coach.api :as api]
+            [coach.context :as context]
             [coach.db :as db]
             [coach.layout :as layout]
             [coach.layout-data :as layout-data]))
@@ -75,8 +78,50 @@
       (doseq [{:keys [icon id]} (concat layout/pages layout/cards)]
         (is (some #(str/includes? % (str icon " ")) (str/split-lines icons)) id)))
     (testing "Today draws every card"
-      (doseq [{:keys [id]} layout/cards]
-        (is (some #(str/includes? % (str "\"" id "\"")) (str/split-lines (source "views/today.cljs"))) id)))))
+      (let [today (source "views/today.cljs")
+            card  (subs today (str/index-of today "(defn- card\n") (str/index-of today "(defn- cards\n"))]
+        (doseq [{:keys [id]} layout/cards]
+          (is (some #(re-find (re-pattern (str "^ +\\(?(\"\\w+\" )*\"" id "\"[ )]")) %) (str/split-lines card)) id))))))
+
+(deftest today-set-out
+  (testing "as it was before anything could be arranged"
+    (is (= ["takeaway" "today" "offer" "year" [["sleep"]] "week"]
+           (layout/rows (layout/with-offer ["takeaway" "today" "year" "sleep" "week"]))))
+    (is (= ["today" ["readiness" ["sleep" "hrv" "rhr" "bb"]] "week"]
+           (layout/rows ["today" "readiness" "sleep" "hrv" "rhr" "bb" "week"]))))
+  (testing "readiness between the tiles stays between them"
+    (is (= [[["sleep"] "readiness" ["hrv" "rhr"]]] (layout/rows ["sleep" "readiness" "hrv" "rhr"]))))
+  (testing "tiles apart from each other are in rows of their own"
+    (is (= [[["sleep"]] "week" [["hrv"]]] (layout/rows ["sleep" "week" "hrv"]))))
+  (testing "no card is lost and none moves, whatever the order"
+    (let [ids (map :id layout/cards) r (java.util.Random. 36)]
+      (dotimes [_ 200]
+        (let [order (java.util.ArrayList. ^java.util.Collection ids)]
+          (java.util.Collections/shuffle order r)
+          (is (= order (flatten (layout/rows order))))))))
+  (testing "the offer without today's training"
+    (is (= ["offer" "year"] (layout/with-offer ["year"])))
+    (is (= ["offer"] (layout/with-offer [])))))
+
+(deftest the-route
+  (let [ds   #(doto (db/datasource (str (java.io.File/createTempFile "coach-layout" ".db"))) db/migrate!)
+        one  (context/with-athlete nil (let [d (ds)] #(api/app d)))
+        anna (context/with-athlete "anna" (let [d (ds)] #(api/app d)))
+        send (fn [app method body & [headers]]
+               (let [r (app {:request-method method :uri "/api/layout"
+                             :headers        (merge {"host" "127.0.0.1:8080"} headers)
+                             :body           (some-> body json/write-str (.getBytes "UTF-8") io/input-stream)})]
+                 [(:status r) (json/read-str (:body r) :key-fn keyword)]))
+        mine (layout/put (:pages by-default) "peaks" :menu)]
+    (is (= [200 by-default] (send one :get nil)))
+    (is (= [200 (assoc by-default :pages mine)] (send one :put {:part "pages" :choice mine}) (send one :get nil)))
+    (is (= [200 by-default] (send anna :get nil)) "the other athlete's stays")
+    (is (= [400 {:error "Unknown page or card"}] (send one :put {:part "pages" :choice {:menu ["nothing"]}})))
+    (is (= 400 (first (send one :put {:choice mine}))) "without a part")
+    (is (= 400 (first (send one :put {:part "pages"}))) "without a choice: only null is the default")
+    (is (= 403 (first (send one :put {:part "pages" :choice nil} {"origin" "https://example.com"}))) "another website")
+    (is (= [200 (assoc by-default :pages mine)] (send one :get nil)) "nothing of that changed it")
+    (is (= [200 by-default] (send one :put {:part "pages" :choice nil})) "back to the default")))
 
 (deftest saving
   (let [dir   (.toFile (java.nio.file.Files/createTempDirectory
@@ -85,20 +130,25 @@
         one   (ds "one.db") other (ds "other.db")
         mine  (-> (:pages by-default) (layout/put "peaks" :menu) (layout/put "wiki" :hidden))]
     (is (= by-default (layout-data/current one)))
-    (is (= (assoc by-default :pages mine) (layout-data/save! one :pages mine) (layout-data/current one)))
+    (is (= (assoc by-default :pages mine) (layout-data/save! one {:part :pages :choice mine})
+           (layout-data/current one)))
     (is (= by-default (layout-data/current other)) "each athlete has their own")
     (testing "what can't be is refused, and the saved choice stays"
       (doseq [[part choice] [[:pages {:menu ["nothing"]}] [:pages {:shown ["plan"]}] [:pages {:menu "plan"}]
-                             [:pages ["plan"]] [:cards {:shown ["peaks"]}] [:other {}] [nil nil]]]
-        (is (thrown? clojure.lang.ExceptionInfo (layout-data/save! one part choice)) (pr-str part choice)))
+                             [:pages ["plan"]] [:pages false] [:cards {:shown ["peaks"]}] [:other {}] [nil nil]]]
+        (is (thrown? clojure.lang.ExceptionInfo (layout-data/save! one {:part part :choice choice}))
+            (pr-str part choice)))
       (is (= mine (:pages (layout-data/current one)))))
+    (testing "the parts are kept apart"
+      (let [today (layout/put (:cards by-default) "last" :hidden)]
+        (is (= {:pages mine :cards today} (layout-data/save! one {:part :cards :choice today})))))
     (testing "the default isn't kept, so a later one applies"
-      (is (= by-default (layout-data/save! one :pages nil)))
-      (is (= {} (db/state-json one :layout)))
-      (layout-data/save! one :cards (:cards by-default))
-      (is (= {} (db/state-json one :layout))))
+      (is (= (:pages by-default) (:pages (layout-data/save! one {:part :pages :choice nil}))))
+      (is (nil? (db/state-json one :layout_pages)))
+      (layout-data/save! one {:part :cards :choice (:cards by-default)})
+      (is (nil? (db/state-json one :layout_cards))))
     (testing "a broken value counts as none"
-      (db/set-state! one :layout "{\"pages\": 5")
+      (db/set-state! one :layout_pages "{\"menu\": 5")
       (is (= by-default (layout-data/current one)))
-      (db/set-state! one :layout "[1]")
+      (db/set-state! one :layout_pages "[1]")
       (is (= by-default (layout-data/current one))))))

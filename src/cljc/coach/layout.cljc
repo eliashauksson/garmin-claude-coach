@@ -4,8 +4,8 @@
   card goes in here, and shows for everyone at its default place, also for an athlete who arranged the rest before it
   existed.
 
-  A choice is {:menu [ids] :more [ids] :hidden [ids]} for the pages and {:shown [ids] :hidden [ids]} for the cards, as
-  the server keeps it under `:layout` ({:pages choice :cards choice}). Today, More and Settings have
+  A choice is {:menu [ids] :more [ids] :hidden [ids]} for the pages and {:shown [ids] :hidden [ids]} for the cards,
+  kept by the server (coach.layout-data). Today, More and Settings have
   fixed places and aren't in it."
   (:require [coach.i18n :refer [tk]]))
 
@@ -106,6 +106,26 @@
   (if (some #{id} (get choice group))
     choice
     (update (update-vals choice (fn [ids] (filterv #(not= id %) ids))) group conj id)))
+
+(defn with-offer
+  "The ids of Today's `shown` cards with \"offer\", what always shows (the next block's): behind today's training or,
+  without that card, first."
+  [shown]
+  (if (some #{"today"} shown)
+    (vec (mapcat #(if (= "today" %) [% "offer"] [%]) shown))
+    (into ["offer"] shown)))
+
+(def ^:private tiles #{"sleep" "hrv" "rhr" "bb"})
+
+(defn rows
+  "How Today sets out the cards `ids`, in their order: an id has the width of the page. Neighbours among readiness and
+  the tiles share a row, [part …], where a part is \"readiness\" or the tiles next to each other, [id …]."
+  [ids]
+  (mapcat (fn [run]
+            (if (some #(or (= "readiness" %) (tiles %)) run)
+              [(vec (mapcat #(if (tiles (first %)) [(vec %)] %) (partition-by (comp boolean tiles) run)))]
+              run))
+          (partition-by #(boolean (or (= "readiness" %) (tiles %))) ids)))
 
 (defn problem
   "Why `choice` can't be saved for `part`, in English; nil when it can."

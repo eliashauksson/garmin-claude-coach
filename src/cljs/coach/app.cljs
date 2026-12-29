@@ -117,7 +117,7 @@
 ;; ---------------------------------------------------------------------------
 ;; Data
 
-(declare load-route! on-hash! refresh!)
+(declare load-route! on-hash! refresh! load-layout!)
 
 (defn fetch! [url & [{:keys [force]}]]
   (when (or force (not (contains? (:data @state) url)))
@@ -218,6 +218,7 @@
                    (swap! state assoc :server-down false :quit false :restarting nil :errors {})
                    (swap! state update :data select-keys (rest (kept-urls)))
                    (load-route! {:force true})
+                   (load-layout!) ; a restored backup has its own
                    (fetch! status/backup-url))
                  (sync-state! b))))
       (.catch (fn [_] (swap! state assoc :server-down true)))
@@ -464,36 +465,49 @@
 
 (defn- show-layout! [saved]
   (let [l (arranged saved)]
-    (.setItem js/localStorage "layout" (js/JSON.stringify (clj->js l)))
-    (swap! state assoc :layout l)))
+    (swap! state assoc :layout l)
+    (try (.setItem js/localStorage "layout" (js/JSON.stringify (clj->js l)))
+         (catch :default _ nil)))) ; full: then the next start only draws the default first
 
-(defonce ^:private layout-saves (atom {:last (js/Promise.resolve) :open 0 :sent 0}))
+;; What is on its way: :loading and :last are the promises of the last GET and PUT, :waiting the choices by part that no
+;; request has taken yet, :sent how many were made
+(defonce ^:private layout-traffic
+  (atom {:loading (js/Promise.resolve) :last (js/Promise.resolve) :waiting {} :sent 0}))
 
 (defn load-layout!
-  "Takes the choice the server has (another device may have changed it), unless a newer one has left here meanwhile."
+  "Takes the choice the server has (another device may have changed it), unless a newer one was made here meanwhile."
   []
-  (let [sent (:sent @layout-saves)]
-    (-> (js/fetch "/api/layout")
-        (.then #(when (.-ok %) (.json %)))
-        (.then #(when (and % (= sent (:sent @layout-saves)) (zero? (:open @layout-saves)))
-                  (show-layout! (js->clj % :keywordize-keys true))))
-        (.catch (fn [_])))))
+  (let [sent (:sent @layout-traffic)]
+    (swap! layout-traffic assoc :loading
+           (-> (js/fetch "/api/layout")
+               (.then #(when (.-ok %) (.json %)))
+               (.then #(when (and % (= sent (:sent @layout-traffic)))
+                         (show-layout! (js->clj % :keywordize-keys true))))
+               (.catch (fn [_]))))))
+
+(defn- put-layout! "Sends the choice for `part` that waits; nil without one." [part]
+  (when-let [[_ choice] (find (:waiting @layout-traffic) part)]
+    (swap! layout-traffic update :waiting dissoc part)
+    (js/fetch "/api/layout" #js {:method "PUT" :headers #js {"Content-Type" "application/json"} :keepalive true
+                                 :body (js/JSON.stringify (clj->js {:part part :choice choice}))})))
 
 (defn- save-layout!
-  "Sends the choice for `part` (nil: the default), one after the other, so that quick taps arrive in their order."
+  "Sends the choice for `part` (nil: the default) once the request before has its answer, so that they arrive in their
+  order; of quick taps only the last one is sent."
   [part choice]
   (let [send (fn []
-               (-> (js/fetch "/api/layout" #js {:method "PUT" :headers #js {"Content-Type" "application/json"}
-                                                :body (js/JSON.stringify (clj->js {:part part :choice choice}))})
-                   (.then #(when-not (.-ok %) (throw (js/Error. (str "HTTP " (.-status %))))))
-                   (.then #(swap! layout-saves update :open dec))
+               (-> (js/Promise.resolve (put-layout! part))
+                   (.then #(when (and % (not (.-ok %))) (throw (js/Error. (str "HTTP " (.-status %))))))
                    (.catch (fn [e]
-                             (swap! layout-saves update :open dec)
                              (swap! state assoc :flash (t "Error: {0}" (.-message e)))
                              (load-layout!)))))]
-    (swap! layout-saves #(-> % (update :open inc) (update :sent inc) (update :last (fn [p] (.then p send)))))))
+    (swap! layout-traffic #(-> % (update :sent inc) (assoc-in [:waiting part] choice)
+                               (assoc :last (.then (:last %) send))))))
 
-(defn- arrange!
+(defn- flush-layout! "The page is being closed: what still waits is sent now." []
+  (run! put-layout! (keys (:waiting @layout-traffic))))
+
+(defn- arrange-now!
   "A tap in the lists of coach.views.arrange: two items swapped, one put into a group, or back to the default. The
   control `what` of the item keeps the focus; at the end of a list the other arrow gets it."
   [[part op & [a b c what]]]
@@ -512,6 +526,11 @@
            (let [el (fn [what] (js/document.getElementById (arrange/dom-id part id what)))
                  at (el what)]
              (some-> (if (some-> at .-disabled) (el (if (= :up what) :down :up)) at) .focus))))))))
+
+(defn- arrange!
+  "`arrange-now!` once the server's choice is here: a tap saves the whole list, so it must not begin from an older one."
+  [args]
+  (.then (:loading @layout-traffic) #(arrange-now! args)))
 
 ;; ---------------------------------------------------------------------------
 ;; Actions (Replicant dispatches data; this interprets it)
@@ -951,7 +970,8 @@
                                  (when (#{:map :routes} page) "wide")
                                  (when (= :plan page) "plan")
                                  (when (calendar-view? s) "cal")
-                                 (when (#{:map :routes} page) "full")])}
+                                 (when (#{:map :routes} page) "full")
+                                 (when (not= "more" active) (if (beyond active) "menu-beyond" "menu-page"))])}
       (status/view s)
       (case page
         :day        (day/view s (first (urls route)) (:date route))
@@ -994,7 +1014,9 @@
   (let [before (get-in @state [:route :page])
         route  (parse-route (.-hash js/location))]
     (swap! state enter-route route)
-    (when (and (= :routes (:page route)) (not= :routes before)) (route-page/enter!)))
+    (when (and (= :routes (:page route)) (not= :routes before)) (route-page/enter!))
+    ;; a tap saves the whole list, so it begins from what the other devices saved
+    (when (arrange/editing? route) (load-layout!)))
   (load-route!))
 
 (defn ^:dev/after-load reload! [] (render!))
@@ -1015,6 +1037,9 @@
   (set! (.. js/document -documentElement -lang) @i18n/lang)
   (load-lang!)
   (load-layout!)
+  (.addEventListener js/window "pagehide" flush-layout!)
+  ;; back on an app that stayed open: the menu may have been changed on another device
+  (.addEventListener js/document "visibilitychange" #(when-not (.-hidden js/document) (load-layout!)))
   (.addEventListener system-dark "change" #(do (apply-theme!) (render!)))
   (on-hash!)
   ;; the loopback token, for the download link and the self-update request
