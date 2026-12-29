@@ -8,7 +8,7 @@
 The page makes no outside requests except for map tiles: OpenStreetMap, the other grounds you choose on the
 Map tab (`extra-grounds` in `heat.cljs`), Esri satellite imagery and Mapterhorn terrain for the 3D map and an activity's flyover
 (`npm install` copies the font, Leaflet's CSS, MapLibre and mediabunny into `resources/public/`). The server talks to Garmin, COROS
-and Claude (once a day also for the list of its models); for the peaks to GitHub (dataset blocks), Overpass (names), Nominatim (place search) and
+and Claude (once a day also for the list of its models); for the peaks to GitHub (dataset blocks), Overpass (names; also those of places near repeated climbs and routes, by itself after a sync), Nominatim (place search) and
 Mapterhorn (elevation tiles); and, in the installed app only, to GitHub for the update check.
 
 ## Setup

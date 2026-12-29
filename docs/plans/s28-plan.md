@@ -97,3 +97,16 @@ user's first look. 4. The four tabs: the second look. S20 and S25 also change th
 
 - Laps (S29). Comparing with other people. Drawing one's own segments. Weather on past activities. Splits for swims: a pool
   recording has no speed second by second. Swims and strength sessions are in the search and the years.
+
+## Execute notes
+
+- Built in full: matcher and efforts, activity page, the four tabs. The matcher went over the user's 745 activities in 33 s:
+  12 climbs and 17 routes. Whether they make sense is for them to say.
+- The user, after the first look: the comparison stands at the end of the activity page; climbs and routes get names by
+  themselves and can be renamed at any time.
+- Names (`naming`, `map-names`) come from OpenStreetMap through Overpass, which already gave the summits their names. It is asked
+  for whole 0.25° tiles, but now by itself, for tiles the athlete trains on. Two places with one name also show their length.
+- Two outings are one route if their lengths differ by 3 % at most. Nothing going up faster than 2,200 m an hour is a climb:
+  it is a lift. A known climb gets shorter if later outings share only a part of it, and is then named again.
+- 2,000 made-up activities: 34 s for the whole history, `/compare` within 0.13 s.
+- Out of the plan: nothing. Not checked: Safari, a real phone.
