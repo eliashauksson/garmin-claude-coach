@@ -802,3 +802,5 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - **Decided** (user): released with the findings unfixed. The Garmin "Log in" stays grey when the browser fills in the fields without an input event (old, form unchanged since v1.29.0); one climb can be listed
     several times under Repeats (S28); "Longest time" in the records is elapsed time, the list shows moving time. Fixes are made on branches of their own.
   - A cloud session can't push a tag or edit a release (HTTP 403): the tag was pushed from the user's computer.
+- Fix (2026-12-29): the Garmin login in Settings also works with an email and password that a password manager filled in: its button stayed grey, as the
+  app only knew what was typed. An empty field gets the focus. Checked in Chromium with a stand-in for the login; `/code-review medium`.
