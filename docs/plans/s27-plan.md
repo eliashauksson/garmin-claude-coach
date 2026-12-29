@@ -1,7 +1,6 @@
-**Draft, not approved.**
-
 # S27 plan: Send a planned route to the watch or bike computer
 
+Approved by user: 2026-12-29 ("Approve, with a test course": both choices as recommended)
 Planned by: Opus 5.6, 2026-12-29. Follows S26 (route builder).
 
 ## Goal
