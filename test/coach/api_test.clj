@@ -70,6 +70,19 @@
     (is (= [200 {}] (get-json app "/api/year/2020/tracks")))
     (is (= [400 {:error "Not a year: soon"}] (get-json app "/api/year/soon/tracks")))))
 
+(deftest animation-test
+  (let [ds  (temp-ds)
+        app (api/app ds)]
+    (is (= [200 {}] (get-json app "/api/animation" "from=2020-01-01&to=2020-12-31") (get-json app "/api/animation")))
+    (is (= [400 {:error "Not a date: soon"}] (get-json app "/api/animation" "from=soon&to=2020-12-31")))
+    (is (= [400 {:error "The first date is after the last."}]
+           (get-json app "/api/animation" "from=2021-01-01&to=2020-12-31")))
+    (db/upsert-activities! ds [{:id 1 :date "2020-03-01" :start_time_local "2020-03-01T07:00:00" :sport "running"
+                                :duration_s 1800 :raw {}}])
+    (is (= ["2020-03-01" "2020-12-31"] ((juxt :from :to) (second (get-json app "/api/animation" "to=2020-12-31"))))
+        "without a first date it begins with the first activity")
+    (is (= (season/today) (:to (second (get-json app "/api/animation" "to=9999-12-31")))) "nothing after today")))
+
 (defn- send-json [app method uri body]
   (let [r (app {:request-method method :uri uri
                 :body (java.io.ByteArrayInputStream. (.getBytes (json/write-str body) "UTF-8"))})]

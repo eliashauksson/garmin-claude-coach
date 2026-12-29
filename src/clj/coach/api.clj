@@ -5,6 +5,7 @@
             [coach.adapt :as adapt]
             [coach.ai-settings :as ai]
             [coach.analysis :as analysis]
+            [coach.animation-data :as animation-data]
             [coach.api.http :as http :refer [athlete-tr body guarded iso-date! json-response ok ok-tr wrap-errors
                                                      wrap-gzip year!]]
             [coach.api.jobs :as jobs]
@@ -365,6 +366,15 @@
    ["/year/:year/tracks" {:get (guarded
                                 (fn [{:keys [path-params]}]
                                   (ok (year-data/tracks ds (year! (:year path-params)) (season/today)))))}]
+   ;; the animations, of any time frame
+   ["/animation"   {:get (guarded
+                          (fn [{:keys [query-params]}]
+                            (let [from (some-> (get query-params "from") not-empty iso-date!)
+                                  to   (first (sort [(iso-date! (get query-params "to" (season/today)))
+                                                     (season/today)]))]
+                              (when (and from (pos? (compare from to)))
+                                (throw (ex-info (i18n/t "The first date is after the last.") {})))
+                              (ok (animation-data/animation ds from to)))))}]
    ;; Claude's review of the year, on request; the page polls the year
    ["/year/:year/review" {:post (guarded
                                  (fn [{:keys [path-params]}]

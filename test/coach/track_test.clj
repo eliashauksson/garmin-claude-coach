@@ -65,3 +65,28 @@
     (is (= (mapv line [0 3 6 9 10]) (track/thin line 30)) "closer ones go, the first and last stay")
     (is (= [(first line) (peek line)] (track/thin line 5000)))
     (is (= (subvec line 0 2) (track/thin (subvec line 0 2) 5000)))))
+
+(deftest shape-test
+  (testing "a square at 60° north, where a degree of longitude is half as long: its corners are 100/√2 from the middle"
+    (is (= [-71 -71, -71 71, 71 71, 71 -71]
+           (track/shape [[[60.0 8.0] [60.01 8.0] [60.01 8.02] [60.0 8.02]]] 60))))
+  (testing "long or short, a line ends at 100, and its segments are one line"
+    (is (= [0 -100, 0 100] (track/shape [[[47.0 8.0] [47.1 8.0]]] 60) (track/shape [[[47.0 8.0] [47.2 8.0]]] 60)))
+    (is (= [0 -100, 0 0, 0 50, 0 100] (track/shape [[[47.0 8.0] [47.2 8.0]] [[47.3 8.0] [47.4 8.0]]] 60))))
+  (testing "at most n points, the first and the last among them"
+    (let [ys (take-nth 2 (rest (track/shape [(mapv #(vector (+ 47 (* 0.001 %)) 8.0) (range 200))] 60)))]
+      (is (= [60 -100 100] [(count ys) (first ys) (last ys)]))
+      (is (apply < ys))))
+  (testing "the last point is the route's own last one: here it alone lies in the east"
+    (let [line (conj (mapv #(vector (+ 47 (* 0.001 %)) 8.0) (range 199)) [47.1 8.1])
+          xs   (take-nth 2 (track/shape [line] 60))]
+      (is (= 1 (count (filter pos? xs))))
+      (is (pos? (last xs)))))
+  (is (nil? (track/shape [[[47.0 8.0] [47.0 8.0]]] 60)) "never moved")
+  (is (nil? (track/shape [] 60))))
+
+(deftest evenly-test
+  (is (= (range 250) (track/evenly (range 250) 250)) "all of them, when they fit")
+  (let [xs (track/evenly (range 1000) 250)]
+    (is (= [250 0 999] [(count xs) (first xs) (last xs)]))
+    (is (every? #{4 5} (map - (rest xs) xs)) "999 steps in 249 gaps are 4 or 5 each")))

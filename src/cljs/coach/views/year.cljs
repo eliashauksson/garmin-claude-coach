@@ -14,10 +14,12 @@
   (:require [clojure.string :as str]
             [coach.i18n :refer [t]]
             [coach.ui :as ui]
+            [coach.views.animations :as animations]
             [coach.views.more :as more]
             [coach.views.year.activities :as activities]
             [coach.views.year.coach :as coach]
             [coach.views.year.fitness :as fitness]
+            [coach.views.year.motion :as motion]
             [coach.views.year.recovery :as recovery]
             [coach.views.year.review :as review]
             [coach.views.year.summary :as summary]))
@@ -37,7 +39,12 @@
 
 (defn- url [route] (str "/api/year/" (year-of route)))
 (defn- tracks-url [route] (str (url route) "/tracks"))
-(defn urls [route] [(url route) (tracks-url route)])
+(defn- motion-url
+  "The year for the animations; this year ends today, as the story's numbers do."
+  [route]
+  (let [year (year-of route) today (ui/iso-today)]
+    (animations/url (str year "-01-01") (if (str/starts-with? today (str year)) today (str year "-12-31")))))
+(defn urls [route] [(url route) (tracks-url route) (motion-url route)])
 
 (defn- year-answer? [url] (str/starts-with? url "/api/year/"))
 
@@ -48,7 +55,8 @@
 
 (def cards
   "The story, in order. A card is shown when `:shown?` holds for the year's
-  answer, and gets it with the tracks' `:drawing` (or `:drawing-error`)
+  answer, and gets it with the tracks' `:drawing` (or `:drawing-error`), the
+  animations' `:motion` (or `:motion-error`)
   and `:refused`, the error of a request the server turned down;
   `:accent` is its chapter's colour (a class of .story), `:info` the metrics
   entry its \"?\" opens, \"year-review\" without one. The summary stays the last."
@@ -60,6 +68,10 @@
    {:id :biggest :accent "amber" :shown? (comp seq :biggest) :view activities/biggest-card}
    {:id :streaks :accent "amber" :shown? :streaks :view activities/streaks-card}
    {:id :tracks :accent "green" :shown? :tracks :view activities/tracks-card}
+   {:id :tangle :accent "blue" :shown? :tracks :view (motion/card "tangle") :info "animations"}
+   {:id :small :accent "purple" :shown? :tracks :view (motion/card "months") :info "animations"}
+   {:id :layers :accent "pink" :shown? :tracks :view (motion/card "layers") :info "animations"}
+   {:id :way :accent "green" :shown? :tracks :view (motion/card "way") :info "animations"}
    {:id :peaks :accent "green" :shown? :peaks :view activities/peaks-card}
    {:id :fitness :accent "pink" :shown? :fitness :view fitness/fitness-card :info "ctl"}
    {:id :power :accent "pink" :shown? :power :view fitness/power-card :info "ftp"}
@@ -163,6 +175,8 @@
         [:div.story-card {:replicant/key (str year "-" (name (:id card))) :replicant/on-mount to-top}
          ((:view card) (assoc d :drawing (get data (tracks-url route))
                               :drawing-error (get errors (tracks-url route))
+                              :motion (get data (motion-url route))
+                              :motion-error (get errors (motion-url route))
                               :with-tracks? (:year-picture-tracks ui)
                               :refused flash))]
         [:p.story-note {:replicant/key "note"}

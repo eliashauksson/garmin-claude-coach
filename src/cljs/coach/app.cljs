@@ -4,6 +4,7 @@
             [coach.i18n :as i18n :refer [t]]
             [coach.ui :as ui]
             [coach.views.activity :as activity]
+            [coach.views.animations :as animations]
             [coach.views.athlete :as athlete]
             [coach.views.calendar :as calendar]
             [coach.views.coach :as coach]
@@ -48,6 +49,7 @@
       "map"        {:page :map :params params}
       "peaks"      {:page :peaks :params params}
       "year"       {:page :year :params params}
+      "animations" {:page :animations :params params}
       ;; one planned session's card
       "workouts"   (if-let [id (second segs)] {:page :workout :id id} {:page :plan :params {}})
       "plan"       {:page :plan :params params}
@@ -78,6 +80,7 @@
     :map        [heatmap/url heatmap/peaks-url heatmap/map-keys-url]
     :peaks      [peaks/url peaks/squares-url]
     :year       (year/urls route)
+    :animations (animations/urls route)
     :plan       (plan/urls route (:ui @state))
     :today      (today/urls route)
     :trends     (trends/urls route)
@@ -755,7 +758,7 @@
         active (case page
                  (:activity :day :workout) :plan
                  :coach :today
-                 (:metrics :wiki :settings :athlete :peaks :year) :more
+                 (:metrics :wiki :settings :athlete :peaks :year :animations) :more
                  page)]
     [:div.shell
      [:nav.side {:aria-label (t "Main")}
@@ -787,7 +790,8 @@
         :metrics    (metrics/view s)
         :wiki       (wiki/view s)
         :peaks      (peaks/view s)
-        :year       (year/view s))]]))
+        :year       (year/view s)
+        :animations (animations/view s))]]))
 
 (defn render! []
   (r/render (js/document.getElementById "app") (view @state)))
