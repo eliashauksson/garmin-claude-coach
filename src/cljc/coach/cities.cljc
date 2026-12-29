@@ -291,3 +291,26 @@
         r (/ km earth-km)
         [x y z] (map + (map #(* (Math/cos r) %) a) (map #(* (Math/sin r) %) d))]
     [(deg (Math/atan2 z (Math/sqrt (+ (* x x) (* y y))))) (deg (Math/atan2 y x))]))
+
+(defn passed
+  "Of `choices` the ones the line of `km` from `start` towards `end` passes within `near-km`, as {:city :km}, :km where
+  on the line that is, in this order. They lie at least `apart-km` from each other and from both ends of the line; the
+  ones nearest to it come first. Only the first time around counts."
+  ([start end km near-km apart-km] (passed start end km near-km apart-km cities))
+  ([start end km near-km apart-km choices]
+   (let [a    (unit start)
+         n    (cross a (unit end))
+         n    (map #(/ % (length n)) n)
+         side (cross n a) ; the direction at the start
+         turn (* 2 Math/PI)
+         on   (for [c choices
+                    :let [p     (unit c)
+                          off   (* earth-km (abs (Math/asin (max -1.0 (min 1.0 (dot n p))))))
+                          angle (Math/atan2 (dot side p) (dot a p))
+                          at    (* earth-km (if (neg? angle) (+ turn angle) angle))]
+                    :when (and (<= off near-km) (<= apart-km at (- (min km around-km) apart-km)))]
+                {:city c :km at :off off})]
+     (->> (reduce (fn [kept c] (if (every? #(>= (abs (- (:km c) (:km %))) apart-km) kept) (conj kept c) kept))
+                  [] (sort-by :off on))
+          (sort-by :km)
+          (mapv #(dissoc % :off))))))

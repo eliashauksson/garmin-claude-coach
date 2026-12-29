@@ -1242,6 +1242,9 @@ a.story-row:hover { background: var(--row-hover); color: var(--text); }
 .motion-title span { color: var(--text-2); }
 .motion-side { flex: 1 1 260px; max-width: 420px; display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
 .motion-side p { margin: 0; }
+/* One way: the globe from edge to edge, fading out above and below */
+.motion-stage, .story { --globe-sea: #14243a; --globe-land: #31435c; --globe-edge: #5b7190; }
+.motion .motion-globe { width: calc(100% + 40px); max-width: none; margin: -14px -20px 0; -webkit-mask-image: linear-gradient(transparent, #000 9%, #000 91%, transparent); mask-image: linear-gradient(transparent, #000 9%, #000 91%, transparent); }
 /* Place by place: the map from edge to edge, dark and pale behind the routes, fading out above and below */
 .motion-map { position: relative; flex: 1 1 0px; min-height: 0; margin: -14px -20px 0; }
 .motion-map-node { position: absolute; inset: 0; -webkit-mask-image: linear-gradient(transparent, #000 16%, #000 82%, transparent); mask-image: linear-gradient(transparent, #000 16%, #000 82%, transparent); }

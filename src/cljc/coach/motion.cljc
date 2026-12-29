@@ -54,6 +54,18 @@
   (cond (> km (/ around-km 2))               {:around (/ (Math/round (double (* 10 (/ km around-km)))) 10.0)}
         (<= (abs (- km target-km)) (* 0.1 km)) {:city true}))
 
+(def ^:private dive-share "The part of the drawing in which One way's camera comes down to the start." 0.12)
+
+(defn globe-size
+  "How many times larger than the picture One way's globe is, for a line of `km` (`earth-km` is the Earth's radius) with
+  the `share` of it drawn and the `ending` at: from the size that shows the whole line, never less than the whole globe,
+  down to three times that near the line's end, and back up in the ending."
+  [km earth-km share ending]
+  (let [ease  (fn [x] (let [x (clamp x)] (* x x (- 3 (* 2 x)))))
+        whole (max 1.0 (min 8.0 (/ 0.9 (max 1e-6 (/ km (double earth-km))))))
+        near  (min 16.0 (* 3 whole))]
+    (* whole (Math/pow (/ near whole) (* (ease (/ share dive-share)) (- 1 (ease ending)))))))
+
 ;; ---------------------------------------------------------------------------
 ;; Place by place: the places one after another, then all together
 

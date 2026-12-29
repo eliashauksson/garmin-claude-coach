@@ -177,10 +177,11 @@ recommendation, easily taken out again.
   map and the cut between pictures went. The camera rises, crosses and lands along van Wijk and Nuij's smooth path. For that
   the tiles are drawn on our own canvas instead of Leaflet's; under way only every second level is asked for.
 - **Pace** (`way-at`): all routes go equally fast, and faster and faster, or short runs would be over at once beside a ride.
-  A ride that has left the picture isn't waited for. The picture may leave out one route in 20 on each side.
+  A ride that has left the picture isn't waited for. The picture shows where most of
+  the way lies (below).
 - **From the reel:** the flight along a line and the connected places at the end. Not taken: the ring of
   months, the colours, the portrait, the table.
-- **Measured on made-up data:** a year (203 routes, 13 places) 0.10 s and 41 kB, 59 s long, every frame 17 ms, about 440 tiles; twelve years in one
+- **Measured on made-up data:** a year (203 routes, 13 places) 0.10 s and 41 kB, 59 s long, every frame 17 ms, about 440 tiles (560 since it comes nearer); twelve years in one
   place (2,473 routes at once) 0.37 s and 489 kB, a frame 17 ms in the median, 67 ms for the slowest twentieth.
 
 ## Execute notes
@@ -197,6 +198,15 @@ recommendation, easily taken out again.
   year 0.18 to 0.28 s, one week 0.01 s. Frames in Chromium at 390 x 844: median 17 ms for all four, at most 50 ms.
 - Each new rule was broken once in memory; the tests caught all of them. The full suite passed (553 tests).
 
-**Where it stopped (2026-12-29):** the user has a film of all five for a look. Still to do: his changes; README, user
+- **After the user's look on his own data** ("have it map to the globe. So you have a real sense of how far it is",
+  "place-by-place is too zoomed out"):
+  - One way draws a real map on the globe (`motion_globe.cljs`): Natural Earth's countries with their names instead of the
+    dots, from a file of ours, so it needs no map service. The camera comes down from the whole globe to the start, follows
+    the line, which names large cities it passes, and rises until the line is seen whole (`motion/globe-size`).
+  - Place by place frames where most of the way lies: 15 % of it, every route counted the same, may lie beyond each edge,
+    less with few routes. On made-up data that is about four times nearer at home. Beyond the picture a ride goes ten times
+    as fast.
+
+**Where it stopped (2026-12-29):** the user has films of both changes for a look. Still to do: his changes; README, user
 guide and their picture; the final review (his computer with Codex, or `/code-review high` here: his choice); the test from a
 clean checkout; his approval of the merge.

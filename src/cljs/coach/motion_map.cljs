@@ -43,7 +43,7 @@
         ^js b (mercator! south east #js [0 0])
         fits  (fn [side k] (js/Math.log2 (/ side (max 1e-9 (- (aget b k) (aget a k))))))]
     {:x (/ (+ (aget a 0) (aget b 0)) 2) :y (/ (+ (aget a 1) (aget b 1)) 2)
-     :zoom (max 0 (min nearest-zoom (fits (* 0.82 (.-w scene)) 0) (fits (* 0.7 (.-h scene)) 1)))}))
+     :zoom (max 0 (min nearest-zoom (fits (* 0.9 (.-w scene)) 0) (fits (* 0.8 (.-h scene)) 1)))}))
 
 ;; ---------------------------------------------------------------------------
 ;; The ground
@@ -133,7 +133,8 @@
 
 ;; ---------------------------------------------------------------------------
 ;; The routes of a place: JS objects with their points `xs`, `ys` on the canvas, `way`, the pixels from the start to
-;; each, `cut`, 1 where the GPS had a gap before it, `len` in all and `done`, the pixels drawn so far
+;; each (a tenth of them beyond the picture), `cut`, 1 where the GPS had a gap before it, `len` in all
+;; and `done`, the pixels drawn so far
 
 (defn- routes [^js scene {:keys [routes]} view]
   (let [^js p #js [0 0]]
@@ -144,11 +145,14 @@
            (dorun (map-indexed
                    (fn [i [lat lon]]
                      (on-picture! scene view lat lon p)
-                     (let [x (aget p 0) y (aget p 1) k (.-length xs)]
+                     (let [x (aget p 0) y (aget p 1) k (.-length xs)
+                           off? (fn [x y] (not (and (< 0 x (.-w scene)) (< 0 y (.-h scene)))))
+                           ;; beyond the picture a long ride goes ten times as fast, or one would wait for it
+                           pace (if (and (pos? k) (off? x y) (off? (aget xs (dec k)) (aget ys (dec k)))) 0.1 1)]
                        (.push way (if (or (zero? i) (zero? k))
                                     (if (zero? k) 0 (aget way (dec k)))
                                     (+ (aget way (dec k))
-                                       (js/Math.hypot (- x (aget xs (dec k))) (- y (aget ys (dec k)))))))
+                                       (* pace (js/Math.hypot (- x (aget xs (dec k))) (- y (aget ys (dec k))))))))
                        (.push cut (if (zero? i) 1 0))
                        (.push xs x)
                        (.push ys y)))

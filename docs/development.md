@@ -104,11 +104,12 @@ The namespaces and the data flow are described in [architecture.md](architecture
 code in [conventions.md](conventions.md). The first specification is [coach-dashboard-spec.md](../coach-dashboard-spec.md).
 
 ### The animations' globe
-The land on the globe of the animation One way is a grid of dots, `resources/public/land.json`, made from Natural Earth's
-1:110 m land (public domain). Making it again needs three npm packages the app doesn't use, so do it in an empty folder:
+The land, borders and names on the globe of the animation One way are `resources/public/world.json`, made from Natural Earth's
+1:50 m countries (public domain). Making it again needs three npm packages the app doesn't use, so do it in an empty folder:
 ```
-npm install d3-geo topojson-client world-atlas
-node <this repository>/dev/land_data.mjs <this repository>/resources/public/land.json
+curl -fO https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_50m_admin_0_countries.geojson
+npm install topojson-server topojson-client topojson-simplify
+node <this repository>/dev/world_data.mjs ne_50m_admin_0_countries.geojson <this repository>/resources/public/world.json
 ```
 
 ## How it is developed

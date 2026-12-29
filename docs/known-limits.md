@@ -24,6 +24,7 @@ What is accepted as it is, each with its reason. Moved out of `STATUS.md` on 202
 - The parser for Garmin's menstrual calendar has not seen a real response.
 - The French texts were not read by a native speaker, and the wiki's German and French ones neither.
 - The German and French city names of the animation One way were not read by a native speaker either.
+- The borders on One way's globe are Natural Earth's, which show who controls an area, not who claims it.
 - The animations ran smoothly in Chromium at a phone's size, on a computer. A real phone may be slower: `motion/max-layers` limits Layers;
   Place by place with 2,500 routes in one place drops to about 15 frames a second for moments.
 - The wiki's research findings rest on `docs/research/sport-training.md`: most papers were read only as abstracts, and most trials are small, with young, trained men. The pages say so.

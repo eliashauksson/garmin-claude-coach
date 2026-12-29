@@ -87,3 +87,14 @@
 (deftest way-at-test
   (is (= [0.0 25.0 100.0] (map #(motion/way-at % 100) [0.0 0.5 1.0]))
       "a 25 km run is over at half the time of a 100 km ride"))
+
+(deftest globe-size-test
+  (let [size (fn [km share ending] (/ (Math/round (* 1000 (motion/globe-size km 1000 share ending))) 1000.0))]
+    (testing "a line of 0.3 radii fills 0.9 of the globe's radius when it is 3 times as large"
+      (is (= [3.0 3.0] [(size 300 0 0) (size 300 1 1)])))
+    (testing "three times nearer on the way, and halfway there it is √3"
+      (is (= [9.0 9.0 9.0] [(size 300 0.12 0) (size 300 0.5 0) (size 300 1 0)]))
+      (is (= [5.196 5.196] [(size 300 0.06 0) (size 300 1 0.5)])))
+    (testing "never smaller than the whole globe, never nearer than its limits"
+      (is (= [1.0 3.0 1.0] [(size 40000 0 0) (size 40000 1 0) (size 40000 1 1)]))
+      (is (= [8.0 16.0 8.0] [(size 10 0 0) (size 10 1 0) (size 0 1 1)])))))

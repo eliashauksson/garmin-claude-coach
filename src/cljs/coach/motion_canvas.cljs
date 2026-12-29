@@ -9,6 +9,7 @@
             [coach.cities :as cities]
             [coach.i18n :as i18n :refer [t tk]]
             [coach.motion :as motion]
+            [coach.motion-globe :as globe]
             [coach.track :as track]
             [coach.ui :as ui]))
 
@@ -257,38 +258,22 @@
 ;; ---------------------------------------------------------------------------
 ;; One way: the globe
 
-(defn- unit-vector [lat lon]
-  (let [a (* lat (/ js/Math.PI 180)) o (* lon (/ js/Math.PI 180))]
-    #js [(* (js/Math.cos a) (js/Math.cos o)) (* (js/Math.cos a) (js/Math.sin o)) (js/Math.sin a)]))
-
-(def ^:private lowest-lat "The latitude of the first row of land.json, two degrees below the next (dev/land_data.mjs)." -56)
-
-(defn- land-dots [^js rows]
-  (let [dots #js []]
-    (dotimes [k (.-length rows)]
-      (let [lat (+ lowest-lat (* 2 k))
-            n   (js/Math.round (* 180 (js/Math.cos (* lat (/ js/Math.PI 180)))))
-            row (aget rows k)]
-        (dotimes [i n]
-          (when (bit-test (js/parseInt (.charAt row (quot i 4)) 16) (- 3 (mod i 4)))
-            (.push dots (unit-vector lat (+ -180 (/ (* 360 i) n))))))))
-    dots))
-
-(defonce ^:private land
-  (delay (-> (js/fetch "/land.json") (.then #(.json %)) (.then land-dots)
-             ;; the line and its pins say enough without the land
-             (.catch (fn [_] #js [])))))
-
 (defn- journey
-  "The line across the globe from the city `start`: {:start :end cities, :km, :pins and :path as unit vectors}."
+  "The line across the globe from the city `start`: {:start :end cities, :km, :pins and :path as unit vectors, :passed
+  the cities on the way that get a name}."
   [start activities sums]
   (let [km    (:km (peek sums))
         end   (cities/target start km)
-        point (fn [d] (let [[lat lon] (cities/along start end d)] (unit-vector lat lon)))]
+        point (fn [d] (let [[lat lon] (cities/along start end d)] (globe/unit-vector lat lon)))]
     {:start start :end end :km km :reached (motion/ending km (cities/distance-km start end) cities/around-km)
      :pins  (into-array (map-indexed (fn [i a] #js {:i i :at (point (:km (nth sums (inc i)))) :km (or (:km a) 0)
                                                     :family (keyword (:family a))})
                                      activities))
+     ;; on a phone the globe's radius is about 170 pixels when it is seen whole: the names stand 60 apart, their dots
+     ;; at most 40 from the line
+     :passed (let [pixel (/ cities/earth-km (* 170 (motion/globe-size km cities/earth-km 0.5 0)))]
+               (mapv (fn [{:keys [city] :as c}] (assoc c :at (globe/unit-vector (:lat city) (:lon city))))
+                     (cities/passed start end km (min 300 (* 40 pixel)) (* 60 pixel))))
      :path  (into-array (map #(point (* km (/ % 160))) (range 161)))
      :place (fn [d] (cities/along start end d))}))
 
@@ -301,51 +286,85 @@
     (cond around (t "{0} times around the Earth" around)
           city   (t "As far as from {0} to {1}" (city-name start) (city-name end)))))
 
+(defn- caption!
+  "A city's dot and its name below it, readable on whatever is behind."
+  [^js ctx {:keys [x y text alpha size color dy left]}]
+  (set! (.-globalAlpha ctx) alpha)
+  (dot! ctx x y (if (= size 13) 4 2.5) color)
+  (when text
+    (set! (.-font ctx) (str "700 " size "px " c/font))
+    (set! (.-textAlign ctx) "left")
+    (js/Object.assign ctx #js {:strokeStyle "rgba(10,14,22,.8)" :lineWidth 3})
+    (.strokeText ctx text left (+ y dy))
+    (.fillText ctx text left (+ y dy))))
+
+(defn- captions
+  "The cities to name now: where the line starts and, at the very end, what it reaches, then the ones it has passed."
+  [^js scene ^js cam so-far head ending]
+  (let [{:keys [start end km reached passed]} (.-journey scene)
+        ^js ctx (.-ctx scene)
+        out     #js [0 0 0]
+        ;; a short line has no room for the name under its first point: it goes beside it, on the side away from the end
+        beside  (when (< (* (.-r cam) (/ km cities/earth-km)) 60) (if (< (:lon end) (:lon start)) 1 -1))
+        entry   (fn [p text size alpha dy beside]
+                  (globe/project! cam p 1 out)
+                  (when (and (pos? alpha) (pos? (aget out 2))
+                             (< 0 (aget out 0) (.-w scene)) (< 0 (aget out 1) (.-h scene)))
+                    (set! (.-font ctx) (str "700 " size "px " c/font))
+                    (let [x (aget out 0) width (if text (.-width (.measureText ctx text)) 0)
+                          mid (+ x (if beside (* beside (+ (/ width 2) 10)) 0))]
+                      {:x x :y (aget out 1) :text text :size size :alpha alpha :width width
+                       :color (if (= size 13) "#fff" (.-text scene))
+                       :dy (if beside 5 dy)
+                       :left (max 14 (min (- (.-w scene) width 14) (- mid (/ width 2))))})))]
+    (keep identity
+          (into [(entry (globe/unit-vector (:lat start) (:lon start)) (city-name start) 13 1 20 beside)
+                 (entry head (when (and (>= ending 1) (:city reached)) (city-name end)) 13 1 22 nil)]
+                (map (fn [{:keys [at] city :city :as c}]
+                       (entry at (when (< ending 0.3) (city-name city)) 12
+                              (* (clamp (/ (- so-far (:km c)) (* 0.02 km))) (- 1 (* 0.5 ending))) 17 nil))
+                     passed)))))
+
+(defn- free-of
+  "Is there room for a name of this width around x, y beside these captions?"
+  [captions]
+  (fn [x y width]
+    (not-any? (fn [c] (and (:text c) (< (abs (- y (+ (:y c) (:dy c) -5))) 18)
+                           (< (abs (- x (+ (:left c) (/ (:width c) 2)))) (+ 6 (/ (+ width (:width c)) 2)))))
+              captions)))
+
+(defn- way-km
+  "The kilometres the camera is at: a mean of the ones around `at`, or it would jerk with every long ride."
+  [^js scene at]
+  (let [n (.-n scene) reach (+ 0.3 (* 0.04 n))
+        km (fn [at] (:km (motion/so-far (:activities (.-answer scene)) (.-sums scene) (max 0 (min n at)))))]
+    (/ (reduce + (map #(km (+ at (* reach (/ % 4)))) (range -4 5))) 9)))
+
 (defn- way! [^js scene {:keys [at ending]} _]
-  (let [{:keys [start end km reached pins path place]} (.-journey scene)
+  (let [{:keys [km pins path place]} (.-journey scene)
         ^js ctx (.-ctx scene)
         w (.-w scene) h (.-h scene)
-        cx (/ w 2) cy (/ h 2)
-        base (- (/ (min w h) 2) 8)
+        base   (* 0.45 (min w h))
         so-far (:km (motion/so-far (:activities (.-answer scene)) (.-sums scene) at))
-        ;; near enough to see a short line, and never so near that no land is left
-        r    (* base (max 1 (min 10 (/ 1.1 (max 0.01 (/ km cities/earth-km))))))
+        r      (* base (motion/globe-size km cities/earth-km (/ at (max 1 (.-n scene))) ending))
         ;; seen from the south, so that the pins stand up
-        lean (js/Math.asin (/ (* 0.55 base) r))
-        [lat lon] (place (mix (* 0.7 so-far) (* 0.5 (min km (/ cities/around-km 2))) (smooth ending)))
-        a    (max -1.4 (- (* lat (/ js/Math.PI 180)) lean))
-        o    (* lon (/ js/Math.PI 180))
-        sa (js/Math.sin a) ca (js/Math.cos a) so (js/Math.sin o) co (js/Math.cos o)
-        out  #js [0 0 0]
-        project! (fn [^js p far]
-                   (let [x (aget p 0) y (aget p 1) z (aget p 2) k (* r far)]
-                     (aset out 0 (+ cx (* k (- (* y co) (* x so)))))
-                     (aset out 1 (- cy (* k (- (* z ca) (* sa (+ (* x co) (* y so)))))))
-                     (aset out 2 (+ (* z sa) (* ca (+ (* x co) (* y so)))))))]
-    (.save ctx)
-    (when (> r base)
-      (.beginPath ctx)
-      (.arc ctx cx cy base 0 tau)
-      (.clip ctx))
-    (set! (.-globalAlpha ctx) 1)
-    (dot! ctx cx cy (min r base) (.-globe scene))
-    (set! (.-fillStyle ctx) (.-faint scene))
-    (.forEach ^js (or (.-land scene) #js [])
-              (fn [p]
-                (project! p 1)
-                (when (> (aget out 2) 0.05)
-                  (set! (.-globalAlpha ctx) (+ 0.2 (* 0.5 (aget out 2))))
-                  (.fillRect ctx (- (aget out 0) 0.8) (- (aget out 1) 0.8) 1.6 1.6))))
+        lean   (js/Math.asin (/ (* 0.4 base) r))
+        [lat lon] (place (mix (way-km scene at) (* 0.5 (min km (/ cities/around-km 2))) (smooth ending)))
+        cam    (globe/camera (max -80 (- lat (/ (* 180 lean) js/Math.PI))) lon r w h (/ w 2) (/ h 2))
+        head   (let [[la lo] (place so-far)] (globe/unit-vector la lo))
+        named  (captions scene cam so-far head ending)
+        out    #js [0 0 0]]
+    (globe/globe! ctx cam (.-world scene) (.-globe scene) (free-of named))
     ;; the pins, each as high as its activity was long
     (set! (.-lineWidth ctx) 1.3)
     (.forEach ^js pins
               (fn [^js pin]
                 (when (and (> at (.-i pin)) (pos? (.-km pin)))
-                  (project! (.-at pin) 1)
+                  (globe/project! cam (.-at pin) 1 out)
                   (when (pos? (aget out 2))
                     (let [x (aget out 0) y (aget out 1)
                           px (* (+ 3 (* 3 (js/Math.sqrt (.-km pin)))) (min 1 (- at (.-i pin))))]
-                      (project! (.-at pin) (+ 1 (/ px (* r (js/Math.sin lean)))))
+                      (globe/project! cam (.-at pin) (+ 1 (/ px (* r (js/Math.sin lean)))) out)
                       (set! (.-strokeStyle ctx) ((.-colours scene) (.-family pin)))
                       (set! (.-globalAlpha ctx) 0.8)
                       (.beginPath ctx)
@@ -357,33 +376,15 @@
     (set! (.-strokeStyle ctx) "#fff")
     (set! (.-lineWidth ctx) 2)
     (.beginPath ctx)
-    (let [[la lo] (place so-far)
-          head    (unit-vector la lo)
-          done    (js/Math.floor (* 160 (if (pos? km) (/ so-far km) 1)))]
+    (let [done (js/Math.floor (* 160 (if (pos? km) (/ so-far km) 1)))]
       (loop [i 0 down? false]
         (when (<= i (inc done))
-          (project! (if (> i done) head (aget path i)) 1)
+          (globe/project! cam (if (> i done) head (aget path i)) 1 out)
           (let [front? (pos? (aget out 2))]
             (when front? (if down? (.lineTo ctx (aget out 0) (aget out 1)) (.moveTo ctx (aget out 0) (aget out 1))))
-            (recur (inc i) front?))))
-      (.stroke ctx)
-      (.restore ctx)
-      (set! (.-font ctx) (str "700 13px " c/font))
-      (set! (.-textAlign ctx) "center")
-      ;; a short line has no room for the name under its first point: it goes beside it, on the side away from the end
-      (let [beside   (when (< (* r (/ km cities/earth-km)) 60) (if (< (:lon end) (:lon start)) 1 -1))
-            caption! (fn [p city dy]
-                       (project! p 1)
-                       (when (pos? (aget out 2))
-                         (dot! ctx (aget out 0) (aget out 1) 4 "#fff")
-                         (when city
-                           (let [text (city-name city)
-                                 half (/ (.-width (.measureText ctx text)) 2)
-                                 x    (+ (aget out 0) (if beside (* beside (+ half 10)) 0))]
-                             (.fillText ctx text (max half (min (- w half) x)) (+ (if beside 5 dy) (aget out 1)))))))]
-        (caption! (unit-vector (:lat start) (:lon start)) start 20)
-        (caption! head (when (and (>= ending 1) (:city reached)) end)
-                  34)))))
+            (recur (inc i) front?)))))
+    (.stroke ctx)
+    (doseq [c (reverse named)] (caption! ctx c))))
 
 (def ^:private draws {"tangle" tangle! "months" months! "layers" layers! "way" way!})
 
@@ -471,14 +472,15 @@
                    :frame frame! :fit fit!
                    :routes lines :stack (into-array (track/evenly lines motion/max-layers)) :colours cols
                    :faint (binding [c/*tokens* node] (c/css-var "--text-3"))
-                   :globe (binding [c/*tokens* node] (c/css-var "--tint-blue"))}]
+                   :text (binding [c/*tokens* node] (c/css-var "--text")) :globe (globe/colours node)}]
     (when (= "way" kind)
       (set! (.-journey scene) (journey (cities/city start) acts sums))
-      (.then @land (fn [dots]
-                     (set! (.-land scene) dots)
-                     ;; without this a drawing that has already ended would stay without it
-                     (when (and (>= (.-s scene) motion/total-s) (not (.-stopped scene)) (ready? scene))
-                       (frame! scene)))))
+      (.then @globe/loaded
+             (fn [world]
+               (set! (.-world scene) world)
+               ;; without this a drawing that has already ended would stay without it
+               (when (and (>= (.-s scene) motion/total-s) (not (.-stopped scene)) (ready? scene))
+                 (frame! scene)))))
     scene))
 
 (defn- start!
@@ -539,7 +541,8 @@
         drawn (count (filter :shape acts))]
     [:div.motion {:replicant/key kind :role "img"
                   :aria-label (spoken (label kind (:unit answer)) (:km sums) (count acts))}
-     [:canvas {:replicant/on-render (on-render scene! {:kind kind :answer answer :start (or start (:start answer))
+     [:canvas {:class (when (= "way" kind) "motion-globe")
+               :replicant/on-render (on-render scene! {:kind kind :answer answer :start (or start (:start answer))
                                                        :run run})}]
      (counters (pos? (:climb_m sums)))
      (when (and (= "layers" kind) (> drawn motion/max-layers))

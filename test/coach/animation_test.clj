@@ -56,13 +56,15 @@
       (is (= {} (places []) (places [(act "2026-01-01")]))))
     (testing "the whole answer of one place, by hand"
       (is (= {:from "2026-01-01" :to "2026-12-31" :without 1
-              :places [{:start [47.0 8.0] :box [47.0 8.0 47.2 8.1] :sessions 2 :km 15.0 :hours 1.5 :climb_m 100.0
+              :places [{:start [47.0 8.0] :sessions 2 :km 15.0 :hours 1.5 :climb_m 100.0
                         :routes [{:family "run" :lines [(track/encode [[47.0 8.0] [47.1 8.1]])]}
                                  {:family "bike" :lines [(track/encode [[47.0 8.0] [47.2 8.0]])]}]}]}
-             (places [(act "2026-01-03")
-                      (act "2026-01-02" {:segments [[[47.0 8.0] [47.2 8.0]]] :family "bike" :distance_m 5000
-                                         :duration_s 1800 :climb_m nil})
-                      (from-to [47.0 8.0] [47.1 8.1])]))))
+             (update-in
+              (places [(act "2026-01-03")
+                       (act "2026-01-02" {:segments [[[47.0 8.0] [47.2 8.0]]] :family "bike" :distance_m 5000
+                                          :duration_s 1800 :climb_m nil})
+                       (from-to [47.0 8.0] [47.1 8.1])])
+              [:places 0] dissoc :box))))
     (testing "a place is called after the town most of its activities began in"
       (let [town (fn [& towns]
                    (:name (first (:places (places (map #(from-to [47.0 8.0] [47.1 8.1] {:town %}) towns))))))]
@@ -73,11 +75,22 @@
         (is (= [2 1] (sizes 47.0 47.0 47.46)) "51 km")
         (is (= [3 2 1] (sizes 10.0 20.0 20.0 30.0 30.0 30.0)) "the place with the most first, each start in one")
         (is (= [3 1] (sizes 47.0 47.4 47.8 48.2)) "around 47.4, not from one start to the next")))
-    (testing "one route in 20 may leave the picture on each side, one in 19 may not"
-      (let [north (fn [n] (get-in (places (conj (repeat (dec n) (from-to [47.0 8.0] [47.1 8.1]))
-                                                (from-to [47.0 8.0] [48.0 8.1])))
-                                  [:places 0 :box 2]))]
-        (is (= [48.0 47.1] [(north 19) (north 20)]))))
+    (let [box (fn [& acts] (mapv #(/ (Math/round (* 1000 %)) 1000.0) (get-in (places acts) [:places 0 :box])))
+          east (fn [deg] (from-to [0.0 8.0] [0.0 (+ 8.0 deg)]))]
+      (testing "the picture of one route has it whole, whatever its form"
+        (is (= [47.0 8.0 47.3 8.2]
+               (box (act "2026-01-01" {:segments [[[47.1 8.0] [47.3 8.1] [47.0 8.2] [47.1 8.0]]]})))))
+      (testing "of two routes 0.15 · 1/2 of their 42 points, 3, go at each edge: here every 0.005° and every 0.01°"
+        (is (= [47.01 8.0 47.17 8.085] (box (from-to [47.0 8.0] [47.1 8.1]) (from-to [47.0 8.0] [47.2 8.0])))))
+      (testing "one long ride beside many short ones leaves the picture"
+        ;; 0.15 · 19/20 of the 420 points are 59. East of 8.1 are 18 of the ride's, at 8.1 one of its and 19 others,
+        ;; at 8.095 19: 57. The 60th is at 8.09
+        (is (= 8.09 (peek (apply box (east 1.0) (repeat 19 (east 0.1))))))
+        (is (= 9.0 (peek (box (east 1.0)))) "alone it would be seen whole"))
+      (testing "where the points of the track lie does not count, only its way"
+        (is (= (box (east 0.1) (east 0.1))
+               (box (east 0.1)
+                    (act "2026-01-01" {:segments [[[0.0 8.0] [0.0 8.01] [0.0 8.02] [0.0 8.03] [0.0 8.1]]]}))))))
     (testing "points nearer than a 500th of the picture's diagonal go"
       (let [line (mapv #(vector (+ 47 (/ % 10000.0)) 8.0) (range 1010))] ; 11.22 km, a point every 11.12 m
         ;; 11.22 km / 500 = 22.4 m: every third point (33.4 m), 0 to 1008, and the last

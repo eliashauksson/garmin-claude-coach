@@ -177,8 +177,9 @@ later step could break are in [conventions.md](conventions.md); the decisions an
 - motion-map: the fifth, Place by place: the map (OpenStreetMap tiles, drawn here and not by Leaflet), the routes and the
   camera's flights from place to place, each on its canvas (`motion/flight-view` is the path)
 - cljc motion: pure, the animations' timing: what is drawn after some seconds, how bright a line is, the counters
-- cljc cities: pure, 238 cities with their names in three languages, and the great-circle maths One way needs. The globe's
-  land is resources/public/land.json (`dev/land_data.mjs`)
+- cljc cities: pure, 238 cities with their names in three languages, and the great-circle maths One way needs.
+- motion-globe: the globe under One way: land, borders and countries' names from resources/public/world.json
+  (`dev/world_data.mjs`), so without a map service. An outline that reaches the far side is moved out to the globe's rim
 - cljc i18n: `t`/`tk`, language from server · i18n-de / i18n-fr: dictionaries keyed by English text
 - cljc sky: pure, the night sky behind the 3D globe (sidereal time, precession, camera frame, galactic coords); data in resources/public/sky/ (`make sky`)
 - cljc peak-density: pure, which peaks the map draws at a zoom (prominence bands: 1500 m at the world view, 1000 m from zoom 3, 500 m at 5 … all at zoom 10); the 3D

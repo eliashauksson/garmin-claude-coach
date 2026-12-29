@@ -85,15 +85,36 @@
             best  (reduce (fn [best area] (if (> (size area) (size best)) area best)) (map near cells))]
         (recur (remove (set best) cells) (conj groups (vec (sort (apply concat best)))))))))
 
-(def ^:private off-view "The share of a place's routes that may reach over each edge, or one long ride makes the rest tiny." 0.05)
+(def ^:private off-view
+  "The share of a place's ways that may lie beyond each edge of its picture, when it has many." 0.15)
+
+(defn- spread
+  "21 points of a route (segments of [lat lon]) at even distances along its way, the first and the last among them."
+  [segments]
+  (let [pts  (vec (apply concat segments))
+        ways (vec (reductions + 0.0 (map track/metres-between pts (rest pts))))]
+    (loop [i 0 k 0 out []]
+      (cond
+        (> i 20) out
+        ;; `k` is the last point before the wanted way, but never the last of all
+        (and (< k (- (count pts) 2)) (< (ways (inc k)) (* i 0.05 (peek ways)))) (recur i (inc k) out)
+        :else
+        (let [side (- (ways (inc k)) (ways k))
+              part (if (pos? side) (min 1.0 (/ (- (* i 0.05 (peek ways)) (ways k)) side)) 0.0)]
+          (recur (inc i) k (conj out (mapv #(+ %1 (* part (- %2 %1))) (pts k) (pts (inc k))))))))))
 
 (defn- box
-  "The part of the map to show for `routes` (segments each): [south west north east]."
+  "The part of the map to show for `routes` (segments each): [south west north east]. It is where most of the way of the
+  routes lies, each counted the same: a few long rides would make the many usual ones tiny. The fewer routes, the less
+  is left out; one alone is seen whole."
   [routes]
-  (let [skip (long (* off-view (count routes)))
-        side (fn [k least?] (let [far (fn [route] (apply (if least? min max) (map k (apply concat route))))]
-                               (nth (sort (if least? < >) (map far routes)) skip)))]
-    [(side first true) (side second true) (side first false) (side second false)]))
+  (if-not (next routes)
+    (let [pts (apply concat (first routes))]
+      (vec (for [order [min max] k [first second]] (apply order (map k pts)))))
+    (let [pts  (mapcat spread routes)
+          skip (long (* off-view (- 1 (/ 1.0 (count routes))) (count pts)))
+          side (fn [k order] (nth (sort order (map k pts)) skip))]
+      [(side first <) (side second <) (side first >) (side second >)])))
 
 (defn- place [acts]
   (let [[south west north east :as view] (box (map :segments acts))

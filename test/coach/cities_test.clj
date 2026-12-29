@@ -33,3 +33,19 @@
     (let [a (cities/city "lisbon") b (cities/city "tbilisi")
           [lat lon] (cities/along a b (cities/distance-km a b))]
       (is (and (close? (:lat b) lat) (close? (:lon b) lon))))))
+
+(deftest passed-test
+  (let [km     (fn [deg] (* deg 111.195)) ; a degree of a great circle: 6371 · π/180
+        start  (at "start" 0 0)
+        end    (at "end" 0 40)
+        passed (fn [km* choices] (map (juxt (comp :id :city) (comp #(Math/round (/ % 111.195)) :km))
+                                      (cities/passed start end km* (km 2) (km 5) choices)))]
+    (testing "within 2° of the line, in its order, either side"
+      (is (= [["b" 10] ["a" 20]]
+             (passed (km 40) [(at "a" 1.9 20) (at "b" -1.9 10) (at "off" 2.1 30) (at "behind" 0 -20)]))))
+    (testing "5° from both ends of the line and from each other, the one nearest to the line first"
+      (is (= [["in" 6] ["on" 20]]
+             (passed (km 30) [start end (at "near start" 0 4) (at "in" 0 6) (at "near end" 0 26) (at "beside" 1 17)
+                              (at "on" 0 20)]))))
+    (testing "round the back of the Earth, but only the first time"
+      (is (= [["back" 200]] (passed (km 800) [(at "back" 0 -160) (at "just behind the start" 0 -3)]))))))
