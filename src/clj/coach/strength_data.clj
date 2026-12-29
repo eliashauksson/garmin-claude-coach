@@ -334,21 +334,23 @@
 ;; The program on a day
 
 (defn- on-day
-  "Where the program `p` stands on `day`: {:week :phase :phases :per_week :equipment :reps :days-left}."
+  "Where the program `p` stands on `day`: {:day :week :phase :phases :per_week :equipment :reps :days-left}."
   [{:keys [weeks goal_date equipment] :as p} day]
   (let [phases (strength/phases weeks (nil? goal_date))
         week   (max 1 (week-of p day))
         phase  (strength/phase-of phases week)]
-    {:week week :phases phases :phase (:id phase) :per_week (strength/per-week weeks phase) :equipment equipment
+    {:day day :week week :phases phases :phase (:id phase) :per_week (strength/per-week weeks phase)
+     :equipment equipment
      :reps (strength/reps-in equipment phases week)
      :days-left (when goal_date (season/days-between day goal_date))}))
 
 (defn- session-on
   "The entries of a session with their :target on that day, the last log of each (:last), and :rest where the goal is
   too near for it."
-  [entries {:keys [equipment reps phase days-left]} logs]
+  [entries {:keys [day equipment reps phase days-left]} logs]
   (vec (for [e entries :let [ls (of-exercise logs e)]]
-         (cond-> (assoc e :target (strength/target e {:equipment equipment :reps reps :keep? (= :keep phase) :logs ls}))
+         (cond-> (assoc e :target (strength/target e {:equipment equipment :reps reps :keep? (= :keep phase) :logs ls
+                                                       :away (some-> (:date (first ls)) (season/days-between day))}))
            (seq ls) (assoc :last (first ls))
            (strength/rests? e equipment days-left) (assoc :rest true)))))
 

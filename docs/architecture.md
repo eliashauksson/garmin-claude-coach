@@ -257,7 +257,8 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   map's layers are made from its `tiers`
 - strength-page: the state of the Strength page (`#/strength`, under More) and its actions `[:strength op …]`. The open session and logs not yet
   sent are kept in localStorage, shared by all tabs (`strength-live`, `strength-outbox`) and sent on opening the page or when the connection is back · views/strength:
-  its views; the page's class is `strength-page`, as `.chip.strength` exists · views/figure: the moving figure (`stage`, `still`, `controls`,
+  its views; the page's class is `strength-page`, as `.chip.strength` exists · awake: keeps the phone's screen on in the gym
+  · views/figure: the moving figure (`stage`, `still`, `controls`,
   `notes`), used for any move in `resources/public/figures/` (own code, format in docs/figures.md)
 - layout (cljc): pure, the one list of the menu's and More's `pages` and of Today's `cards` (S36), and the rules for the athlete's choice (`arrange`:
   every item exactly once, a new one at its default place) · layout-data: keeps it in sync_state `layout_pages` and `layout_cards`, null while it is the default; `/api/layout`

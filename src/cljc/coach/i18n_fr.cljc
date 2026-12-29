@@ -3838,6 +3838,8 @@
    "+30 s" "+30 s"
    "2 sets" "2 séries"
    "3 sets" "3 séries"
+   "the same again after a break" "pareil après une pause"
+   "lighter after a long break" "plus léger après une longue pause"
    "5% less" "5 % de moins"
    "A block of {0} weeks" "Un bloc de {0} semaines"
    "A new program" "Un nouveau programme"

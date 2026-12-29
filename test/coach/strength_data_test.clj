@@ -299,8 +299,9 @@
                       (:A (data/day-sessions ds %)))]
         (is (= [["squat" [10 60] false] ["plank" [30 nil] false]] (on "2026-03-04")) "before that day's own log")
         (is (= ["squat" [10 62.5] false] (first (on "2026-03-11"))) "still learning, one step up")
-        ;; week 6 of 20 has 6 repetitions: 60 × 42 / 38 = 66.3
-        (is (= ["squat" [6 65] false] (first (on "2026-04-08"))) "the heavy weeks"))
+        (is (= ["squat" [10 60] false] (first (on "2026-03-19"))) "15 days later the same again")
+        ;; week 6 of 20 has 6 repetitions: 60 × 42 / 38 = 66.3, so 65; five weeks later 10% less, 58.5
+        (is (= ["squat" [6 57.5] false] (first (on "2026-04-08"))) "the heavy weeks, after a long break"))
       (is (thrown? Exception (data/day-sessions ds "yesterday"))))))
 
 (defn- recorded! [ds id at sport]
