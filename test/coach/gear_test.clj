@@ -78,3 +78,10 @@
     (is (and (string? id) (string? label)))
     (when range (is (< 0 (first range) (second range)) id)))
   (is (= (count gear/items) (count gear/item)) "each id once"))
+
+(deftest what-another-thing-goes-with
+  (testing "runs and hikes together, one sport, or everything"
+    (is (= [true true false]
+           (map #(gear/thing-fits? "foot" %) ["trail_running" "hiking" "road_biking"])))
+    (is (= [true false] (map #(gear/thing-fits? "hike" %) ["hiking" "running"])))
+    (is (every? #(gear/thing-fits? "any" %) ["hiking" "yoga" "lap_swimming"]))))

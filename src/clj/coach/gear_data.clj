@@ -195,17 +195,17 @@
 
 (defn- past-day! [s]
   (let [day (or (parse-date (str s)) (throw (ex-info (t "Not a date: {0}" s) {})))]
-    (if (pos? (compare day (season/today))) (throw (ex-info (t "That day is still to come.") {:day day})) day)))
+    (if (pos? (compare day (season/today))) (throw (ex-info (t "That date is in the future.") {:day day})) day)))
 
 (defn- range!
   "[low high], both nil without a range of the athlete's own."
   [low high]
   (cond (and (nil? low) (nil? high)) [nil nil]
         (and (number? low) (number? high) (< 0 low high)) [low high]
-        :else (throw (ex-info (t "The end of the range must be higher than the first check.") {:low low :high high}))))
+        :else (throw (ex-info (t "The range must end after the first check.") {:low low :high high}))))
 
 (defn- use! [kind use]
-  (if (gear/use-label kind use) use (throw (ex-info (t "Choose what it is used for.") {:kind kind :use use}))))
+  (if (gear/use-label kind use) use (throw (ex-info (t "Choose how you use it.") {:kind kind :use use}))))
 
 (defn- unit! [unit]
   (cond (nil? unit) "km" (gear/units unit) unit :else (throw (ex-info (t "Choose what to count.") {:unit unit}))))

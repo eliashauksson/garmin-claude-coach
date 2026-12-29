@@ -84,7 +84,7 @@
       (is (nil? (gear-named ds "Red")))
       (is (= {1 nil, 3 nil, 5 2, 6 nil} (assigned ds)))
       (gear-data/change! ds 2 {:default true})
-      (jdbc/execute! ds ["UPDATE gear SET default_from = ?" (day -10)])
+      (jdbc/execute! ds ["UPDATE gear SET default_from = ? WHERE id = 2" (day -10)])
       (gear-data/assign-new! ds)
       (is (= {1 nil, 3 nil, 5 2, 6 nil, 7 2} (assigned ds)) "the next sync doesn't give them to the default"))))
 

@@ -350,7 +350,8 @@
       created_at   TEXT NOT NULL)"
    ;; parts and jobs; a pair of shoes, or another thing itself, is one part of its gear. base_km is in the row's
    ;; unit. A replaced part, or a job done, ends its row (ended_at) and starts a new one. item:
-   ;; coach.gear/items, or null for one with a name of the athlete's. low/high: the athlete's own range. started_at/ended_at: local date and time, as activities have them
+   ;; coach.gear/items, or null for one with a name of the athlete's. low/high: the athlete's own range.
+   ;; started_at/ended_at: local date and time, as activities have them
    "CREATE TABLE IF NOT EXISTS gear_parts (
       id         INTEGER PRIMARY KEY AUTOINCREMENT,
       gear_id    INTEGER NOT NULL,

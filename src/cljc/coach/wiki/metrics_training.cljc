@@ -383,13 +383,13 @@
       :see ["peaks-bagged"]
       :more {:limits (tk "It tells you how much a summit stands out from its surroundings, not how high, hard or beautiful it is. A famous peak on a long ridge can have little prominence.")}}]}
    {:id "gear" :title (tk "Gear")
-    :intro (tk "The Gear page: how far your bikes, shoes, other things and their parts have gone.")
+    :intro (tk "The Gear page shows how much you've used your bikes, shoes and other gear, and their parts.")
     :items
     [{:id "gear-wear" :name (tk "Wear of your gear") :src :app
-      :what (tk "How many kilometres, hours or days a chain, a tyre, a pair of shoes or a job such as waxing has behind it, and when to look at it again. The bar ends at the end of its range; the dotted line is where the checks start.")
-      :how (tk "Each new ride counts for your default bike and each new run or hike for your default shoes. Other things, such as skis or a backpack, count new activities of the kind you choose. You can pick others for an activity under \"How did it go?\" or on its page. Indoor rides, e-bike rides and walks count for nothing unless you choose something.")
-      :read (tk "Green is before the range, amber is in it and red is beyond it. Amber doesn't mean worn out, it means look at it. If it is still good, the app asks again, sooner each time.")
-      :more {:formula (tk "After a check the next one comes after a third of the distance left to the end of the range, but at least after 5% of that end. The range learns from what you wore out before with the same use: the usual value counts 1, each one of the same model 2 and each one of another model a half. Whatever has no usual range gets one from the first that wears out, 20% either side of how long it lasted.")
-             :limits (tk "Distance is only a guide. Rain, dirt, your weight and your power change how fast things wear, and the app doesn't take them into account. How much each earlier part counts is the app's own choice, not from a study.")
-             :known (tk "Starting ranges: chain 3000 to 5000 km, waxing 300 to 400 km, tyre sealant 90 to 180 days, shoes 600 to 800 km. You can set your own for each.")
+      :what (tk "See how many kilometres, hours or days you've used a chain, a tyre or a pair of shoes, or how long it's been since a job like waxing the chain. You'll see when to check again. The bar ends at the upper limit of the range. The dotted line marks the first check.")
+      :how (tk "Each new ride counts for your default bike and each new run or hike for your default shoes. Other things, such as skis or a backpack, count new activities of the kind you choose. To choose different gear for an activity, go to \"How did it go?\" on Today or open the activity's page. Indoor rides, e-bike rides and walks count only if you choose gear.")
+      :read (tk "Green means you're below the range, amber means you're in it and red means you're past it. Amber means it's time to check for wear. If you select Still good, the app reminds you again at shorter intervals each time.")
+      :more {:formula (tk "After each check, the next is due a third of the way from there to the upper limit of the range. The gap is at least 5% of that upper limit. The app adjusts the range using gear you wore out for the same use. The usual value counts as 1, each item of the same model as 2 and each of another model as half. For gear with no usual range, the first to wear out sets the range from 20% below to 20% above its lifespan.")
+             :limits (tk "Distance is only a guide. Rain, dirt, your weight and your power affect how fast your gear wears out. The app ignores these factors. The weights given to earlier parts were chosen for the app and don't come from a study.")
+             :known (tk "Starting ranges: chain 3000 to 5000 km, chain waxing 300 to 400 km, tyre sealant 90 to 180 days, shoes 600 to 800 km. You can set your own range for each.")
              :links [[(tk "Cycling Weekly: when to replace a chain") "https://www.cyclingweekly.com/products/how-often-should-you-replace-your-chain-and-cassette-and-does-cross-chaining-really-matter"]]}}]}])

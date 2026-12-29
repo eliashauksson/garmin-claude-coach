@@ -35,9 +35,9 @@
 
 (defn- goes-here [kind]
   (case kind
-    "bike"  (t "New rides go here")
-    "shoes" (t "New runs and hikes go here")
-    (t "New activities count by themselves")))
+    "bike"  (t "New rides count for this bike")
+    "shoes" (t "New runs and hikes count for these shoes")
+    (t "New activities count automatically")))
 
 (defn- why
   "Why the range isn't the published one: what the athlete wore out before."
@@ -45,7 +45,7 @@
   (when (seq learned)
     (str (when-let [[low high] published]
            (str (t "Usually {0} to {1} km." (ui/thousands low) (ui/thousands high)) " "))
-         (t "Yours is based on what you wore out before ({0}): {1}." (t use-label)
+         (t "Your range is based on gear you've already worn out ({0}): {1}." (t use-label)
             (str/join ", " (for [{:keys [km same?]} learned]
                              (str (amount km unit) (when-not same? (str " (" (t "another model") ")")))))))))
 
@@ -62,7 +62,7 @@
          (t "Last done {0}, {1} ago" (ui/date-short ended_on) (amount used unit))
          (t "Not done yet, {0} so far" (amount used unit)))
        (list [:b (t "Counting")] " · " (amount used unit) " · "
-             (t "gets a range once one has worn out, or set one under Details")))]
+             (t "set a range under Details, or it's set once one wears out")))]
     (let [at (str (* 100 (/ low high)) "%")]
       (list
        [:div.gear-bar {:replicant/key "bar" :role "img"
@@ -166,7 +166,7 @@
              (when (and started_on (not job)) (str " " (t "In use since {0}." (ui/date-short started_on))))
              (when last_check (str " " (t "Last checked at {0}." (amount last_check (:unit part)))))]
             (when (and high (not job))
-              [:p.sub (t "If it stays good, the next checks come at {0} {1}."
+              [:p.sub (t "If it stays in good condition, the next checks are at {0} {1}."
                          (str/join ", " (map ui/thousands (upcoming part))) (unit-of (:unit part)))])
             (when-let [w (why part (gear/use-label (:kind g) (:use g)))] [:p.sub w])
             (when (seq before)
@@ -179,14 +179,14 @@
                      (str (if (str/blank? model) (item-label part) model) ": " (amount used (:unit part)) ", "
                           (if worn (t "worn out") (t "not worn out, so not counted"))))])]])
             [:div.gear-two
-             (number (t "First check at ({0})" (unit-of unit)) :low low)
-             (number (t "Range ends at ({0})" (unit-of unit)) :high high)]
+             (number (t "First check ({0})" (unit-of unit)) :low low)
+             (number (t "Range end ({0})" (unit-of unit)) :high high)]
             (when job
               (unit-choice unit))
-            [:p.sub (cond (not valid?) (t "The end of the range must be higher than the first check.")
-                          own          (t "You set this range yourself. Empty both fields to go back to the app's own.")
-                          high         (t "You can set your own.")
-                          :else        (t "Fill in both to get a reminder."))]
+            [:p.sub (cond (not valid?) (t "The range must end after the first check.")
+                          own          (t "You set this range yourself. Clear both fields to use the app's range again.")
+                          high         (t "You can set your own range.")
+                          :else        (t "Fill in both fields to get a reminder."))]
             [:div.gear-buttons
              [:button.btn-ink {:type "button" :disabled (not valid?)
                                :on {:click [[:api "PUT" (part-url part)
@@ -203,9 +203,9 @@
 (defn- replace-dialog [{:keys [used unit] :as part} g models {:keys [model]}]
   (let [answer (fn [worn] [[:api "POST" (part-url part "replace") {:worn worn :model model}] close])]
     (dialog (t "{0} replaced" (if (gear/itself? part) (:name g) (item-label part)))
-            [:p (t "The old one lasted {0}. Was it worn out?" (amount used unit))]
-            [:p.sub (t "Only worn-out gear teaches the app, not a lost shoe or a cut tyre.")]
-            (field (t "What is the new one? (make or model)")
+            [:p (t "You got {0} out of the old gear. Was it worn out?" (amount used unit))]
+            [:p.sub (t "Only worn-out gear affects the next range. A lost shoe or a cut tyre doesn't count.")]
+            (field (t "New make or model?")
                    {:value (or model "") :maxlength 80 :list "gear-models" :on {:input [(put :model)]}})
             [:datalist#gear-models (for [m models] [:option {:replicant/key m :value m}])]
             [:div.gear-buttons
@@ -230,7 +230,7 @@
                                (pick id (t label)))])
         ready? (or entry (and own? (not (str/blank? name))))]
     (dialog (t "Add to {0}" (:name g))
-            [:p.sub (t "Add only what you want to follow.")]
+            [:p.sub (t "Add only what you want to track.")]
             (when bike?
               (list [:h3 {:replicant/key "h1"} (t "Parts")] (group false)
                     [:h3 {:replicant/key "h2"} (t "Jobs")] (group true)
@@ -243,8 +243,8 @@
                                           :placeholder (if bike? (t "e.g. bottom bracket, wash the bike")
                                                            (t "e.g. laces, straps, wash it"))
                                           :on {:input [(put :name)]}})
-                       (choice (t "What it is") (or job "part") [["part" (t "a part that wears out")]
-                                                                 ["job" (t "a job to do again and again")]]
+                       (choice (t "Type") (or job "part") [["part" (t "a part that wears out")]
+                                                                 ["job" (t "a recurring job")]]
                                (put :job))
                        (unit-choice unit)))
                (when-not job?
@@ -256,7 +256,7 @@
                  (field (if job? (t "Last done on") (t "In use since"))
                         {:type "date" :max (ui/iso-today) :value (or since (ui/iso-today)) :on {:input [(put :since)]}})
                  (number-field (if job?
-                                 (t "Since it was last done ({0})" (unit-of unit))
+                                 (t "Since last done ({0})" (unit-of unit))
                                  (t "Used so far ({0})" (unit-of unit)))
                                :km {:km km}))])
             [:div.gear-buttons
@@ -279,7 +279,7 @@
                    (= "yes" default))]
     (dialog (t "Add gear")
             [:div.gear-two
-             (choice (t "What") kind [["bike" (t "Bike")] ["shoes" (t "Shoes")] ["other" (t "Something else")]]
+             (choice (t "Gear type") kind [["bike" (t "Bike")] ["shoes" (t "Shoes")] ["other" (t "Something else")]]
                      (put :kind))
              (use-choice kind use)]
             (field (t "Name") {:value (or name "") :maxlength 80 :on {:input [(put :name)]}
@@ -295,15 +295,15 @@
                      (for [m models] [:option {:replicant/key m :value m}])]))
             [:div.gear-two
              (when-not (= "days" unit)
-               (number-field (if thing? (t "Used so far ({0})" (unit-of unit)) (t "Km so far")) :km {:km km}))
+               (number-field (if thing? (t "Used so far ({0})" (unit-of unit)) (t "km so far")) :km {:km km}))
              (field (if (= "days" unit) (t "In use since") (t "Count recorded activities from"))
                     {:type "date" :max (ui/iso-today)
                                                           :value (or from (ui/iso-today))
                                                           :on {:input [(put :from)]}})]
             (when-not (= "days" unit)
               [:p.sub (if thing?
-                        (t "Activities since that day are added. Type in what came before it.")
-                        (t "Activities since that day that have no gear yet are added. Type in the kilometres from before it."))])
+                        (t "Activities from that day onwards count. Enter what came before that day.")
+                        (t "Activities from that day onwards count if they have no gear assigned yet. Enter the kilometres from before that day."))])
             [:label.gear-check
              [:input {:type "checkbox" :checked default? :on {:change [[:set-in-ui :gear :default (if default? "no" "yes")]]}}]
              (goes-here kind)]
@@ -322,7 +322,7 @@
     (dialog (t "Edit {0}" (:name g))
             (field (t "Name") {:value (or name "") :maxlength 80 :on {:input [(put :name)]}})
             (use-choice kind use)
-            [:p.sub (t "Retired gear keeps its kilometres and still teaches the app, but gets no new activities.")]
+            [:p.sub (t "Retired gear keeps its kilometres. The app still uses them to estimate wear, but no new activities count.")]
             [:div.gear-buttons
              [:button.btn-ink {:type "button" :disabled (str/blank? name)
                                :on {:click [[:api "PUT" gear-url {:name name :use use}] close]}}
@@ -368,12 +368,12 @@
      (when thing?
        [:div.sub (if default (goes-here kind) (t "Counts only the activities you choose it for"))])
      (for [p parts] (part-row p g))
-     (when (empty? parts) [:p.sub (t "Nothing added yet. Add only what you want to follow.")])
+     (when (empty? parts) [:p.sub (t "Nothing added yet. Add only what you want to track.")])
      [:div.gear-buttons
       [:button.btn-ghost {:type "button" :on {:click [(open :add-part id)]}} (t "Add part or job")]
       (when thing?
         [:button.btn-ghost {:type "button" :on {:click [[:api "PUT" (str url "/" id) {:default (not default)}]]}}
-         (if default (t "Stop counting by itself") (t "Count new activities by themselves"))])
+         (if default (t "Stop counting automatically") (t "Count new activities automatically"))])
       (when-not (or default thing?)
         [:button.btn-ghost {:type "button" :on {:click [[:api "PUT" (str url "/" id) {:default true}]]}}
          (if bike? (t "Use for new rides") (t "Use for new runs and hikes"))])
@@ -392,7 +392,7 @@
        (list
         (when (empty? in-use)
           (ui/card {}
-                   [:p (t "Add your bikes, your shoes or anything else you use. New activities then count towards them, and the app tells you when to check something.")]
+                   [:p (t "Add your bikes, your shoes or anything else you use. The app counts new activities towards them and tells you when to check something.")]
                    [:div.gear-buttons add]))
         (when (seq in-use) [:div.gear-cards {:replicant/key "cards"} (map gear-card in-use)])
         (when (seq retired)

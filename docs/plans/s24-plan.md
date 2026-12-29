@@ -97,6 +97,15 @@ Estimated time: one to two hours to build and test, then the user's look and the
 Phone notifications, gear from or to Garmin, moving a part or wheels from one bike to another, prices, wear by weather or
 power, learning from other athletes, the coach taking gear into account.
 
+## Added on the user's wish (2026-12-29)
+Gear that is not on the list, and parts of anything. The kind "other" (skis, a backpack, a heart rate strap) has a name, a unit (km, hours or
+days) and the activities it goes with. An activity has one bike or pair, but any number of other things, so these have a table of their own
+(`activity_things`). Each counts new activities by itself until that is switched off. Any gear can have parts and jobs with names of the user's;
+the ready list stays for bikes. Other things have no published range: one is learned from the first that wears out, or the user sets one, and
+two different things teach each other only when they are the same model.
+
+Deleted gear's activities stay without gear; before, the next sync gave them to the default.
+
 ## Where it stands (2026-12-29)
 Built and tested on the branch, waiting for the user's look at the page. Then: where the review runs (skill `step`, "Finish"), `docs/architecture.md`,
 README, user guide and `HISTORY.md`, and the merge.

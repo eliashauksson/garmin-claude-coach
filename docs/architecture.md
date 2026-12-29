@@ -54,8 +54,9 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   off unless female + tracking on. Evidence says no phase-based periodization: the planner's `cycle-rules` (added to the system prompt only when the
   data has `menstrual_cycle`) adapt to logged symptoms and individual readiness, not to the phase alone
 - gear (cljc): wear of bikes, their parts and shoes (S24, pure): the items to add with their published ranges, `next-check`, `learned` (weights
-  1, 2 and 1/2), `gear-for` (the default of an activity's day) · gear-data: its DB glue. Tables `gear`, `gear_parts` (a replacement ends a row and
-  starts the next), `activity_gear` (stored per activity, so another default never changes old ones); `assign-new!` runs after each sync
+  1, 2 and 1/2), `gear-for` (the default of an activity's day), `things-for` (the other things it counts for) · gear-data: its DB glue. Tables `gear`, `gear_parts` (a replacement ends a row and
+  starts the next), `activity_gear` (stored per activity, so another default never changes old ones), `activity_things` (any number of other things
+  per activity; `used` 0 is a "no" that stays); `assign-new!` runs after each sync
 - main-sport: pure, `sports` defines running, cycling, mountain, swimming, triathlon and duathlon plans. `combined` builds
   the last two entries from cycling and running (`:parts`), adding swimming for triathlon. Each entry sets the available sessions,
   Claude's instructions (`fill`), field names, limits and texts. Only `:mountain` sets `:climbing?` to plan and check
