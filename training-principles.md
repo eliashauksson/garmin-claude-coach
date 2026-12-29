@@ -29,7 +29,7 @@ gap = (LT_HR − AeT_HR)/LT_HR, per sport; only a tested AeT can lead to ADS.
 - gap ≤10%: add Z3→Z4→Z5 progressively; Z1–Z2 stays majority.
 
 ### Intensity distribution
-- Base (non-ADS): 80–90% Z1–Z2.
+- Base (non-ADS): 80–90% Z1–Z2 (gap >10%: ≥90%).
 - Specific: Z1–Z2 still majority; ≤2 hard sessions/wk (d; untested AeT or gap >10% ≤1, see ADS), never consecutive days, done fresh.
 - Easy must stay easy; no Z3 drift on Z1–Z2 days.
 
@@ -121,7 +121,7 @@ Terrain-specific sessions: see TRAIL.
 - ≥7 d without running in the 16 wk before a marathon: such runners finished 5–8% slower → adjust the goal time, don't catch up. [B]
 
 ### ROAD (5K–marathon)
-- Long run ≤50% of the week's running time but ≤3 h; ≤35% once that is more. 3 h/wk → 90 min, 5 h → 150 min. The 50% count from 3 runs a week on; with 1–2 runs ≤90 min or 35%. (d)
+- Long run ≤50% of the week's running time but ≤3 h; ≤35% once that is more. 3 h/wk → 90 min, 5 h → 150 min. The 50% count from 3 runs a week on; with 1–2 runs ≤90 min or 35%, whichever is more. Plan by running time; the app only warns above the same shares of all endurance time. (d)
 - Marathon long run cap 2.5–3 h (d) — beyond that, road impact/recovery cost outweighs aerobic gain.
 - 5K long run 45–75 min (d) [C]. Grades here: [B] single trials, observational or consensus, [C] coaching practice.
 - Pace usable as guidance on flat road; easy runs still capped by HR.
@@ -182,7 +182,7 @@ Add ROAD CYCLING, GRAVEL or MTB. Grades: [A] reviews or several trials, [B] sing
 - Low-cadence work: optional; results conflict. [B]
 
 ### Strength
-- Heavy leg strength 2×/wk for ≥8–12 wk (longer than GENERAL's 4–8): ~4 leg exercises, 3–4 sets, ~11RM → 4RM. Improves performance and efficiency, women and men alike (low certainty). [A]
+- Heavy leg strength 2×/wk for ≥8–12 wk: ~4 leg exercises, 3–4 sets, ~11RM → 4RM. Improves performance and efficiency, women and men alike (low certainty). [A]
 - Then 1×/wk through the season; gains fade within ~8 wk without it. [B]
 - Bones: strength work plus short jumping bouts (5 × 5 min/wk in the trial) if joints allow, above all without running. [B]
 
@@ -292,7 +292,7 @@ Structure: shared rules + matching subsection. TRAIL / MOUNTAIN rules also hold 
 - Plan backwards from snow. Off-snow: steep hiking with poles, uphill running, bike, roller ski; strength 2×/wk. [C]
 - First 3–4 wk on snow: easy volume + technique; replace, don't add (d); then intensity. [C]
 - Typical recreational tour ~3 h, ~1050 m D+. [B]
-- Skimo racing, non-ADS: vertical/individual (~20 min–2 h) = threshold + VO2max uphill, 2/wk; sprint = 1.5–3 min hard uphill repeats, repeatable. [B demands, C sessions]
+- Skimo racing, non-ADS: vertical/individual (~20 min–2 h) = threshold + VO2max uphill, 2/wk (gap >10%: 1/wk); sprint = 1.5–3 min hard uphill repeats, repeatable. [B demands, C sessions]
 - Transitions: 10–15 min practice weekly (d), then under fatigue. [C]
 - Falls/knee injuries happen mostly downhill: ski descents with fresh-enough legs. [B]
 - Race season: races replace quality. [C]

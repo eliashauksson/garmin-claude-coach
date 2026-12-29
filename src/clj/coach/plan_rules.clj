@@ -299,16 +299,19 @@
   (and base (pos? base) (> (* 100 mins) (* (+ 100 cap) base)))) ; whole numbers: 1.15 x 100 < 115 in floats
 
 (def ^:private base-first-gap "Above this gap between the thresholds one hard session a week (training-principles: ADS)." 0.10)
-(def ^:private ads-gap "Above this gap no Z3-Z5 work (d)." 0.15)
+(def ^:private ads-gap "Above this gap no Z3-Z5 work, and still at most one other hard session (d)." 0.15)
 
 (defn- threshold-gap
   "The gap between the aerobic and the lactate threshold when it limits hard sessions: {:pct \"13\" :ads? false}, with
-  :ads? when it rules them out. Only a tested aerobic threshold counts."
+  :ads? when it rules them out. :pct is rounded up to a tenth, so a gap just over a limit never reads as the limit.
+  Only a tested aerobic threshold counts."
   [{:keys [lt_hr easy_hr_max aet_tested]}]
   (when (and aet_tested lt_hr easy_hr_max)
     (let [gap (/ (- lt_hr easy_hr_max) (double lt_hr))]
       (when (> gap base-first-gap)
-        {:pct (format "%.0f" (* 100 gap)) :ads? (> gap ads-gap)}))))
+        (let [tenths (long (Math/ceil (- (* 1000 gap) 1e-6)))] ; 0.13 x 1000 may be a hair over 130
+          {:pct  (str (quot tenths 10) (when (pos? (rem tenths 10)) (str "." (rem tenths 10))))
+           :ads? (> gap ads-gap)})))))
 
 (defn- z3-work? "Whether `ws` has Z3-Z5 work besides tests." [ws]
   (boolean (some #(and (flag % :z3?) (not (flag % :test?))) ws)))
@@ -345,13 +348,14 @@
         {:keys [pct ads?]} (when-not no-ads? (threshold-gap settings))
         n     (count (filter hard? workouts))
         own   (or quality_max 2)
-        q-max (if (and aet_tested (or ads? (not pct))) own (min 1 own))]
+        z3?   (and ads? (z3-work? workouts)) ; has its own warning, which allows none
+        q-max (if (and aet_tested (or z3? (not pct))) own (min 1 own))]
     [(when (> n q-max)
        (cond
          (not aet_tested) (t (:untested texts) n (long q-max))
          (< q-max own)    (t "{0} hard sessions; the limit is {1} a week with an AeT-LT gap of {2}% (ADS)." n (long q-max) pct)
          :else            (t "{0} hard sessions; the limit is {1} a week (Intensity distribution)." n (long q-max))))
-     (when (and ads? (z3-work? workouts))
+     (when z3?
        (t "AeT-LT gap is {0}% (ADS): no Z3-Z5 sessions, only strides, hill sprints and strength (ADS)." pct))]))
 
 ;; ---------------------------------------------------------------------------
@@ -418,12 +422,13 @@
      (for [{:keys [texts ws settings]} parts
            :let [n (number ws)]
            :when (and (not (:aet_tested settings)) (> n 1))]
-       (t (:untested texts) n 1))
+       (t (:untested texts) n (long (min 1 q-max))))
      (for [{:keys [texts ws settings]} parts
            :let [{:keys [pct ads?]} (threshold-gap settings)
-                 n (number ws)]
-           :when (and pct (if ads? (z3-work? ws) (> n 1)))]
-       (if ads? (t (:ads texts) pct) (t (:gap texts) n 1 pct))))))
+                 z3? (and ads? (z3-work? ws))
+                 n   (number ws)]
+           :when (or z3? (and pct (> n 1)))]
+       (if z3? (t (:ads texts) pct) (t (:gap texts) n (long (min 1 q-max)) pct))))))
 
 (defn lone-bricks
   "The brick runs among `workouts` without a ride in their slot."

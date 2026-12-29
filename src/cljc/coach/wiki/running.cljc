@@ -111,7 +111,7 @@
     {:id "road" :title (tk "Road, 5K to marathon")
      :from "ROAD (5K–marathon)"
      :items
-     [{:text (tk "From 3 runs a week on, the long run takes up to 50% of your running time, but no more than 3 hours, or 35% once that is more. At 3 hours a week that is 90 minutes, at 5 hours 150. With 1–2 runs a week it lasts up to 90 minutes, or 35%.")
+     [{:text (tk "From 3 runs a week on, the long run takes up to 50% of your running time, but no more than 3 hours, or 35% once that is more. At 3 hours a week that is 90 minutes, at 5 hours 150. With 1–2 runs a week it lasts up to 90 minutes, or 35% if that is more.")
        :grade :d :src "Long run ≤50% of the week's"}
       {:text (tk "For a marathon the long run ends at 2.5–3 hours: beyond that the pounding costs more recovery than the endurance is worth.")
        :grade :d :src "Marathon long run cap"}

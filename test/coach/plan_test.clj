@@ -97,7 +97,7 @@
       (let [three (conj hard (w "2026-11-29" "VO2" 40 "PM"))]
         (is (has? (tested three) "3 hard sessions; the limit is 2 a week (Intensity"))
         (is (not (has? (tested three {:quality_max 3}) "hard sessions"))))
-      (is (has? (tested hard {:lt_hr 174 :easy_hr_max 140}) "AeT-LT gap is 20% (ADS)"))
+      (is (has? (tested hard {:lt_hr 174 :easy_hr_max 140}) "AeT-LT gap is 19.6% (ADS)"))
       (is (not (has? (tested hard {:lt_hr 174 :easy_hr_max 160}) "ADS")))
       (testing "a gap over 10% allows one hard session, over 15% none"
         (let [one   (conj ok-week (w "2026-11-25" "THR" 50 "PM"))
@@ -105,16 +105,26 @@
                       (filter #(re-find #"hard sessions;|AeT-LT gap" %)
                               (tested ws (cond-> {:lt_hr 200 :easy_hr_max aet} own (assoc :quality_max own)))))
               limit (fn [pct] [(str "2 hard sessions; the limit is 1 a week with an AeT-LT gap of " pct "% (ADS).")])
+              race  (conj ok-week (w "2026-11-25" "RACE_PACE" 50 "PM") (w "2026-11-27" "RACE_PACE" 50 "PM"))
               ads   (fn [pct] [(str "AeT-LT gap is " pct "% (ADS): no Z3-Z5 sessions, only strides, hill sprints and "
                                     "strength (ADS).")])]
           (is (= [[] []] [(found one 180) (found hard 180)]) "exactly 10%")
-          (is (= [[] (limit 11)] [(found one 179) (found hard 179)]) "10.5%")
+          (is (= [[] (limit "10.5")] [(found one 179) (found hard 179)]) "10.5%")
           (is (= [[] (limit 15)] [(found one 170) (found hard 170)]) "exactly 15%")
-          (is (= [(ads 16) (ads 16)] [(found one 169) (found hard 169)]) "15.5%")
+          (is (= [(ads "15.5") (ads "15.5")] [(found one 169) (found hard 169)]) "15.5%")
           (is (= [] (found ok-week 169)) "no hard session")
           (is (= (limit 13) (found hard 174 3)) "the athlete's own limit doesn't raise it")
           (is (= ["1 hard sessions; the limit is 0 a week (Intensity distribution)."] (found one 174 0))
-              "a lower one of their own holds")))
+              "a lower one of their own holds")
+          (is (= ["2 hard sessions; the limit is 1 a week (Intensity distribution)."] (found hard 174 1))
+              "an own limit of 1 is named as such")
+          (is (= [(limit 12) (limit 20)] [(found race 176) (found race 160)])
+              "race pace isn't Z3-Z5 work, but a wider gap never allows more than a smaller one")
+          (is (= [] (found (remove #(= "2026-11-27" (:date %)) race) 160)))
+          (testing "a gap just over a limit doesn't read as the limit"
+            (let [pct (fn [lt aet]
+                        (some #(second (re-find #"gap (?:of|is) ([\d.]+)%" %)) (tested hard {:lt_hr lt :easy_hr_max aet})))]
+              (is (= ["15.3" "10.4" "10.1"] [(pct 170 144) (pct 174 156) (pct 219 197)]) "15.29, 10.34 and 10.05%")))))
       (is (not (has? (tested (conj ok-week (w "2026-11-25" "LT_TEST" 50 "PM")) {:lt_hr 174 :easy_hr_max 140}) "ADS"))
           "tests are allowed")))
   (testing "hard sessions with an untested AeT: one a week, and the gap says nothing"

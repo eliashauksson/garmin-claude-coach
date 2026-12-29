@@ -250,7 +250,7 @@
         ride-gap (merge tested {:easy_hr_max 160 :lt_hr 170 :ride_easy_hr_max 126 :ride_lt_hr 150})
         gaps     (fn [settings & ids]
                    (matching #"\(ADS\)" (check (map-indexed #(w (* 2 %1) %2 40) ids) {:settings settings})))]
-    (is (= [(str "In running, the gap between your aerobic and lactate thresholds is 18% (ADS). Build your aerobic base "
+    (is (= [(str "In running, the gap between your aerobic and lactate thresholds is 17.7% (ADS). Build your aerobic base "
                  "first. Skip runs in Z3–Z5. Keep hard efforts to strides, hill sprints and strength work "
                  "(Triathlon / Duathlon: Replaces in GENERAL).")] (gaps run-gap "THR" "RIDE_THR" "SWIM_THR")))
     (is (= [(str "On the bike, the gap between your aerobic and lactate thresholds is 16% (ADS). Build your aerobic base "
@@ -267,8 +267,15 @@
             run   {:easy_hr_max 148 :lt_hr 170 :ride_easy_hr_max 140 :ride_lt_hr 150}]
         (is (= [] (found ride "RIDE_THR" "THR" "SWIM_THR") (found run "THR" "RIDE_THR")))
         (is (= [(str "You have 2 hard rides. Keep to 1 a week: on the bike, the gap between your aerobic and lactate "
-                     "thresholds is 13% (Triathlon / Duathlon: Replaces in GENERAL).")]
+                     "thresholds is 13.4% (Triathlon / Duathlon: Replaces in GENERAL).")]
                (found ride "RIDE_THR" "RIDE_VO2")))
+        (testing "a wider one doesn't allow more race pace, which isn't Z3-Z5 work"
+          (is (= [(str "You have 2 hard runs. Keep to 1 a week: in running, the gap between your aerobic and lactate "
+                       "thresholds is 20% (Triathlon / Duathlon: Replaces in GENERAL).")]
+                 (found (assoc run :easy_hr_max 136) "RACE_PACE" "RACE_PACE")))
+          (is (= 1 (count (found (assoc ride :ride_easy_hr_max 120) "RIDE_LONG_RP" "RIDE_LONG_RP")))))
+        (testing "the athlete's own limit of 0 is named in both warnings"
+          (is (str/includes? (first (found (assoc ride :quality_max 0) "RIDE_THR" "RIDE_VO2")) "Keep to 0 a week")))
         (is (= [(str "You have 2 hard runs. Keep to 1 a week: in running, the gap between your aerobic and lactate "
                      "thresholds is 13% (Triathlon / Duathlon: Replaces in GENERAL).")]
                (found run "THR" "VO2")))))))

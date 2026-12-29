@@ -82,13 +82,13 @@
   "Section of training-principles.md -> its page and the section's SHA-256, by
   awk '/^## /{on=($0==\"## CYCLING\")} on' training-principles.md | sha256sum"
   {"GENERAL" ["basics"
-    "16478fce1caa6b8b92b3740e054b2219a5810c9a87ec44d6c79f092ac9affa44"]
+    "d2fd20cb74c1a971d9643aeba8d134d663c245311dace9320fbe0bf2d69c18cd"]
    "RUNNING" ["running"
-    "103dd2dcc4501718b30b3e156335c0845b6d118842e6ee15f9b6c8deb2701e8e"]
+    "f7ca1cc0a9c552c5da8136a5a3cadb8f8e8ed79e42aba7b9602f09d3ed2bf93c"]
    "CYCLING" ["cycling"
-    "f45574ca42e01316b7e82896713fc2f9e7c2f5fe18f28d3b394880be087e0254"]
+    "1688616b3c0c3ee6066a594bb6a2f548aa6265d60a69178169d260bdbd39e4b0"]
    "MOUNTAIN SPORTS" ["mountain"
-    "f84b73e0e40498aaa27f8b353d5345043c8ebaa3138eaf5db29c83e7af2effbf"]
+    "91bfa32b98039d75a6a6ff1e95e29060e33170ae10864c9b0a8ea7c55c2e0453"]
    "SWIMMING" ["swimming"
     "2b4b986500f76c8f67dd090f0a4f4d987b3e3e5ef97b799437da85f27c9ed5b8"]
    "TRIATHLON / DUATHLON" ["triathlon"

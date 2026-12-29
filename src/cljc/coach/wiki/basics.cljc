@@ -62,7 +62,7 @@
         :src "Z5: >LT"}]}}
     {:id "week" :title (tk "The week")
      :items
-     [{:text (tk "In the base period, if you have no wide gap between your thresholds, you spend 80–90% of your training time in Z1–Z2.")
+     [{:text (tk "In the base period, if you have no wide gap between your thresholds, you spend 80–90% of your training time in Z1–Z2. With a gap above 10% it's at least 90%.")
        :src "Base (non-ADS)"}
       {:text (tk "In the specific period, most of your training stays in Z1–Z2. You do at most 2 hard sessions a week. It's 1 until you test your aerobic threshold, or with a gap above 10% between your thresholds. You always start rested and never do them on consecutive days.")
        :grade :d :src "Specific: Z1–Z2 still majority"}

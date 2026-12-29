@@ -87,7 +87,7 @@
        :grade :a :src "Taper: 7–14 d"}]}
     {:id "strength" :title (tk "Strength")
      :items
-     [{:text (tk "Train your legs with heavy weights 2 times weekly for at least 8–12 weeks, longer than the usual 4–8. Do about 4 leg exercises, 3–4 sets each, progressing from a weight you can lift about 11 times to one you can lift 4 times. Evidence of similar performance and efficiency gains in women and men has low certainty.")
+     [{:text (tk "Train your legs with heavy weights 2 times weekly for at least 8–12 weeks. Do about 4 leg exercises, 3–4 sets each, progressing from a weight you can lift about 11 times to one you can lift 4 times. Evidence of similar performance and efficiency gains in women and men has low certainty.")
        :grade :a :src "Heavy leg strength 2×/wk"}
       {:text (tk "Then keep 1 strength session a week throughout the season. Without it, your gains fade within about 8 weeks.")
        :grade :b :src "Then 1×/wk"}

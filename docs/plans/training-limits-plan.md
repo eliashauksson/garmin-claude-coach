@@ -61,3 +61,12 @@ done.
 ## Out of scope
 
 The 10% weekly growth, the drift test, and the limits of cycling, swimming and triathlon sessions.
+
+## Execute notes
+
+- Found by both reviews: race-pace sessions are hard but not marked Z3–Z5, so two of them gave a warning at a gap of 12% and
+  none at 20%. Above 15% the limit of one hard session now holds as well.
+- The gap is shown to a tenth, rounded up: "15%" for 15.3% looked like the level below.
+- Claude plans the long run by running time; the app warns by endurance time. The rule says so now. The old 30% and 35% had
+  the same difference.
+- Texts that the middle level contradicted: the base period and skimo racing. Also the cycling line on "GENERAL's 4–8" weeks.
