@@ -1,0 +1,146 @@
+# Road and gravel bikes, for the route builder (coach.routing).
+# Written for this app; access and one-way rules follow BRouter's gravel.brf and fastbike.brf
+# (https://github.com/abrensch/brouter, MIT License, see LICENSE-brouter.txt).
+#
+# A number is how long a metre of that way "feels". BRouter needs 1 for the best way there is, so `scale` lifts
+# every number, and the cost of climbing with them.
+
+---context:global
+
+# One number for all three settings, as BRouter keeps a profile by the *sum* of its parameters' hashes: with
+# several, 1 + 1 would be taken for 2 + 0. Hundreds: 0 road bike, 1 gravel bike. Tens: road 0 direct, 1 balanced,
+# 2 quiet roads; gravel 0 some, 1 more, 2 most. Ones: 1 avoids climbs.
+assign setting = 10 # %setting% | sport, preference and climbing, see above | number
+
+assign validForBikes = true
+assign considerTurnRestrictions = true
+assign turnInstructionMode = 0
+
+assign is_gravel greater setting 99
+assign rest      sub setting multiply is_gravel 100
+assign direct    lesser rest 10
+assign balanced  and greater rest 9 lesser rest 20
+assign flat      equal 1 sub rest switch direct 0 switch balanced 10 20
+
+assign scale
+    switch is_gravel switch direct 1.06 switch balanced 1.9 2.81
+                     switch direct 1.0 1.18
+
+assign uphillcost multiply scale switch flat 24 6
+assign uphillcutoff 1.5
+assign downhillcost 0
+assign downhillcutoff 1.5
+
+---context:way
+
+assign turncost switch junction=roundabout 0 multiply scale 15
+assign initialcost 0
+assign initialclassifier 0
+
+assign cycleroute or route_bicycle_icn=yes or route_bicycle_ncn=yes or route_bicycle_rcn=yes route_bicycle_lcn=yes
+
+# 0 paved, 1 gravel, 2 natural ground: the same rules as coach.route/surface
+assign paved_surface  surface=asphalt|paved|concrete|paving_stones|sett|cobblestone|metal|wood|grass_paver
+assign gravel_surface surface=gravel|fine_gravel|compacted|pebblestone|unpaved
+assign ground
+    switch paved_surface 0
+    switch gravel_surface 1
+    switch not surface= 2
+    switch tracktype=grade1 0
+    switch tracktype=grade2|grade3 1
+    switch tracktype=grade4|grade5 2
+    switch highway=track 1
+    switch highway=path|bridleway 2
+           0
+
+assign surfacefactor
+    switch is_gravel
+        switch equal ground 0 1
+        switch equal ground 1 switch direct 0.95 switch balanced 0.62 0.42
+                              switch direct 2.4 switch balanced 1.9 1.6
+        switch equal ground 0 1
+        switch equal ground 1 switch direct 3 switch balanced 6 7
+                              30
+
+assign wayfactor
+    switch highway=path|bridleway             switch is_gravel 1.5 switch bicycle=yes|designated 1.3 9
+    switch highway=track                      switch is_gravel 1.0 switch direct 1.05 switch balanced 1.2 1.15
+    switch highway=service                    switch is_gravel switch direct 1.15 switch balanced 1.25 1.4
+                                                               switch direct 1.1 1.3
+    switch highway=residential|living_street  switch is_gravel switch direct 1.0 switch balanced 1.2 1.5
+                                                               switch direct 1.0 switch balanced 1.1 1.05
+    switch highway=unclassified|road          switch is_gravel switch direct 1.0 switch balanced 1.15 1.5
+                                                               1.0
+    switch highway=tertiary|tertiary_link     switch is_gravel switch direct 1.15 switch balanced 1.6 2.4
+                                                               switch direct 1.0 switch balanced 1.1 1.6
+    switch highway=secondary|secondary_link   switch is_gravel switch direct 1.6 switch balanced 2.6 4
+                                                               switch direct 1.05 switch balanced 1.5 3.2
+    switch highway=primary|primary_link       switch is_gravel switch direct 2.4 switch balanced 4 6
+                                                               switch direct 1.2 switch balanced 2.4 5.5
+    switch highway=trunk|trunk_link           15
+    switch highway=cycleway                   switch is_gravel switch direct 1.0 switch balanced 1.05 1.3
+                                                               1.0
+    switch highway=footway|pedestrian         switch is_gravel 2.5 3
+                                              10000
+
+# how busy it is, estimated by BRouter from the towns around; only when the athlete wants to be away from cars
+assign trafficfactor
+    switch direct 1
+    switch estimated_traffic_class=5 switch balanced 1.15 1.4
+    switch estimated_traffic_class=6|7 switch balanced 1.3 1.8
+           1
+
+assign noaccess access=private|no
+assign bikeaccess
+    switch not bicycle=     not bicycle=no|private|dismount
+    switch bicycle_road=yes true
+    switch highway=footway|pedestrian false
+    switch not vehicle=     not vehicle=no|private
+                            not noaccess
+
+assign badoneway
+    switch reversedirection=yes
+        switch oneway:bicycle=yes 1
+        switch oneway:bicycle=no 0
+        switch or cycleway=opposite|opposite_lane|opposite_track
+               or cycleway:left=opposite|opposite_lane|opposite_track
+               or cycleway:right=opposite|opposite_lane|opposite_track
+               or cycleway:left:oneway=no|-1 cycleway:right:oneway=no|-1 0
+        switch oneway= junction=roundabout|circular
+               oneway=yes|true|1
+        and oneway=-1 not oneway:bicycle=no
+
+# hard for these bikes: steep and rough trails
+assign hardfactor
+    switch or mtb:scale=2|2-|2+|3|4|5|6 and not sac_scale= not sac_scale=hiking|T1-hiking|yes 6
+    switch mtb:scale=1|1-|1+ 2
+           1
+
+# not for a road bike at all: natural ground, and paths that aren't paved. Were they only costly, a point in the
+# hills would lie on one, and the way out of there would take the engine a long search.
+assign noroadbike
+    and not is_gravel or equal ground 2 and highway=path|bridleway not equal ground 0
+
+assign costfactor
+    switch or motorroad=yes or not bikeaccess or badoneway noroadbike 10000
+    max 1
+    multiply scale
+    multiply wayfactor
+    multiply surfacefactor
+    multiply trafficfactor
+    multiply hardfactor
+    multiply switch bicycle=use_sidepath 1.6 1
+             switch and cycleroute not direct 0.85 1
+
+---context:node
+
+assign noaccess access=private|no
+assign bikeaccess switch not bicycle= not bicycle=no|private
+                  switch not vehicle= not vehicle=no|private
+                                      not noaccess
+assign footaccess switch not foot= not foot=no|private
+                                   not noaccess
+assign initialcost
+    switch bikeaccess switch barrier= 0 30
+    switch footaccess 150
+           1000000

@@ -1,0 +1,193 @@
+(ns coach.route-test
+  "The figures of a planned route. Lines are drawn by hand; 1° of a meridian is 111.19 km (6371 km × π / 180)."
+  (:require [clojure.java.io :as io]
+            [clojure.string :as str]
+            [clojure.test :refer [deftest is testing]]
+            [clojure.xml :as xml]
+            [coach.route :as route]))
+
+(def ^:private degree 111194.9)
+
+(defn- north
+  "A line due north from 46° N, 7° E with a point every `gap` metres at the given heights."
+  ([gap heights] (north gap heights 0))
+  ([gap heights kind]
+   (vec (map-indexed (fn [i h] [7.0 (+ 46.0 (/ (* i gap) degree)) h kind]) heights))))
+
+(defn- near? [expected x tolerance] (< (abs (- expected x)) tolerance))
+
+(deftest ground-from-tags
+  ;; from OpenStreetMap's wiki, Key:surface and Key:tracktype: grade1 is paved or as hard, grade2 mostly gravel,
+  ;; grade3 half and half, grade4 and 5 mostly soft ground
+  (doseq [[ts expected] {"highway=track surface=asphalt"                  [0 false]
+                         "highway=residential surface=paving_stones"      [0 false]
+                         "highway=track surface=gravel tracktype=grade1"  [1 false]
+                         "highway=path surface=fine_gravel"               [1 false]
+                         "highway=path surface=compacted"                 [1 false]
+                         "highway=path surface=ground"                    [2 false]
+                         "highway=track surface=grass"                    [2 false]
+                         "highway=path surface=dirt"                      [2 false]
+                         "highway=track tracktype=grade1"                 [0 false]
+                         "highway=track tracktype=grade2"                 [1 false]
+                         "highway=track tracktype=grade3"                 [1 false]
+                         "highway=track tracktype=grade4"                 [2 false]
+                         "highway=track tracktype=grade5"                 [2 false]
+                         "highway=track"                                  [1 true]
+                         "highway=path"                                   [2 true]
+                         "highway=service"                                [0 true]
+                         "highway=footway"                                [0 true]
+                         "highway=tertiary"                               [0 false]
+                         "reversedirection=yes highway=residential"       [0 false]}]
+    (is (= expected (route/ground (route/tags ts))) ts))
+  (testing "a kind holds all three and gives them back"
+    (let [k (route/kind (route/tags "highway=track"))]
+      (is (= [1 true false] [(route/ground-of k) (route/assumed? k) (route/main-road? k)])))
+    (let [k (route/kind (route/tags "highway=primary surface=asphalt"))]
+      (is (= [0 false true] [(route/ground-of k) (route/assumed? k) (route/main-road? k)])))))
+
+(deftest profiles-know-the-same-ground
+  ;; the routing engine chooses by the surfaces its profiles name, the page shows what coach.route makes of them
+  (doseq [profile ["bike" "foot"]
+          :let [text (slurp (io/resource (str "brouter/" profile ".brf")))
+                named (fn [what]
+                        (-> (re-pattern (str "assign " what "_surface +surface=(\\S+)"))
+                            (re-find text) second (str/split #"\|")))]
+          [what expected] {"paved" 0 "gravel" 1}
+          surface (named what)]
+    (is (= [expected false] (route/ground {"highway" "path" "surface" surface})) (str profile " " surface))))
+
+(def ^:private answer
+  "BRouter's answer for four pieces of way, as it writes them: numbers of `messages` as strings, a piece's end in
+  millionths of a degree, a message for each change of tags only."
+  {"features"
+   [{"properties" {"messages" [["Longitude" "Latitude" "Elevation" "Distance" "WayTags"]
+                               ["7001000" "46000000" "500" "77" "highway=residential"]
+                               ["7003000" "46000000" "510" "154" "highway=track tracktype=grade2"]
+                               ["7004000" "46000000" "520" "77" "highway=secondary surface=asphalt"]]}
+     "geometry" {"coordinates" [[7.0 46.0 500.0] [7.001 46.0 502.0] [7.002 46.0] [7.003 46.0 510.0]
+                                [7.004 46.0 520.0]]}}]})
+
+(deftest a-line-from-the-answer
+  (is (= [[7.0 46.0 500.0 0]
+          [7.001 46.0 502.0 0]
+          [7.002 46.0 502.0 1] ; no height there: the last one stays
+          [7.003 46.0 510.0 1]
+          [7.004 46.0 520.0 8]]
+         (route/line answer))))
+
+(deftest distance-and-ground
+  (let [line (into (north 1000 [500 500 500] 0)
+                   (map (fn [[x y h] k] [x (+ y (/ 3000 degree)) h k]) (north 1000 [500 500]) [5 10]))
+        {:keys [distance ground assumed main_roads up down high]} (route/measure "gravel" line)]
+    (is (near? 4000 distance 1))
+    (is (every? true? (map #(near? %1 %2 25) [2000 1000 1000] ground)) "paved, gravel, natural ground")
+    (is (near? 1000 assumed 25) "the piece of kind 5")
+    (is (near? 1000 main_roads 25) "the piece of kind 10")
+    (is (= [0.0 0.0 500.0] [up down high])))
+  (testing "a whole degree of the meridian"
+    (is (near? 111190 (peek (route/distances [[7 46 0 0] [7 47 0 0]])) 10))))
+
+(deftest climbing
+  (testing "up 100 m, down 60 m"
+    (let [hill (north 100 (concat (repeat 3 500) (range 500 600 10) (repeat 3 600) (range 600 540 -10) (repeat 3 540)))
+          {:keys [up down high]} (route/measure "hike" hill)]
+      (is (near? 100 up 8))
+      (is (near? 60 down 8))
+      (is (near? 600 high 8))))
+  (testing "a flat way whose heights wobble by 3 m climbs nothing"
+    (is (= [0.0 0.0] (route/climbing (take 500 (cycle [500 503 501 498])))))
+    (is (zero? (:up (route/measure "road" (north 20 (take 500 (cycle [500 503 501 498]))))))))
+  (testing "a rise in small steps counts in full"
+    (is (near? 100 (first (route/climbing (range 500 601 2))) 5))))
+
+(deftest time-of-the-model
+  (testing "on the flat it is the sport's speed: 27 km in an hour on a road, 4.8 km on foot"
+    (is (near? 3600 (:seconds (route/measure "road" (north 1000 (repeat 28 500)))) 1))
+    (is (near? 3600 (:seconds (route/measure "hike" (north 100 (repeat 49 500)))) 1)))
+  (testing "steeper is slower uphill, for every sport, and rough ground is slower on a bike"
+    (doseq [sport (keys route/sports)]
+      (is (apply > (map #(route/speed sport % 0) [0 0.03 0.08 0.15])) sport))
+    (is (apply > (map #(route/speed "gravel" 0 %) [0 1 2])))))
+
+(deftest the-athletes-own-factor
+  (testing "four activities change nothing, five do: the middle one's ratio"
+    (is (= {:activities 4 :factor 1.0} (route/own-factor [[80 100] [90 100] [120 100] [80 100]])))
+    (is (= {:activities 5 :factor 0.9} (route/own-factor [[80 100] [200 100] [90 100] [120 100] [80 100]]))))
+  (testing "an even number: between the two in the middle; those without a time are left out"
+    (is (near? 1.05 (:factor (route/own-factor [[80 100] [90 100] [100 100] [110 100] [120 100] [130 100] [nil 100]
+                                                [100 0]]))
+               1e-9))))
+
+;; a square of 1 km sides with a spur of 200 m at its first corner
+(def ^:private a [7.0 46.0 500 0])
+(def ^:private b [7.0 46.009 500 0])
+(def ^:private spur-1 [7.0 46.0099 500 0])
+(def ^:private spur-2 [7.0 46.0108 500 0])
+(def ^:private c [7.013 46.009 500 0])
+(def ^:private d [7.013 46.0 500 0])
+(def ^:private with-spur [a b spur-1 spur-2 spur-1 b c d a])
+
+(deftest dead-ends
+  (is (= [a b c d a] (route/cut-spurs with-spur)) "the 200 m there and back are gone")
+  (is (= [a b c d a] (route/cut-spurs [a b c d a])) "a loop without one stays as it is")
+  (is (near? 200 (route/twice with-spur) 1) "0.0018° = 200 m gone over a second time")
+  (is (zero? (route/twice [a b c d a]))))
+
+(deftest which-loops-are-shown
+  (testing "15 % off the length and 15 % twice are the limits"
+    (is (route/fits? 10000 11400 1000))
+    (is (not (route/fits? 10000 11600 1000)))
+    (is (not (route/fits? 10000 8400 1000)))
+    (is (route/fits? 10000 10000 1450))
+    (is (not (route/fits? 10000 10000 1550))))
+  (testing "at most three, the best first, no two alike"
+    (let [way  (fn [i] (vec (for [j (range 10)] [(+ i (/ j 100.0)) 46.0 0 0])))
+          loop (fn [i off] {:line (way i) :off off :twice 0 :distance 1000 :main_roads 0})
+          same (assoc (loop 1 0.02) :line (assoc (way 1) 9 [9.0 46.0 0 0]))
+          four [(loop 0 0.1) (loop 1 0.01) same (loop 2 0.05) (loop 3 0.12)]]
+      (is (= [0.01 0.05 0.1] (map :off (route/pick-loops four)))))))
+
+(deftest a-circle-through-the-start
+  (let [start [7.0 46.0]]
+    (doseq [direction route/directions
+            :let [[p q r s] (route/circle start 1000 direction)]]
+      (is (= start p))
+      ;; the circle's middle is 1 km ahead, so its far side is 2 km away and the other two √2 km
+      (is (near? 2000 (route/metres p r) 5) direction)
+      (is (near? 1414 (route/metres p q) 5) direction)
+      (is (near? 1414 (route/metres p s) 5) direction))
+    (is (> (second (nth (route/circle start 1000 0) 2)) 46.01) "0 leads north")
+    (is (> (first (nth (route/circle start 1000 90) 2)) 7.01) "90 leads east")))
+
+(deftest where-the-points-are-on-the-line
+  (is (= [0 2 6] (route/via-indices with-spur [[7.0 46.0] [7.0001 46.0099] [7.013 46.0091]])))
+  (is (= [0 6 8] (route/via-indices with-spur [[7.0 46.0] [7.013 46.009] [7.0 46.0]]))
+      "the end of a round trip isn't its start")
+  (is (= [0 1] (route/via-indices [a b [7.02 46.009 500 0] b a] [[7.0 46.0] [7.000005 46.009]]))
+      "passed twice, equally near to a metre: the first time"))
+
+(deftest squares-of-the-road-data
+  ;; the names of BRouter's files: the south-west corner of 5° by 5°
+  (is (= "E5_N45" (route/square [7.4993 46.889])))
+  (is (= "W5_S5" (route/square [-0.1 -0.1])))
+  (is (= "E0_N0" (route/square [0 0])))
+  (is (= "W180_N60" (route/square [-179.9 64.9])))
+  (is (= ["E5_N45"] (route/squares [[7.0 46.0] [7.5 46.5]])))
+  (is (= ["E5_N45" "E10_N45"] (route/squares [[9.9 46.0] [10.1 46.0]])))
+  (is (= ["E0_N45" "E5_N45" "E10_N45"] (route/squares [[4.9 46.0] [10.1 46.0]])) "also the one only passed through"))
+
+(deftest settings-are-one-number-each
+  (let [all (for [s (keys route/sports) p (range 3) f [false true]]
+              [(:profile (route/sports s)) (route/setting s p f)])]
+    (is (= 24 (count (set all))))
+    (is (= 121 (route/setting "gravel" 2 true)))))
+
+(deftest gpx-is-read-back
+  (let [name "Belp <\"&'> Längenberg"
+        line [[7.499121 46.888919 520.75 0] [7.4 46.0 500 1]]
+        doc  (xml/parse (io/input-stream (.getBytes ^String (route/gpx name line) "UTF-8")))
+        tags (fn [tag] (filter #(= tag (:tag %)) (xml-seq doc)))]
+    (is (= [name name] (map (comp first :content) (tags :name))) "of the file and of the track")
+    (is (= [["46.888919" "7.499121"] ["46.000000" "7.400000"]]
+           (map (comp (juxt :lat :lon) :attrs) (tags :trkpt))))
+    (is (= ["520.8" "500.0"] (map (comp first :content) (tags :ele))))))
