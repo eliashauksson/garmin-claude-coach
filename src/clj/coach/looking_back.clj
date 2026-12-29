@@ -3,8 +3,9 @@
   each sync) and answers what the activity page and More › Looking back ask. The rules are in `coach.repeats` and
   `coach.efforts`.
 
-  Every recording is looked at once per `repeats/version`, and again when its sport is corrected. `name-places!` names the
-  climbs and routes after the map; for that Overpass is asked for whole map tiles (`coach.map-names`), and nothing else leaves the machine."
+  Every recording is looked at once per `repeats/version`, and again when its sport is corrected. `name-places!` names
+  the climbs and routes after the map; for that Overpass is asked for whole map tiles (`coach.map-names`), and nothing
+  else leaves the machine."
   (:require [clojure.data.json :as json]
             [clojure.string :as str]
             [coach.context :as context]
