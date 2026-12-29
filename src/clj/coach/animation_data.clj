@@ -12,7 +12,8 @@
   [ds from to]
   (into {} (map (fn [{:keys [id track town]}]
                   [id {:segments (not-empty (mapv track/decode (json/read-str track))) :town town}]))
-        (db/query ds ["SELECT a.id, m.track, json_extract(a.raw, '$.locationName') AS town FROM activities a JOIN activity_metrics m ON m.activity_id = a.id
+        (db/query ds ["SELECT a.id, m.track, json_extract(a.raw, '$.locationName') AS town
+                       FROM activities a JOIN activity_metrics m ON m.activity_id = a.id
                        WHERE a.date BETWEEN ? AND ? AND m.track IS NOT NULL" from to])))
 
 (defn- answer
