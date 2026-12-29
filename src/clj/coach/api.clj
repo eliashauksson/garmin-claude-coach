@@ -395,7 +395,8 @@
                             ;; the goal time and race legs come from the athlete summary:
                             ;; an older summary without them is rewritten in the background
                             (let [date (iso-date! (get query-params "date" (season/today)))
-                                  job  (when (claude/api-key?) (athlete-chat/ensure-summary!))]
+                                  job  (when (claude/api-key?)
+                                         (athlete-chat/ensure-summary! (when (eating-data/on? ds) :eating)))]
                               (ok (cond-> (update (overview/overview ds date) :recent with-training-time)
                                     (:summarising job) (assoc :summarising true)
                                     (cycle-data/tracking? ds) (assoc :cycle (cycle-data/overview ds date))

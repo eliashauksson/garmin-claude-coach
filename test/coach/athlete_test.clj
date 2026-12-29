@@ -160,6 +160,23 @@
               (spit f (json/write-str (dissoc (json/read-str (slurp f)) "sports"))))
             (is (= requests (ensure!)) sport)
             (is (= requests (ensure!)) sport)))
+        (testing "one that doesn't say how they eat: only when the eating suggestions ask for it"
+          (athlete/save-summary-only! (assoc fresh :sport "cycling"))
+          (is (= 5 (ensure!)))
+          (with-redefs [claude/request (fn [_] (swap! requests inc)
+                                         {:response {:summary (assoc fresh :sport "cycling" :eating {:way "vegan"})}
+                                          :usage {}})]
+            (is (= {:pending true} (athlete/eating)))
+            (dotimes [_ 2]
+              (chat/ensure-summary! :eating)
+              (helpers/until #(not (:running @chat/summary-job))))
+            (is (= 6 @requests) "once")
+            (is (= {:way "vegan"} (athlete/eating))))
+          (testing "after an edit the last known holds, marked as such"
+            (athlete/save! "# Me, now with diabetes" nil)
+            (is (= {:way "vegan" :pending true} (athlete/eating))))
+          (athlete/save-summary-only! fresh)
+          (reset! requests 5))
         (testing "one that doesn't say whether the athlete trains without a race is kept with a date, rewritten without"
           (athlete/save-summary-only! (assoc (dissoc fresh :ongoing) :race_date "2027-04-11"))
           (is (= 5 (ensure!)))

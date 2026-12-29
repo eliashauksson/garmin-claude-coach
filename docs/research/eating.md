@@ -23,7 +23,7 @@ were young, trained men. **(own choice)** marks what no study sets.
 - A light day before a very long one gets 5–6 g **(own choice)**, and a day with only strength at most 5–7 g **(own choice)**.
   No amounts made for hiking or for strength training alone were found.
 - When the food during a very long day needs more than the band, the app raises the day's amount, so that the meals keep at
-  least 2.2 g per kg **(own choice)**.
+  least 2.2 g per kg **(own choice)**. A gentle sport or strength beside other training counts as an hour at most.
 - The way "lower carb" gets 3–4 and 4–5 g on light and medium days that are not hard **(own choice)**.
 - Training with empty stores to adapt better isn't suggested: a meta-analysis of nine studies found no clear gain in
   performance [2].

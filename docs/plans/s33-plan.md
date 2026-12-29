@@ -59,7 +59,7 @@ cost for hard and long sessions once and never marks carbohydrate as missing. Fo
 
 **Claude in the chat** gets the day's suggestion as the app shows it, so that it names the same numbers, and the safety rules above.
 
-**Routes.** New: `GET /api/eating?date=`. The overview gets the Today card's lines. No new table; two `state` keys for the switches.
+**Routes.** New: `GET /api/eating`, always from today. The overview gets the Today card's lines. No new table; two `state` keys for the switches.
 
 ## Tests
 
@@ -72,7 +72,7 @@ cost for hard and long sessions once and never marks carbohydrate as missing. Fo
 | The meals of a day add up to its band, within 10% | the Swiss Food Composition Database's values |
 | Day before, recorded instead of planned, skipped, extra | hand-written days |
 | No weight, `words_only` and switched off: no grams, or nothing at all | the rules above |
-| Requests of an athlete with the switch off are unchanged | the request on `main` |
+| Ask the coach's requests with the switch off are unchanged (the athlete chat and overview ask everyone how they eat) | the request on `main` |
 | A summary without `eating` still works | one stored before this step |
 
 ## Done when
@@ -90,3 +90,10 @@ cost for hard and long sessions once and never marks carbohydrate as missing. Fo
 - "How you eat" stands on the Athlete page. Supplements: only those that fit the coming training, each with its source.
 - After research on nutrition apps, approved by the user: each meal has a label for its carbohydrate, two or three ideas
   to swap (another one first each day), and the nutrients are folded. Meals follow the time of day of the training.
+
+## Changed after the reviews
+
+- While Claude hasn't read the current athlete file, the last known way of eating and allergies hold, and no amounts are shown.
+- Very long days of light athletes stay under 80% of the day's energy; a gentle sport beside another counts as an hour at most.
+- A second protein food when the first one's portion isn't enough. Hard rides get 60 to 90 g/h from 2.5 hours (d).
+- With `words_only` no dose stands anywhere, and what to eat during a session is for the doctor or dietitian.

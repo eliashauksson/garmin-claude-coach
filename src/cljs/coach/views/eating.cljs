@@ -39,7 +39,7 @@
 
 (defn- plate
   "The plate of the day: the shares of starchy food (keto: fat), protein, and vegetables with fruit."
-  [[starch protein _] keto?]
+  [[starch protein _] keto? no-nuts?]
   (let [seg   (fn [from to class]
                 (let [[x1 y1] (point 134 from) [x2 y2] (point 134 to)]
                   [:path {:class class :d (str/join " " ["M160 160L" x1 y1 "A134 134 0" (if (> (- to from) 0.5) 1 0)
@@ -57,7 +57,9 @@
      (seg 0 starch "starch")
      (seg starch both "protein")
      (seg both 0.99999 "veg")
-     (words (/ starch 2) (if keto? [(t "Oil, nuts,") (t "avocado")] [(t "Pasta, rice,") (t "potato, bread")]))
+     (words (/ starch 2) (cond no-nuts? [(t "Oil,") (t "avocado")]
+                                    keto?    [(t "Oil, nuts,") (t "avocado")]
+                                    :else    [(t "Pasta, rice,") (t "potato, bread")]))
      (words (+ starch (/ protein 2)) [(t "Protein")])
      (words (/ (inc both) 2) [(t "Vegetables,") (t "fruit")])]))
 
@@ -132,14 +134,16 @@
 
 (defn- meal-notes
   "What to know about the example meals: whom they are for, and what they can't take into account."
-  [{:keys [way avoid other words_only weight grams]}]
+  [{:keys [way avoid other words_only pending weight grams]}]
   [:div.eat-notes
-   (when-not (:known way)
+   (when pending
+     [:p.notice (t "The coach hasn't read your current athlete information yet. Until then there are no amounts, and you have to check yourself that the meals fit you.")])
+   (when-not (or (:known way) pending)
      [:p.notice (t "The coach doesn't know yet how you eat, so these meals are for someone who eats everything.") " "
       [:a.link {:href "#/athlete"} (t "Tell it under Athlete")]])
    (when (seq other)
      [:p.notice (t "You also leave out: {0}. The examples don't take that into account, so check them yourself." (str/join ", " other))])
-   (when words_only
+   (when (and words_only (not pending))
      [:p.notice (t "From what is in your athlete information, amounts should come from a doctor or a dietitian, so the coach names none.")])
    (when (and grams (nil? weight) (not words_only))
      [:p.sub (t "Without your weight there are no amounts. The coach takes it from Garmin.")])
@@ -156,7 +160,7 @@
                [:h2 (title-of chosen day)]
                [:p.sub (why day (zero? chosen))]
                [:p (t (:meaning day))]
-               (plate (:plate day) keto?)
+               (plate (:plate day) keto? (and keto? (some #{"Nuts"} (:avoid d))))
                (figures day d))
       (ui/card {:flex "2 1 420px" :class "eat-meals"}
                [:div.lab (t "What that can look like")]

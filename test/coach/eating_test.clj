@@ -24,6 +24,9 @@
              [[] [(ride 211)] [5 6]] [[] [(ride 210)] [3 5]] [[(run 60)] very-long [5 7]] [[(run 120)] very-long [6 8]]
              ;; strength and gentle sports, however long
              [[{:kind :strength :min 45}] [] [3 5]] [[{:kind :strength :min 60}] [] [5 7]]
+             ;; and with a bit of another sport they stay it: at most one hour of them counts
+             [[{:kind :other :min 210} (ride 10)] [] [5 7]] [[(ride 60) {:kind :strength :min 45}] [] [6 8]]
+             [[(ride 151) {:kind :other :min 300}] [] [8 10]] [[(ride 150) {:kind :other :min 300}] [] [6 8]]
              [[{:kind :other :min 480}] [] [5 7]] [[] [{:kind :other :min 480}] [3 5]]]]
       (is (= band (:band (eating/need sessions tomorrow me))) (pr-str sessions tomorrow))))
   (testing "lower carb: less on short and easy days only"
@@ -48,14 +51,21 @@
                           top  (second (:band (eating/need s tomorrow me)))]]
                 {:id id :min minutes :share (/ (* 4 top) (energy-per-kg kind minutes))})]
     (is (> (count rows) 5000) "every session is looked at")
-    (is (empty? (filter #(>= (:share %) 0.8) rows)) "carbohydrate below 80% of the day's energy")))
+    (is (empty? (filter #(>= (:share %) 0.8) rows)) "carbohydrate below 80% of the day's energy")
+    (testing "nor by the g the page shows, also with two sports on a day and for light athletes"
+      (doseq [kg [45 95] a [:run :ride :hike :other] b [:strength :other :swim] hard? [true false]
+              minutes (range 0 721 60) more [0 10 60 120]
+              :let [day    [{:kind a :min minutes :hard hard?} {:kind b :min more}]
+                    top    (second (:carbs (eating/day day [] (assoc me :kg kg))))
+                    energy (* kg (+ (energy-per-kg a minutes) (- (energy-per-kg b more) 36)))]]
+        (is (< (* 4 top) (* 0.8 energy)) (pr-str kg day top))))))
 
 (deftest during-a-session
   (testing "g carbohydrate per hour, by hand from training-principles.md"
     (doseq [[session per-hour]
             [[(run 90) nil] [(run 91) [30 60]] [(run 150) [30 60]] [(run 151) [60 90]] [(run 301) [30 50]]
              [(ride 119) nil] [(ride 120) [30 60]] [(ride 240) [30 60]] [(ride 240 true) [60 90]]
-             [(ride 180 true) [30 60]]
+             [(ride 150 true) [60 90]] [(ride 149 true) [30 60]]
              [{:kind :swim :min 90} nil] [{:kind :swim :min 95} [30 60]]
              [{:kind :hike :min 90} nil] [{:kind :hike :min 300} [30 50]] [{:kind :mountain :min 300} [30 50]]
              [{:kind :ski :min 200} [30 50]] [{:kind :strength :min 100} nil]]]
@@ -115,7 +125,7 @@
                 [least most] (eaten day 0)
                 about     (pr-str way avoid kg sessions tomorrow)]]
     (is (<= (* 0.9 low) least most (* 1.1 high)) (str least "-" most " g, asked for " low "-" high ": " about))
-    (is (>= (first (eaten day 1)) (* 1.2 kg)) (str "protein: " about))))
+    (is (>= (first (eaten day 1)) (* 0.8 (:protein day))) (str "protein: " about))))
 
 (defn- by-id [day id] (first (filter #(= id (:id %)) (:meals day))))
 (defn- order [sessions] (mapv :id (:meals (eating/day sessions [] me))))
@@ -239,7 +249,22 @@
   (let [day (eating/day [(ride 240)] [] (assoc me :way "keto"))]
     (is (nil? (:carbs day)) "no carbohydrate is asked for")
     (is (= 125 (:protein day)))
-    (is (not-any? :per_hour (map :session (:meals day))))))
+    (is (not-any? :per_hour (map :session (:meals day))))
+    (is (= 1 (count (re-seq #"keto" (pr-str (eating/day [(ride 120) (run 100)] [] (assoc me :way "keto"))))))
+        "what it costs is said once, however many sessions")))
+
+(deftest nothing-for-an-ill-athlete-to-dose
+  (let [ill (assoc me :words-only true :amounts? false)]
+    (doseq [way (map :id eating/ways) :let [a (assoc ill :way way)]]
+      (is (not (re-find #"\d ?(g|mg|µg)\b(?! calcium per litre)|half a litre|gels"
+                            (pr-str (eating/nutrients a)
+                                    (eating/supplements a {:days some-days :month 1 :race-in 3})
+                                    (map #(eating/day % [] a) some-days))))
+          way))
+    (is (re-find #"15 µg" (pr-str (eating/nutrients me))) "the others see it")
+    (testing "without grams: none for creatine either"
+      (is (not (re-find #"\d g" (pr-str (eating/supplements (assoc me :way "vegan" :amounts? false)
+                                                            {:days [[{:kind :strength :min 60}]] :month 7}))))))))
 
 (deftest supplements-that-fit
   (let [summer (fn [& days] {:days days :month 7})
@@ -271,10 +296,17 @@
         (is (= [] (names (assoc me :words-only true) all)))))))
 
 (deftest what-the-file-says
-  (is (= {:way "everything" :known? false :avoid [] :other [] :supplements [] :words-only false}
+  (is (= {:way "everything" :known? false :avoid [] :other [] :supplements [] :words-only false :pending false}
          (eating/from-summary nil))
-      "an overview from before the app asked")
-  (is (= {:way "vegan" :known? true :avoid ["soy"] :other ["celery"] :supplements ["B12"] :words-only true}
+      "no document")
+  (testing "while Claude hasn't read the current file: what was known, and no amounts"
+    (is (= [["nuts"] true true] ((juxt :avoid :words-only :pending)
+                                 (eating/from-summary {:avoid ["nuts"] :words_only false :pending true})))))
+  (testing "an allergy alone is something to know"
+    (is (= [true "everything"] ((juxt :known? :way) (eating/from-summary {:way "" :avoid ["nuts"]}))))
+    (is (true? (:known? (eating/from-summary {:way "" :other ["celery"]})))))
+  (is (= {:way "vegan" :known? true :avoid ["soy"] :other ["celery"] :supplements ["B12"] :words-only true
+          :pending false}
          (eating/from-summary {:way "vegan" :avoid ["soy" "soy" "air"] :other ["celery" ""] :supplements ["B12"]
                                :words_only true})))
   (is (= "everything" (:way (eating/from-summary {:way "" :avoid nil})))))

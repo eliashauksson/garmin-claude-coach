@@ -144,19 +144,24 @@
 (defn- total-min [sessions] (reduce + 0 (keep :min sessions)))
 (defn- hard-day? [sessions] (boolean (some #(and (:hard %) (>= (or (:min %) 0) 30)) sessions)))
 
+(defn- counted-min
+  "The minutes that ask for food: those of gentle kinds count as an hour at most, so that they never make a long day."
+  [sessions]
+  (let [{gentle true others false} (group-by (comp boolean gentle? :kind) sessions)]
+    (+ (total-min others) (min 60 (total-min gentle)))))
+
 (defn- level*
   "0 light, 1 medium, 2 long, 3 very long: how much training a day has."
   [sessions]
-  (let [m (total-min sessions)
-        l (cond (> m very-long-min) 3 (>= m 90) 2 (>= m (if (hard-day? sessions) 40 50)) 1 :else 0)]
-    (if (every? (comp gentle? :kind) sessions) (min l 1) l)))
+  (let [m (counted-min sessions)]
+    (cond (> m very-long-min) 3 (>= m 90) 2 (>= m (if (hard-day? sessions) 40 50)) 1 :else 0)))
 
 (defn need
   "How much a day asks for: {:level 0-3 :eve? :band}. `sessions`: [{:kind :min :hard}] of the day; `tomorrow`: those of
   the next day. A day with little training before a very long one is an eve."
   [sessions tomorrow athlete]
   (let [l     (level* sessions)
-        m     (total-min sessions)
+        m     (counted-min sessions)
         hard? (hard-day? sessions)
         eve?  (and (< l 2) (= 3 (level* tomorrow)))
         low?  (and (= "lower-carb" (:way athlete)) (not eve?) (not hard?))]
@@ -173,7 +178,7 @@
   [kind m hard?]
   (case kind
     :run  (cond (> m 300) [30 50] (> m 150) [60 90] (> m 90) [30 60])
-    :ride (cond (and hard? (> m 180)) [60 90] (>= m 120) [30 60])
+    :ride (cond (and hard? (>= m 150)) [60 90] (>= m 120) [30 60])
     :swim (when (> m 90) [30 60])
     (:strength :other) nil
     (when (> m 90) [30 50])))
@@ -195,13 +200,14 @@
 
 (def ^:private least-beside "g carbohydrate per kg that the meals bring on any day, beside what a session needs." 2.2)
 
+(defn- middle [[a b]] (/ (+ a b) 2.0))
+
 (defn day-carbs
   "[lowest highest] g of carbohydrate of the whole day for a body weight of `kg`. A very long day can need more than its
-  band: what is eaten during it, and the meals around it."
+  band: what is eaten during it, the middle at most, and the meals around it."
   [band sessions kg]
-  (mapv (fn [per-kg eaten] (max (* per-kg kg) (+ eaten (* least-beside kg)))) band (during-g sessions)))
-
-(defn- middle [[a b]] (/ (+ a b) 2.0))
+  (let [[lo :as eaten] (during-g sessions)]
+    (mapv (fn [per-kg g] (max (* per-kg kg) (+ g (* least-beside kg)))) band [lo (middle eaten)])))
 
 (defn protein-per-kg
   "g protein per kg and day: more on a day without training, when the muscles are repaired."
@@ -229,14 +235,15 @@
 
 (def ^:private protein-portions "The least and the most g of a protein food in one meal."
   {:chicken [60 260] :meat [60 260] :fish [60 260] :eggs [55 220] :tofu [60 280] :chickpeas [100 300]
-   :lentils [150 350] :beans [150 350] :cheese [30 90]})
+   :lentils [150 350] :beans [150 350] :cheese [30 90] :pea-protein [10 40]})
 
 (defn- build
   "A meal's items: what it always has (`fixed`), the `protein` food for `protein-goal`, the `main` starch [food lo hi]
   for the carbohydrate still missing of `goal`, then `extras` [food most step] (in steps of that many g, else in
   portions) while more is missing. Beans and the like bring at most 60% of the starch, so that they don't push the main
-  one off the plate."
-  [{:keys [goal protein-goal fixed protein main extras]}]
+  one off the plate. `side`: a second protein food, for when the first one's biggest portion leaves 10 g
+  or more missing."
+  [{:keys [goal protein-goal fixed protein side main extras]}]
   (let [[starch & limits] main
         [least most]      (protein-portions protein)
         starchy           (get-in foods [protein :per 0] 0)
@@ -246,7 +253,10 @@
         items (cond-> (vec fixed)
                 protein (conj {:food protein :g 
                                                (weigh protein (- protein-goal (sum-of fixed 1) guess) 1 [least most])}))
-        items (cond->> items main (into [{:food starch :g (grams items)}]))]
+        items (cond->> items main (into [{:food starch :g (grams items)}]))
+        short (if side (- protein-goal (sum-of items 1)) 0)
+        items (cond-> items
+                (>= short 10) (conj {:food side :g (weigh side short 1 (protein-portions side))}))]
     (reduce (fn [items [food most step]]
               (let [step    (or step (:portion (foods food)))
                     missing (- goal (sum-of items 0))
@@ -309,8 +319,10 @@
         between (sum-of yoghurt 1)
         ;; the two big meals bring what is left of the protein
         p       (/ (- protein morning between) 2)
+        sides   (allowed a (if plant [:cheese :tofu :pea-protein] [:chicken :fish :cheese :tofu :pea-protein]))
         plate   (fn [meal starch lo hi protein-food & fixed]
                   (build {:goal (meal goal) :protein-goal p :protein protein-food :main [starch lo hi]
+                          :side (first (remove #{protein-food} sides))
                           :fixed fixed :extras [[:juice 2 200] [bread 5]]}))
         salad   {:food veg :g 200}
         greens  {:food green :g 200}
@@ -386,9 +398,10 @@
       [(text (cond (> (or (:min s) 0) 150) (tk "Take food along and eat when you feel like it.")
                    (>= (or (:min s) 0) 75) (tk "Water is enough. Take something to eat in case it gets longer.")
                    :else                   (tk "Water is enough.")))]
+      (:words-only athlete)
+      [(text (tk "Agree with your doctor or dietitian what to eat and drink during it."))]
       (keto? athlete)
-      [(text (tk "Water and salt. Take a gel along in case you run empty."))
-       (text (tk "Long and hard sessions are where keto costs the most speed."))]
+      [(text (tk "Water and salt. Take a gel along in case you run empty."))]
       :else
       (cond-> [(if grams?
                  (text (tk "{0} to {1} g of carbohydrate each hour.") lo hi)
@@ -411,7 +424,7 @@
         big?    (and (seq trained) (or (>= (total-min trained) 60) (hard-day? trained)))
         pm?     #(= "PM" (:slot %))
         late?   (and big? (pm? (apply max-key :min trained)))  ; the main session is in the afternoon
-        left    (- (middle (day-carbs band sessions kg)) (middle (during-g sessions)))
+        left    (max (- (middle (day-carbs band sessions kg)) (middle (during-g sessions))) (* least-beside kg))
         ideas   (if k? (keto-meals athlete)
                     (usual-meals athlete left (* kg (protein-per-kg sessions))
                                  (shares (cond eve? :eve (not big?) :rest late? :pm :else :am))))
@@ -479,7 +492,7 @@
 (defn nutrients
   "The nutrients this way of eating makes easier to miss: [{:name :foods [label] :notes [text]}], the foods without what
   the athlete leaves out."
-  [{:keys [avoid] :as athlete}]
+  [{:keys [avoid words-only] :as athlete}]
   (let [w (:way athlete)
         vegan? (= "vegan" w) veg? (= "vegetarian" w) k? (keto? athlete)
         no?   (set avoid)
@@ -521,7 +534,9 @@
        (when vegan? (entry (tk "Enough energy") [:white-rice :white-bread :juice :dried-fruit :rapeseed-oil]
                            (tk "Plant food fills you up early because of its fibre. These help on long days.")))
        (entry (tk "Vitamin D") [:salmon :eggs]
-              (tk "Mostly from the sun, from spring to autumn. Drops can make sense in winter: the Swiss advice is 15 µg a day."))
+              (if words-only
+                (tk "Mostly from the sun, from spring to autumn.")
+                (tk "Mostly from the sun, from spring to autumn. Drops can make sense in winter: the Swiss advice is 15 µg a day.")))
        (when (#{"keto" "lower-carb"} w)
          (entry (tk "Fibre and potassium") [:vegetables :berries :avocado :nuts :pumpkin-seeds]
                 (when k? (tk "The body loses more salt and water at the start."))))
@@ -559,7 +574,9 @@
                   (tk "You have a long session in the next seven days. This is carbohydrate in a handy form; bread and bananas do the same job.")))
           (when (and (#{"vegan" "vegetarian"} w) (some (comp #{:strength} :kind) (mapcat identity days)))
             (item (tk "Creatine") (tk "for your strength training") "https://pmc.ncbi.nlm.nih.gov/articles/PMC10132248/"
-                  (tk "Without meat your muscles store less. 3 to 5 g a day helps with strength and sprints. It adds about 1 kg of water, which counts when you go uphill.")))
+                  (if amounts?
+                    (tk "Without meat your muscles store less. 3 to 5 g a day helps with strength and sprints. It adds about 1 kg of water, which counts when you go uphill.")
+                    (tk "Without meat your muscles store less. A little each day helps with strength and sprints. It adds about 1 kg of water, which counts when you go uphill."))))
           (when race?
             (if (and kg amounts?)
               (item (tk "Caffeine") (tk "for your race") "https://pubmed.ncbi.nlm.nih.gov/29876876/"
@@ -574,11 +591,13 @@
 ;; What the athlete's file says
 
 (defn from-summary
-  "The `eating` of the athlete summary, made safe: {:way :avoid :other :supplements :words-only :known?}. Everything,
-  with nothing avoided, for a summary without it (from before the app knew of it); an unknown way or food is dropped."
-  [{:keys [avoid other supplements words_only] :as eating}]
-  (let [known (way (:way eating))]
-    {:way (:id known "everything") :known? (boolean known)
-     :avoid (vec (filter avoidable (distinct avoid)))
-     :other (vec (remove str/blank? other)) :supplements (vec (remove str/blank? supplements))
-     :words-only (true? words_only)}))
+  "The `eating` of the athlete summary, made safe: {:way :avoid :other :supplements :words-only :pending :known?}.
+  Everything, with nothing avoided, for one without it; an unknown way or food is dropped. While it is `pending` (Claude
+  hasn't read the athlete's current file), nobody knows of a new illness or allergy: then `:words-only` holds too."
+  [{:keys [avoid other supplements words_only pending] :as eating}]
+  (let [known (way (:way eating))
+        avoid (vec (filter avoidable (distinct avoid)))
+        other (vec (remove str/blank? other))]
+    {:way (:id known "everything") :known? (boolean (or known (seq avoid) (seq other)))
+     :avoid avoid :other other :supplements (vec (remove str/blank? supplements))
+     :pending (true? pending) :words-only (boolean (or (true? words_only) (true? pending)))}))

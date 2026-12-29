@@ -165,10 +165,13 @@
   (into {} (filter #(and (number? (val %)) (pos? (val %)))) (:settings (summary))))
 
 (defn eating
-  "How the athlete eats, from the summary: {:way :avoid :other :supplements :words_only}, nil when the summary is from
-  before the app asked for it. `coach.eating/from-summary` makes it safe to use."
+  "How the athlete eats, from the summary: {:way :avoid :other :supplements :words_only}. When there is none for the
+  current text, or it is from before the app asked, the last known one with :pending true. Nil without a document.
+  `coach.eating/from-summary` makes it safe to use."
   []
-  (:eating (summary)))
+  (when (content)
+    (or (:eating (summary))
+        (assoc (get-in (stored-summary) [:overview :eating]) :pending true))))
 
 (defn clock->s
   "\"7:00:00\" / \"3:30\" (h:mm) -> seconds; nil for anything else."

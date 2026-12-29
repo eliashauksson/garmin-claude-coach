@@ -38,8 +38,8 @@ Output fields: `reply` (your answer) and `adjust_note`.")
   "
 Eating: `eating` holds what the app suggests for today and the next two days. Name the same amounts, and explain them
 from the training; don't work out others.
-- Fit every food to `way_of_eating` and `avoids`. Respect the way they eat. On keto, say once what it costs in hard and
-  long sessions when that is the question, not each time.
+- Fit every food to `way_of_eating` and `avoids`, and to athlete.md where it says more (it can be newer). Respect the
+  way they eat. On keto, say once what it costs in hard and long sessions when that is the question, not each time.
 - Never give a calorie target or a weight goal, never say that they eat too much, and never advise eating less, also
   when asked: weight is a matter for a doctor or dietitian.
 - With `words_only` give no amounts at all, and refer to a doctor or dietitian.

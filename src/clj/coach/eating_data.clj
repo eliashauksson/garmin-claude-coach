@@ -1,7 +1,7 @@
 (ns coach.eating-data
   "The DB glue of coach.eating: the training of the next days, the weight, what the athlete's file says about eating,
-  and the two switches. Off until the athlete switches it on; until then nothing about eating is shown, or sent
-  to Claude in the chat."
+  and the two switches. Off until the athlete switches it on: until then there are no suggestions, and the chat gets
+  none. How they eat stands on the Athlete page either way."
   (:require [coach.analysis :as analysis]
             [coach.athlete :as athlete]
             [coach.db :as db]
@@ -52,7 +52,10 @@
     (vec (concat
           (for [a (sort-by :start_time_local activities) :when (not (no-training? a))
                 :let [w (by-act (:id a))]]
-            (assoc (if w (planned-session together w)
+            (assoc (if w
+                       (let [kind (family-kinds (sport/family (:sport a)))] ; what was done, not what was planned
+                         (cond-> (planned-session together w)
+                           (and kind (not= :other kind)) (assoc :kind kind)))
                        {:title (:name a) :kind (family-kinds (sport/family (:sport a))) :hard false :block nil})
                    :slot (if (<= 12 (parse-long (or (second (re-find #"[T ](\d\d):" (str (:start_time_local a)))) "0")))
                            "PM" "AM")
@@ -115,6 +118,7 @@
               :avoid       avoid
               :other       other
               :words_only  (:words-only athlete)
+              :pending     (:pending athlete)
               :weight      (when (:amounts? athlete) (analysis/current-weight ds today))
               :days        (days today sessions athlete)
               :nutrients   (eating/nutrients athlete)

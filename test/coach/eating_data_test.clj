@@ -72,6 +72,18 @@
         (db/upsert-activities! ds [(activity 2 "cycling" 40) (activity 3 "yoga" 50)])
         (is (= 135 (first (minutes ds))))))))
 
+(deftest what-was-done-counts-not-what-was-planned
+  (let [ds   (temp-ds)
+        kind (fn [] (name (:kind (first (:sessions (first (:days (data/page ds today))))))))]
+    (on! ds)
+    (plan! ds 0 "MTN_LONG" 180)
+    (eats nil
+      (is (= "mountain" (kind)))
+      (doseq [[sport expected] [["running" "run"] ["stair_climbing" "mountain"]]]
+        (db/upsert-activities! ds [(activity 1 sport 180)])
+        (is (= [expected "MTN_LONG"] [(kind) (:title (first (:sessions (first (:days (data/page ds today))))))])
+            sport)))))
+
 (deftest without-a-plan
   (let [ds (temp-ds)]
     (on! ds)
