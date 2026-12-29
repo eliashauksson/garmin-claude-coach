@@ -1228,6 +1228,7 @@ a.story-row:hover { background: var(--row-hover); color: var(--text); }
 .card-slot > .card { flex: 1; }
 .good { color: var(--green-ink); }
 .plain-rows th { padding-top: 0; }
+.plain-rows td.r > b { white-space: nowrap; }
 .plain-rows th:first-child, .plain-rows td:first-child { padding-left: 0; }
 .plain-rows th:last-child, .plain-rows td:last-child { padding-right: 0; }
 .plain-rows tbody tr:last-child td { border-bottom: 0; }

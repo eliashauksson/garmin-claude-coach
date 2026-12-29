@@ -3148,11 +3148,15 @@
    "{0} more than at this point of {1}." "{0} de plus qu'à ce moment de {1}."
    "{0} less than at this point of {1}." "{0} de moins qu'à ce moment de {1}."
    "Up to today's date" "Jusqu'à la date d'aujourd'hui"
-   "Every year from 1 January to {0}." "Chaque année du 1er janvier au {0}."
    "Biggest months" "Plus gros mois"
    "Past activities, climbs and routes you repeat, records, and the years" "Activités passées, montées et parcours répétés, records et années"
    "For distances and climbing: the shortest time between two points of the recording that far apart, or that many metres of ascent apart." "Pour les distances et la montée : le temps le plus court entre deux points de l'enregistrement séparés par cette distance ou ces mètres de montée."
    "Average grade = metres climbed ÷ length. Climbing rate in m/h = metres climbed ÷ time × 3600." "Pente moyenne = mètres montés ÷ longueur. Vitesse ascensionnelle en m/h = mètres montés ÷ temps en secondes × 3600."
    "Speed on a route = its length ÷ your time from start to finish." "Vitesse sur un parcours = sa longueur ÷ ton temps du départ à l'arrivée."
    "Similar means the same kind of sport, a length within 25 % and climbing per km within 8 m or 35 %. For each: pace × (average heart rate − resting heart rate). The difference to the middle value is the percentage shown." "Semblable veut dire : même type de sport, longueur à 25 % près et montée par km à 8 m ou 35 % près. Pour chacune : allure × (fréquence cardiaque moyenne − fréquence de repos). L'écart avec la valeur médiane donne le pourcentage affiché."
-   "Pace = time of the piece ÷ its length. Its heart rate is the average over that time." "Allure = temps du tronçon ÷ sa longueur. La fréquence cardiaque est la moyenne sur ce temps."})
+   "Pace = time of the piece ÷ its length. Its heart rate is the average over that time." "Allure = temps du tronçon ÷ sa longueur. La fréquence cardiaque est la moyenne sur ce temps."
+   "Your record until {0}: {1}, {2}." "Ton record jusqu'au {0} : {1}, {2}."
+   "New record: {0}, {1}." "Nouveau record : {0}, {1}."
+   "Your second best: {0}, {1}." "Ta deuxième meilleure performance : {0}, {1}."
+   "Your third best: {0}, {1}." "Ta troisième meilleure performance : {0}, {1}."
+   "Counted from 1 January to {0} in every year" "Compté du 1er janvier au {0}, chaque année"})
