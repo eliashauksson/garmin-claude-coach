@@ -44,7 +44,7 @@
   [method path body]
   (-> (js/fetch (str url path) #js {:method method :headers #js {"Content-Type" "application/json"}
                                     :body (when body (js/JSON.stringify (clj->js body)))})
-      (.catch (fn [_] (throw (doto (js/Error. (t "The app can't be reached.")) (aset "kind" "lost")))))
+      (.catch (fn [_] (throw (doto (js/Error. (t "The app can't be reached.")) (aset "offline" true)))))
       (.then (fn [res]
                (-> (.json res)
                    (.catch (fn [_] #js {:error (str "HTTP " (.-status res))}))
@@ -61,7 +61,6 @@
   (set-now! assoc :note text)
   (reset! note-timer (js/setTimeout #(set-now! dissoc :note) 4000)))
 
-(defn- question "What the way depends on." [d] (select-keys d [:sport :pref :flat :closed :points]))
 
 (defonce ^:private asking (atom {})) ; {:busy? :next}: one at a time, and of those that came meanwhile only the newest
 
@@ -69,7 +68,7 @@
   (if need
     {:need need}
     {:found (assoc (select-keys answer [:line :vias :figures])
-                   :question (question d) :profile (route/profile line))}))
+                   :question (draft/question d) :profile (route/profile line))}))
 
 (defn- ask!
   "The way through `d`. While a point is dragged (`:live?`) what fails is left out: the line stays as it was."
@@ -80,7 +79,7 @@
                  (let [{next-job :next} @asking]
                    (reset! asking {})
                    ;; the way of a route that has been cleared or changed since isn't shown, that on the way there is
-                   (when (or (and live? (:live (now))) (= (question d) (question (:now (:history (now))))))
+                   (when (or (and live? (:live (now))) (= (draft/question d) (draft/question (:now (:history (now))))))
                      (set-now! #(cond-> (-> % (dissoc :need :error :way?) (merge r) (assoc :finding? (some? next-job)))
                                   (:found r) (assoc :worked (:question (:found r)))
                                   ;; the drawing of last time: now that its way is known, show all of it
@@ -88,7 +87,7 @@
                    (if next-job (ask! next-job) (set-now! assoc :finding? false))))]
       (reset! asking {:busy? true})
       (set-now! assoc :finding? true)
-      (-> (send! "POST" "/find" (question d))
+      (-> (send! "POST" "/find" (draft/question d))
           (.then #(done (answered d %)))
           (.catch #(done (when-not live? {:error (.-message %) :way? (some? (aget % "kind")) :found nil})))))))
 
@@ -98,7 +97,7 @@
     (cond
       (< (count (:points d)) 2)              (do (swap! asking dissoc :next)
                                                  (set-now! dissoc :found :need :error))
-      (= (question d) (:question found))     (set-now! dissoc :need :error)
+      (= (draft/question d) (:question found))     (set-now! dissoc :need :error)
       :else                                  (ask! {:d d}))))
 
 ;; ---------------------------------------------------------------------------
@@ -147,7 +146,7 @@
 (defn current?
   "Whether the way on the map is the one through the points as they are now."
   [{:keys [found history]}]
-  (and (some? found) (= (:question found) (question (:now history)))))
+  (and (some? found) (= (:question found) (draft/question (:now history)))))
 
 (defn off-way
   "[points metres]: the furthest a point is from the way, and which points a straight line leads there over."
@@ -269,26 +268,28 @@
       (str (t (get ui/route-sports (:sport (:now history)))) ", "
            (js/Math.round (/ (get-in found [:figures :distance] 0) 1000)) " km")))
 
-(defn saved-id
-  "The saved route that is the one on the map, or nil: the draft remembers as what it was saved or opened (`:as`), and
-  its length and climbing are the same (after a reload the way is looked for again, perhaps on newer roads)."
-  [{:keys [history saved found]}]
-  (let [d (:now history) [id as] (:as d)
-        size (fn [{:keys [figures]}] (map #(js/Math.round (get figures % 0)) [:distance :up]))]
-    (when (and id found (= as (question d)) (some #(and (= id (:id %)) (= (size %) (size found))) saved)) id)))
+(defn saved-id "The saved route that is the one on the map, or nil." [{:keys [history saved found]}]
+  (draft/saved-id (:now history) found saved))
 
 (defn- save-name! []
   (let [{:keys [naming history]} (now) {:keys [id value then]} naming d (:now history)]
     (set-now! assoc-in [:naming :busy?] true)
     (-> (if id
           (send! "PATCH" (str "/saved/" id) {:name value})
-          (send! "POST" "" (assoc (question d) :name value)))
-        (.then (fn [{:keys [routes] new-id :id}]
+          ;; the server looks for the way itself: the map shows from now on what was saved
+          (-> (send! "POST" "" (assoc (draft/question d) :name value))
+              (.then (fn [answer]
+                       (-> (send! "GET" (str "/saved/" (:id answer)) nil)
+                           (.then #(assoc answer :found (:found (answered d %))))
+                           (.catch (constantly answer)))))))
+        (.then (fn [{:keys [routes found] new-id :id}]
                  (set-now! #(cond-> (assoc % :saved routes :naming nil)
+                              (and found (= (draft/question d) (draft/question (:now (:history %)))))
+                              (assoc :found found)
                               (not= :send then) (assoc :tab "saved")
                               (= :send then)    (assoc :sending {:id new-id})
                               (not id)          (update-in [:history :now] assoc
-                                                           :name (str/trim value) :as [new-id (question d)])))
+                                                           :name (str/trim value) :as [new-id (draft/question d)])))
                  (keep!)
                  (note! (t "Saved."))))
         (.catch (fn [e] (set-now! update :naming assoc :busy? false :error (.-message e)))))))
@@ -297,7 +298,7 @@
   (-> (send! "GET" (str "/saved/" id) nil)
       (.then (fn [r]
                (let [d (select-keys r [:name :sport :pref :flat :closed :points])
-                     d (assoc d :as [id (question d)])]
+                     d (assoc d :as [id (draft/question d)])]
                  (set-now! #(-> % (dissoc :loops :need :error :here :live :sending)
                                 (update :history draft/change (constantly d))
                                 (assoc :found (:found (answered d r)) :worked d :tab "draw" :low? (phone?))
@@ -337,7 +338,7 @@
   [service device]
   (let [{:keys [sending services]} (now)
         id     (:id sending)
-        device (or device (when (= "garmin" service) (get-in services [:garmin :device :id])))
+        device (draft/device-for service device services)
         same? #(= id (:id (:sending (now))))]
     (set-now! assoc :sending {:id id :busy service})
     (-> (send! "POST" (str "/saved/" id "/send/" service) (when device {:device device}))
@@ -346,7 +347,7 @@
                  (when (same?) (set-now! assoc :sending {:id id :service service :sent sent}))))
         (.catch (fn [e] (when (same?) (set-now! assoc :sending
                                                   {:id id :service service
-                                                   :error (if (= "lost" (.-kind e))
+                                                   :error (if (aget e "offline")
                                                             (t "The app can't be reached. The route may already be sent. Check Garmin Connect or the Coros app before sending it again.")
                                                             (.-message e))})))))))
 

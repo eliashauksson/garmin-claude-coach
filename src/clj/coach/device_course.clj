@@ -109,8 +109,8 @@
   "Why COROS didn't take the file, from its answer: :known when it has it already, :refused, :unsure when it says
   nothing, or nil when it took it."
   [answer]
-  (let [none #"(?i)\"?\w*(duplicate|fail)\w*\"?\s*[:=]?\s*\"?(0|false|null|nil)\b" ; "failed": 0
+  (let [none #"(?i)\"?\w*(duplicate|fail|error)\w*\"?\s*[:=]?\s*\"?(0|false|null|nil)\b" ; "failed": 0
         s    (str/replace (str answer) none "")]
     (cond (or (nil? answer) (and (coll? answer) (empty? answer)) (str/blank? (str answer))) :unsure
           (re-find #"(?i)already (been )?(imported|exist|upload|process|being)|still being processed|duplicate" s) :known
-          (re-find #"(?i)\b(reject|refus|fail|invalid|unsupported)|\b(success|accepted|ok)\w*\"?\s*[:=]?\s*\"?false" s) :refused)))
+          (re-find #"(?i)\b(reject|refus|fail|invalid|unsupported|error|too large|not (be )?accepted|could ?n.t|can ?not|could not)|\b(success|accepted|ok)\w*\"?\s*[:=]?\s*\"?false" s) :refused)))

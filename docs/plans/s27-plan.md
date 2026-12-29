@@ -110,4 +110,9 @@ stood in for the start itself. Now one starts the script as a process and one go
 **The user's second try, 2026-12-29:** "great it works now. I received it on my watch." The queue message is right. COROS and sending again
 weren't tried for real.
 
-**Stopped at:** finishing. `main` (S19) merged in, architecture and limits written. Next: interface text, README and guide by Codex, two reviews.
+**Finish, 2026-12-29:** Codex (10 findings), the `reviewer` (7) and a second look by it at the fixes (6): fixed. The ones that mattered: a
+straight, flat stretch ridden there and back got lost when the line was thinned; a device that was gone, or changed in another tab, could send
+the route to another one; COROS counted any unknown or empty answer as sent, and ran beside a sync; a lost connection didn't always say that
+the route may have arrived. The choice of device and "is this the saved route" are now pure and tested (`coach.route-draft`).
+
+**Stopped at:** ready to merge, waits for the user's yes.

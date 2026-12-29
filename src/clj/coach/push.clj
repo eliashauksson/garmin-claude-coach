@@ -215,7 +215,8 @@
          (let [answer (try (coros/call-write client "uploadRouteFile" (course/coros-file route))
                            (catch clojure.lang.ExceptionInfo e
                              (when (= :known (course/coros-refusal (ex-message e))) (refuse! :known e))
-                             (throw (coros-unsure e))))]
+                             (throw (coros-unsure e)))
+                           (catch Exception _ nil))] ; an answer that broke off can't be read
            (when-let [why (course/coros-refusal answer)] (refuse! why nil))
            (db/mark-route-sent! ds id {:coros_sent_at (now)})
            {:old_left (some? coros_sent_at)})

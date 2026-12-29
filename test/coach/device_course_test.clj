@@ -61,8 +61,10 @@
   (is (= :known (course/coros-refusal "This file was already imported.")))
   (is (= :known (course/coros-refusal "The same file is still being processed.")))
   (is (nil? (course/coros-refusal "Accepted. The file is being processed and appears in a few minutes.")))
-  (is (nil? (course/coros-refusal {"failed" 0 "duplicate" false "accepted" 1})))
+  (is (nil? (course/coros-refusal {"failed" 0 "duplicate" false "error" nil "accepted" 1})))
   (is (= [:unsure :unsure :refused :refused]
          (map course/coros-refusal [nil {} {:success false} "{\"accepted\": false}"])))
+  (is (= [:refused :refused]
+         (map course/coros-refusal ["The file was not accepted." {:error "File too large"}])))
   (is (= :refused (course/coros-refusal {:message "Upload failed: invalid file"})))
   (is (nil? (course/coros-refusal "The route file was accepted and will appear in the COROS app within a few minutes."))))

@@ -145,8 +145,9 @@
           (is (thrown-with-msg? clojure.lang.ExceptionInfo #"already has this route" (coros! ds id))))
         (is (nil? (:coros_sent_at (route ds id)))))
       (testing "an answer without a word: it may be there, and doesn't count as sent"
-        (reset! answer (constantly nil))
-        (is (thrown-with-msg? clojure.lang.ExceptionInfo #"may already be in the Coros app" (coros! ds id)))
+        (doseq [a [(constantly nil) (fn [_] (json/read-str "{\"content\": ["))]]
+          (reset! answer a)
+          (is (thrown-with-msg? clojure.lang.ExceptionInfo #"may already be in the Coros app" (coros! ds id))))
         (is (nil? (:coros_sent_at (route ds id)))))
       (testing "the connection breaks: COROS may have it, and the athlete is told; a refusal stays one"
         (doseq [[e message] [[(ex-info "Coros: timed out" {:kind :timeout}) #"may already be in the Coros app"]
