@@ -143,27 +143,31 @@
   [ds family climb]
   (some #(repeats/covers? (:line %) climb) (places-near ds "climb" family (repeats/box climb))))
 
+(defn- twins-of [climb others]
+  (filter #(and (not= (:id climb) (:id %)) (repeats/covers? (:line %) (:line climb))) others))
+
 (defn- drop-twins!
-  "After cutting a climb: when another one is now nearly the same, one of them goes. What the athlete named or hid
-  stays, else the shorter one. More recordings go up all of the shorter one, so its way and times are kept."
+  "After cutting a climb: when another one is now nearly the same, one of them goes. One with a name never does; one
+  the athlete can see stays rather than a hidden one, then the shorter one. More recordings go up all of the shorter
+  one, so its way and times are kept."
   [ds family place-id]
-  (let [near  (places-near ds "climb" family
-                           (box-of (first (db/query ds ["SELECT * FROM places WHERE id = ?" place-id]))))
-        me    (first (filter #(= place-id (:id %)) near))
-        mine? #(boolean (or (:name %) (pos? (:hidden %))))
-        twins (filter #(and (not= place-id (:id %)) (repeats/covers? (:line %) (:line me))) near)
-        [stays & others] (sort-by (juxt (complement mine?) :points :id) (cons me twins))
-        goes  (remove mine? others)
-        best  (first goes)]
-    (when (and best (< (:points best) (:points stays)))
-      (jdbc/execute! ds ["DELETE FROM place_efforts WHERE place_id = ?" (:id stays)])
-      (jdbc/execute! ds ["UPDATE place_efforts SET place_id = ? WHERE place_id = ?" (:id stays) (:id best)])
-      (jdbc/execute! ds ["UPDATE places SET (points, full_points, south, north, west, east, data, map_version) =
-                            (SELECT points, full_points, south, north, west, east, data, NULL FROM places WHERE id = ?)
-                          WHERE id = ?" (:id best) (:id stays)]))
-    (doseq [{:keys [id]} goes
-            table ["place_efforts WHERE place_id" "places WHERE id"]]
-      (jdbc/execute! ds [(str "DELETE FROM " table " = ?") id]))))
+  (when-let [row (first (db/query ds ["SELECT * FROM places WHERE id = ?" place-id]))] ; not gone as a twin itself
+    (let [me    (with-line row)
+          twins (twins-of me (places-near ds "climb" family (box-of row)))
+          rank  #(cond (pos? (:hidden %)) 2 (:name %) 0 :else 1)
+          [stays & others] (sort-by (juxt rank :points :id) (cons me twins))
+          goes  (remove :name others)
+          best  (first (sort-by :points goes))]
+      (when (and best (< (:points best) (:points stays)))
+        (jdbc/execute! ds ["DELETE FROM place_efforts WHERE place_id = ?" (:id stays)])
+        (jdbc/execute! ds ["UPDATE place_efforts SET place_id = ? WHERE place_id = ?" (:id stays) (:id best)])
+        (jdbc/execute! ds ["UPDATE places SET (points, full_points, south, north, west, east, data, map_version) =
+                              (SELECT points, full_points, south, north, west, east, data, NULL
+                               FROM places WHERE id = ?)
+                            WHERE id = ?" (:id best) (:id stays)]))
+      (doseq [{:keys [id]} goes
+              table ["place_efforts WHERE place_id" "places WHERE id"]]
+        (jdbc/execute! ds [(str "DELETE FROM " table " = ?") id])))))
 
 (defn- match-climbs! [ds line-for id family line]
   (let [known (places-near ds "climb" family (repeats/box line))
@@ -260,6 +264,11 @@
   [ds]
   (when (not= (str repeats/version) (db/get-state ds :repeats_version))
     (jdbc/with-transaction [tx ds]
+      ;; a hidden copy of a climb still in the list would hide that one too, as it would count as known
+      (doseq [{:keys [id family] :as p} (db/query tx ["SELECT * FROM places
+                                                       WHERE kind = 'climb' AND hidden = 1 AND name IS NULL"])
+              :when (some (comp zero? :hidden) (twins-of (with-line p) (places-near tx "climb" family (box-of p))))]
+        (jdbc/execute! tx ["DELETE FROM places WHERE id = ?" id]))
       (doseq [sql ["DELETE FROM place_efforts" "DELETE FROM activity_lines"
                    "DELETE FROM places WHERE name IS NULL AND hidden = 0"]]
         (jdbc/execute! tx [sql])))

@@ -88,5 +88,6 @@ reported as counts. If the watch names its laps otherwise than expected, I come 
   On a phone the laps now show their times in place of the bars. "The last five times" are this one and four before.
 - **Two faults of S28,** found by the release check of v1.30.0, are fixed here too: one climb listed several times (what a longer way up was cut to
   wasn't compared with the known climbs, and cutting could make two of them alike), and "Longest time" counted breaks. `repeats/version` is 3: every
-  database looks through its activities once more. Names and hidden places stay.
+  database looks through its activities once more. Names stay,
+  and hidden places too, but for a hidden copy of a climb that is still in the list.
 - **Where it stopped:** next the trial (about 40 activities, counts only), then the user's look on their own data, new pictures.

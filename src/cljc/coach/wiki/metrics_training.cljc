@@ -333,7 +333,7 @@
     :items
     [{:id "best-efforts" :name (tk "Best efforts and records") :src :app
       :what (tk "Your fastest 1, 5 and 10 km, half marathon and climbing, your best power on the bike, and your longest activities.")
-      :how (tk "The fastest stretch anywhere in an activity counts, not only from its start. Stops count too, as in a race. A climbing record is the fastest stretch that ends so many metres higher than it began. Flat parts and descents on the way take their time but add no metres.")
+      :how (tk "The fastest stretch anywhere in an activity counts, not only from its start. Stops count too, as in a race. A climbing record is the fastest stretch that ends so many metres higher than it began. Flat parts and descents on the way take their time but add no metres. The longest time leaves breaks out.")
       :read (tk "Under an activity you see what it was worth on that day. A record beaten since still says so. An activity gets a place once you have at least five others to compare it with.")
       :see ["repeat-climbs" "power-curve"]
       :more {:formula (tk "For distances and climbing: the shortest time between two points of the recording that far apart, or with the second that many metres higher than the first.")

@@ -3,7 +3,8 @@
   inside it (`best`), the records and how they improved (`history`), its place on its day (`standing`), and similar
   activities (`similar`).
 
-  Times are by the clock, stops included: nobody gets a record by pausing the watch. Stretches a runner or a rider
+  Times are by the clock, stops included: nobody gets a record by pausing the watch. Only the
+  longest time leaves them out, as the list of activities does. Stretches a runner or a rider
   can't have done (GPS jumps, lifts) never count."
   (:require [coach.repeats :as repeats]
             [coach.sport :as sport]))
@@ -174,8 +175,8 @@
                  (and hr (pos? sec)) (assoc :hr (/ (- (at-hr (inc k)) (at-hr k)) sec)))))))))
 
 ;; ---------------------------------------------------------------------------
-;; Records. An activity is {:id :date :sport :distance_m :duration_s :elev_gain_m :efforts :power}, :efforts from `best`
-;; and :power {"300" watts}
+;; Records. An activity is {:id :date :sport :distance_m :moving_s :duration_s :elev_gain_m :efforts :power},
+;; :efforts from `best` and :power {"300" watts}
 
 (defn lower-is-better? [{:keys [metres climb]}] (boolean (or metres climb)))
 

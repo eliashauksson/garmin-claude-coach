@@ -136,17 +136,18 @@
       (is (= [3] (map :count (of-kind "climb" (:places (looking-back/places ds))))) "all three count"))))
 
 (defn- up-from
-  "The road to a pass at 4 km, 8 % all the way, joined at `m` from a flat side road."
-  [m]
-  (let [h #(+ 500 (* 0.08 %))] [[m -600 (h m)] [m 0 (h m)] [4000 0 (h 4000)] [4500 0 (- (h 4000) 60)]]))
+  "The road to a pass at 4 km, 8 % all the way, joined at `m` from a flat side road, and left at `to` for another one."
+  [m to]
+  (let [h #(+ 500 (* 0.08 %))] [[m -600 (h m)] [m 0 (h m)] [to 0 (h to)] [(+ to 100) 500 (- (h to) 60)]]))
 
 (defn- climbs-after
-  "[count, points] of each climb after runs up from these places, one a day."
+  "The climbs with their :points and :n times after runs up from these places, one a day; [from to] leaves the road
+  before the pass."
   [ds starts]
   (doseq [[i m] (map-indexed vector starts)]
-    (save! ds (inc i) (format "2026-01-%02d" (inc i)) (up-from m) {:speed 3 :noise 2})
+    (save! ds (inc i) (format "2026-01-%02d" (inc i)) (apply up-from (if (vector? m) m [m 4000])) {:speed 3 :noise 2})
     (looking-back/update! ds))
-  (db/query ds ["SELECT p.id, p.name, p.points, count(e.activity_id) AS n FROM places p
+  (db/query ds ["SELECT p.id, p.name, p.hidden, p.points, count(e.activity_id) AS n FROM places p
                  LEFT JOIN place_efforts e ON e.place_id = p.id WHERE p.kind = 'climb' GROUP BY p.id ORDER BY p.id"]))
 
 (deftest one-climb-is-listed-once
@@ -159,9 +160,30 @@
       (testing "all five went up the shorter one"
         (is (= [[(:id (second both)) 5]] (map (juxt :id :n) (climbs-after ds [400 400 1200 1200 1000])))))))
   (testing "the one the athlete named stays, with all the times"
-    (let [ds (temp-ds) [longer] (climbs-after ds [400 400 1200 1200])]
+    (let [ds (temp-ds) [longer shorter] (climbs-after ds [400 400 1200 1200])]
       (looking-back/change-place! ds (:id longer) {:name "Home pass"})
-      (is (= [["Home pass" 5]] (map (juxt :name :n) (climbs-after ds [400 400 1200 1200 1000])))))))
+      (is (= [["Home pass" (:points shorter) 5]]
+             (map (juxt :name :points :n) (climbs-after ds [400 400 1200 1200 1000]))))))
+  (testing "one run that cuts both"
+    (is (= [5] (map :n (climbs-after (temp-ds) [1300 1300 400 400 [1000 3900]])))))
+  (testing "a hidden copy never takes the climb out of the list"
+    (let [ds (temp-ds) [longer shorter] (climbs-after ds [400 400 1200 1200])]
+      (looking-back/change-place! ds (:id shorter) {:hidden true})
+      (is (= [[(:id longer) 0 (:points shorter) 5]]
+             (map (juxt :id :hidden :points :n) (climbs-after ds [400 400 1200 1200 1000])))))
+    ;; as version 2 left it: twice the same, and the athlete hid one
+    (let [ds (temp-ds) [climb] (climbs-after ds [400 400 400])]
+      (jdbc/execute! ds ["INSERT INTO places (kind, family, points, full_points, south, north, west, east, data,
+                                              created_at, hidden)
+                          SELECT kind, family, points, full_points, south, north, west, east, data, created_at, 1
+                          FROM places WHERE kind = 'climb'"])
+      (with-redefs [repeats/version (inc repeats/version)]
+        (is (= [[0 (:points climb) 3]] (map (juxt :hidden :points :n) (climbs-after ds [400 400 400])))))))
+  (testing "a climb hidden on its own stays hidden"
+    (let [ds (temp-ds) [climb] (climbs-after ds [400 400 400])]
+      (looking-back/change-place! ds (:id climb) {:hidden true})
+      (with-redefs [repeats/version (inc repeats/version)]
+        (is (= [[(:id climb) 1]] (map (juxt :id :hidden) (climbs-after ds [400 400 400]))))))))
 
 (deftest a-lift-up-a-known-climb-is-no-time-on-it
   (let [ds (temp-ds)]
