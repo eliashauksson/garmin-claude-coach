@@ -2,9 +2,11 @@
   "The Animations page (`#/animations?a=layers&p=year`, under More): one of the animations (coach.motion-canvas) of a
   time frame the athlete picks. `p` is one of `periods`; \"own\" takes its dates from `from` and `to`."
   (:require [coach.cities :as cities]
-            [coach.i18n :refer [t tk]]
+            [coach.files :as files]
+            [coach.i18n :as i18n :refer [t tk]]
             [coach.motion :as motion]
             [coach.motion-canvas :as motion-canvas]
+            [coach.motion-film :as motion-film]
             [coach.motion-map :as motion-map]
             [coach.ui :as ui]))
 
@@ -48,6 +50,44 @@
     (for [{:keys [id] :as city} (sort-by motion-canvas/city-name #(.localeCompare %1 %2) cities/cities)]
       [:option {:replicant/key id :value id :selected (= id start)} (motion-canvas/city-name city)])]])
 
+(def ^:private can-share? (delay (files/can-share? "animation.mp4" "video/mp4")))
+
+(defn- film-button [class what label & [file]]
+  [:button {:replicant/key what :type "button" :class class :on {:click [[:film what file]]}} label])
+
+(defn- saving
+  "What is under the film while it is made, and else the button that starts it. `film` is [:ui :film], `key` what is on
+  the page now."
+  [{:keys [phase done error file]} kind hide? key]
+  [:div.motion-saving {:replicant/key "saving"}
+   (if (= "saving" phase)
+     (list [:div.flyover-progress {:replicant/key "bar" :role "progressbar" :aria-valuenow (str done)
+                                   :aria-valuemin "0" :aria-valuemax "100" :aria-label (t "Saving the video")}
+            [:span {:style {:width (str done "%")}}]]
+           [:p {:replicant/key "hint"} (t "Saving the video: {0}%. Keep this page open." done)]
+           (film-button "btn-ghost" "cancel" (t "Cancel")))
+     (list
+      (when (= "places" kind)
+        [:button.story-switch {:replicant/key "hide" :type "button" :role "switch" :aria-checked (str hide?)
+                               :class (when hide? "on") :on {:click [[:film-state {:hide? (not hide?)}]]}}
+         [:span (t "In the video, hide the areas around starts and finishes")]
+         [:span.map-switch {:aria-hidden "true"}]])
+      (when error [:p.error {:replicant/key "error" :role "alert"} error])
+      (cond
+        (not (motion-film/possible?))
+        [:p {:replicant/key "hint"} (t "This browser can't save videos. Try Chrome or Safari.")]
+
+        file
+        (list [:p {:replicant/key "hint"} (t "Your video is ready.")]
+              [:div.motion-buttons {:replicant/key "buttons"}
+               (when @can-share? (film-button "btn-ghost" "share" (t "Share video") file))
+               (film-button "btn-ink" "download" (t "Download") file)])
+
+        :else
+        [:button.btn-ghost {:replicant/key "save" :type "button"
+                            :on {:click [[:film-state {:phase "saving" :done 0 :error nil :file nil :key key}]]}}
+         (t "Save video")])))])
+
 (defn view [{:keys [route data errors ui]}]
   (let [{:keys [period from to]} (time-frame route)
         answer  (get data (address route))
@@ -58,7 +98,13 @@
         routes  (if (= "places" kind) (mapcat :routes (:places answer)) (filter :shape (:activities answer)))
         ;; One way has a pin for every activity with a distance
         shown   (if (= "way" kind) (filter #(some-> (:km %) pos?) (:activities answer)) routes)
-        drawn   (set (map (comp keyword :family) shown))]
+        drawn   (set (map (comp keyword :family) shown))
+        ;; the film: another animation, time frame, city or language is another one
+        hide?   (:hide? (:film ui) true)
+        key     [(address route) kind start hide? @i18n/lang]
+        film    (cond-> (:film ui) (not= key (:key (:film ui))) (dissoc :phase :file))
+        title   (motion-canvas/label kind (:unit answer))
+        dates   (str (ui/date-short (:from answer)) " – " (ui/date-short (:to answer)))]
     [:div {:style {:display "contents"}}
      (ui/back-link)
      [:div.page-head [:div.title [:h1 (t "Animations") " " (ui/info "animations")]
@@ -76,16 +122,22 @@
        (empty? routes) (ui/card {} [:div (t "No GPS tracks in this time frame.")])
        :else
        [:div.motion-page {:replicant/key "stage"}
-        [:div.motion-stage
-         [:div.motion-title [:b (motion-canvas/label kind (:unit answer))]
-          [:span (str (ui/date-short (:from answer)) " – " (ui/date-short (:to answer)))]]
-         (if (= "places" kind)
-           (motion-map/view {:answer answer :run run})
-           (motion-canvas/view {:kind kind :answer answer :start start :run run}))]
+        (if (= "saving" (:phase film))
+          [:div.motion-stage.filming {:replicant/key "filming"}
+           (motion-film/view {:kind kind :answer answer :start start :hide? hide? :title title :dates dates :key key
+                              :from (:from answer) :to (:to answer)
+                              :climb? (some #(some-> (:climb_m %) pos?) (or (:places answer) (:activities answer)))})]
+          [:div.motion-stage {:replicant/key "playing"}
+           [:div.motion-title [:b title] [:span dates]]
+           (if (= "places" kind)
+             (motion-map/view {:answer answer :run run})
+             (motion-canvas/view {:kind kind :answer answer :start start :run run}))])
         [:div.motion-side
          [:p (t (:text (some #(when (= kind (:id %)) %) motion-canvas/kinds)))]
          (ui/legend (for [{:keys [id label color]} ui/families :when (drawn id)]
                       {:label (t label) :color color}))
          (when (= "way" kind) (start-field start))
-         (when-not (motion-canvas/still?)
-           [:button.btn-ink {:type "button" :on {:click [[:set-ui :animation-run (inc run)]]}} (t "Play again")])]])]))
+         (when-not (or (motion-canvas/still?) (= "saving" (:phase film)))
+           [:button.btn-ink {:replicant/key "again" :type "button" :on {:click [[:set-ui :animation-run (inc run)]]}}
+            (t "Play again")])
+         (saving film kind hide? key)]])]))

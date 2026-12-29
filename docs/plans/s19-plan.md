@@ -1,8 +1,7 @@
-**Draft, not approved.**
-
 # S19 plan: Save an animation as a video
 
 Planned by: Opus 5.6, 2026-12-29
+Approved by user: 2026-12-29 ("Build it, hide starts by default")
 
 ## Goal
 A button **Save video** on the Animations page. It makes an MP4 of the animation and time frame that is on the screen, to download
@@ -46,7 +45,7 @@ OpenStreetMap allows its tiles to be read (`Access-Control-Allow-Origin: *`). Da
 |---|---|---|
 | `hide`: no point within the circle | distance on the sphere, `track/metres-between` | only the first point removed |
 | `hide`: a route that passes the area again is cut in two | a hand-written line along a meridian (1° = 111.19 km) | joined across the gap |
-| `hide`: the start lies inside the circle, but not in its middle; the same start always gives the same circle | the limits themselves, over 1,000 starts | no shift; a new one each time |
+| `middle`: how far starts are from their circle's middle | a square's half diagonal and mean distance, over 1,000 starts | the start itself as the middle |
 | `dark`: the map's colours | the CSS filter's matrices, by hand for white, black, red | a wrong order |
 
 The same circle each time matters: several films with different ones would give the door away.
@@ -66,3 +65,14 @@ The same circle each time matters: several films with different ones would give 
 
 ## Out of scope
 Saving from the year in review's cards (a past year can be picked as own dates), wide or square films, music, pictures, choosing the length.
+
+## Execute notes
+- The empty circles come from a fixed grid of 300 m (`coach.hidden`), not from the starts moved by a random distance: with GPS a few metres apart, starts from one
+  door would get several circles, and their overlap would point at it. The start is at least 150 m from the circle's edge, and all routes stay
+  out of it, also those that only pass. One limit: a door at the border of two cells can get either circle in different films.
+- The film ends with 1.5 s of its last picture, so 17.7 s for the four and 60 s for Place by place in a made-up year.
+- Measured in Chromium with software graphics, the map's tiles from the disk: 6 to 15 s to save a short film (15 MB), 43 s for Place by place (46 MB).
+- `motion_map` keeps at most 300 darkened tiles, before 1,500 images: they are pixels in memory now.
+
+**Where it stopped (2026-12-29):** built and tried on made-up data; waits for the user's look. Then README, user guide, conventions, architecture, the
+reviews, the test from a clean checkout and his approval of the merge.

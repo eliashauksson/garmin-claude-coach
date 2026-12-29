@@ -65,6 +65,17 @@
     (assoc sums :km (whole (/ (whole (* 1000 km)) 1000.0)) :hours (/ (whole (* 10 hours)) 10.0)
            :climb_m (whole climb_m))))
 
+(defn dark
+  "A colour [r g b] of the map in the animations' dark: as CSS has `invert(1) hue-rotate(180deg) grayscale(.8)
+  brightness(.8) contrast(1.05)`, each step within 0 to 255. Worked out here, as Safari's canvas knows no filters and
+  a film needs one."
+  [rgb]
+  (let [within #(max 0.0 (min 255.0 %))
+        times  (fn [rows v] (mapv (fn [row] (within (reduce + (map * row v)))) rows))
+        turned (times [[-0.574 1.43 0.144] [0.426 0.43 0.144] [0.426 1.43 -0.856]] (map #(- 255 %) rgb))
+        grey   (* 0.8 (reduce + (map * [0.2126 0.7152 0.0722] turned)))]
+    (mapv #(Math/round (double (within (+ 127.5 (* 1.05 (- (* 0.8 (+ grey (* 0.2 %))) 127.5)))))) turned)))
+
 (defn columns "The columns of a grid with `n` small drawings." [n]
   (cond (<= n 12) 3 (<= n 16) 4 :else 5))
 
