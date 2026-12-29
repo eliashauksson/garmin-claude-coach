@@ -89,6 +89,8 @@ animations of S18 (S19).
 - Tested in Chromium on made-up data: the file (H.264, 30 frames a second), cancelling, leaving the page while saving, a track that is
   too short, no heights, a phone's size, German. Each of 12 rules of `coach.flyover` was broken once and caught.
 
-**Where it stopped (2026-12-29):** the user is asked for a look, with the time that saving takes on his computer and his phone. Then:
+- Saving on the user's computer (Intel Iris Xe): a 25 s upright film in 42 s in Chrome 159 and 54 s in Firefox 162, without page errors.
+
+**Where it stopped (2026-12-29):** the user is asked for a look; a phone can be tried once the app is on the server. Then:
 his changes; README (feature, Privacy table), user guide and a picture; the final review (his computer with Codex, or
 `/code-review high` here: his choice); the test from a clean checkout; his approval of the merge.

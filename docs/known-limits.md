@@ -35,5 +35,5 @@ What is accepted as it is, each with its reason. Moved out of `STATUS.md` on 202
 - The test of a new model shows that it answers in the app's format, not that its plans are as good.
 - Owner-only permissions need a POSIX file system. On Windows the data folder keeps what the user's profile gives it.
 - Flyover: saving needs a browser with a video encoder (WebCodecs, over HTTPS or on localhost); Firefox on Android has none. It was
-  tried in Chromium with software graphics only: not in Safari or Firefox, on a phone or with a real graphics card.
+  tried in Chrome and Firefox on Linux, not in Safari or on a phone.
 - Flyover: Esri's terms for static maps allow personal use with the credit and don't mention videos. Selling one isn't covered.
