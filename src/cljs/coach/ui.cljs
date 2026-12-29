@@ -244,7 +244,7 @@
   (or (when own (not-empty title)) (session-names session_id session_id)))
 
 (defn extra-tag "The mark of what came on top of the coach's plan." []
-  [:span.extra-tag {:title (t "Not planned by the coach. It counts in your week.")} (t "+ Extra")])
+  [:span.extra-tag {:title (t "The coach didn't plan this training. It counts towards your weekly training load.")} (t "+ Extra")])
 
 ;; ---------------------------------------------------------------------------
 ;; Icons (inline SVG, 24x24 stroke icons from the mockup)

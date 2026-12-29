@@ -121,7 +121,7 @@
            (if open
              (own/form w nil st)
              (list
-              [:div (t "It counts in your week, and the coach plans around it without changing it.")]
+              [:div (t "This session counts towards your weekly training load. The coach leaves it as you entered it and plans your other sessions around it.")]
               (when note [:div.sub note])
               (when (= "planned" status)
                 [:div.pills {:style {:margin-top "8px"}}

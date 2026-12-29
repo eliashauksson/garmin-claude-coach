@@ -232,7 +232,8 @@
     (when (and workout-id
                (empty? (db/query ds ["SELECT 1 FROM planned_workouts WHERE id = ? AND date = ? AND status IN ('planned', 'done')"
                                      workout-id date])))
-      (throw (ex-info (i18n/t "This session isn't planned on the day of the activity.") {:workout workout-id})))
+      (throw (ex-info (i18n/t "This session is scheduled for a different day than the activity.")
+                      {:workout workout-id})))
     (jdbc/with-transaction [tx ds]
       ;; a session is explained by one activity
       (when workout-id (jdbc/execute! tx ["DELETE FROM activity_plan WHERE workout_id = ?" workout-id]))
@@ -329,13 +330,13 @@
   (let [id    (rules/own-id main sport effort)
         fail  #(throw (ex-info % {}))
         whole #(when (and (number? %) (pos? %)) (Math/round (double %)))]
-    (when-not id (fail (i18n/t "Choose a sport and an effort.")))
+    (when-not id (fail (i18n/t "Choose a sport and an effort level.")))
     (when-not (and (string? date) (try (LocalDate/parse date) (catch Exception _ nil)))
       (fail (i18n/t "Choose a day.")))
     (when (neg? (compare date today))
-      (fail (i18n/t "This day has passed. What you recorded shows up by itself.")))
+      (fail (i18n/t "This day has already passed. Activities you recorded appear automatically.")))
     (when-not (and (number? duration_min) (<= 1 duration_min 1440))
-      (fail (i18n/t "Enter how many minutes it takes.")))
+      (fail (i18n/t "Enter the session length in minutes.")))
     {:date date :slot (if (= "PM" slot) "PM" "AM") :session_id id
      :title (let [s (str/trim (str title))] (subs s 0 (min 80 (count s))))
      :duration_min (whole duration_min)
