@@ -79,5 +79,4 @@ Saving from the year in review's cards (a past year can be picked as own dates),
   only the old film to download; a browser without an encoder for this size says so. Missing tests for a second start in a place. The
   guide promised more than 150 m around a start.
 
-**Where it stopped (2026-12-29):** built and tried on made-up data; the user on his own data: "the animations look good". README, user guide and conventions
-are written. Reviewed. Still to do: the test from a clean checkout and his approval of the merge.
+**Where it stands (2026-12-29):** built, reviewed, approved by the user ("the animations look good") and merged. The record is in `HISTORY.md`.
