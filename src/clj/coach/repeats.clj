@@ -16,7 +16,7 @@
 
 (def version
   "Goes up with every change that finds other climbs, routes or efforts: every activity is then looked at again."
-  2)
+  3)
 
 (def step-m "Metres between two points of a line." 20.0)
 (def near-m "A track this near to another is on the same road: GPS is off by up to 10 m or so on each of the two." 45.0)

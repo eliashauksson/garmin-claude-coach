@@ -18,7 +18,9 @@
 (defn- now "The page's state." [] (get-in @(:state @app) [:ui :strength]))
 (defn- set-now! [f & args] (apply swap! (:state @app) update-in [:ui :strength] f args))
 (defn- data [] (get-in @(:state @app) [:data url]))
-(defn- go! [view] ((:go! @app) (str "#/strength" (when view (str "?view=" view)))))
+(defn- go! [view]
+  ((:go! @app) (str "#/strength" (when view (str "?view=" view))))
+  (js/window.scrollTo 0 0))
 
 (defn- stored [k]
   (try (some-> (.getItem js/localStorage k) reader/read-string) (catch :default _ nil)))

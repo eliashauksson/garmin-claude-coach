@@ -135,6 +135,56 @@
       (is (< (points) (- before 10)))
       (is (= [3] (map :count (of-kind "climb" (:places (looking-back/places ds))))) "all three count"))))
 
+(defn- up-from
+  "The road to a pass at 4 km, 8 % all the way, joined at `m` from a flat side road, and left at `to` for another one."
+  [m to]
+  (let [h #(+ 500 (* 0.08 %))] [[m -600 (h m)] [m 0 (h m)] [to 0 (h to)] [(+ to 100) 500 (- (h to) 60)]]))
+
+(defn- climbs-after
+  "The climbs with their :points and :n times after runs up from these places, one a day; [from to] leaves the road
+  before the pass."
+  [ds starts]
+  (doseq [[i m] (map-indexed vector starts)]
+    (save! ds (inc i) (format "2026-01-%02d" (inc i)) (apply up-from (if (vector? m) m [m 4000])) {:speed 3 :noise 2})
+    (looking-back/update! ds))
+  (db/query ds ["SELECT p.id, p.name, p.hidden, p.points, count(e.activity_id) AS n FROM places p
+                 LEFT JOIN place_efforts e ON e.place_id = p.id WHERE p.kind = 'climb' GROUP BY p.id ORDER BY p.id"]))
+
+(deftest one-climb-is-listed-once
+  (testing "a longer way up, cut to what others did, is the climb that is known"
+    ;; 3.6 km shares 3 km with the third run, and that is nearly the 2.7 km of the first two
+    (is (= [4] (map :n (climbs-after (temp-ds) [1300 1300 1000 400])))))
+  (testing "a climb of 3.6 km and one of 2.8 km: the last run cuts the longer to 3 km, and one of them goes"
+    (let [ds (temp-ds) both (climbs-after ds [400 400 1200 1200])]
+      (is (= [2 4] (map :n both)) "two different ones so far")
+      (testing "all five went up the shorter one"
+        (is (= [[(:id (second both)) 5]] (map (juxt :id :n) (climbs-after ds [400 400 1200 1200 1000])))))))
+  (testing "the one the athlete named stays, with all the times"
+    (let [ds (temp-ds) [longer shorter] (climbs-after ds [400 400 1200 1200])]
+      (looking-back/change-place! ds (:id longer) {:name "Home pass"})
+      (is (= [["Home pass" (:points shorter) 5]]
+             (map (juxt :name :points :n) (climbs-after ds [400 400 1200 1200 1000]))))))
+  (testing "one run that cuts both"
+    (is (= [5] (map :n (climbs-after (temp-ds) [1300 1300 400 400 [1000 3900]])))))
+  (testing "a hidden copy never takes the climb out of the list"
+    (let [ds (temp-ds) [longer shorter] (climbs-after ds [400 400 1200 1200])]
+      (looking-back/change-place! ds (:id shorter) {:hidden true})
+      (is (= [[(:id longer) 0 (:points shorter) 5]]
+             (map (juxt :id :hidden :points :n) (climbs-after ds [400 400 1200 1200 1000])))))
+    ;; as version 2 left it: twice the same, and the athlete hid one
+    (let [ds (temp-ds) [climb] (climbs-after ds [400 400 400])]
+      (jdbc/execute! ds ["INSERT INTO places (kind, family, points, full_points, south, north, west, east, data,
+                                              created_at, hidden)
+                          SELECT kind, family, points, full_points, south, north, west, east, data, created_at, 1
+                          FROM places WHERE kind = 'climb'"])
+      (with-redefs [repeats/version (inc repeats/version)]
+        (is (= [[0 (:points climb) 3]] (map (juxt :hidden :points :n) (climbs-after ds [400 400 400])))))))
+  (testing "a climb hidden on its own stays hidden"
+    (let [ds (temp-ds) [climb] (climbs-after ds [400 400 400])]
+      (looking-back/change-place! ds (:id climb) {:hidden true})
+      (with-redefs [repeats/version (inc repeats/version)]
+        (is (= [[(:id climb) 1]] (map (juxt :id :hidden) (climbs-after ds [400 400 400]))))))))
+
 (deftest a-lift-up-a-known-climb-is-no-time-on-it
   (let [ds (temp-ds)]
     (hill-runs ds)
@@ -287,6 +337,54 @@
         (is (near? (:km b) (+ 4 6) 0.01))))
     (is (nil? (looking-back/compared ds 999)))))
 
+(deftest the-same-interval-session-before
+  (let [ds      (temp-ds)
+        session (fn [n sec] (cons {:start 0 :sec 600.0 :m 2000.0 :kind "warmup"}
+                                  (mapcat (fn [i] [{:start (+ 600 (* 400 i)) :sec (double sec) :m 1000.0 :kind "work"}
+                                                   {:start (+ 600 sec (* 400 i)) :sec 100.0 :m 200.0 :kind "rest"}])
+                                          (range n))))
+        run!*   (fn [id date laps & [m]]
+                  (save! ds id date [[0 0 400] [9000 0 400]] {:speed 3} m)
+                  (db/save-laps! ds id {:laps laps :raw {}}))]
+    (doseq [i (range 1 7)] (run!* i (str "2026-01-0" i) (session 5 (- 250 i))))
+    (run!* 7 "2026-02-01" (session 8 240))
+    (run!* 8 "2026-02-02" (session 5 200) {:sport "cycling"})
+    (run!* 9 "2026-02-03" [{:start 0 :sec 300.0 :m 1000.0} {:start 300 :sec 301.0 :m 1000.0}
+                          {:start 601 :sec 90.0 :m 300.0}])
+    (run!* 10 "2026-02-04" (session 6 240))
+    (run!* 11 "2026-02-05" (session 5 230))
+    (let [r (looking-back/compared ds 10)]
+      (testing "itself and the last four of five or six, no later one, no ride, no eight"
+        (is (= [10 6 5 4 3] (map :id (:sessions r))))
+        (is (= [[6 1440.0] [5 1220.0]] (map (juxt :n :sec) (take 2 (:sessions r))))))
+      (is (= 13 (count (:laps r))))
+      (is (= 6 (count (filter :fast (:laps r))))))
+    (testing "exercises by time, without a distance"
+      (doseq [[id date] [[20 "2026-03-01"] [21 "2026-03-02"]]]
+        (run!* id date (mapv #(dissoc % :m) (session 5 200)) {:sport "strength_training"}))
+      (is (nil? (:sessions (looking-back/compared ds 21)))))
+    (testing "an earlier one without distances doesn't count"
+      (run!* 22 "2026-02-05" (mapv #(if (= "work" (:kind %)) (dissoc % :m) %) (session 5 230)))
+      (run!* 23 "2026-02-06" (session 5 230))
+      (is (= [23 11 10 6 5] (map :id (:sessions (looking-back/compared ds 23))))))
+    (testing "an e-bike's laps are shown, but neither compared nor compared with"
+      (run!* 30 "2026-03-05" (session 5 200) {:sport "e_bike_fitness"})
+      (run!* 31 "2026-03-06" (session 5 200) {:sport "e_bike_fitness"})
+      (run!* 32 "2026-03-07" (session 5 200) {:sport "cycling"})
+      (let [[e bike] (map #(looking-back/compared ds %) [31 32])]
+        (is (= [11 5] [(count (:laps e)) (:n (:session e))]))
+        (is (nil? (:sessions e)))
+        (is (= [32 8] (map :id (:sessions bike))))))
+    (testing "an earlier one told in minutes by itself is told in metres here"
+      (run!* 40 "2026-04-01" (map #(cond-> % (= 600 (:start %)) (assoc :m 1040.0)) (session 3 240)))
+      (run!* 41 "2026-04-02" (map #(cond-> % (= 600 (:start %)) (assoc :sec 250.0)) (session 3 240)))
+      (is (= "sec" (some-> (looking-back/compared ds 40) :session :by name)))
+      (is (= [[41 :m 1000.0] [40 :m 1000.0]] (map (juxt :id :by :size) (:sessions (looking-back/compared ds 41))))))
+    (testing "the first of its kind has nothing to compare, automatic laps aren't shown"
+      (is (nil? (:sessions (looking-back/compared ds 7))))
+      (is (= 5 (:n (:session (looking-back/compared ds 8)))))
+      (is (= [] (:laps (looking-back/compared ds 9)))))))
+
 (deftest power-records-come-from-the-power-curve
   (let [ds (temp-ds)]
     (doseq [[id date watts] [[1 "2026-01-10" 250] [2 "2026-02-10" 270]]]
@@ -354,7 +452,7 @@
     (db/migrate! ds)
     (save! ds 1 "2026-01-10" there-and-over {:speed 3})
     ;; as before this step: none of its tables and columns
-    (doseq [t ["activity_lines" "places" "place_efforts" "record_exclusions"]]
+    (doseq [t ["activity_lines" "places" "place_efforts" "record_exclusions" "activity_laps"]]
       (jdbc/execute! ds [(str "DROP TABLE " t)]))
     (doseq [c ["efforts" "efforts_checked" "efforts_sport"]]
       (jdbc/execute! ds [(str "ALTER TABLE activity_metrics DROP COLUMN " c)]))
@@ -362,4 +460,5 @@
           before (rows)]
       (db/migrate! ds)
       (is (= before (rows)))
-      (is (= 1 (looking-back/update! ds))))))
+      (is (= 1 (looking-back/update! ds)))
+      (is (= [] (:laps (looking-back/compared ds 1)))))))

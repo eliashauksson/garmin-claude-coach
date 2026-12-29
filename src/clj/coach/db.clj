@@ -283,6 +283,14 @@
       altitude_m REAL,
       raw        TEXT NOT NULL,
       fetched_at TEXT NOT NULL)"
+   ;; the laps of an activity (coach.laps) as JSON, \"[]\" for one asked about and without any; raw: as the source sent
+   ;; them, to read them again if coach.laps should read them differently one day
+   "CREATE TABLE IF NOT EXISTS activity_laps (
+      activity_id INTEGER PRIMARY KEY,
+      laps        TEXT NOT NULL,
+      raw         TEXT NOT NULL,
+      asked       INTEGER NOT NULL DEFAULT 1, -- 0: from COROS, and Garmin, which has the ride too, is still to be asked
+      fetched_at  TEXT NOT NULL)"
    ;; summary: JSON list of exercises, \"[]\" for an activity checked and without any
    "CREATE TABLE IF NOT EXISTS exercise_sets (
       activity_id INTEGER PRIMARY KEY,
@@ -353,7 +361,10 @@
       points     TEXT NOT NULL,
       line       BLOB NOT NULL,
       figures    TEXT NOT NULL,
-      created_at TEXT NOT NULL)"
+      created_at TEXT NOT NULL,
+      garmin_course_id INTEGER, -- the course the app made in Garmin Connect (coach.push)
+      garmin_sent_at   TEXT,
+      coros_sent_at    TEXT)"
    ;; looking back (coach.looking-back). All of it is worked out from the recordings again when a rule changes
    ;; (repeats/version), only a place's name and hidden and the exclusions are the athlete's.
    ;; a recording as a line of points 20 m apart (coach.repeats), packed
@@ -588,6 +599,9 @@
    ["planned_workouts" "coros_sent_at" "TEXT"]
    ;; planned climbing in metres, only in a mountain athlete's plan (`main-sport/sports`, :climbing?)
    ["planned_workouts" "ascent_m" "INTEGER"]
+   ["routes" "garmin_course_id" "INTEGER"]
+   ["routes" "garmin_sent_at" "TEXT"]
+   ["routes" "coros_sent_at" "TEXT"]
    ["proposal_items" "ascent_m" "INTEGER"]
    ["proposal_items" "goal" "TEXT"]
    ["proposal_items" "blocks" "TEXT"]
@@ -716,6 +730,12 @@
 (defn upsert-exercise-sets! [ds rows]
   (upsert! ds "exercise_sets" "activity_id" [:activity_id :summary :raw :fetched_at] rows))
 
+(defn save-laps! 
+  "`laps` as read by coach.laps, `raw` as the source sent them; `asked` 0 when Garmin is still to be asked."
+  [ds activity-id {:keys [laps raw asked] :or {asked 1}}]
+  (upsert! ds "activity_laps" "activity_id" [:activity_id :laps :raw :asked :fetched_at]
+           [{:activity_id activity-id :laps (json/write-str laps) :raw raw :asked asked}]))
+
 (defn upsert-cycle-days! [ds rows]
   (upsert! ds "cycle_days" "date" [:date :cycle_day :phase :period :predicted :raw :fetched_at] rows))
 
@@ -727,6 +747,14 @@
   nil or invalid JSON."
   [s]
   (when s (try (json/read-str s :key-fn keyword) (catch Exception _ nil))))
+
+(defn load-laps
+  "The laps stored for an activity (coach.laps), nil when they weren't asked for yet."
+  [ds activity-id]
+  (read-json (:laps (first (query ds ["SELECT laps FROM activity_laps WHERE activity_id = ?" activity-id])))))
+
+(defn laps-asked! "Garmin was asked for the laps, and the stored ones stay." [ds activity-id]
+  (jdbc/execute! ds ["UPDATE activity_laps SET asked = 1 WHERE activity_id = ?" activity-id]))
 
 (defn get-state [ds k]
   (:value (first (query ds ["SELECT value FROM sync_state WHERE key = ?" (name k)]))))
@@ -801,6 +829,11 @@
                         {:builder-fn rs/as-unqualified-lower-maps}))))
 
 (defn rename-route! [ds id name] (jdbc/execute! ds ["UPDATE routes SET name = ? WHERE id = ?" name id]))
+(defn mark-route-sent!
+  "Keeps what was sent of a route: any of :garmin_course_id :garmin_sent_at :coros_sent_at."
+  [ds id sent]
+  (doseq [k [:garmin_course_id :garmin_sent_at :coros_sent_at] :when (contains? sent k)]
+    (jdbc/execute! ds [(str "UPDATE routes SET " (name k) " = ? WHERE id = ?") (get sent k) id])))
 (defn delete-route! [ds id] (jdbc/execute! ds ["DELETE FROM routes WHERE id = ?" id]))
 
 (defn save-intraday!

@@ -145,6 +145,8 @@ three years, and two days chosen to compare (made-up data)">
 
 - **At the end of every activity**: your best efforts in it, how it ranks on a route or climb you have done before, and your
   pace and heart rate against similar activities. Splits per kilometre and per climb open in the charts and on the map.
+- **Your intervals, lap by lap.** The laps from your watch show how even the fast ones were, and how they compare with the
+  last times you did the same session.
 - **Your climbs and routes, found by themselves.** Do one three times and it gets its own page: every time, two days
   side by side, and your times at the same heart rate. The app names it after the map, such as the pass or place at the top or
   the village at the start. You can rename or hide it at any time.
@@ -196,8 +198,10 @@ recoveries, cool-down) with its targets, and four mornings with what the app sug
 - Explore 3D, satellite and swisstopo maps. See distance, climbing, surfaces, elevation profile and estimated
   time. General estimates become personal once you’ve recorded 5 activities
   longer than 3 km in that sport within the past year.
-- Save, rename or download routes as GPX. Direct sending to Garmin or COROS isn’t available yet.
-  Import the GPX there.
+- Save, rename or download routes as GPX. Connect Garmin or COROS in Settings to send routes.
+  Garmin Connect saves a private course for your device’s next sync. In the COROS app,
+  open the route and tap *Sync with Your Device*. We tried one Garmin watch.
+  Tests for COROS and repeat sends used simulated replies only.
 
 ### ⛰️ Peak bagging for the whole planet
 
@@ -313,7 +317,7 @@ The guide also covers more athletes on one server.
 
 | Goes out | Why |
 |---|---|
-| Garmin Connect / COROS | reading your data, and writing a workout only when you press *Send to device* |
+| Garmin Connect / COROS | reading your data, and sending a workout or a whole planned route (start and finish included, so often your home) only when you press *Send* |
 | Claude API | the coach: training summaries, what you write in a chat, your athlete document and plans, including names you give your own sessions; for a year's review, when you ask for one, the year's numbers and the names of the summits you reached. Once a day also a look at the list of Claude models and, when there is a new one or the API rejects one, a made-up test request: no personal data |
 | Map tile servers (including OpenFreeMap) | the map area you look at or fly over, including views in the route builder, and the places of your recorded tracks in the animation Place by place (OpenStreetMap) |
 | GitHub | one download of the routing program BRouter on your first route |
@@ -323,7 +327,8 @@ The guide also covers more athletes on one server.
 | Mapterhorn | the elevation tiles of downloaded peak squares, to put summits on the top of the terrain, and terrain for the map area you look at in 3D or fly over, plus elevation tiles roughly 7 km wide crossed by straight route segments |
 
 Your GPS tracks, health data and plans **never leave your machine** except as summaries sent to
-Claude. The app sends planned routes nowhere, even to Claude.
+Claude. Only the service where you press *Send* gets your planned route.
+Claude never gets it.
 The app listens only on `127.0.0.1`.
 
 ## Built with

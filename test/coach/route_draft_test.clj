@@ -78,3 +78,24 @@
       (let [full (nth (iterate #(draft/change % draft/add-point [(rand) 46.0]) draft/fresh) 50)]
         (is (= 50 (count (:points (:now full)))))
         (is (= full (draft/change full draft/add-point a)))))))
+
+(deftest saved-id-test
+  (let [d     {:name "Hill" :sport "hike" :pref 1 :flat false :closed false :points [a b]}
+        as    (assoc d :as [7 (draft/question d)])
+        way   (fn [distance up] {:figures {:distance distance :up up :seconds 60}})
+        saved [(assoc (way 900 10) :id 6) (assoc (way 1500.2 40) :id 7)]]
+    (is (= 7 (draft/saved-id as (way 1500 40.4) saved)) "the same to the metre")
+    (is (= 7 (draft/saved-id (assoc as :name "Other") (way 1500 40) saved)) "the name isn't the way")
+    (is (nil? (draft/saved-id as (way 1480 40) saved)) "looked for again on newer roads: another way")
+    (is (nil? (draft/saved-id as (way 1500 55) saved)))
+    (is (nil? (draft/saved-id as nil saved)) "the way isn't known yet")
+    (is (nil? (draft/saved-id (draft/add-point as c) (way 1500 40) saved)) "drawn on since")
+    (is (nil? (draft/saved-id d (way 1500 40) saved)) "never saved")
+    (is (nil? (draft/saved-id as (way 1500 40) [(first saved)])) "deleted")))
+
+(deftest device-for-test
+  (let [services {:garmin {:device {:id 11 :name "Watch"}}}]
+    (is (= [11 22 0 nil nil]
+           [(draft/device-for "garmin" nil services) (draft/device-for "garmin" 22 services)
+            (draft/device-for "garmin" 0 services) (draft/device-for "garmin" nil {})
+            (draft/device-for "coros" nil services)]))))

@@ -804,3 +804,27 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - A cloud session can't push a tag or edit a release (HTTP 403): the tag was pushed from the user's computer.
 - Fix (2026-12-29): the Garmin login in Settings also works with an email and password that a password manager filled in: its button stayed grey, as the
   app only knew what was typed. An empty field gets the focus. Checked in Chromium with a stand-in for the login; `/code-review medium`.
+- S29 (laps from the watch) and two fixes of S28: approved 2026-12-29. 763 tests. New table `activity_laps`; no new route. Nothing is written to Garmin or COROS,
+  and nothing new leaves the machine.
+  - **Built:** the laps of runs, rides and swims, from Garmin (one reading request per activity, 40 a sync, newest first) and from COROS's FIT files; the tab "Laps" on
+    an activity's page with how even the fast ones were; "The same session before", this one and up to four earlier ones. `coach.laps` (pure). Plan: `docs/plans/s29-plan.md`.
+  - **Fixed:** one climb was listed several times under Repeats; "Longest time" counted breaks. `repeats/version` 3: every database looks through its activities once more.
+  - **Decided** (user): the plan as written, old laps included; the look, on made-up data; reading 15 more activities that looked like intervals.
+  - **Measured on real laps** (55 activities, read only): all loaded. Garmin calls a workout's fast laps ACTIVE and many ordinary laps INTERVAL. At first 7 of 12 real
+    sessions were read right; after the rules were changed 12 of 12, and none of the other 43 was taken for one.
+  - **Reviews:** Codex 10 findings, the `reviewer` 11, then 4 on the fixes and 4 on the climbs; all fixed. The most important: Garmin's answer wasn't kept, a COROS ride that
+    Garmin has too lost its laps, and a run that shortened two climbs at once would have failed. The rules changed after the real laps were tested, not reviewed again.
+  - **Checks:** full tests, lint and a build without warnings from a clean checkout; the rules broken on purpose, each caught. The page in Chromium in three languages and
+    at a phone's width, and on the user's computer with their own laps.
+  - **Not checked:** laps pressed only by hand on a real session; real laps from COROS; Safari and a real phone; the German and French texts by a native speaker.
+- S27 (a planned route to the watch): approved 2026-12-29. 765 tests before S29 came in. Three new columns in `routes`, one script, no new library.
+  - **Built:** "Send to device" for a saved route: a private course in Garmin Connect with its heights, queued for the device, or a file in the route library of
+    the COROS app. Garmin through a small script of our own with four commands (`coach.garmin-courses`), as the pinned connector loses the heights and can't queue a course.
+    Plan: `docs/plans/s27-plan.md`.
+  - **Decided** (user): one press goes as far as the device; one test course in their account before building (made, checked and deleted again).
+  - **Tried for real** (user): the first press failed before it reached Garmin (a wrong type in the start of the script, which the tests had stood in for); the second
+    brought the route to the watch.
+  - **Reviews:** Codex 10 findings, the `reviewer` 7, then 6 on the fixes; all fixed. The most important: a straight, flat stretch ridden there and back got lost when the
+    line was thinned; a route could go to another device than the one shown; COROS counted an unclear answer as sent. The last fixes were tested, not reviewed again.
+  - **Checks:** full tests, lint and a build without warnings from a clean checkout; the rules broken on purpose, each caught; the page in Chromium with stand-ins.
+  - **Not checked:** COROS for real, sending the same route again for real, a real phone, Safari. The README's picture doesn't show the new button yet.

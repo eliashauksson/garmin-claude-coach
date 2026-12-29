@@ -15,8 +15,9 @@ namespace works is in [architecture.md](architecture.md).
   whose data has dates pins today, or it breaks once those dates are past.
 
 ## Writing to Garmin and COROS
-- Sync never writes. The only write is a planned workout the athlete sends with "Send to device" (`coach.push`),
-  through `call-write`, limited to each connector's `write-tools`. Read calls refuse tools outside the read-only allowlist.
+- Sync never writes. The only write is a planned workout or route the athlete sends with "Send to device" (`coach.push`),
+  through `call-write`, limited to each connector's `write-tools`, and for Garmin's courses through `garmin-courses/call!`, limited to
+  the four commands of `resources/garmin/courses.py`. Only courses the app made itself are deleted. Read calls refuse tools outside the read-only allowlist.
 
 ## Claude
 - Claude never changes anything by itself: proposals and edits are stored and applied only when the athlete accepts.
@@ -89,6 +90,8 @@ namespace works is in [architecture.md](architecture.md).
   Today and "Latest activities" in Trends. If a mountain activity lacks
   measured ascent, use the matched session’s planned ascent. Without either, `plan-rules/week-before-ascent` returns
   nil, skipping that week’s ascent comparison.
+- Laps are stored as read (`coach.laps`) and as the source sent them (`activity_laps.raw`); which were fast is worked out when shown. So
+  either rule can change without loading again. An empty list means "asked, none". Laps from a workout go by the watch's own words, others by their pace.
 - Change how activities are scored (a sport rule, a formula) → raise `analysis/scoring-rules`: every database then scores
   all its activities once more, or old and new ones would follow different rules.
 
@@ -120,7 +123,7 @@ namespace works is in [architecture.md](architecture.md).
 - A peak's id, its square and the name matching use the dataset's position, not the snapped one.
 - Change the Overpass query → bump `peaks/osm-query-version`. Change snapping → bump `peaks/snap-version`.
 - Looking back: change which climbs, routes or efforts are found → bump `repeats/version`; what they are called → `naming/version`;
-  the query for places → `map-names/query-version`. Times count by the clock, stops included. A name the athlete gave always wins.
+  the query for places → `map-names/query-version`. Times count by the clock, stops included, but for the longest time. A name the athlete gave always wins.
 - GPS tracks never leave the machine. Overpass is asked for whole tiles only, never for a box around a track. A new outside service goes into the README's Privacy table.
 - The year in review's picture is made in the browser and uploaded nowhere. The tracks are on it only once the athlete
   switches them on, which is page state: never a URL parameter or a stored setting.
