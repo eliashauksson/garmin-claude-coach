@@ -100,6 +100,9 @@
          (next.jdbc/execute! ds
                              ["UPDATE OR IGNORE activity_feedback SET activity_id = ? WHERE activity_id = ?" new old])
          (next.jdbc/execute! ds ["DELETE FROM activity_feedback WHERE activity_id = ?" old])
+         ;; and their word on which planned session it was
+         (next.jdbc/execute! ds ["UPDATE OR IGNORE activity_plan SET activity_id = ? WHERE activity_id = ?" new old])
+         (next.jdbc/execute! ds ["DELETE FROM activity_plan WHERE activity_id = ?" old])
          (drop-activity! ds old)
          new)))))
 

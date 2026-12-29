@@ -2,7 +2,6 @@
   "Local JSON API for the dashboard. Binds to 127.0.0.1 only."
   (:require [clojure.java.io :as io]
             [clojure.string :as str]
-            [coach.adapt :as adapt]
             [coach.ai-settings :as ai]
             [coach.analysis :as analysis]
             [coach.api.http :as http :refer [athlete-tr body guarded iso-date! json-response ok ok-tr wrap-errors
@@ -142,6 +141,7 @@
                (let [[from to] (date-range query-params 0)]
                  (ok-tr ds {:weeks (plan/weeks ds from to)
                       :workouts (plan/workouts ds from to)
+                      :extra (with-training-time (plan/extras ds from to))
                       :season (plan/week-info ds (season/today))
                       :block_ending (season-plan/next-block? ds (season/today))})))}]
    ["/readiness" {:get (fn [_] (ok-tr ds (readiness-today ds)))}]
@@ -158,13 +158,13 @@
     ["/restore" {:post (guarded (fn [req]
                                   (season-plan/restore! ds (:id (body req)))
                                   (ok-tr ds (season-plan/overview ds (season/today)))))}]]
-   ["/signals"   {:get (fn [_] (ok (adapt/signals (planner/adapt-inputs ds (season/today)))))}]
+   ["/signals"   {:get (fn [_] (ok (planner/open-signals ds (season/today))))}]
    ["/adjust"    {:post (guarded (fn [req]
                                    (claude/api-key)
                                    (claude/principles) ; fails without athlete info
                                    (let [note (not-empty (:note (body req)))
                                          sigs (filter :trigger?
-                                                      (adapt/signals (planner/adapt-inputs ds (season/today))))]
+                                                      (planner/open-signals ds (season/today)))]
                                      (json-response 202 {:id (planner/propose-adjustment! ds sigs note)}))))}]
    ["/open"      {:get (fn [_] (ok (plan/open-proposals ds)))}]
    ["/proposals"
@@ -188,6 +188,18 @@
                                          (let [id (parse-long (:id path-params))]
                                            (plan/accept-all! ds id (boolean (:replace (body req))))
                                            (ok-tr ds (plan/proposal ds id)))))}]]
+   ;; a session of the athlete's own; the answer names the suggestion it started, if any
+   ["/workouts" {:post (guarded (fn [req]
+                                  (let [w  (plan/own-workout (athlete/sport) (body req) (season/today))
+                                        id (plan/add-workout! ds w)]
+                                    (json-response 201 {:id id :proposal (planner/suggest-around! ds id)}))))}]
+   ["/workouts/:id/own" {:put (guarded (fn [{:keys [path-params] :as req}]
+                                         (let [id (parse-long (:id path-params))
+                                               w  (plan/own-workout (athlete/sport) (body req) (season/today))]
+                                           (when-not (:own (plan/workout ds id))
+                                             (throw (ex-info (i18n/t "Workout not found.") {})))
+                                           (plan/update-workout! ds id w)
+                                           (ok {:id id :proposal (planner/suggest-around! ds id)}))))}]
    ["/workouts/:id/send/garmin" {:post (guarded (fn [{:keys [path-params]}]
                                                   (let [w (push/garmin! ds (parse-long (:id path-params)))]
                                                     (ok-tr ds (assoc w :send (push/info w))))))}]
@@ -199,11 +211,18 @@
                                  (ok-tr ds (assoc w :send (push/info w)))
                                  (json-response 404 {:error "not found"})))
                      :patch  (guarded (fn [{:keys [path-params] :as req}]
-                                        (plan/update-workout! ds (parse-long (:id path-params)) (body req))
-                                        (ok {:ok true})))
-                     :delete (fn [{:keys [path-params]}]
-                               (plan/delete-workout! ds (parse-long (:id path-params)))
-                               (ok {:ok true}))}]])
+                                        (let [id (parse-long (:id path-params))
+                                              {was :status :as w} (plan/workout ds id)]
+                                          (plan/update-workout! ds id (body req))
+                                          (when (and (:own w) (= ["planned" "skipped"] [was (:status (body req))]))
+                                            (planner/suggest-around! ds id w))
+                                          (ok {:ok true}))))
+                     :delete (guarded (fn [{:keys [path-params]}]
+                                        (let [id (parse-long (:id path-params))
+                                              {:keys [status] :as w} (plan/workout ds id)]
+                                          (plan/delete-workout! ds id)
+                                          (when (and (:own w) (= "planned" status)) (planner/suggest-around! ds id w))
+                                          (ok {:ok true}))))}]])
 
 (defn athlete-routes [ds]
   ["/athlete"
@@ -341,6 +360,7 @@
                                                              (update :activities with-training-time))
                                                  :season (plan/week-info ds date)
                                                  :planned (plan/workouts ds date date)
+                                                 :extra (mapv :id (plan/extras ds date date))
                                                  ;; the app's own score when Garmin has none
                                                  :readiness_estimate (readiness-estimate/for-date ds date))
                                     ;; suggestions for today's sessions, from this morning's readiness
@@ -452,6 +472,11 @@
                           (do (debrief/write-soon! ds a)
                               (ok {:debrief (debrief/shown ds id)}))
                           (json-response 404 {:error "not found"})))))}]
+   ;; the athlete says what it was: a planned session of its day ({:workout_id 3}), or an extra one ({:workout_id nil})
+   ["/activities/:id/plan" {:put (guarded (fn [{:keys [path-params] :as req}]
+                                            (plan/link-activity! ds (parse-long (:id path-params))
+                                                                 (:workout_id (body req)))
+                                            (ok {:ok true})))}]
    ["/activities/:id"
     {:get (fn [{:keys [path-params query-params]}]
             (let [id (parse-long (:id path-params))]
@@ -465,7 +490,9 @@
                       true (assoc :debrief (debrief/shown ds id))
                       ;; the planned session it fulfilled, in the current language
                       true (assoc :planned (some->> (plan/planned-for-activity ds a)
-                                                    (translate/localize ds @i18n/lang)))))
+                                                    (translate/localize ds @i18n/lang))
+                                   ;; whether it was extra, and what else it could have been
+                                   :plan_match (plan/activity-match ds a))))
                 (json-response 404 {:error "not found"}))))}]])
 
 (defn- peak-routes

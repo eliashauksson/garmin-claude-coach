@@ -13,6 +13,7 @@
             [coach.cycle-data :as cycle-data]
             [coach.db :as db]
             [coach.debrief :as debrief]
+            [coach.i18n :refer [t]]
             [coach.main-sport :as main-sport]
             [coach.plan :as plan]
             [coach.plan-rules :as rules]
@@ -101,6 +102,33 @@
   [main fields]
   (cond-> fields (:climbing? (main-sport/of main)) (conj :ascent_m)))
 
+(defn plan-rows
+  "Planned `workouts` for a request with the keys `ks`. The athlete's own are marked `own`, with their sport and effort."
+  [workouts ks]
+  (vec (for [w workouts]
+         (cond-> (select-keys w ks)
+           (rules/own? w) (-> (dissoc :session_id)
+                              (merge {:own true} (select-keys (rules/session w) [:sport :effort])))))))
+
+(def own-rules
+  "Added to a request whose plan has sessions of the athlete's own, or that answers extra training."
+  "
+
+Sessions marked `own` were added by the athlete (such as a ride with friends) and are fixed: never change, move, remove
+or repeat them; plan around them. Extra training that was recorded is done and can't be taken back. For both:
+- Count them in the week's load and hard sessions (`effort` EASY, MOD or HARD). Another sport gives aerobic load, but
+  replaces no sport-specific work (Cross-training).
+- Protect the key sessions and the easy day before and after hard or long ones: move a key session only if that
+  spacing holds. Take easy volume away first.
+- Never add training to make up for them, and leave alone what they don't touch.
+- If the athlete's state calls for rest on the day of an own session, say so in the summary; the decision is theirs.")
+
+(defn- with-own-rules
+  "The request `text`, with `own-rules` where `rows` of the plan or the ids of `signals` call for them."
+  [text rows signals]
+  (cond-> text
+    (or (some :own rows) (some (comp #{:own-session :extra} keyword :id) signals)) (str own-rules)))
+
 (defn proposed-week
   "Sessions still awaiting review in the latest proposal for the week of `monday`."
   [ds monday]
@@ -159,7 +187,7 @@
                   pending (seq (pending-sessions ds k m done))]
               (if pending
                 (let [id (:id (plan/latest-proposal ds m))]
-                  (concat pending (filter #(= id (:proposal_id %)) planned)))
+                  (concat pending (filter #(or (= id (:proposal_id %)) (rules/own? %)) planned)))
                 planned)))
           (take-while #(neg? (compare % monday)) (iterate #(season/add-days % 7) (season/monday (plan/today))))))
 
@@ -271,8 +299,8 @@
      (some->> (proposed-week ds (season/add-days monday -7))
               (mapv #(select-keys % (fields [:date :slot :session_id :title :distance_km :duration_min]))))
      :planned_previous_and_target_weeks
-     (vec (for [w (plan/workouts ds (season/add-days monday -7) (season/add-days monday 6))]
-            (select-keys w (fields [:date :slot :session_id :title :distance_km :duration_min :status]))))}
+     (plan-rows (plan/workouts ds (season/add-days monday -7) (season/add-days monday 6))
+                (fields [:date :slot :session_id :title :distance_km :duration_min :status]))}
       ;; only for a female athlete who turned cycle tracking on (coach.cycle-data)
       cycle (assoc :menstrual_cycle cycle)
       ;; only where there is data: weigh-ins, sessions of the last 30 days, heat or altitude acclimation
@@ -478,8 +506,10 @@ distance_km 0 when distance doesn't apply. Keep the text short - the athlete rea
      [:workouts [:vector (into [:map] (session-entries main))]]]))
 
 (defn user-message [ctx]
-  (str "Propose the sessions for the target week. Here is the athlete's current data as JSON:\n\n"
-       (json/write-str ctx)))
+  (with-own-rules
+   (str "Propose the sessions for the target week. Here is the athlete's current data as JSON:\n\n"
+        (json/write-str ctx))
+   (:planned_previous_and_target_weeks ctx) nil))
 
 (def cycle-rules
   "Added to the instructions only when the data has a menstrual_cycle block (the athlete tracks her cycle).
@@ -554,13 +584,14 @@ Menstrual cycle (heading \"Menstrual cycle\"): the data has `menstrual_cycle` be
   sessions outside the week dropped, and all warnings. `before` are the
   sessions before the week's (`rules/before-week`, :loaded the loaded ones),
   with the main sport the request was made for, and :normal-week, the Monday of the last normal week
-  after a recovery week (`season/week-before-recovery`): the week's time is
+  after a recovery week (`season/week-before-recovery`), and :own, the athlete's own sessions in the week, which the
+  rules count too: the week's time is
   compared with that one's, as recovery weeks are lighter on purpose.
   :full-weeks, the Mondays of the last two full weeks, latest first, is there only when the week before was never
   planned and counts instead of :normal-week: the time is compared with the higher of the two, or with that of the week
   before once it exceeds both. Without main-sport training in either, time and climbing aren't compared. Of a sport
   made of several the total chooses the week, and each part's time is that of the same one."
-  [monday response ctx {:keys [sport] :as before}]
+  [monday response ctx {:keys [sport own] :as before}]
   (when-let [err (m/explain (Response sport) response)]
     (throw (ex-info (str "Invalid plan from the model: " (pr-str (me/humanize err))) {:response response})))
   (let [sunday (season/add-days monday 6)
@@ -581,7 +612,7 @@ Menstrual cycle (heading \"Menstrual cycle\"): the data has `menstrual_cycle` be
                  (assoc :ascent_m (when after (rules/week-before-ascent before after))
                         :peak_ascent (apply max 0 (keep :ascent_m weeks))))]
     {:response (assoc response :workouts ws)
-     :warnings (rules/check-week monday ws (merge (rule-opts (:target_week ctx)) before
+     :warnings (rules/check-week monday (into ws own) (merge (rule-opts (:target_week ctx)) before
                                                   {:prev prev :full-week? true}))}))
 
 (defn- week-opts
@@ -596,7 +627,7 @@ Menstrual cycle (heading \"Menstrual cycle\"): the data has `menstrual_cycle` be
   [ds monday]
   (let [before (season/add-days monday -7)]
     (and (= before (season/monday (plan/today)))
-         (empty? (plan/workouts ds before (season/add-days before 6)))
+         (every? rules/own? (plan/workouts ds before (season/add-days before 6)))
          (empty? (proposed-week ds before)))))
 
 (defn- finish-week!
@@ -606,6 +637,8 @@ Menstrual cycle (heading \"Menstrual cycle\"): the data has `menstrual_cycle` be
         before (assoc (rules/before-week main #(lengths-before ds % monday))
                       ;; others are offered no loaded session
                       :loaded (when (= :mountain main) (loaded-before ds monday))
+                      :own (filter #(and (rules/own? %) (= "planned" (:status %)))
+                                   (plan/workouts ds monday (season/add-days monday 6)))
                       :normal-week (season/week-before-recovery monday (plan/current-season ds))
                       :full-weeks (when (unplanned-now? ds monday)
                                     (map #(season/add-days monday %) [-14 -21])))
@@ -705,26 +738,31 @@ Menstrual cycle (heading \"Menstrual cycle\"): the data has `menstrual_cycle` be
 (defn adapt-inputs
   "What coach.adapt/signals needs, from the database."
   [ds today]
-  (let [monday (season/monday today)]
+  (let [monday (season/monday today)
+        load   (last (analysis/pmc ds today today))]
     {:today    today
      :acts     (reverse (analysis/activities ds {:from (season/add-days today -42) :to today}))
+     :extra    (plan/extras ds (season/add-days today -1) today)
+     :ctl      (:ctl load)
      :wellness (analysis/wellness-with-limits ds (season/add-days today -2) today)
      :workouts (plan/workouts ds (season/add-days today -42) (season/add-days monday 13))
-     :tsb      (:tsb (last (analysis/pmc ds today today)))
+     :tsb      (:tsb load)
      :phase    (:phase (plan/week-info ds today))
      :settings (athlete/settings)
      :sport    (athlete/sport)
      :cycle    (cycle-data/adapt-input ds today)}))
 
 (defn adjust-message [ctx today scope-end]
-  (str "Adjust the planned sessions from " today " to " scope-end " in response to the signals"
+  (with-own-rules
+   (str "Adjust the planned sessions from " today " to " scope-end " in response to the signals"
        " (and the athlete's note, if there is one). Change, remove or add sessions only as far as the"
        " signals and the principles justify; leave everything else alone and don't list it."
        " Don't touch sessions before today or ones already done. Never make up missed sessions (Monitoring)."
        " For op change and remove, use the workout_id from plan_in_scope and give the session's new"
        " fields (for remove, its current ones). For op add, use workout_id 0."
        " If nothing should change, return no changes and explain why in the summary.\n\n"
-       (json/write-str ctx)))
+       (json/write-str ctx))
+   (concat (:plan_in_scope ctx) (:planned_previous_and_target_weeks ctx)) (:signals ctx)))
 
 (defn- apply-changes
   "The planned sessions in scope as they'd be after accepting every change."
@@ -739,7 +777,7 @@ Menstrual cycle (heading \"Menstrual cycle\"): the data has `menstrual_cycle` be
     (vals after)))
 
 (defn validate-adjustment
-  "Schema check; drops changes that target unknown or finished sessions or
+  "Schema check; drops changes that target unknown, finished or the athlete's own sessions or
   fall outside the scope; rule-checks every affected week. A week without a
   change of its own only gets the warnings about lengths, loaded sessions and brick runs
   without their ride that the changes cause.
@@ -749,7 +787,7 @@ Menstrual cycle (heading \"Menstrual cycle\"): the data has `menstrual_cycle` be
   [today scope-end response in-scope info-of before]
   (when-let [err (m/explain (Adjustment (:sport before)) response)]
     (throw (ex-info (str "Invalid adjustment from the model: " (pr-str (me/humanize err))) {:response response})))
-  (let [open-ids (set (keep #(when (= "planned" (:status %)) (:id %)) in-scope))
+  (let [open-ids (set (keep #(when (and (= "planned" (:status %)) (not (rules/own? %))) (:id %)) in-scope))
         ok?      (fn [{:keys [op workout_id date]}]
                    (and (<= (compare today date) 0 (compare scope-end date))
                         (or (= op "add") (open-ids workout_id))))
@@ -818,7 +856,7 @@ Menstrual cycle (heading \"Menstrual cycle\"): the data has `menstrual_cycle` be
               ctx      (assoc (context ds monday)
                               :signals (mapv #(select-keys % [:id :severity :message :principle]) signals)
                               :athlete_note note
-                              :plan_in_scope (mapv #(select-keys % fields) in-scope)
+                              :plan_in_scope (plan-rows in-scope fields)
                               :recent_feedback
                               (vec (for [a (analysis/activities ds {:from (season/add-days today -14) :to today})
                                          :when (or (:rpe a) (:garmin_rpe a) (pos? (or (:pain a) 0)) (:note a))]
@@ -932,7 +970,7 @@ Menstrual cycle (heading \"Menstrual cycle\"): the data has `menstrual_cycle` be
 (defn weeks-to-plan
   "The next `horizon-weeks` weeks after the current one (up to race week,
   or to the end of a block without a race)
-  with no sessions planned and nothing proposed for them (see plan-again?)."
+  with no sessions planned (the athlete's own don't count) and nothing proposed for them (see plan-again?)."
   [ds today]
   (let [m   (season/monday today)
         end (season/last-monday (plan/current-season ds))]
@@ -940,9 +978,38 @@ Menstrual cycle (heading \"Menstrual cycle\"): the data has `menstrual_cycle` be
                :let [mo (season/add-days m (* 7 i))
                      p  (plan/latest-proposal ds mo)]
                :when (and end (<= (compare mo end) 0)
-                          (empty? (plan/workouts ds mo (season/add-days mo 6)))
+                          (every? rules/own? (plan/workouts ds mo (season/add-days mo 6)))
                           (plan-again? p))]
            mo))))
+
+(defn- mark-seen! [ds sigs proposal-id today]
+  (doseq [s sigs]
+    (next.jdbc/execute! ds ["INSERT OR IGNORE INTO adapt_signals (key, proposal_id, first_seen) VALUES (?, ?, ?)"
+                            (:key s) proposal-id today])))
+
+(defn open-signals
+  "`adapt/signals` as shown and sent with a request. Extra training asks once: after its suggestion it is gone."
+  [ds today]
+  (remove #(and (#{:own-session :extra} (:id %)) (seen? ds (:key %)))
+          (adapt/signals (adapt-inputs ds today))))
+
+(defn suggest-around!
+  "After the athlete added or changed own session `id`: starts the adjustment of the days around it if it is heavy
+  enough (`adapt/signals`). `removed`, the session as it was, is given when it is gone: then only if a suggestion had
+  been made for it. Returns the proposal's id, or nil."
+  [ds id & [removed]]
+  (let [today (season/today)]
+    (when (and (claude/api-key?) (athlete/content))
+      (if removed
+        (when (and (seq (db/query ds ["SELECT 1 FROM adapt_signals WHERE key LIKE ?" (str "own:" id ":%")]))
+                   (<= (compare today (:date removed)) 0))
+          (propose-adjustment! ds [{:id :own-session :severity :info :principle "Load & recovery"
+                                    :message (t "Your own session on {0} is off again: the days around it can go back to normal"
+                                                (:date removed))}] nil))
+        (when-let [sigs (seq (filter #(and (= :own-session (:id %)) (= id (:workout_id %))) (open-signals ds today)))]
+          (let [proposal (propose-adjustment! ds sigs nil)]
+            (mark-seen! ds sigs proposal today)
+            proposal))))))
 
 (defonce ^:private plan-ahead-lock (Object.))
 
@@ -971,9 +1038,7 @@ Menstrual cycle (heading \"Menstrual cycle\"): the data has `menstrual_cycle` be
     (when (and (seq new) (claude/api-key?) (athlete/content) (not adjust-today?)
                (not-any? #(= "adjust" (:kind %)) open))
       (let [id (propose-adjustment! ds new nil :auto)]
-        (doseq [s new]
-          (next.jdbc/execute! ds ["INSERT OR IGNORE INTO adapt_signals (key, proposal_id, first_seen) VALUES (?, ?, ?)"
-                                  (:key s) id today]))
+        (mark-seen! ds new id today)
         (swap! proposed conj id)))
     (swap! proposed into (plan-ahead! ds))
     {:signals sigs :proposed @proposed}))

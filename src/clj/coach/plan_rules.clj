@@ -88,7 +88,48 @@
   [sport]
   (sort (:sessions (main-sport/of sport))))
 
-(defn- flag [w k] (get-in sessions [(:session_id w) k]))
+(def own-sports
+  "The sports of a session the athlete adds, by the name in its ID. :kind as in `sessions`, nil for a sport the coach
+  never plans: it counts in the load, in no week's time. MTN is a hike in a mountain athlete's plan (`own-id`)."
+  {"RUN"  {:kind :run}  "RIDE" {:kind :ride} "SWIM" {:kind :swim} "HIKE" {:kind :hike} "MTN" {:kind :mountain}
+   "GYM"  {:kind :strength} "SKI" {:kind nil} "OTHER" {:kind nil}})
+
+(def efforts
+  "How hard the athlete expects an own session to be: :if the intensity factor its load is estimated from (d)."
+  {"EASY" {:if 0.65} "MOD" {:if 0.78} "HARD" {:if 0.90}})
+
+(def own-sessions
+  "The athlete's own sessions, id -> flags as in `sessions`, plus :own?, :sport and :effort. Never offered to Claude.
+  A hard one counts as a hard session; gym work never does, as in `sessions`."
+  (into {} (for [[sport {:keys [kind]}] own-sports
+                 [effort _] efforts
+                 :let [endurance? (and kind (not= :strength kind))]]
+             [(str "OWN_" sport "_" effort)
+              (cond-> {:own? true :kind kind :sport sport :effort effort}
+                (and endurance? (= "EASY" effort)) (assoc :easy? true)
+                (and endurance? (= "HARD" effort)) (assoc :hard? true :z3? true))])))
+
+(defn own-id
+  "The session ID of an own session, or nil for an unknown sport or effort. A mountain athlete's hike is a mountain
+  session, as it counts in the week's time."
+  [main sport effort]
+  (let [id (str "OWN_" (if (and (= :mountain main) (= "HIKE" sport)) "MTN" sport) "_" effort)]
+    (when (own-sessions id) id)))
+
+(defn session
+  "The library entry of a planned workout, the coach's or the athlete's own, or nil."
+  [w]
+  (or (sessions (:session_id w)) (own-sessions (:session_id w))))
+
+(defn own? [w] (boolean (:own? (own-sessions (:session_id w)))))
+
+(defn own-load
+  "The estimated load (TSS) of an own session, from its minutes and effort: hours x IF^2 x 100."
+  [{:keys [duration_min] :as w}]
+  (when-let [f (get-in efforts [(:effort (session w)) :if])]
+    (* 100.0 (/ (or duration_min 0) 60.0) f f)))
+
+(defn- flag [w k] (get (session w) k))
 
 (defn kind [w] (flag w :kind))
 (defn hard? [w] (boolean (flag w :hard?)))

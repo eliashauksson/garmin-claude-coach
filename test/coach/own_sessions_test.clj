@@ -1,0 +1,248 @@
+(ns coach.own-sessions-test
+  "The athlete's own sessions and extra training: matching, protection, load, and the suggestion they start."
+  (:require [clojure.data.json :as json]
+            [clojure.string :as str]
+            [clojure.test :refer [deftest is testing]]
+            [coach.adapt :as adapt]
+            [coach.athlete :as athlete]
+            [coach.claude :as claude]
+            [coach.db :as db]
+            [coach.plan :as plan]
+            [coach.plan-rules :as rules]
+            [coach.planner :as planner]
+            [coach.readiness :as readiness]
+            [coach.season :as season]
+            [next.jdbc :as jdbc]))
+
+(def today "2027-01-14") ; a Thursday
+(def monday "2027-01-11")
+(def next-monday "2027-01-18")
+
+(defn- temp-ds []
+  (let [f (java.io.File/createTempFile "coach-own" ".db")]
+    (.deleteOnExit f)
+    (doto (db/datasource (str f)) db/migrate!)))
+
+(defn- activity [id date sport mins & [time]]
+  {:id id :date date :start_time_local (str date " " (or time "08:00:00")) :sport sport :name "x"
+   :moving_s (* 60 mins) :raw "{}" :fetched_at "x"})
+
+(defn- session [date id mins]
+  {:date date :slot "AM" :session_id id :title "t" :duration_min mins :distance_km 0 :intensity "Z2"
+   :description "d" :reason "r" :goal "g" :blocks []})
+
+(defn- week-proposal! [ds & sessions]
+  (let [id (plan/create-proposal! ds next-monday "test")]
+    (plan/finish-proposal! ds id {:context {} :warnings [] :usage {}
+                                  :response {:summary "s" :warnings [] :workouts (vec sessions)}})
+    id))
+
+(defn- ids [ds from to] (mapv :session_id (plan/workouts ds from to)))
+
+(defmacro ^:private pinned [& body]
+  `(with-redefs [plan/today (constantly today) season/today (constantly today)
+                 claude/translate-soon! (constantly nil)
+                 athlete/sport (constantly :running) athlete/settings (constantly {})]
+     ~@body))
+
+(deftest estimated-load-test
+  (testing "hours x IF^2 x 100, by hand"
+    (is (= [84.5 121.68 162.0]
+           (for [e ["EASY" "MOD" "HARD"]]
+             (/ (Math/round (* 100 (rules/own-load {:session_id (str "OWN_RIDE_" e) :duration_min 120}))) 100.0)))))
+  (is (nil? (rules/own-load {:session_id "RIDE" :duration_min 120})) "the coach's sessions have none"))
+
+(deftest own-ids-test
+  (is (= "OWN_HIKE_EASY" (rules/own-id :running "HIKE" "EASY")))
+  (is (= :mountain (rules/kind {:session_id (rules/own-id :mountain "HIKE" "EASY")}))
+      "a mountain athlete's hike counts")
+  (is (nil? (rules/own-id :running "RIDE" "MAX")))
+  (is (nil? (rules/own-id :running "THR" "EASY")))
+  (is (= [true false false] (map #(rules/hard? {:session_id %}) ["OWN_RIDE_HARD" "OWN_RIDE_MOD" "OWN_GYM_HARD"])))
+  (is (not-any? #(str/starts-with? % "OWN") (rules/session-ids :running)) "never offered to Claude"))
+
+(deftest matching-test
+  (let [day  "2027-01-13"
+        w    (fn [id sid mins] (assoc (session day sid mins) :id id :status "planned"))
+        ws   [(w 1 "RIDE" 60) (w 2 "OWN_RIDE_EASY" 120)]
+        show (fn [ws as & [links]]
+               (into {} (map (juxt :id (juxt :status :activity_id))) (plan/with-done ws as today links)))]
+    (testing "the closest time wins, not the first session"
+      (is (= {1 ["missed" nil] 2 ["done" 9]} (show ws [(activity 9 day "cycling" 118)])))
+      (is (= {1 ["done" 9] 2 ["missed" nil]} (show ws [(activity 9 day "cycling" 62)])))
+      (is (= {1 ["done" 8] 2 ["done" 9]}
+             (show ws [(activity 8 day "cycling" 61 "18:00:00") (activity 9 day "cycling" 118 "07:00:00")]))))
+    (testing "the athlete's correction comes first"
+      (is (= {1 ["done" 9] 2 ["missed" nil]} (show ws [(activity 9 day "cycling" 118)] {9 1})))
+      (is (= {1 ["missed" nil]} (show [(w 1 "RIDE" 60)] [(activity 9 day "cycling" 60)] {9 nil})) "extra")
+      (is (= {1 ["done" 9]} (show [(w 1 "EASY" 60)] [(activity 9 day "cycling" 60)] {9 1}))
+          "instead, in another sport")
+      (is (= {1 ["done" 9]} (show [(w 1 "RIDE" 60)] [(activity 9 day "cycling" 60)] {9 77}))
+          "a session that is gone corrects nothing"))
+    (testing "a sport the coach never plans"
+      (is (= {3 ["done" 9]} (show [(w 3 "OWN_OTHER_HARD" 90)] [(activity 9 day "rock_climbing" 80)])))
+      (is (= {3 ["missed" nil]} (show [(w 3 "OWN_OTHER_HARD" 90)] [(activity 9 day "running" 80)]))))))
+
+(deftest extra-test
+  (pinned
+   (let [ds (temp-ds)
+         run  (plan/add-workout! ds (session "2027-01-12" "EASY" 45))
+         ride (plan/add-workout! ds (session "2027-01-13" "OWN_RIDE_EASY" 120))
+         as   [(activity 1 "2027-01-12" "running" 45) (activity 2 "2027-01-13" "cycling" 118)
+               (activity 3 "2027-01-13" "walking" 30 "18:00:00") (activity 4 "2027-01-06" "cycling" 60)]
+         extra #(mapv (juxt :id :workout_id) (plan/extras ds "2027-01-04" today))]
+     (db/upsert-activities! ds as)
+     (is (= [[2 ride] [3 nil]] (extra)) "not the planned run, and nothing in a week without a plan of the coach's")
+     (is (= [[2 ride] [3 nil]] (mapv (juxt :id :workout_id) (plan/extras ds "2027-01-13" "2027-01-13")))
+         "a day alone knows its week")
+     (testing "planned and extra time add up to all recorded time of the week"
+       (let [ws    (plan/workouts ds monday "2027-01-17")
+             extra (reduce + (map :moving_s (plan/extras ds monday "2027-01-17")))
+             done  (into #{} (comp (remove :own) (keep :activity_id)) ws)]
+         (is (== (* 60 (+ 45 118 30)) (+ extra (reduce + (map :moving_s (filter (comp done :id) as))))))))
+     (testing "corrections"
+       (is (= {:extra false :workout_id run}
+              (select-keys (plan/activity-match ds (first as)) [:extra :workout_id])))
+       (plan/link-activity! ds 1 nil)
+       (is (= [[1 nil] [2 ride] [3 nil]] (extra)))
+       (is (= "missed" (:status (plan/workout ds run))))
+       (plan/link-activity! ds 1 run)
+       (is (= "done" (:status (plan/workout ds run))))
+       (is (thrown? clojure.lang.ExceptionInfo (plan/link-activity! ds 1 ride)) "another day")
+       (testing "a session is explained by one activity"
+         (plan/link-activity! ds 3 ride)
+         (plan/link-activity! ds 2 ride)
+         (is (= {1 run 2 ride} (plan/links ds monday today))))))))
+
+(deftest protected-test
+  (pinned
+   (testing "accepting a week replaces the coach's sessions only"
+     (let [ds (temp-ds)]
+       (plan/add-workout! ds (session "2027-01-20" "OWN_RIDE_EASY" 120))
+       (plan/add-workout! ds (session "2027-01-21" "TEMPO" 50))
+       (plan/accept-all! ds (week-proposal! ds (session "2027-01-19" "EASY" 45)) true)
+       (is (= ["EASY" "OWN_RIDE_EASY"] (ids ds next-monday "2027-01-24")))
+       (testing "and deleting the season plan cancels the coach's only"
+         (is (= 1 (plan/clear-upcoming! ds today)))
+         (is (= ["OWN_RIDE_EASY"] (ids ds next-monday "2027-01-24"))))))
+   (testing "a week with only own sessions is still planned"
+     (let [ds (temp-ds)]
+       (with-redefs [plan/current-season
+                     (constantly {:ongoing true
+                                  :weeks (for [i (range 4)] {:monday (season/add-days monday (* 7 i))})})]
+         (plan/add-workout! ds (session "2027-01-20" "OWN_RIDE_EASY" 120))
+         (is (= [next-monday "2027-01-25"] (planner/weeks-to-plan ds today)))
+         (plan/add-workout! ds (session "2027-01-20" "EASY" 40))
+         (is (= ["2027-01-25"] (planner/weeks-to-plan ds today))))))
+   (testing "Claude's change to an own session is dropped, one to the coach's kept"
+     (let [ds   (temp-ds)
+           own  (plan/add-workout! ds (session "2027-01-16" "OWN_RIDE_EASY" 120))
+           run  (plan/add-workout! ds (session "2027-01-17" "EASY" 60))
+           resp {:summary "s" :warnings []
+                 :changes (vec (for [id [own run], op ["change" "remove"]]
+                                 (merge (session "2027-01-17" "EASY" 30) {:op op :workout_id id})))}
+           out  (planner/validate-adjustment today "2027-01-24" resp (plan/workouts ds today "2027-01-24")
+                                             (constantly {}) {:sport :running})]
+       (is (= [run run] (map :workout_id (:changes (:response out)))))))
+   (testing "a bad morning changes the coach's sessions only"
+     (let [bad (fn [sid] (:changes (readiness/check [{:hrv_avg 20 :rhr 90}] [(assoc (session today sid 60) :id 1)]
+                                                    {:hrv_low 40 :rhr_high 60} nil :running)))]
+       (is (= "REST" (:to (first (bad "EASY")))))
+       (is (= [] (bad "OWN_RUN_HARD")))))))
+
+(deftest own-hard-session-counts-test
+  (let [warns (fn [own]
+                (:warnings (planner/validate next-monday
+                                             {:summary "s" :warnings []
+                                              :targets {:run_km 10 :run_min 50 :longest_run "x" :quality "x"}
+                                              :workouts [(session "2027-01-19" "TEMPO" 50)]}
+                                             {:target_week {}} {:sport :running :own own})))
+        near? #(boolean (some (partial re-find #"consecutive days") %))]
+    (pinned
+     (is (not (near? (warns []))))
+     (is (near? (warns [(session "2027-01-20" "OWN_RIDE_HARD" 90)])))
+     (is (not (near? (warns [(session "2027-01-20" "OWN_RIDE_EASY" 90)])))))))
+
+(deftest signal-test
+  (let [run   (assoc (session "2027-01-16" "TEMPO" 60) :id 1 :status "planned" :created_at "2027-01-10T08:00:00Z")
+        ride  (fn [mins & {:as m}] (merge (session "2027-01-15" "OWN_RIDE_EASY" mins)
+                                          {:id 2 :status "planned" :updated_at "2027-01-12T08:00:00Z"} m))
+        sigs  (fn [m] (map :id (adapt/signals (merge {:today today :acts [] :wellness [] :settings {} :ctl 50} m))))
+        extra (fn [tss & {:as m}] [(merge {:id 9 :date "2027-01-13" :tss tss} m)])]
+    (testing "recorded: from the athlete's average day on, and at least 30"
+      (is (= [] (sigs {:workouts [run] :extra (extra 49.9)})))
+      (is (= [:extra] (sigs {:workouts [run] :extra (extra 50)})))
+      (is (= [] (sigs {:workouts [run] :ctl 12 :extra (extra 29.9)})))
+      (is (= [:extra] (sigs {:workouts [run] :ctl 12 :extra (extra 30)})))
+      (is (= [:extra] (sigs {:workouts [run] :extra (into (extra 25) (extra 25))})) "a day's sessions add up"))
+    (testing "not once it is two days old, nor without anything left to adapt"
+      (is (= [] (sigs {:workouts [run] :extra (extra 90 :date "2027-01-12")})))
+      (is (= [] (sigs {:workouts [] :extra (extra 90)}))))
+    (testing "an own session that went as planned doesn't count twice, one that grew does"
+      (is (= [] (sigs {:workouts [run] :extra (extra 90 :workout_id 2)})))
+      (is (= [:extra] (sigs {:workouts [run] :extra (extra 90 :workout_id 2 :deviation :long)}))))
+    (testing "ahead: 71 min easy are 49.99 TSS, 72 min 50.7 (h x 0.65^2 x 100)"
+      (is (= [] (sigs {:workouts [run (ride 71)]})))
+      (is (= [:own-session] (sigs {:workouts [run (ride 72)]}))))
+    (testing "not where the coach planned the week with the own session in it, or it is dropped"
+      (is (= [] (sigs {:workouts [run (ride 120 :updated_at "2027-01-09T08:00:00Z")]})))
+      (is (= [] (sigs {:workouts [run (ride 120 :status "skipped")]}))))
+    (testing "a dropped hard one of one's own is no missed key session"
+      (is (= [] (sigs {:workouts [run (ride 90 :date "2027-01-12" :session_id "OWN_RIDE_HARD" :status "missed")]}))))))
+
+(deftest suggestion-test
+  (pinned
+   (let [ds    (temp-ds)
+         asked (atom [])
+         start (fn [_ sigs note] (swap! asked conj [(map :id sigs) note]) (count @asked))]
+     (with-redefs [claude/api-key? (constantly true) athlete/content (constantly "x")
+                   planner/propose-adjustment! start]
+       (plan/add-workout! ds (session "2027-01-16" "TEMPO" 60))
+       (Thread/sleep 5)
+       (let [small (plan/add-workout! ds (session "2027-01-15" "OWN_RIDE_EASY" 30))
+             big   (plan/add-workout! ds (session "2027-01-15" "OWN_RIDE_EASY" 120))]
+         (is (nil? (planner/suggest-around! ds small)))
+         (is (= 1 (planner/suggest-around! ds big)))
+         (is (nil? (planner/suggest-around! ds big)) "once")
+         (is (= [] (filter (comp #{:own-session} :id) (planner/open-signals ds today))) "asked for, so no longer shown")
+         (plan/update-workout! ds big {:duration_min 180})
+         (is (= 2 (planner/suggest-around! ds big)) "changed: again")
+         (testing "removing it: only where a suggestion was made for it"
+           (is (nil? (planner/suggest-around! ds small {:date "2027-01-15"})))
+           (is (= 3 (planner/suggest-around! ds big {:date "2027-01-15"}))))))
+     (with-redefs [claude/api-key? (constantly false)]
+       (is (nil? (planner/suggest-around! ds 1)) "works without a Claude key")))))
+
+(deftest request-test
+  (pinned
+   (with-redefs [athlete/race (constantly nil)]
+     (let [ds   (temp-ds)
+           rows #(planner/plan-rows (plan/workouts ds today "2027-01-24") [:id :date :session_id :title])
+           msg  (fn [sigs] (planner/adjust-message {:plan_in_scope (rows) :signals sigs} today "2027-01-24"))]
+       (plan/add-workout! ds (session "2027-01-16" "TEMPO" 60))
+       (is (= #{:id :date :session_id :title} (set (keys (first (rows))))) "the coach's sessions as before")
+       (is (str/ends-with? (msg [{:id :hrv-unbalanced}])
+                           (json/write-str {:plan_in_scope (rows) :signals [{:id :hrv-unbalanced}]})) "nothing added")
+       (is (str/includes? (msg [{:id :extra}]) "Never add training to make up"))
+       (plan/add-workout! ds (session "2027-01-15" "OWN_RIDE_HARD" 60))
+       (is (= {:own true :sport "RIDE" :effort "HARD"} (select-keys (first (rows)) [:own :sport :effort :session_id])))
+       (is (str/includes? (msg []) "never change, move, remove"))))))
+
+(deftest form-test
+  (let [ok  {:date "2027-01-16" :slot "PM" :sport "RIDE" :effort "EASY" :title " With Anna " :duration_min 120}
+        w   #(plan/own-workout :running (merge ok %) today)
+        bad #(is (thrown? clojure.lang.ExceptionInfo (w %)))]
+    (is (= {:date "2027-01-16" :slot "PM" :session_id "OWN_RIDE_EASY" :title "With Anna" :duration_min 120 :blocks []}
+           (select-keys (w {}) [:date :slot :session_id :title :duration_min :blocks])))
+    (bad {:date "2027-01-13"}) (bad {:date "soon"}) (bad {:sport "THR"}) (bad {:effort nil}) (bad {:duration_min 0})
+    (bad {:duration_min nil}) (bad {:duration_min 1441})))
+
+(deftest old-database-test
+  (pinned
+   (let [ds (temp-ds)]
+     (plan/add-workout! ds (session "2027-01-16" "TEMPO" 60))
+     (jdbc/execute! ds ["DROP TABLE activity_plan"]) ; a database from before
+     (let [before (db/query ds ["SELECT * FROM planned_workouts"])]
+       (db/migrate! ds)
+       (is (= before (db/query ds ["SELECT * FROM planned_workouts"])))
+       (is (= ["TEMPO"] (ids ds today "2027-01-24")))))))
