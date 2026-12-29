@@ -171,12 +171,16 @@ recommendation, easily taken out again.
 - **Its own answer,** `/api/animation/places?from=&to=`, the only one with coordinates, fetched only for this animation and
   the year's story. Lines are thinned to a 500th of the place's picture.
 - **Timing** (`coach.motion/timetable`): 7 s for the first place, less for the others by the root of their number, at least
-  1.4 s; then 0.6 s pause and 1.2 s flight. Places that don't fit into 60 s come only in the ending: 4 s with all connected.
+  1.2 s; then 0.5 s pause and 2 s flight. Places that don't fit into 90 s (at least 23 do) come only in the ending: 4 s with
+  all connected.
+- **Flight** (`coach.motion/flight-view`): after the user's look ("no shape for the map", "like you would fly there"), the round
+  map and the cut between pictures went. The camera rises, crosses and lands along van Wijk and Nuij's smooth path. For that
+  the tiles are drawn on our own canvas instead of Leaflet's; under way only every second level is asked for.
 - **Pace** (`way-at`): all routes go equally fast, and faster and faster, or short runs would be over at once beside a ride.
   A ride that has left the picture isn't waited for. The picture may leave out one route in 20 on each side.
-- **From the reel:** the round map, the flight along a line and the connected places at the end. Not taken: the ring of
+- **From the reel:** the flight along a line and the connected places at the end. Not taken: the ring of
   months, the colours, the portrait, the table.
-- **Measured on made-up data:** a year (203 routes, 13 places) 0.10 s and 41 kB, 51 s long, no slow frame; twelve years in one
+- **Measured on made-up data:** a year (203 routes, 13 places) 0.10 s and 41 kB, 59 s long, every frame 17 ms, about 440 tiles; twelve years in one
   place (2,473 routes at once) 0.37 s and 489 kB, a frame 17 ms in the median, 67 ms for the slowest twentieth.
 
 ## Execute notes

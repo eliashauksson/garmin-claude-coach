@@ -174,8 +174,8 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   tracks card and the summary's picture)
 - motion-canvas: draws four of the animations (Tangle, Month by month, Layers, One way) on a canvas and plays all five; finished
   lines are baked onto canvases of their own, so a frame costs only the new ones. With reduced motion only the end shows
-- motion-map: the fifth, Place by place: two canvases over a round Leaflet map (OpenStreetMap tiles) that flies from place
-  to place
+- motion-map: the fifth, Place by place: the map (OpenStreetMap tiles, drawn here and not by Leaflet), the routes and the
+  camera's flights from place to place, each on its canvas (`motion/flight-view` is the path)
 - cljc motion: pure, the animations' timing: what is drawn after some seconds, how bright a line is, the counters
 - cljc cities: pure, 238 cities with their names in three languages, and the great-circle maths One way needs. The globe's
   land is resources/public/land.json (`dev/land_data.mjs`)

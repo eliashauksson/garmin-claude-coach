@@ -58,11 +58,10 @@
 ;; Place by place: the places one after another, then all together
 
 (def ^:private first-place-s "Seconds in which the routes of the place with the most activities are drawn." 7.0)
-(def ^:private least-place-s "And at least, however few a place has." 1.4)
-(def ^:private pause-s "A finished place stays a moment, then makes way." 0.6)
-(def ^:private flight-s "Seconds of the way to the next place, on a map that shows both." 1.2)
-(def ^:private fade-s 0.25)
-(def ^:private places-max-s "The places that don't fit into this come only in the ending, all at once." 60.0)
+(def ^:private least-place-s "And at least, however few a place has." 1.2)
+(def ^:private pause-s "A finished place stays a moment." 0.5)
+(def ^:private flight-s "Seconds of the flight to the next place, or up to the map with all of them." 2.0)
+(def ^:private places-max-s "The places that don't fit into this come only in the ending, all at once." 90.0)
 (def ^:private overview-s "Seconds of the ending: the map with all places." 4.0)
 
 (defn timetable
@@ -77,24 +76,48 @@
                    vec)
         done  (let [{:keys [begin draw]} (peek slots)] (+ begin draw))]
     (if (next counts)
-      {:slots slots :ending (+ done pause-s) :total (+ done pause-s overview-s)}
+      {:slots slots :ending (+ done pause-s flight-s) :total (+ done pause-s flight-s overview-s)}
       {:slots slots :ending nil :total done})))
 
 (defn at-place
-  "What shows after `t` seconds of a `timetable`: `:place` (its index) and `:part`, how much of its time is over, then
-  `:flight`, how much of the way to the next, or `:ending`, all from 0 to 1. `:veil` is how strong the picture is while
-  one makes way for another."
+  "What shows after `t` seconds of a `timetable`: `:place` (its index) with `:part`, how much of its time is over, or
+  with `:flight`, how much of the way from there to the next picture; or `:ending`. All go from 0 to 1."
   [{:keys [slots ending total]} t]
   (if (and ending (>= t ending))
-    {:ending (if (>= t total) 1.0 (clamp (/ (- t ending) (- total ending)))) :veil (clamp (/ (- t ending) fade-s))}
+    {:ending (if (>= t total) 1.0 (clamp (/ (- t ending) (- total ending))))}
     (let [i (dec (count (take-while #(<= (:begin %) t) slots)))
           {:keys [begin draw]} (slots i)
-          gone (- t begin draw)
-          veil (fn [since left] (min (clamp (/ since fade-s)) (clamp (/ left fade-s))))]
-      (if (and (>= gone pause-s) ending)
-        {:place i :flight (clamp (/ (- gone pause-s) flight-s))
-         :veil (veil (- gone pause-s) (- (+ pause-s flight-s) gone))}
-        {:place i :part (clamp (/ (- t begin) draw)) :veil (veil (- t begin) (if ending (- pause-s gone) fade-s))}))))
+          gone (- t begin draw pause-s)]
+      (if (and ending (>= gone 0))
+        {:place i :flight (clamp (/ gone flight-s))}
+        {:place i :part (clamp (/ (- t begin) draw))}))))
+
+(def ^:private rho "How much a flight prefers height to way; 1.42 looked best to people (van Wijk and Nuij)." 1.42)
+
+(defn flight-view
+  "The view at `part` (0 to 1) of a flight between the views `a` and `b`, {:x :y :zoom} in pixels of the world at zoom
+  0: up, over and down again, so that the picture passes at an even speed. `size` is the picture's in pixels.
+  J. van Wijk and W. Nuij, Smooth and efficient zooming and panning, 2003."
+  [a b size part]
+  (let [width (fn [zoom] (/ size (Math/pow 2 zoom))) ; how much of the world shows
+        w0 (width (:zoom a)) w1 (width (:zoom b))
+        dx (- (:x b) (:x a)) dy (- (:y b) (:y a))
+        d  (Math/sqrt (+ (* dx dx) (* dy dy)))
+        at (fn [way w]
+             {:x (+ (:x a) (* way dx)) :y (+ (:y a) (* way dy)) :zoom (/ (Math/log (/ size w)) (Math/log 2))})]
+    (cond
+      (<= part 0) a
+      (>= part 1) b
+      (< d (* 1e-6 w0)) (at part (* w0 (Math/pow (/ w1 w0) part)))
+      :else
+      (let [rho2 (* rho rho)
+            r    (fn [w sign]
+                   (let [b (/ (+ (- (* w1 w1) (* w0 w0)) (* sign rho2 rho2 d d)) (* 2 w rho2 d))]
+                     (Math/log (- (Math/sqrt (inc (* b b))) b))))
+            r0   (r w0 1) r1 (r w1 -1)
+            now  (+ r0 (* part (- r1 r0)))]
+        (at (/ (* w0 (- (* (Math/cosh r0) (Math/tanh now)) (Math/sinh r0))) (* rho2 d))
+            (/ (* w0 (Math/cosh r0)) (Math/cosh now)))))))
 
 (defn way-at
   "The way every route of a place has covered at `part` of its time, when the longest is `longest`. All go at the same
