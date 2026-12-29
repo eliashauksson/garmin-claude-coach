@@ -8,11 +8,14 @@ sources, kept locally and not in git: out/cycle-science/sources/Menstrual cycle 
   economy and sprint power do not differ (FENDURA 2024; Schlie 2025). Strength findings conflict and are low quality.
 - Phase-based periodization (hard blocks in the follicular phase) rests on small, mostly unverified trials; the one
   endurance RCT (Kissow 2025, n = 25, one cycle) is unreplicated and its effect is within measurement error.
-- Consensus: Copenhagen elite consensus (Bangsbo 2025) and CASES/BASES 2025: do not periodize by phase, do not let
-  cycle apps steer training; manage symptoms; track ≥ 3 cycles before calling a pattern cycle-related.
+- New trials agree: phase-based strength training gave no extra strength or muscle (D'Souza 2026, 24 women, 3 cycles).
+- Consensus: the Copenhagen elite consensus (Bangsbo 2025) finds too little high-quality evidence to say whether or how
+  phases change training or performance, so there is no basis to periodize by phase; cycle apps should not steer
+  training. CASES/BASES 2025: manage symptoms; track ≥ 3 cycles before calling a pattern cycle-related.
 - What drives felt impact is symptom count and severity, not the phase: each point on a symptom index raises the
   odds of missing or changing training (OR 1.09; Bruinvels 2021, n = 6812). Perceived effort and motivation in
-  hormone-verified lab studies mostly do not vary by phase.
+  hormone-verified lab studies mostly do not vary by phase. In 37 cyclists and triathletes more symptoms on race day
+  went with slower virtual races; hormone levels and phases did not (Smith 2025).
 
 ## 2. Symptoms and training
 - Very common: mood changes 91 %, fatigue 86 %, cramps 84 %, breast tenderness 83 % (Bruinvels 2021). In cyclists,
@@ -60,8 +63,10 @@ sources, kept locally and not in git: out/cycle-science/sources/Menstrual cycle 
   (De Souza 2010), while bleeding on schedule.
 - Iron: deficiency in 15–35 % of female athletes; heavy menstrual bleeding self-reported by ~37–54 % (Bruinvels
   2016). Sports ferritin cut-offs ~30–35 µg/L (WHO uses 15). Iron deficiency costs ~3–4 % endurance performance.
-  With heavy bleeding, unusual fatigue or falling performance: suggest a ferritin check with her doctor.
-- Bone: menstrual dysfunction raises bone stress injury risk (~4.5×, Heikura 2018); road cyclists often have low
+  With heavy bleeding, unusual fatigue or falling performance: suggest a ferritin check with her doctor. Ferritin
+  and iron are lower in the first days of the cycle (Alfaro-Magallanes 2022, 21 runners): repeat tests at the same point.
+- Bone: stress injuries now count as part of the Triad (Triad Coalition 2025 update): pain at one spot on a bone means
+  stop running and see a doctor. Menstrual dysfunction raises the risk (~4.5×, Heikura 2018); road cyclists often have low
   spine bone density. Strength and impact training (running, jumps) support bone.
 
 ## 6. Injury
@@ -84,7 +89,8 @@ sources, kept locally and not in git: out/cycle-science/sources/Menstrual cycle 
   doctor's view).
 - Hot flushes/night sweats (median 7.4 years) and poor sleep are common; spine bone density falls ~2.5 %/year
   around the final period. Keep heavy strength and some impact/jump work in the plan, protect sleep and recovery.
-  Evidence in athletes is thin.
+  Evidence in athletes is thin: in a survey of 187 endurance athletes aged 40–60, 63 % reported joint or muscle
+  discomfort, 65 % hot flushes (Hamilton 2025). Discomfort like that is no reason to drop strength work.
 
 ## Do not
 - Shift hard sessions to a phase for its own sake, schedule "period weeks" as recovery weeks, or tell her she

@@ -34,7 +34,8 @@ Findings outside a step's scope, ideas a review left, measurements for later. Mo
   the last six weeks. Does the rule for returning after a break need a check of its own?
 - The weekly increase in training time isn't checked in adjustments (running found in S9). This affects every sport. Triathlon and duathlon also skip rest-day checks.
 - Codex’s S16 findings
-  - ADS checks miss `RACE_PACE` and `RIDE_LONG_RP` across sports despite possible blocks above Z2.
+  - ADS checks miss `RACE_PACE` and `RIDE_LONG_RP` across sports despite possible blocks above Z2. Since the training limits
+    (2026-12-29) more than one a week gives a warning; the first still doesn't.
   - Recorded CSS tests can raise the 30-day swim duration limit. Manual completion can’t.
   - Cross-week moves alone skip the original week’s 35% recheck.
   - `diff-badge` in `views/plan.cljs` labels replacements of sessions accepted from earlier proposals “new” (pre-S12).
