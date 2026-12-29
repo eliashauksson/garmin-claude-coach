@@ -120,5 +120,12 @@ saving, renaming, GPX, every ground, 3D; phone size upright and sideways with to
 connection, disk full, app gone, a first download (Madeira, 2 MB).
 **Not checked:** a real phone, Safari, Windows, a small server; climbing and time against real rides, as the cloud has none.
 
-**Stopped at:** waits for the user's look. Then: README with its Privacy table, user guide, `docs/development.md`, architecture,
-conventions, known limits; current `main` merged in; the review; the merge.
+**Reviews (2026-12-29):** Codex on the user's computer and the `reviewer`, 19 findings, four of them in both. Fixed: suggested loops
+could replace a drawing and its undo steps; a saved loop got back its dead ends; GPX and saving took the old way while a new one was
+looked for; missing heights weren't noted in a saved route, nor when only some were missing; roads loaded again weren't used for ways
+already found; two routes at once could stop each other's engine; an engine that couldn't be noted on a full disk stayed unknown; a
+point put on a long piece of the line could land in the next leg; walkers were led over private ways that cyclists may use; a round
+trip tried again ended 22 m beside its start; the athlete's time was learned before the streams had come. Cycleways and minor roads
+without a surface now count as assumed; streets and main roads stay "paved", on purpose. Left as a known limit: the date line.
+
+**Stopped at:** the user has seen it and finds it good (2026-12-29). Waits for the approval of the merge; then the records.
