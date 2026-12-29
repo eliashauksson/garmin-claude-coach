@@ -1,4 +1,4 @@
-**Draft, not approved.**
+**Approved by the user 2026-12-29** ("Build it in three steps").
 
 # S33 plan: Eating suggestions
 
