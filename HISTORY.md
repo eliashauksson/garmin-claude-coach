@@ -782,3 +782,5 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - **Checks:** full tests, lint and a release build without warnings from a clean checkout, `main` with S18 and S28 included; the rules broken
     once each; the page in Chromium at desktop and phone size, in three languages.
   - Not checked: a real phone, Safari, Windows, the server; climbing and time against real rides.
+- Fix (2026-12-29): the Garmin login in Settings also works with an email and password that a password manager filled in: its button stayed grey, as the
+  app only knew what was typed. An empty field gets the focus. Checked in Chromium with a stand-in for the login; `/code-review medium`.
