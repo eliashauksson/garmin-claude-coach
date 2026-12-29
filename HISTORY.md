@@ -698,3 +698,14 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - **Reviews:** Codex and the `reviewer`, on the user's computer. One bug: above 15%, two race-pace sessions gave no warning, while 10–15% did. Also skimo and base texts that contradicted the middle level, a stale cycling line, and "15%" shown for 15.3%. A second look by the `reviewer` found the same bug in weeks that mix race pace with Z3–Z5. All fixed; the fix of that last one was tested, not reviewed again.
   - **Checks:** full tests, lint and `make build` without warnings from a clean checkout; the new rules broken on purpose, each caught by a test.
   - Not checked: a real weekly plan from Claude under the new rules; the German and French texts by a native speaker. Codex didn't review `docs/research/sport-training.md`.
+- S25 (own sessions in the plan): approved 2026-12-29. 567 tests. New table `activity_plan`; three new routes.
+  - **Built:** the athlete adds sessions of their own on Plan › Week and the day page (sport, day, minutes, effort). They and recorded training that
+    nobody planned are marked "Extra", count in the load and stand beside the week's planned time. On an activity's page the athlete corrects
+    what the app guessed. A heavy extra session starts a suggested adjustment. Plan: `docs/plans/s25-plan.md`.
+  - **Decided** (user): Claude suggests by itself, nothing changes without a yes; a suggestion from the athlete's average day (CTL) and 30 TSS on; the
+    coach never changes an own session; moving planned sessions is a later step.
+  - **Reviews:** Codex 10 findings, the `reviewer` 14, then 6 each in two looks at the fixes. Most were about when a suggestion starts, is replaced
+    or is taken back; that part was rewritten once (`planner/restart!`, `suggest-around!`). Fixed with tests, except two older flaws (open questions)
+    and one rare case (known limits).
+  - **Runs:** for a made-up runner without extra training the requests to Claude are the same, byte for byte, as before. Pages checked in Chromium.
+  - **Not checked:** a real answer from Claude to the new signals; Safari and a phone; the README's plan pictures lack the new button.
