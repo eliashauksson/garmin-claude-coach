@@ -330,8 +330,8 @@
       :else                (set-now! assoc :sending {:id id}))))
 
 (defn- send-to!
-  "Sends the route of the open panel to \"garmin\" or \"coros\". Garmin's `device`: 0 asks for the list, nil takes the one
-  chosen before."
+  "Sends the route of the open panel to \"garmin\" or \"coros\". Garmin's `device`: 0 asks for the list, nil takes the
+  one chosen before."
   [service device]
   (let [{:keys [id]} (:sending (now))
         same? #(= id (:id (:sending (now))))]

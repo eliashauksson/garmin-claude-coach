@@ -436,7 +436,7 @@
                     sent-at (str (t "Sent {0}" (date-long (subs sent-at 0 10))) more)
                     :else   (t "Not sent yet."))]
     extra]
-   [:button.pill {:type "button" :disabled (boolean (or reason busy)) :on {:click [action]}}
+   [:button.pill {:replicant/key "go" :type "button" :disabled (boolean (or reason busy)) :on {:click [action]}}
     (cond (= busy service) (t "Sending…")
           sent-at          (t "Send again")
           :else            (t "Send"))]])

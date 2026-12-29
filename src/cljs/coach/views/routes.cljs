@@ -239,7 +239,12 @@
                                   (cond error          [:div.error {:replicant/key "error" :role "alert"} error]
                                         (:choose sent) nil
                                         sent           (sent-text k sent)))])))]
-    [:div.send-panel.route-send {:replicant/key "send" :role "group" :aria-label (t "Send to device")}
+    [:div.send-panel.route-send {:replicant/key "send" :role "group" :aria-label (t "Send to device")
+                                 ;; the panel scrolls: what is new in it comes into view
+                                 :data-now (hash sending)
+                                 :replicant/on-render (fn [{:replicant/keys [life-cycle node]}]
+                                                        (when-not (= :replicant.life-cycle/unmount life-cycle)
+                                                          (.scrollIntoView ^js node #js {:block "nearest"})))}
      [:div.route-menu-head [:b (:name route)]
       [:button {:type "button" :aria-label (t "Close") :disabled (boolean busy)
                 :on {:click [[:route :device-off]]}} "×"]]

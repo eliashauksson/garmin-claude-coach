@@ -16,8 +16,8 @@
     (is (= 2 (count (course/thin [(at 0 0 500) (at 0 100 505) (at 0 200 510)]))))
     (is (= 3 (count (course/thin [(at 0 0 500) (at 0 100 508) (at 0 200 510)])))))
   (testing "the highest and the lowest point stay, however small the hill"
-    (is (= [500 501 499.5 500] (map #(nth % 2)
-                                     (course/thin (mapv #(at 0 %1 %2) [0 100 200 300 400] [500 501 500.2 499.5 500]))))))
+    (is (= [500 501 499.5 500]
+           (map #(nth % 2) (course/thin (mapv #(at 0 %1 %2) [0 100 200 300 400] [500 501 500.2 499.5 500]))))))
   (testing "a round trip, which ends where it starts"
     (is (= 5 (count (course/thin [(at 0 0 500) (at 0 100 500) (at 100 100 500) (at 100 0 500) (at 0 0 500)])))))
   (testing "ten thousand points in a row"

@@ -350,8 +350,10 @@ main.full > div > .error { padding: 12px 16px; } /* the page's own, heatmap/view
 .route-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; }
 .route-row > button:not(.route-card) { display: grid; place-items: center; width: 36px; height: 44px; border: 0; background: none; color: var(--text-3); cursor: pointer; }
 .route-row > button:not(.route-card):hover { color: var(--text); }
-.route-send { grid-column: 1 / -1; margin: 0; padding: 0 12px 12px; background: var(--surface-2); }
-.route-row .route-send { margin-top: 6px; }
+.route-panel .route-send { grid-column: 1 / -1; margin: 0; padding: 0 12px 12px; background: var(--surface-2); }
+.route-panel .route-row .route-send { margin-top: 6px; }
+.route-send .send-row { align-items: flex-start; }
+.route-send .send-row > button { flex: none; background: var(--surface); }
 .route-acts > .btn svg { display: block; width: 20px; height: 20px; }
 .route-row svg:not(.route-card svg) { width: 18px; height: 18px; }
 .route-tools, .route-views { position: absolute; z-index: 3; display: flex; overflow: hidden; background: var(--surface);

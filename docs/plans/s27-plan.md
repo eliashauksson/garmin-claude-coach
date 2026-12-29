@@ -85,3 +85,21 @@ Turn-by-turn directions and warnings before climbs, linking a route to a planned
 them there from the app (deleting a route in the app leaves the sent copy).
 
 **Rough time:** about an hour for building and checks in this session, plus the user's two tries.
+
+## Execute notes
+
+Built 2026-12-29 in a cloud session, on `claude/project-thread-mszu9h` (locally `step/s27-send-routes`).
+
+**The test course:** Garmin kept the heights sent with it and counted the distance itself, but took a climb of 0 m as sent, so the app sends its own.
+It is deleted again. Queueing couldn't be tried: the login on the user's computer had run out. **The first real try is the user's, in the preview.**
+
+**Different from the plan, and why**
+- No `GET …/send`: the saved routes and the services come with the page's first answer, and with each answer after sending.
+- The script takes several commands in one run, so one press logs in once.
+- Thinning also keeps the heights within 2 m, and the highest and lowest point.
+- With several devices nothing is made before the athlete picked one; "Other device" asks again.
+
+**Checked:** in Chromium with stand-ins for both services: saved first, sent, sent again, a choice of device, refused by COROS, from the list; in German at a
+phone's size. The rules broken on purpose, each caught.
+
+**Stopped at:** waits for the user's look and one real try to each service; then texts, documents, reviews.

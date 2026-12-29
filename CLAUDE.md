@@ -4,7 +4,7 @@ Garmin dashboard and AI training planner: Clojure 1.12, SQLite, ClojureScript + 
 
 Read `STATUS.md` first. Look up the rest when the work touches it: the groups of `docs/conventions.md`, the entries of `docs/architecture.md` for the code you change, `docs/step-notes.md`, `docs/known-limits.md`, `docs/open-questions.md`. `HISTORY.md` is the archive.
 
-**Two promises of the app.** Sync never writes to Garmin or COROS; only `coach.push` does, for a workout the athlete sends. The app's Claude changes nothing until the athlete accepts it.
+**Two promises of the app.** Sync never writes to Garmin or COROS; only `coach.push` does, for a workout or a planned route the athlete sends. The app's Claude changes nothing until the athlete accepts it.
 
 **The repository is public.** No athlete names, health or training data, server addresses or logins in any committed file or Codex task.
 

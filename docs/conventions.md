@@ -15,8 +15,9 @@ namespace works is in [architecture.md](architecture.md).
   whose data has dates pins today, or it breaks once those dates are past.
 
 ## Writing to Garmin and COROS
-- Sync never writes. The only write is a planned workout the athlete sends with "Send to device" (`coach.push`),
-  through `call-write`, limited to each connector's `write-tools`. Read calls refuse tools outside the read-only allowlist.
+- Sync never writes. The only write is a planned workout or route the athlete sends with "Send to device" (`coach.push`),
+  through `call-write`, limited to each connector's `write-tools`, and for Garmin's courses through `garmin-courses/call!`, limited to
+  the four commands of `resources/garmin/courses.py`. Only courses the app made itself are deleted. Read calls refuse tools outside the read-only allowlist.
 
 ## Claude
 - Claude never changes anything by itself: proposals and edits are stored and applied only when the athlete accepts.
