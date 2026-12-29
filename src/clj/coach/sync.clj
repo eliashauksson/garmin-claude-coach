@@ -14,6 +14,7 @@
             [coach.db :as db]
             [coach.season :as season]
             [coach.source :as source]
+            [coach.sport :as sport]
             [coach.sync.sources :as sources]
             [next.jdbc])
   (:import (java.time LocalDate)))
@@ -296,6 +297,25 @@
                          (db/upsert-exercise-sets! ds [{:activity_id id :summary (json/write-str summary)
                                                         :raw raw}]))))))
 
+(def laps-per-sync "How many activities without laps one sync asks about: the history takes a day or two." 40)
+
+(defn sync-laps!
+  "The laps of Garmin's runs, rides and swims not asked about yet, newest first; one without any is remembered as such.
+  Last in a sync, and it never fails one: what Garmin doesn't answer is asked for the next time. Returns the ids."
+  [src ds]
+  (when (satisfies? source/LapSource src)
+    (let [todo (->> (db/query ds ["SELECT a.id, a.sport, a.start_time_gmt FROM activities a
+                                   LEFT JOIN activity_laps l ON l.activity_id = a.id
+                                   WHERE l.activity_id IS NULL AND a.id < ?
+                                   ORDER BY a.start_time_local DESC" sources/local-id-base])
+                    (filter #(#{"run" "bike" "swim"} (sport/family (:sport %))))
+                    (take laps-per-sync))]
+      (try
+        (vec (keep (fn [{:keys [id] :as activity}]
+                     (overview-step! (str "laps " id) #(do (db/save-laps! ds id (source/fetch-laps src activity)) id)))
+                   todo))
+        (catch Exception e (println "  laps stopped:" (ex-message e)) [])))))
+
 (defn sync-overview!
   "Training status, race predictions and endurance score for `today`,
   acclimation where the source has it, and the sleep need of recent nights."
@@ -365,6 +385,7 @@
         (analysis/compute-metrics! ds)
         (analysis/compute-metrics! ds (distinct (concat new-ids missing no-hr unscored))))
       (analysis/update-eftp! ds))
+    (sync-laps! src ds)
     :ok))
 
 (defn history-complete?

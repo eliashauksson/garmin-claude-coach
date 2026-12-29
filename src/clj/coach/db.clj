@@ -283,6 +283,11 @@
       altitude_m REAL,
       raw        TEXT NOT NULL,
       fetched_at TEXT NOT NULL)"
+   ;; the laps of an activity (coach.laps) as JSON, \"[]\" for one asked about and without any
+   "CREATE TABLE IF NOT EXISTS activity_laps (
+      activity_id INTEGER PRIMARY KEY,
+      laps        TEXT NOT NULL,
+      fetched_at  TEXT NOT NULL)"
    ;; summary: JSON list of exercises, \"[]\" for an activity checked and without any
    "CREATE TABLE IF NOT EXISTS exercise_sets (
       activity_id INTEGER PRIMARY KEY,
@@ -674,6 +679,10 @@
 (defn upsert-exercise-sets! [ds rows]
   (upsert! ds "exercise_sets" "activity_id" [:activity_id :summary :raw :fetched_at] rows))
 
+(defn save-laps! [ds activity-id laps]
+  (upsert! ds "activity_laps" "activity_id" [:activity_id :laps :fetched_at]
+           [{:activity_id activity-id :laps (json/write-str laps)}]))
+
 (defn upsert-cycle-days! [ds rows]
   (upsert! ds "cycle_days" "date" [:date :cycle_day :phase :period :predicted :raw :fetched_at] rows))
 
@@ -685,6 +694,11 @@
   nil or invalid JSON."
   [s]
   (when s (try (json/read-str s :key-fn keyword) (catch Exception _ nil))))
+
+(defn load-laps
+  "The laps stored for an activity (coach.laps), nil when they weren't asked for yet."
+  [ds activity-id]
+  (read-json (:laps (first (query ds ["SELECT laps FROM activity_laps WHERE activity_id = ?" activity-id])))))
 
 (defn get-state [ds k]
   (:value (first (query ds ["SELECT value FROM sync_state WHERE key = ?" (name k)]))))

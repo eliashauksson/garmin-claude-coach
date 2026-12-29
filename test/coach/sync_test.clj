@@ -5,6 +5,7 @@
             [coach.garmin-mcp :as gm]
             [coach.source :as source]
             [coach.sync :as sync]
+            [coach.sync.sources :as sources]
             [next.jdbc]))
 
 (deftest chunks-test
@@ -267,3 +268,33 @@
       (db/upsert-wellness! ds [{:date "2030-05-01" :rhr 52 :raw {}}])
       (is (= [{:resp_sleep 12.0 :rhr 52}]
              (db/query ds ["SELECT resp_sleep, rhr FROM daily_wellness"]))))))
+
+(deftest laps-test
+  (let [ds    (temp-ds)
+        asked (atom [])
+        src   (fn [answer] (reify source/LapSource
+                             (fetch-laps [_ {:keys [id]}] (swap! asked conj id) (answer id))))
+        lap   [{:start 0 :sec 300.0 :m 1000.0}]
+        run!* (fn [answer] (reset! asked []) (sync/sync-laps! (src answer) ds) @asked)]
+    (db/upsert-activities! ds (concat (for [i (range 1 51)]
+                                        {:id i :date "2030-05-01" :start_time_local (format "2030-05-01 10:%02d:00" i)
+                                         :sport "running" :raw {}})
+                                      [{:id 60 :date "2030-05-02" :start_time_local "2030-05-02 10:00:00"
+                                        :sport "strength_training" :raw {}}
+                                       {:id sources/local-id-base :date "2030-05-02" :sport "cycling"
+                                        :start_time_local "2030-05-02 11:00:00" :raw {}}]))
+    (testing "40 a sync, the newest first; neither gym nor what came from COROS"
+      (is (= (range 50 10 -1) (run!* (constantly lap)))))
+    (testing "one activity's failure is tried again, and the others go on"
+      (is (= (range 10 0 -1) (run!* #(if (= 9 %) (throw (ex-info "odd answer" {:kind :garmin})) []))))
+      (is (= lap (db/load-laps ds 50)))
+      (is (= [] (db/load-laps ds 10)) "none, and not asked for again")
+      (is (nil? (db/load-laps ds 9)))
+      (is (= [9] (run!* (constantly lap)))))
+    (testing "a limit stops the laps, not the sync"
+      (next.jdbc/execute! ds ["DELETE FROM activity_laps"])
+      (is (= [50] (run!* (fn [_] (throw (ex-info "429" {:kind :rate-limit})))))))
+    (testing "a dropped activity takes its laps along"
+      (db/save-laps! ds 1 lap)
+      (sources/drop-activity! ds 1)
+      (is (nil? (db/load-laps ds 1))))))

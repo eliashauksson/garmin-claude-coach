@@ -178,7 +178,8 @@
       (let [time (or time "10:00:00")]
         {:activity {:id id :date date :start_time_local (str date "T" time) :start_time_gmt (str date "T" time)
                     :sport "road_biking" :name "Ride" :moving_s 3600.0 :duration_s 3700.0 :raw {:source "coros"}}
-         :stream   {:t [0 1 2] :hr [120 121 122]}}))))
+         :stream   {:t [0 1 2] :hr [120 121 122]}
+         :laps     [{:start 0 :sec 300.0 :m 1000.0}]}))))
 
 (defn- ids [ds] (map :id (db/query ds ["SELECT id FROM activities ORDER BY id"])))
 
@@ -201,6 +202,7 @@
       (is (= [id1 id2] (ids ds)))
       (is (= [120 121 122] (:hr (db/load-stream ds id2))))
       (is (some? (first (db/query ds ["SELECT * FROM activity_metrics WHERE activity_id = ?" id2]))))
+      (is (= [{:start 0 :sec 300.0 :m 1000.0}] (db/load-laps ds id2)))
       (is (some? (db/get-state ds :coros_synced_through))))
     (testing "rides already stored aren't fetched again"
       (reset! fetched [])

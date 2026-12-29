@@ -63,7 +63,7 @@
   "Stores one activity from source `source` (its own id `source-id`):
   merged into the same ride from Garmin, else as an activity of its own.
   Returns the stored activity's id."
-  [ds source source-id {:keys [activity stream]}]
+  [ds source source-id {:keys [activity stream laps]}]
   (if-let [gid (same-ride ds activity true)]
     (do (when (and stream (zero? (samples ds gid)))
           (db/save-stream! ds gid stream nil))
@@ -74,12 +74,13 @@
                                      (assoc :id id)
                                      (update :raw assoc :source source :source_id (str source-id)))])
       (db/save-stream! ds id stream (when-not stream "no per-second data"))
+      (when laps (db/save-laps! ds id laps))
       (link! ds source source-id id false)
       id)))
 
 (defn drop-activity! [ds id]
   (doseq [t ["activity_streams" "activity_metrics" "activity_gear" "activity_things" "activity_lines"
-             "place_efforts" "record_exclusions"]]
+             "activity_laps" "place_efforts" "record_exclusions"]]
     (next.jdbc/execute! ds [(str "DELETE FROM " t " WHERE activity_id = ?") id]))
   ;; a climb or route keeps a piece of a recording: it goes with the last activity on it, unless the athlete named
   ;; or hid it
