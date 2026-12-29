@@ -16,21 +16,22 @@ The switch is the main athlete's and counts for everyone on the server, because 
 
 | Task | Today | With the switch on | Per request | Requests a month | Cost a month |
 |---|---|---|---|---|---|
-| Season plans | Opus, high | **Fable, high** | $0.18 → 0.36 | 1 | $0.20 → 0.40 |
-| Week plans | Opus, medium | **Fable, high** | $0.13 → 0.31 | 9, 5 as batch | $0.80 → 2.00 |
-| Plan adjustments | Opus, high | **Fable, high** | $0.15 → 0.29 | 8, 4 as batch | $0.90 → 1.80 |
-| Ask the coach | Sonnet, medium | **Opus, high** | $0.05 → 0.11 | 30 | $1.60 → 3.40 |
+| Season plans | Opus, high | **Fable, high** | $0.18 → 0.46 | 1 | $0.20 → 0.50 |
+| Week plans | Opus, medium | **Fable, high** | $0.13 → 0.60 | 9, 5 as batch | $0.80 → 3.90 |
+| Plan adjustments | Opus, high | **Fable, high** | $0.15 → 0.36 | 8, 4 as batch | $0.90 → 2.50 |
+| Ask the coach | Sonnet, medium | **Opus, high** | $0.05 → 0.08 | 30 | $1.60 → 2.50 |
 | Coach's notes | Sonnet, medium | **Opus, medium** | $0.03 → 0.07 | 30, 25 as batch | $0.60 → 1.20 |
 | Athlete chat, first interview | Sonnet, medium | **Opus, high** | $0.04 → 0.10 | 5 | $0.20 → 0.50 |
 | Athlete summary | Haiku, high | **Sonnet, high** | $0.001 → 0.03 | 4 | $0.01 → 0.10 |
 | Year review | Opus, medium | **Fable, high** | $0.05 → 0.11 | rare | under $0.05 |
 | Session structure | Sonnet, medium | **Opus, medium** | $0.05 → 0.10 | once | under $0.05 |
 | Translations | Sonnet, low | Sonnet, low | $0.04 | 40 | $1.60 |
-| **Together, one active athlete** | | | | | **about $6 → $11** |
+| **Together, one active athlete** | | | | | **about $6 → $13** |
 
-So $100 covers about eight active athletes, and the way back to the saving models is a safety net that should rarely be needed.
+So $90 covers about seven active athletes, and the way back to the saving models is a safety net that should rarely be needed.
 
-- **Where the figures come from:** prices from `costs/prices`; batch is half price. Tokens for plans, adjustments, summary,
+- **Corrected after the trial** (2026-12-29): approved with $11 a month. Season, week, adjustment, chat and summary are measured now, once or twice each.
+- **Where the other figures come from:** prices from `costs/prices`; batch is half price. Tokens for plans, adjustments, summary,
   translations and year review are averages of the app's own log in the trial databases (1 to 8 requests each). Those for the
   chats, notes and structure are guesses, and so are all request counts. Effort is scaled with the page's own rough factors
   (medium 0.75, high 1). Fable may think more or less than Opus at the same effort. The real figure can well be half or double.
@@ -108,3 +109,7 @@ $90), Pro plans, buying credit, turning a reached limit into cheaper models.
 - The user approved the look (off, on, used up, phone) on 2026-12-29.
 - The `reviewer` found four things, all fixed: the out-of-date page, the sum visible to other athletes, a choice that couldn't be taken
   back, and a missing test for batches.
+- **The paid trial** (`out/s30/real.txt` on the user's computer; a made-up cyclist, commit f453cfb, before the review's fixes): 7 of 7 answers valid, no
+  warning from the app's checks, 2.09 USD. Fable at high effort wrote 5,700 to 12,100 tokens (limit 32,000) and an instant answer took 57 to 128 s (limit
+  600 s). No refusal, also not for fever and knee pain in a batch. A week plan costs over four times as much as on Opus at medium, as Fable
+  writes three times as many tokens; the estimate had assumed a third more.
