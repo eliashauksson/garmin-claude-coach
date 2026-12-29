@@ -101,3 +101,7 @@ Findings outside a step's scope, ideas a review left, measurements for later. Mo
   of time (HTTP 200 with a `remark`) for a complete one. `map-names/fetch!` checks it. Do the same for the summit names?
 - The smoke test has two gaps (found before v1.30.0): `sweep.js` doesn't know the pages Gear, Looking back, Animations and Routes, and `serve.sh`
   promises an app without downloads, but naming climbs asks Overpass. Add the pages, and switch the naming off there?
+- Map > Routes: the message after "Straight line instead of paths" (`.route-note`) lies over the map for 4 s and takes the taps, on a phone over a good
+  part of it, so the first point can get lost (found before v1.31.0, not new). Let taps through?
+- Laps: an activity whose laps Garmin answers with "not found" is asked for again at every sync, one of its 40 places (seen once on the server with v1.31.0).
+  Remember that answer?
