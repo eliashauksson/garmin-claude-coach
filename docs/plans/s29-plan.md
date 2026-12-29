@@ -95,4 +95,5 @@ reported as counts. If the watch names its laps otherwise than expected, I come 
   workout ACTIVE and the breaks RECOVERY, and calls many ordinary laps INTERVAL. Of 12 real sessions 7 were read right at first. Missed: 3 with breaks
   as long as the fast laps. Wrong: 2 whose last steps were skipped, which leaves laps of a second. Also one planned in minutes was told in metres.
   `coach.laps` now covers all of these, with tests in the same shapes. Not among the 55: a session made with the lap button alone.
-- **Where it stopped:** next the changed rules on the saved answers, a preview with the user's own laps for their look, new pictures.
+- **Checked again** on the saved answers: 12 of 12 sessions with the right number of repeats, none of the other 43 taken for one, two sensible matches of
+  the same session. The user approved the merge on 2026-12-29, after a preview with their own laps was ready.
