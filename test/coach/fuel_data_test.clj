@@ -34,8 +34,10 @@
   (:id (first (db/query ds ["SELECT max(id) AS id FROM planned_workouts"]))))
 
 (defn- done! "A run on day `n` and what was said about it." [ds id n minutes feedback]
-  (db/upsert-activities! ds [{:id id :date (day n) :start_time_local (str (day n) "T08:00:00") :sport "running"
-                              :name "Run" :distance_m 20000.0 :moving_s (* 60 minutes) :duration_s (* 60 minutes) :raw {}}])
+  (db/upsert-activities! ds
+                         [{:id id :date (day n) :start_time_local (str (day n) "T08:00:00") :sport "running"
+                           :name "Run" :distance_m 20000.0 :moving_s (* 60 minutes) :duration_s (* 60 minutes)
+                           :raw {}}])
   (when feedback (analysis/save-feedback! ds id feedback)))
 
 (defmacro ^:private with-athlete [{:keys [eats race sport]} & body]
@@ -46,11 +48,12 @@
 (deftest which-sessions-get-a-plan
   (let [ds (temp-ds) off (temp-ds false)
         long-run (plan! ds 2 "LONG" 150) short-run (plan! ds 1 "EASY" 60) skipped (plan! ds 3 "LONG" 150 "skipped")
+        ticked (plan! ds 4 "LONG" 150 "done")
         gone (plan! ds -1 "LONG" 150)]
     (plan! off 2 "LONG" 150)
     (with-athlete {}
       (is (= [(day 2) (str "w" long-run)] ((juxt :date :key) (data/session-plan ds today long-run))))
-      (is (= [nil nil nil nil] (map #(data/session-plan ds today %) [short-run skipped gone 999])))
+      (is (= (repeat 5 nil) (map #(data/session-plan ds today %) [short-run skipped ticked gone 999])))
       (is (nil? (data/session-plan off today 1)) "switched off")
       (is (= long-run (:id (:next (data/page ds today)))) "the next one on the Eating page"))))
 
@@ -111,6 +114,8 @@
         (data/save! ds (day -20) {:usual 30})
         (is (= 30 (:used (data/page ds today))))
         (done! ds 2 -2 150 {:stomach "good"})
+        (is (= 30 (:used (data/page ds today))) "the bad one still weighs against it")
+        (done! ds 3 -1 150 {:stomach "good"})
         (is (= 45 (:used (data/page ds today))))))
     (is (thrown? clojure.lang.ExceptionInfo (analysis/save-feedback! ds 2 {:stomach "fine"})))
     (is (= ["good" nil] ((juxt :stomach :fuel_items) (analysis/activity ds 2))))))

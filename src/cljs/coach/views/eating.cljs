@@ -227,8 +227,8 @@
          (off-card)
          (list
           (day-cards d chosen (:eating-swaps ui-state))
-          (fuel/card (:race (:fuel d)) (t "Fuel and drink for your race"))
           (fuel/card (:next (:fuel d)) (t "Fuel and drink for your next long session"))
+          (fuel/card (:race (:fuel d)) (t "Fuel and drink for your race"))
           (fuel/habits-card (:fuel d) (:fuel-test ui-state))
           (nutrient-card nutrients)
           (supplement-card supplements (:words_only d))

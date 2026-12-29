@@ -168,4 +168,5 @@
         (is (not-any? #(re-find #"\{0\} to \{1\} g" (:text %)) (concat (:before p) (:after p))))))
     (testing "keto: water in training, carbohydrate as an offer in the race"
       (is (= [[] true] ((juxt items (comp some? :keto)) (plan {:way "keto"}))))
-      (is (= [true true nil] ((juxt (comp boolean seq items) (comp some? :keto) :loading) (plan {:way "keto"} true)))))))
+      (is (= [true true nil]
+             ((juxt (comp boolean seq items) (comp some? :keto) :loading) (plan {:way "keto"} true)))))))

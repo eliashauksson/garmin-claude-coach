@@ -65,3 +65,8 @@ Tests, lint and build pass, the user has looked at it in the three languages, bo
 
 ## Out of scope
 Reminders on the watch, a weather forecast, a database of brands, the food an organiser hands out, logging everyday meals, recipes (S35).
+
+## Execute notes
+- Built 2026-12-29 on `step/s34-fuel`, all tests pass. Open: the user's look, a real talk with Claude, then documents, both reviews and the merge.
+- Changed from the plan: a step of 15 g an hour also needs a long session that went well behind it, as time alone is no practice. The
+  packing list may be off by up to half a piece on short sessions. The coach's chat also gets the plan in short.

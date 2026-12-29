@@ -34,6 +34,7 @@
         mixed (some #(when (:drink %) (:n %)) items)
         plain (- bottles (or mixed 0))]
     [:div
+     [:div.lab.fuel-lab (t "What to take along")]
      [:ul.eat-foods.fuel-pack
       (for [{:keys [id n g drink about] :as item} items]
         [:li {:replicant/key id}
@@ -85,7 +86,9 @@
    [:b (t "Don't drink more than you sweat.")] " "
    (t "If you weigh more after than before, it was too much. A bloated stomach, headache, nausea or confusion can mean too little salt in the blood: stop drinking and get medical help at once.")])
 
-(defn- body [{:keys [only before after loading race cold keto own knows untried key] :as plan}]
+(defn- body
+  "The whole plan. `talk?`: with the way to tell the coach what they like, which the Eating page has once below."
+  [{:keys [only before after loading race cold keto own knows untried key] :as plan} talk?]
   (if only
     [:p (line only)]
     (list
@@ -100,14 +103,24 @@
      (section "after" (t "Afterwards") (lines after))
      (when cold [:p.sub {:replicant/key "cold"} (line cold)])
      (warning)
-     [:div.fuel-own {:replicant/key "own"}
-      [:p.sub (cond own   (t "Packed with what you like.")
-                    knows (t "What you like doesn't cover this kind of session yet, so these are suggestions.")
-                    :else (t "These are suggestions. What do you like to eat and drink before, during and after? Tell the coach, and your plans use that."))]
-      (talk-button (if knows (t "Change what you like") (t "Tell the coach what you like")))])))
+     (when talk?
+       [:div.fuel-own {:replicant/key "own"}
+        [:p.sub (cond own   (t "Packed with what you like.")
+                      knows (t "What you like doesn't cover this kind of session yet, so these are suggestions.")
+                      :else (t "These are suggestions. What do you like to eat and drink before, during and after? Tell the coach, and your plans use that."))]
+        (talk-button (if knows (t "Change what you like") (t "Tell the coach what you like")))]))))
+
+(defn- short-body "What to take along, with a link to the rest on the session's page." [{:keys [only id keto] :as plan}]
+  (if only
+    [:p (line only)]
+    (list
+     (when keto [:p.notice {:replicant/key "keto"} (line keto)])
+     (during plan)
+     [:p {:replicant/key "more"}
+      [:a.link {:href (str "#/workouts/" id)} (t "Before, afterwards and the weather")]])))
 
 (defn card
-  "The plan of a session or the race. `heading`: what stands above it when the page doesn't say what it is for."
+  "The plan of a session or the race. `heading`: what stands above it on the Eating page, where a session's is short."
   [{:keys [title date min race no-time] :as plan} heading]
   (when plan
     [:section.card.fuel-card {:replicant/key (str "fuel" heading)}
@@ -119,7 +132,7 @@
      (if no-time
        [:p (t "The coach needs your goal time to plan what to eat and drink.") " "
         [:a.link {:href "#/athlete"} (t "Tell it under Athlete")]]
-       (body plan))
+       (if (and heading (not race)) (short-body plan) (body plan (nil? heading))))
      (when (and race (not no-time) (not (:only plan)))
        [:p.sub (t "Check beforehand what the race hands out, and train with that or carry your own.")])]))
 
@@ -128,8 +141,11 @@
 
 (def ^:private usual-choices [30 45 60 75 90])
 
+(defn- folded [k title now open? & body]
+  (into [:details.fuel-part {:replicant/key k :open open?} [:summary [:b title] " " [:span.sub now]]] body))
+
 (defn- usual-choice [{:keys [usual used]}]
-  (section "usual" (t "What your stomach is used to")
+  (folded "usual" (t "What your stomach is used to") (if used (t "{0} g an hour" used) (t "not told yet")) false
            [:p.sub (t "How much carbohydrate do you eat in an hour of long training now? A gel has about 25 g, half a litre of sports drink about 30 g.")]
            [:div.choice
             (for [g (cons nil usual-choices)]
@@ -143,7 +159,7 @@
 
 (defn- field [form k label hint]
   [:label.fuel-field [:span.sub label]
-   [:input.note {:type "text" :inputmode "decimal" :placeholder hint :value (get form k "")
+   [:input.fuel-input {:type "text" :inputmode "decimal" :placeholder hint :value (get form k "")
                  :on {:input [[:set-in-ui :fuel-test k :event/target-value]]}}]])
 
 (defn- sweat-form [{:keys [weather] :as form}]
@@ -170,7 +186,7 @@
       [:button.pill {:on {:click [[:set-ui :fuel-test nil]]}} (t "Cancel")]]]))
 
 (defn- sweat-tests [{:keys [tests]} form]
-  (section "sweat" (t "Sweat test")
+  (folded "sweat" (t "Sweat test") (if (seq tests) (str (count tests)) (t "none yet")) (some? form)
            (if (seq tests)
              [:ul.eat-foods
               (for [{:keys [id date weather rate]} tests]
@@ -188,7 +204,7 @@
     [:section.card.fuel-card {:replicant/key "fuel-habits"}
      (ui/label-row {:icon :fork :accent "--blue" :tint "--tint-blue" :soft? true :label (t "Your own fuelling")})
      [:p (t "In long sessions and races, what works is personal. Tell the coach what you like, and after each long session how it went.")]
-     (talk-button (t "Tell the coach what you like"))
+     [:div (talk-button (t "Tell the coach what you like"))]
      (usual-choice fuel)
      (sweat-tests fuel form)]))
 

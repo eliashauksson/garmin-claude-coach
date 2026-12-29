@@ -3963,4 +3963,8 @@
    "Little fibre and little fat, and nothing new. Stop where it is still comfortable." "Peu de fibres, peu de graisses et rien de nouveau. Arrête-toi tant que c'est encore confortable."
    "You eat keto. The carbohydrate is an offer for the race, where keto costs the most speed. If you want it, try it in training several times first; if not, leave it out." "Tu manges keto. Les glucides sont une proposition pour la course, où le keto coûte le plus de vitesse. Si tu en veux, essaie-les d'abord plusieurs fois à l'entraînement ; sinon, laisse-les de côté."
    "You eat keto, so this is water and salt. Take a gel along in case you run empty." "Tu manges keto, donc c'est de l'eau et du sel. Emporte un gel au cas où tu n'aurais plus d'énergie."
-   "In the cold you feel less thirst and food gets hard: keep a bottle and your snacks close to your body." "Dans le froid, tu ressens moins la soif et la nourriture durcit : garde une bouteille et tes en-cas près du corps."})
+   "In the cold you feel less thirst and food gets hard: keep a bottle and your snacks close to your body." "Dans le froid, tu ressens moins la soif et la nourriture durcit : garde une bouteille et tes en-cas près du corps."
+   "What to take along" "Quoi emporter"
+   "Before, afterwards and the weather" "Avant, après et la météo"
+   "not told yet" "pas encore indiqué"
+   "none yet" "aucun pour l'instant"})

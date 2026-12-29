@@ -1672,5 +1672,8 @@ nav.seg a.on { background: var(--ink); color: var(--on-ink); }
 .fuel-dropped, .fuel-own { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
 .fuel-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 10px 0; }
 .fuel-field { display: flex; flex-direction: column; gap: 4px; }
-.fuel-field input { width: 100%; box-sizing: border-box; }
 .fuel-eaten { display: flex; flex-direction: column; gap: 10px; }
+.fuel-part summary { cursor: pointer; font-size: 14px; }
+.fuel-part > .choice, .fuel-part > .pill { margin-top: 8px; }
+.fuel-lab { margin-top: 10px; }
+.fuel-input { width: 100%; box-sizing: border-box; padding: 9px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text); font: inherit; font-size: 16px; }
