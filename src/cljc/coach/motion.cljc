@@ -14,12 +14,19 @@
   and `:ending` from 0 to 1."
   [t n]
   {:at     (* n (clamp (/ t drawing-s)))
-   :ending (clamp (/ (- t drawing-s) ending-s))})
+   ;; the seconds don't add up exactly, and the end has to be 1
+   :ending (if (>= t total-s) 1.0 (clamp (/ (- t drawing-s) ending-s)))})
 
 (defn freshness
   "How new the line of activity `i` is, from 1 while it is drawn to 0: a twentieth of the running time later."
   [i at n]
   (clamp (- 1 (/ (- at i 1) (* 0.05 n)))))
+
+(defn few
+  "How much a drawing of `n` lines needs stronger ones, from 1 (up to 10 lines) to 0 (from 160); each doubling takes a
+  quarter."
+  [n]
+  (clamp (- 1 (/ (Math/log (/ (max 1 n) 10.0)) (* 4 (Math/log 2))))))
 
 (defn running
   "The totals after 0, 1, 2 ... of the activities, so that no frame adds up a whole year."

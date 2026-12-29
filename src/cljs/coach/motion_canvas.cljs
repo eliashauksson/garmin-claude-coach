@@ -46,16 +46,17 @@
 
 (defn- line!
   "Draws the first `part` (0 to 1) of a route through `place!`, which turns a shape's point into one on the canvas
-  (it fills `out`, a pair). `fresh` makes it bright and thick, else it has the opacity `dim`."
-  [^js ctx ^js route place! ^js out part fresh dim]
+  (it fills `out`, a pair). `fresh` makes it bright and thick, else it has the opacity `dim`; `few` (`motion/few`)
+  says how alone it is, and an almost lonely line stays stronger."
+  [^js ctx ^js route place! ^js out part fresh dim few]
   (let [^js pts (.-pts route)
         last-i  (dec (/ (.-length pts) 2))
         k       (* last-i part)
         whole   (js/Math.floor k)
         rest-k  (- k whole)]
     (set! (.-strokeStyle ctx) (.-color route))
-    (set! (.-globalAlpha ctx) (mix dim 0.95 fresh))
-    (set! (.-lineWidth ctx) (mix 0.8 2.2 fresh))
+    (set! (.-globalAlpha ctx) (mix (mix dim 0.8 few) 0.95 fresh))
+    (set! (.-lineWidth ctx) (mix (mix 0.8 1.8 few) 2.2 fresh))
     (.beginPath ctx)
     (loop [i 0]
       (when (<= i whole)
@@ -144,12 +145,13 @@
 (defn- tangle! [^js scene {:keys [ending] :as state} _]
   (let [out    #js [0 0]
         place! (big-circle scene out)
+        few    (motion/few (.-length ^js (.-routes scene)))
         ^js l  (layer! scene "lines")]
-    (bake! scene state #(line! (.-ctx l) % place! out 1 0 finished-dim) (fn [_ _ _]))
+    (bake! scene state #(line! (.-ctx l) % place! out 1 0 finished-dim few) (fn [_ _ _]))
     (show! scene "lines" 1)
     (bake! scene state (fn [_])
            (fn [route part fresh]
-             (line! (.-ctx scene) route place! out part fresh finished-dim)
+             (line! (.-ctx scene) route place! out part fresh finished-dim few)
              (head! (.-ctx scene) out part)))
     (glow! scene "lines" ending)))
 
@@ -176,6 +178,7 @@
         cells   (cells w h (count groups))
         places  (mapv (fn [{:keys [x y r]}] (circle out x y r)) cells)
         big!    (big-circle scene out)
+        few     (motion/few (.-length ^js (.-routes scene)))
         grid    (.-ctx ^js (layer! scene "grid"))
         whole   (.-ctx ^js (layer! scene "lines"))
         current (:group (nth activities (js/Math.floor at) nil))
@@ -183,8 +186,8 @@
     ;; the one drawing at the end is made along the way: all at once it would hold up the first frame of the ending
     (bake! scene state
            (fn [^js route]
-             (line! grid route (places (.-group route)) out 1 0 0.45)
-             (line! whole route big! out 1 0 finished-dim))
+             (line! grid route (places (.-group route)) out 1 0 0.45 few)
+             (line! whole route big! out 1 0 finished-dim few))
            (fn [_ _ _]))
     (if (zero? ending)
       (show! scene "grid" 1)
@@ -202,7 +205,7 @@
              (let [{:keys [x y r]} (cells (.-group route))]
                (line! ctx route (circle out (mix x (/ w 2) go) (mix y (/ h 2) go)
                                         (mix r (- (/ (min w h) 2) 8) go))
-                      out part fresh 0.45)
+                      out part fresh 0.45 few)
                (head! ctx out part))))
     (set! (.-font ctx) (str "700 12px " c/font))
     (set! (.-textAlign ctx) "center")
@@ -229,7 +232,8 @@
         height (fn [day] (- foot (* tall (clamp (/ (- day first-day) days)))))
         out    #js [0 0]
         ;; the faded lines get brighter as the stack folds, like the other drawings
-        dim    (mix 0.34 0.42 go)]
+        dim    (mix 0.34 0.42 go)
+        few    (motion/few (.-length ^js (.-stack scene)))]
     (.forEach ^js (.-stack scene)
               (fn [^js route]
                 (when (> at (.-i route))
@@ -239,7 +243,7 @@
                            (fn [u v]
                              (aset out 0 (+ (/ w 2) (* 0.01 r (+ (* u cos-a) (* v sin-a)))))
                              (aset out 1 (- y (* 0.01 r tilt (- (* v cos-a) (* u sin-a))))))
-                           out part (* (- 1 ending) (motion/freshness (.-i route) at (.-n scene))) dim)
+                           out part (* (- 1 ending) (motion/freshness (.-i route) at (.-n scene))) dim few)
                     (head! ctx out part)))))
     (set! (.-globalAlpha ctx) (- 1 (clamp (* 3 ending))))
     (set! (.-font ctx) (str "600 12px " c/font))
@@ -279,7 +283,7 @@
   (let [km    (:km (peek sums))
         end   (cities/target start km)
         point (fn [d] (let [[lat lon] (cities/along start end d)] (unit-vector lat lon)))]
-    {:start start :end end :km km
+    {:start start :end end :km km :reached (motion/ending km (cities/distance-km start end) cities/around-km)
      :pins  (into-array (map-indexed (fn [i a] #js {:i i :at (point (:km (nth sums (inc i)))) :km (or (:km a) 0)
                                                     :family (keyword (:family a))})
                                      activities))
@@ -290,20 +294,20 @@
 
 (defn- journey-end
   "What the line reaches, in words; nil when no listed city is near its end."
-  [{:keys [start end km]}]
-  (let [{:keys [city around]} (motion/ending km (cities/distance-km start end) cities/around-km)]
+  [{:keys [start end reached]}]
+  (let [{:keys [city around]} reached]
     (cond around (t "{0} times around the Earth" around)
           city   (t "As far as from {0} to {1}" (city-name start) (city-name end)))))
 
 (defn- way! [^js scene {:keys [at ending]} _]
-  (let [{:keys [start end km pins path place]} (.-journey scene)
+  (let [{:keys [start end km reached pins path place]} (.-journey scene)
         ^js ctx (.-ctx scene)
         w (.-w scene) h (.-h scene)
         cx (/ w 2) cy (/ h 2)
         base (- (/ (min w h) 2) 8)
         so-far (:km (motion/so-far (:activities (.-answer scene)) (.-sums scene) at))
-        ;; near enough to see a short line, and never nearer than the dots of the land allow
-        r    (* base (max 1 (min 5 (/ 1.1 (max 0.01 (/ km cities/earth-km))))))
+        ;; near enough to see a short line, and never so near that no land is left
+        r    (* base (max 1 (min 10 (/ 1.1 (max 0.01 (/ km cities/earth-km))))))
         ;; seen from the south, so that the pins stand up
         lean (js/Math.asin (/ (* 0.55 base) r))
         [lat lon] (place (mix (* 0.7 so-far) (* 0.5 (min km (/ cities/around-km 2))) (smooth ending)))
@@ -364,16 +368,19 @@
       (.restore ctx)
       (set! (.-font ctx) (str "700 13px " c/font))
       (set! (.-textAlign ctx) "center")
-      (let [caption! (fn [p city dy]
+      ;; a short line has no room for the name under its first point: it goes beside it, on the side away from the end
+      (let [beside   (when (< (* r (/ km cities/earth-km)) 60) (if (< (:lon end) (:lon start)) 1 -1))
+            caption! (fn [p city dy]
                        (project! p 1)
                        (when (pos? (aget out 2))
                          (dot! ctx (aget out 0) (aget out 1) 4 "#fff")
                          (when city
-                           (let [text (city-name city) half (/ (.-width (.measureText ctx text)) 2)]
-                             (.fillText ctx text (max half (min (- w half) (aget out 0))) (+ dy (aget out 1)))))))]
+                           (let [text (city-name city)
+                                 half (/ (.-width (.measureText ctx text)) 2)
+                                 x    (+ (aget out 0) (if beside (* beside (+ half 10)) 0))]
+                             (.fillText ctx text (max half (min (- w half) x)) (+ (if beside 5 dy) (aget out 1)))))))]
         (caption! (unit-vector (:lat start) (:lon start)) start 20)
-        (caption! head (when (and (= 1 ending) (:city (motion/ending km (cities/distance-km start end) cities/around-km)))
-                         end)
+        (caption! head (when (and (>= ending 1) (:city reached)) end)
                   34)))))
 
 (def ^:private draws {"tangle" tangle! "months" months! "layers" layers! "way" way!})
@@ -456,7 +463,9 @@
       (set! (.-journey scene) (journey (cities/city start) acts sums))
       (.then @land (fn [dots]
                      (set! (.-land scene) dots)
-                     (when (and (= motion/total-s (.-s scene)) (not (.-stopped scene)) (ready? scene)) (frame! scene)))))
+                     ;; without this a drawing that has already ended would stay without it
+                     (when (and (>= (.-s scene) motion/total-s) (not (.-stopped scene)) (ready? scene))
+                       (frame! scene)))))
     (play! scene)))
 
 (defn- on-render
@@ -501,4 +510,5 @@
         [:div {:replicant/key k} [:div.story-label text] [:b {:data-count k}]])]
      (when (and (= "layers" kind) (> drawn motion/max-layers))
        [:p.story-hint {:replicant/key "hint"}
-        (t "{0} of {1} routes are drawn, evenly chosen. The numbers count all." motion/max-layers (ui/thousands drawn))])]))
+        (t "{0} of {1} routes are drawn, evenly chosen. The numbers count all."
+           motion/max-layers (ui/thousands drawn))])]))
