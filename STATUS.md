@@ -4,7 +4,7 @@ Read this first after a break. Rewritten at the end of every step, and kept to a
 
 ## Where it stands
 
-The app is at v1.30.0, released and on the server since 2026-12-29. All steps up to S17, the wiki, are in v1.29.0. New in v1.30.0: the older training rules researched again, with new limits for the threshold gap and the long run; own sessions in the plan (S25); flyover videos of an activity (S20); animations of any time frame (S18); looking back at past activities, with repeated climbs and routes, records and a search (S28); a route builder for road, gravel, hiking and trail running (S26); wear of bikes, shoes and other gear (S24); better Claude models while the credit of a Max plan lasts (S30). Merged since, not released: an animation saved as a video (S19), and laps from the watch, with the same interval session before (S29).
+The app is at v1.30.0, released and on the server since 2026-12-29. All steps up to S17, the wiki, are in v1.29.0. New in v1.30.0: the older training rules researched again, with new limits for the threshold gap and the long run; own sessions in the plan (S25); flyover videos of an activity (S20); animations of any time frame (S18); looking back at past activities, with repeated climbs and routes, records and a search (S28); a route builder for road, gravel, hiking and trail running (S26); wear of bikes, shoes and other gear (S24); better Claude models while the credit of a Max plan lasts (S30). Merged since, not released: an animation saved as a video (S19), and laps from the watch, with the same interval session before (S29), and sending a planned route to Garmin or COROS (S27).
 
 M1, the year in review (S1 to S8), is built and released. Its checks on the phone are open, so `m1` is not tagged yet. S9 to S17 came after it without a milestone of their own: training rules and plans for every main sport, the first interview, triathlon, the wiki. The next milestone is not drafted.
 
@@ -14,8 +14,7 @@ M1, the year in review (S1 to S8), is built and released. Its checks on the phon
 2. v1.30.0 is released and on the server (2026-12-29). Releases and server updates are asked for separately.
 3. All sports chosen 2026-12-23 have plans. Once a real sample exists, split multisport watch recordings in a small separate step.
    Sending swims to Garmin is a small step of its own, after a session was sent once to a real account.
-4. S27, sending a planned route to Garmin or COROS: needs a plan of its own, as it writes to them.
-5. Draft the next milestone with the user (documents only, approved like a plan).
+4. Draft the next milestone with the user (documents only, approved like a plan).
 
 ## Not yet checked
 
@@ -30,7 +29,8 @@ The user, on the phone (one sitting):
 - Saving the picture from the home-screen app and from a desktop, and sharing it from the phone.
 - The Map tab: does the heat show sooner, and does a pinch right after a drag look right?
 - One coach's note: is the shorter form (since v1.21.1) good?
-- "Send to device" once to Garmin and once to COROS. It was never tried against real accounts; only the user presses it.
+- "Send to device" for a workout, once to Garmin and once to COROS. It was never tried against real accounts; only the user presses it.
+- A route to COROS, and the same route to Garmin a second time (the earlier course should go). The first one reached the user's Garmin watch (2026-12-29).
 
 The other athlete:
 

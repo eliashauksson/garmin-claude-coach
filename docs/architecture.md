@@ -21,6 +21,11 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   a new global `atom` that holds an athlete's data must too
 - push: sends one planned workout to Garmin Connect (upload + schedule) or the COROS schedule, on the athlete's button press only; Garmin on its own
   write-only server (`garmin-mcp/write-tools`, refused while a sync runs), COROS via `coros-mcp/call-write`; remembers what was sent so resending replaces it
+  · a saved route (S27, `garmin-route!`, `coros-route!`): a private Garmin course queued for the device (state `course-device`), the earlier
+  one deleted after the new one arrived; a GPX in COROS's route library, where an earlier copy stays
+- garmin-courses: runs `resources/garmin/courses.py` in the pinned garmin_mcp's environment (uvx) with the athlete's login: JSON lines, four commands
+  (devices, create, delete, queue). Needed as garmin_mcp loses a course's heights and can't queue one · device-course: pure, a route as Garmin's
+  course and COROS's GPX, thinned
 - device-workout: pure, a planned session's blocks as a Garmin workout / COROS course, and `sendable`
 - source: `DataSource` protocol (read-only), `HealthSource` (sleep breathing history, weigh-ins, acclimation, strength sets),
   `LapSource` (the laps of one activity), `ActivitySource` for activity-only sources · garmin-mcp: DataSource over a local garmin_mcp server · mcp: minimal MCP client (stdio, Streamable HTTP)
@@ -162,7 +167,7 @@ later step could break are in [conventions.md](conventions.md); the decisions an
     Mapterhorn the elevation tiles around all summits of the requested squares (never chosen by tracks within a square);
     Claude the names of the summits reached, when the athlete asks for a year's review; tracks never leave the machine
 - routes: the route builder's API (S26, `/api/routes…`): `find!` a way through the athlete's points, `find-loop!` one round trip per direction,
-  saved routes (table `routes`), `learn!` the athlete's own time factor from recorded activities. A way with straight parts is put together
+  saved routes (table `routes`), `send!` one through `push`, `learn!` the athlete's own time factor from recorded activities. A way with straight parts is put together
   here: `route/stretches`, the engine for the parts along paths, `peaks/heights` (Mapterhorn's tiles, in memory) for the straight ones
 - routing: the engine, BRouter 1.7.10 as a process of its own on 127.0.0.1 (128 MB for its work, about 320 MB in all, two routes at a time, one for
   each running app, stops after 10 idle minutes). Program and 5° squares of roads in shared/brouter/, fetched at the first use and after the
@@ -170,7 +175,7 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   profile by the *sum* of its parameters, so they get one number, `setting`; some pairs of points find no way until the end is nudged some 20 m
   (`nudged`); its log holds coordinates and is thrown away
   - privacy: brouter.de sees which square a route needs (its size is asked for before the athlete is) and downloads, OpenFreeMap (vector map, in the browser) and the other grounds the area looked at,
-    Mapterhorn that and the tiles straight parts cross; a planned route goes nowhere, nor to Claude
+    Mapterhorn that and the tiles straight parts cross; a planned route goes only to Garmin or COROS, when the athlete sends it, never to Claude
 - repeats: pure, a recording as a line (a point every 20 m), the climbs on it, where another recording follows a known climb or route
 - efforts: pure, splits, best efforts, records and how they improved, similar activities, times at the same heart rate
 - laps: pure, a watch's laps in one shape (Garmin, FIT), the fast ones of an interval session, whether two sessions are the same one

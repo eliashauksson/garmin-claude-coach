@@ -1,6 +1,7 @@
 (ns coach.routes
   "The route builder's server side: checks what the page sends, has coach.routing find the way, works out its figures
-  (coach.route) and keeps the routes the athlete saves. Nothing here writes to Garmin or COROS.
+  (coach.route) and keeps the routes the athlete saves. Only `send!`
+  reaches Garmin or COROS, through coach.push.
 
   The time is the model's times the athlete's own factor, learned from their recorded activities. That reads many
   streams, so it runs in the background when the page opens; until then, and with too few activities, the time is
@@ -10,6 +11,7 @@
             [coach.db :as db]
             [coach.i18n :as i18n]
             [coach.peaks :as peaks]
+            [coach.push :as push]
             [coach.route :as route]
             [coach.route-draft :as draft]
             [coach.routing :as routing]
@@ -226,7 +228,8 @@
 
 (defn- in-list [{:keys [line sport] :as r}]
   (let [every (max 1 (quot (count line) shape-points))]
-    (-> (select-keys r [:id :name :sport :pref :flat :closed :points :created_at])
+    (-> (select-keys r [:id :name :sport :pref :flat :closed :points :created_at :garmin_sent_at
+                         :coros_sent_at])
         (assoc :figures (with-time sport (:figures r))
                :shape (mapv #(vec (take 2 %)) (concat (take-nth every line) [(peek line)]))))))
 
@@ -236,7 +239,7 @@
   "What the page starts with: the saved routes and the roads on this machine."
   [ds]
   (learn-soon! ds)
-  {:routes (saved ds) :squares (routing/squares)})
+  {:routes (saved ds) :squares (routing/squares) :services (push/route-services ds)})
 
 (defn save!
   "Saves the draft with the way through it. Returns the overview's list and the new id."
@@ -262,3 +265,13 @@
   (when (open ds id)
     (db/delete-route! ds id)
     {:routes (saved ds)}))
+
+(defn send!
+  "Sends a saved route to `service`, \"garmin\" or \"coros\"; for Garmin to the device with `device-id`, if given.
+  Returns what coach.push says (:sent), with the list and the services; nil when this athlete has no such route."
+  [ds id service device-id]
+  (when-let [r (when id (first (db/routes ds id)))]
+    (let [sent (case service
+                 "garmin" (push/garmin-route! ds r device-id)
+                 "coros"  (push/coros-route! ds r))]
+      {:sent sent :routes (saved ds) :services (push/route-services ds)})))

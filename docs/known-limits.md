@@ -37,6 +37,8 @@ What is accepted as it is, each with its reason. Moved out of `STATUS.md` on 202
 - `wiki-test` compares figures, labels and links with the source line, not the meaning, and a wrong figure that stands elsewhere on the same line passes. A new or changed rule is read beside its source.
 - Route builder: tried in Chromium only, with made-up rides: no real phone, Safari, Windows or small server (the engine needs about 320 MB while routes
   are drawn). Climbing and time were not compared with real rides.
+- Sending a route was tried once for real, to one Garmin watch. Sending the same one again (the earlier course is deleted) and COROS were tried with
+  stand-ins only. How a course gets into a device's queue isn't documented by Garmin: if they change it, the course is still in Garmin Connect.
 - Route builder: in deep valleys only some directions give a round trip. A surface OpenStreetMap doesn't name is assumed from the kind of way,
   and shown so. A straight line isn't checked for cliffs, water or private ground, and its time counts it as natural ground, a guess.
 - Route builder: a route across the date line (180° longitude, some islands of Fiji) is measured the wrong way round the earth.
