@@ -69,6 +69,7 @@ Newest last. A decision that is replaced stays, with a note.
 | 2026-12-29 | A gap between the thresholds of 10–15% allows one hard session a week in that sport; no Z3–Z5 only above 15% (until now above 10%). From three runs a week on, the long run takes up to half the endurance time, at most 3 hours, or 35% once that is more | The older rules, researched again with a newer model; `docs/research/sport-training.md` |
 | 2026-12-29 | Athletes add their own sessions to the plan. The coach never changes them; from the athlete's average day and 30 TSS on it suggests by itself how to change the days around, and nothing changes without a yes | A plan has to survive a ride with a friend, and the athlete keeps the last word |
 | 2026-12-29 | A switch says that there is a Claude Max plan with its $100 of API credit a month. While all athletes together spent less than $90 in 31 days, plans use Fable and chats Opus at high effort; after that the token-saving models. A choice made by hand always wins | Better plans at no extra cost. The API tells neither the plan nor the credit left, so the app counts by itself |
+| 2026-12-29 | The app names the climbs and routes an athlete repeats after the map, by itself, and asks Overpass for whole map tiles to do so; a name the athlete gives always wins | A list of names is read faster than a list of lengths. Overpass was already used for summit names and learns only the rough area |
 
 ## Reasoning
 
