@@ -1,4 +1,4 @@
-**Draft, not approved.**
+Approved by user: 2026-12-29 (Fable for plans, a paid trial of about $2).
 
 # S30 plan: Better models while the Max credit lasts
 

@@ -1,0 +1,152 @@
+(ns coach.credit-test
+  "The monthly API credit of a Claude Max plan: better models while it lasts, for all athletes together."
+  (:require [clojure.test :refer [deftest is testing use-fixtures]]
+            [coach.ai-settings :as ai]
+            [coach.claude :as claude]
+            [coach.costs :as costs]
+            [coach.db :as db]
+            [coach.paths :as paths]
+            [coach.test-helpers :as helpers])
+  (:import (java.io File)
+           (java.nio.file Files)
+           (java.nio.file.attribute FileAttribute)
+           (java.time Instant)
+           (java.time.temporal ChronoUnit)))
+
+(def ^:dynamic *main* "The main athlete's database." nil)
+(def ^:dynamic *anna* "The second athlete's database." nil)
+(def ^:dynamic *anna-file* nil)
+
+(defn- dir! ^File [] (.toFile (Files/createTempDirectory "coach-credit" (make-array FileAttribute 0))))
+
+(defn- database! [^File dir]
+  (doto (db/datasource (str (File. dir "coach.db"))) db/migrate!))
+
+(use-fixtures :each
+  helpers/without-models-file
+  (fn [f]
+    (let [main (dir!) anna (dir!)]
+      (with-redefs [paths/athletes (fn [] [{:name nil :data-dir main :current true}
+                                           {:name "anna" :data-dir anna :current false}])
+                    paths/instance (constantly nil)]
+        (binding [*main* (database! main) *anna* (database! anna) *anna-file* (File. anna "coach.db")]
+          (try (ai/use-db! *main*)
+               (f)
+               (finally (ai/use-db! nil)
+                        (costs/use-db! nil)
+                        (doseq [d [main anna]] (run! File/.delete (reverse (file-seq d)))))))))))
+
+(defn- spend!
+  ([ds usd] (spend! ds usd 0))
+  ([ds usd hours-ago]
+   (costs/insert! ds {:at (str (.minus (Instant/now) (long hours-ago) ChronoUnit/HOURS)) :task "week_plan"
+                      :status "ok" :cost_usd usd})))
+
+(defn- used
+  "[line effort] of `task` as a request would use them."
+  [task]
+  ((juxt :line :effort) (ai/for-task task)))
+
+(defn- shown [task] (some #(when (= task (:id %)) %) (:tasks (ai/overview *main*))))
+
+(def saving
+  "The table of docs/plans/s30-plan.md, column Today."
+  {"season_plan" ["opus" "high"] "week_plan" ["opus" "medium"] "adjust" ["opus" "high"]
+   "coach_chat" ["sonnet" "medium"] "debrief" ["sonnet" "medium"] "athlete_chat" ["sonnet" "medium"]
+   "athlete_summary" ["haiku" "high"] "year_review" ["opus" "medium"] "structure" ["sonnet" "medium"]
+   "translation" ["sonnet" "low"]})
+
+(def better
+  "The same table, column With the switch on."
+  {"season_plan" ["fable" "high"] "week_plan" ["fable" "high"] "adjust" ["fable" "high"]
+   "coach_chat" ["opus" "high"] "debrief" ["opus" "medium"] "athlete_chat" ["opus" "high"]
+   "athlete_summary" ["sonnet" "high"] "year_review" ["fable" "high"] "structure" ["opus" "medium"]
+   "translation" ["sonnet" "low"]})
+
+(defn- all-used [] (into {} (for [{:keys [id]} ai/tasks] [id (used id)])))
+
+(deftest switch-test
+  (testing "no file, switched off, and a damaged file: the token-saving models"
+    (is (= saving (all-used)))
+    (costs/save-credit! false)
+    (is (= saving (all-used)))
+    (spit (costs/credit-file) "{not edn")
+    (is (= saving (all-used)))
+    (is (= {:on false :active false} (costs/credit *main*))))
+  (testing "switched on: the better ones"
+    (costs/save-credit! true)
+    (is (= better (all-used)))
+    (is (= "claude-fable-5-2" (:model (ai/for-task :week_plan))) "the line's current model"))
+  (testing "how requests are sent stays the same"
+    (is (ai/batch? :week_plan :auto))
+    (is (not (ai/batch? :week_plan :manual))))
+  (testing "only true and false can be saved"
+    (is (thrown? clojure.lang.ExceptionInfo (costs/save-credit! "yes")))
+    (is (true? (:on (costs/credit *main*))))))
+
+(deftest used-up-test
+  (costs/save-credit! true)
+  (spend! *main* 50.0)
+  (spend! *anna* 39.99)
+  (testing "89.99 of both athletes together"
+    (is (= better (all-used)))
+    (is (< 89.98 (:spent_usd (costs/credit *main*)) 90.0)))
+  (testing "90 dollars: back to the token-saving models"
+    (spend! *anna* 0.01)
+    (is (= saving (all-used)))
+    (is (= [true false] ((juxt :on :active) (costs/credit *main*))) "the switch itself stays on")))
+
+(deftest window-test
+  (costs/save-credit! true)
+  (spend! *main* 95.0 (+ (* 31 24) 1))
+  (is (= better (all-used)) "longer than 31 days ago: an earlier month's credit")
+  (spend! *main* 95.0 (- (* 31 24) 1))
+  (is (= saving (all-used)) "within 31 days it can be this month's"))
+
+(deftest unreadable-test
+  (costs/save-credit! true)
+  (spit *anna-file* "not a database, but long enough to be looked at as one by the driver")
+  (with-out-str (is (= saving (all-used)) "unknown spending: the cheaper side"))
+  (with-out-str (is (string? (:error (costs/credit *main*))))))
+
+(deftest own-choice-test
+  (testing "a model or effort chosen before stays"
+    (ai/save! *main* "week_plan" {:line "opus" :effort "low" :delivery "auto"})
+    (ai/save! *main* "debrief" {:line "sonnet" :effort "medium" :delivery "batch"})
+    (costs/save-credit! true)
+    (is (= ["opus" "low"] (used :week_plan)))
+    (is (nil? (:with_credit (shown "week_plan")))))
+  (testing "a stored choice equal to the default is none: only the delivery was chosen"
+    (is (= ["opus" "medium"] (used :debrief)))
+    (is (= "batch" (:delivery (shown "debrief")))))
+  (testing "changing the delivery while the credit lasts doesn't turn its model into a choice"
+    (is (true? (:with_credit (shown "adjust"))))
+    (ai/save! *main* "adjust" {:line "fable" :effort "high" :delivery "instant"})
+    (is (= ["fable" "high"] (used :adjust)))
+    (costs/save-credit! false)
+    (is (= ["opus" "high"] (used :adjust)))
+    (is (not (ai/batch? :adjust :auto)) "the delivery was kept"))
+  (testing "the default's model chosen in place of the credit's stays too"
+    (costs/save-credit! true)
+    (ai/save! *main* "coach_chat" {:line "sonnet" :effort "medium"})
+    (is (= ["sonnet" "medium"] (used :coach_chat)))
+    (ai/reset-all! *main*)
+    (is (= better (all-used)) "Reset to recommended brings the credit's models back")))
+
+(deftest limits-still-stop-test
+  (let [limits (File/createTempFile "coach-limits" ".edn")
+        sent   (atom [])]
+    (try
+      (with-redefs [costs/limits-file (constantly limits)
+                    claude/request*   (fn [opts] (swap! sent conj ((juxt :model :effort) opts))
+                                        {:response {} :usage-raw {} :stop "end_turn"})]
+        (costs/use-db! *main*)
+        (costs/save-credit! true)
+        (costs/save-limits! [{:name nil :monthly_usd 5}])
+        (let [opts {:system "x" :messages [[:user "y"]] :schema {} :task :week_plan}]
+          (claude/request opts)
+          (is (= [["claude-fable-5-2" "high"]] @sent) "a request goes to the better model")
+          (spend! *main* 5.0)
+          (is (thrown? clojure.lang.ExceptionInfo (claude/request opts)))
+          (is (= 1 (count @sent)) "the athlete's own limit still stops requests")))
+      (finally (.delete limits)))))

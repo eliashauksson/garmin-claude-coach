@@ -576,6 +576,12 @@
                              (fn [req]
                                (costs/save-limits! (:limits (body req)))
                                (ok (costs/limits-overview ds)))))}]
+   ;; {:on true}: the key's organization gets the monthly credit of a Claude Max plan
+   ["/claude/credit" {:put (admin-only
+                            (guarded
+                             (fn [req]
+                               (costs/save-credit! (:on (body req)))
+                               (ok (ai/overview ds)))))}]
    ["/claude/check" {:post (fn [_] (ok (claude-check! ds)))}]
    ;; the Claude API key: saved in ~/.config/coach/anthropic-key, never sent back
    ["/claude/key"   {:get    (fn [_] (ok (claude/key-status)))
