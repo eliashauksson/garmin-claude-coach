@@ -279,7 +279,7 @@
                   [:span [:b (climb (nth (:h profile) here)) " m"]]
                   [:span [:b (when (pos? g) "+") g "%"] " " (t "slope")]
                   [:span (t (grounds (route/ground-of k))) (when (route/assumed? k) (str ", " (t "assumed")))]))
-          (list [:span (t "Highest") " " [:b (climb (:high figures)) " m"]]
+          (list [:span (t "High point") " " [:b (climb (:high figures)) " m"]]
                 [:span (t "Down") " " [:b (climb (:down figures)) " m"]]
                 [:span (t "On main roads") " " [:b (km (:main_roads figures)) " km"]]))]
        [:svg.route-chart

@@ -2971,6 +2971,7 @@
    "Give the route a name." "Donne un nom à l'itinéraire."
    "Heatmap" "Heatmap"
    "Height along the route, with the surface below" "Altitude le long de l'itinéraire, avec le revêtement en dessous"
+   "High point" "Point haut"
    "Height profile" "Profil d'altitude"
    "Length" "Longueur"
    "Load again" "Recharger"

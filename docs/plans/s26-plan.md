@@ -91,3 +91,25 @@ Sending to devices (S27), turn-by-turn directions, weather along the way, import
 route to a planned session, Claude suggesting routes.
 
 **Rough time:** one to two hours for building and checks, plus the user's look. Earlier steps recorded no times.
+
+## Execute notes
+
+Built 2026-12-29 in a cloud session, on `claude/project-thread-mszu9h` (locally `step/s26-routes`).
+
+**Different from the plan, and why**
+- Two profiles with three settings instead of four profiles: BRouter keeps a profile by the sum of its parameters, so
+  settings are one number (`setting`), and road and gravel, hike and trail, share most of their rules.
+- Round trips are drawn on our own circles instead of BRouter's round-trip function, and the page asks for one direction
+  at a time, two at once. Usable near Belp in 7 or 8 of 8 directions for every sport, in the valley at Interlaken 5 or 6.
+- The GPX is made in the browser: it has the line already, and no request holds a route.
+- The athlete's time factor learns from the newest 40 activities of the last year.
+- One engine for each running app, not for the whole install. It stops after 10 idle minutes.
+- `coach.vendor` and `coach.files` are taken over unchanged from S20's branch, which isn't merged.
+
+**Checked:** in Chromium on made-up rides: drawing, dragging points and the line, undo, redo, reload, loops for all four sports,
+saving, renaming, GPX, every ground, 3D; phone size upright and sideways with touch; engine killed (starts again by itself), no
+connection, disk full, app gone, a first download (Madeira, 2 MB).
+**Not checked:** a real phone, Safari, Windows, a small server; climbing and time against real rides, as the cloud has none.
+
+**Stopped at:** waits for the user's look. Then: README with its Privacy table, user guide, `docs/development.md`, architecture,
+conventions, known limits; current `main` merged in; the review; the merge.
