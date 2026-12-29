@@ -42,7 +42,7 @@
 
 (deftest gaps-and-pauses
   (let [stream {:lat (vec (concat [nil 47.0 47.001] (repeat 300 47.001) [nil nil 47.003 47.004]))
-                :lon (vec (concat [nil 8.0 8.0] (repeat 300 8.00001) [nil nil 8.0 8.0]))
+                :lon (vec (concat [nil 8.0 8.0] (take 300 (cycle [8.00003 8.0])) [nil nil 8.0 8.0])) ; 2 m to and fro
                 :alt (vec (concat [nil nil 500] (repeat 300 nil) [nil nil 700 700]))}
         r      (flyover/route stream 0.0)]
     (testing "the pause adds nothing and the gap is a straight line: 0.004 degrees"
@@ -88,12 +88,14 @@
   (testing "due east, and due south"
     (is (every? #(near? 90 0.5 %) (bearings (flyover/route (line [47.0 8.0] [47.0 8.1] 500) 0.0))))
     (is (every? #(near? 180 0.5 (abs %)) (bearings (flyover/route (line [47.1 8.0] [47.0 8.0] 500) 0.0)))))
-  (testing "from 350 to 10 degrees it turns by 20, not by 340"
-    (let [tenth (fn [deg] [(* 0.05 (Math/cos (Math/toRadians deg)))
-                           (/ (* 0.05 (Math/sin (Math/toRadians deg))) (Math/cos (Math/toRadians 47.0)))])
-          mid   (mapv + [47.0 8.0] (tenth 350))
-          r     (flyover/route (merge-with into (line [47.0 8.0] mid 300) (line mid (mapv + mid (tenth 10)) 300)) 0.0)
-          bs    (bearings r)]
+  (testing "a bend of 20 degrees turns the camera by 20, not by 340: over north and over south"
+    (doseq [[from to] [[350 10] [170 190]]
+            :let [tenth (fn [deg] [(* 0.05 (Math/cos (Math/toRadians deg)))
+                                   (/ (* 0.05 (Math/sin (Math/toRadians deg))) (Math/cos (Math/toRadians 47.0)))])
+                  mid   (mapv + [47.0 8.0] (tenth from))
+                  bs    (bearings (flyover/route (merge-with into (line [47.0 8.0] mid 300)
+                                                             (line mid (mapv + mid (tenth to)) 300))
+                                                 0.0))]]
       (is (near? 20 1.5 (- (peek bs) (first bs))))
       (is (< (- (apply max bs) (apply min bs)) 22))))
   (testing "switchbacks 30 m wide don't shake the camera: north all the way"

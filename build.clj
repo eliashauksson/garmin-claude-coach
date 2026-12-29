@@ -23,6 +23,9 @@
   ;; the Map tab's 3D view (coach.heat), copied there by npm install
   (when-not (.exists (java.io.File. "resources/public/vendor/maplibre/maplibre-gl.mjs"))
     (throw (ex-info "MapLibre is missing: run npm install" {})))
+  ;; saving a flyover as a video (coach.video), the same way
+  (when-not (.exists (java.io.File. "resources/public/vendor/mediabunny/mediabunny.mjs"))
+    (throw (ex-info "mediabunny is missing: run npm install" {})))
   (clean nil)
   (let [basis (b/create-basis {:project "deps.edn"})]
     (b/copy-dir {:src-dirs ["src/clj" "src/cljc" "resources"] :target-dir class-dir})

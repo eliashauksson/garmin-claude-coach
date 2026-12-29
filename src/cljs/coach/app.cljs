@@ -1,5 +1,6 @@
 (ns coach.app
   (:require [clojure.string :as str]
+            [coach.flyover-map :as flyover-map]
             [coach.heat :as heat]
             [coach.i18n :as i18n :refer [t]]
             [coach.ui :as ui]
@@ -9,6 +10,7 @@
             [coach.views.coach :as coach]
             [coach.views.costs :as costs]
             [coach.views.day :as day]
+            [coach.views.flyover :as flyover]
             [coach.views.heatmap :as heatmap]
             [coach.views.metrics :as metrics]
             [coach.views.more :as more]
@@ -41,7 +43,7 @@
     (case (first segs)
       ;; an activity's page; the activities list and the Data page are gone
       "activities" (if-let [id (second segs)]
-                     {:page :activity :id id}
+                     {:page (if (= "flyover" (nth segs 2 nil)) :flyover :activity) :id id}
                      {:page :today :params {}})
       ;; old link: the calendar is a view of the Plan page
       "calendar"   {:page :plan :params (assoc params :view "calendar")}
@@ -67,13 +69,14 @@
 (defn route-hash [{:keys [page id params]}]
   (let [qs (str/join "&" (for [[k v] params :when (some? v)]
                            (str (name k) "=" (js/encodeURIComponent v))))]
-    (str "#/" (case page :today "" :activity (str "activities/" id) :workout (str "workouts/" id) (name page))
+    (str "#/" (case page :today "" :activity (str "activities/" id) :flyover (str "activities/" id "/flyover")
+              :workout (str "workouts/" id) (name page))
          (when (seq qs) (str "?" qs)))))
 
 (defn urls [{:keys [page id] :as route}]
   (case page
     :day        [(day/url (:date route))]
-    :activity   [(str "/api/activities/" id "?streams=true")]
+    (:activity :flyover) [(str "/api/activities/" id "?streams=true")]
     :workout    [(workout/url id)]
     :map        [heatmap/url heatmap/peaks-url heatmap/map-keys-url]
     :peaks      [peaks/url peaks/squares-url]
@@ -692,6 +695,11 @@
    :scroll-to         scroll-to!
    :scroll-top        (fn [_] (js/window.scrollTo 0 0))
    :back              back!
+   :flyover           flyover-map/command!
+   :flyover-state     (fn [[changes]] (swap! state update-in [:ui :flyover] merge changes))
+   ;; another film: what the one before was doing no longer holds
+   :flyover-option    (fn [[k v]] (swap! state update-in [:ui :flyover]
+                                         #(assoc (select-keys % [:shape :hide?]) k v)))
    :year-picture-save  (fn [_] (summary/download!))
    :year-picture-share (fn [_] (summary/share!))
    :set-lang          (fn [[lang]] (set-lang! lang))
@@ -753,7 +761,7 @@
 (defn view [{:keys [route loading] :as s}]
   (let [page (:page route)
         active (case page
-                 (:activity :day :workout) :plan
+                 (:activity :flyover :day :workout) :plan
                  :coach :today
                  (:metrics :wiki :settings :athlete :peaks :year) :more
                  page)]
@@ -775,6 +783,7 @@
       (case page
         :day        (day/view s (first (urls route)) (:date route))
         :activity   (activity/view s (first (urls route)))
+        :flyover    (flyover/view s (first (urls route)))
         :workout    (workout/view s (first (urls route)))
         :map        (heatmap/view s)
         :plan       (plan/view s (urls route))
@@ -794,9 +803,9 @@
 
 (defn- enter-route
   "The state on `route`. Coming to the Map tab from elsewhere (or loading it) puts its settings back to
-  their defaults, plus what the link there asked for (`:heat-next`)."
+  their defaults, plus what the link there asked for (`:heat-next`). A flyover begins with its own."
   [s route]
-  (cond-> (assoc s :route route)
+  (cond-> (-> (assoc s :route route) (update :ui dissoc :flyover))
     (and (= :map (:page route)) (not= :map (get-in s [:route :page])))
     (update :ui (fn [ui]
                   (-> (apply dissoc ui :heat-next (keys heatmap/defaults))

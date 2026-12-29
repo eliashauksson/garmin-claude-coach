@@ -1,0 +1,306 @@
+(ns coach.flyover-map
+  "Draws the flight over a route (coach.flyover) and saves it as a video (coach.video). MapLibre draws the satellite map
+  on the terrain, and each of its pictures is copied to a canvas of the film's size, which gets the texts. That canvas
+  is what the page shows, scaled to fit, and what is filmed, so the film is what was seen.
+
+  The player is `.-__fly` on the element; the page sends it `command!`s, and it tells the page its phase with the
+  action :flyover-state: loading, playing, paused, ended, saving (with :done, in per cent), ready (with the :file),
+  short (no flight over so short a route) or failed (with the :error)."
+  (:require [coach.canvas-text :as canvas-text :refer [fit-text!]]
+            [coach.charts :as c]
+            [coach.files :as files]
+            [coach.flyover :as flyover]
+            [coach.heat :as heat]
+            [coach.i18n :refer [t]]
+            [coach.ui :as ui]
+            [coach.vendor :as vendor]
+            [coach.video :as video]))
+
+(def sizes "The film's width and height for each shape." {"upright" [720 1280] "wide" [1280 720]})
+(def ^:private short-side 720)
+(def ^:private credit "In every frame, as the owners of the pictures ask for it."
+  "Imagery © Esri and its licensors · Terrain © Mapterhorn")
+(def ^:private patience-ms "How long a frame may wait for its map." 20000)
+
+(defn- tell! [^js fly state]
+  (when-not (.-gone fly) (@heat/action-handler [:flyover-state state])))
+
+;; ---------------------------------------------------------------------------
+;; The map
+
+(defn- lon-lats [points] (into-array (map (fn [[lat lon]] #js [lon lat]) points)))
+
+(defn- style [points color]
+  (let [dem #js {:type "raster-dem" :url heat/terrain-tilejson :tileSize 512 :encoding "terrarium"}]
+    #js {:version 8
+         :sources #js {:sat #js {:type "raster" :tiles #js [heat/satellite-url] :tileSize 256 :maxzoom 18}
+                       :dem dem
+                       :route #js {:type "geojson" :lineMetrics true
+                                   :data #js {:type "Feature" :properties #js {}
+                                              :geometry #js {:type "LineString" :coordinates (lon-lats points)}}}}
+         :terrain #js {:source "dem" :exaggeration 1}
+         :sky (clj->js {"sky-color" "#9cc3e6" "horizon-color" "#e8eef4" "fog-color" "#e8eef4"
+                        "sky-horizon-blend" 0.6 "horizon-fog-blend" 0.6 "fog-ground-blend" 0.85})
+         :layers (clj->js
+                  (into [{:id "bg" :type "background" :paint {"background-color" "#0f1115"}}
+                         {:id "sat" :type "raster" :source "sat" :paint {"raster-fade-duration" 0}}]
+                        (for [[id width color] [["edge" 10 "#ffffff"] ["line" 6 color]]]
+                          {:id id :type "line" :source "route" :layout {"line-join" "round"}
+                           :metadata {:color color}
+                           :paint {"line-width" width "line-gradient" ["step" ["line-progress"] color 1 color]}})))}))
+
+(defn- up-to "The line's colour up to the share `p` of the route, and nothing after it." [color p]
+  (let [none "rgba(0,0,0,0)"]
+    (if (pos? p)
+      #js ["step" #js ["line-progress"] color (min p 0.99999) none]
+      #js ["step" #js ["line-progress"] none 1 none])))
+
+(defn- zoom-for "The zoom at which `width-m` metres are as wide as the film's shorter side." [lat width-m]
+  (min 17 (js/Math.log2 (/ (* 78271.517 (js/Math.cos (/ (* lat js/Math.PI) 180)) short-side) width-m))))
+
+(defn- show!
+  "Moves the map to the film's second `s`; it is drawn with the map's next picture."
+  [^js fly s]
+  (let [^js m (.-map fly)
+        {:keys [lat lon alt width-m pitch bearing progress] :as now} (flyover/at (.-route fly) s)]
+    (set! (.-s fly) s)
+    (set! (.-now fly) now)
+    (.jumpTo m (cond-> #js {:center #js [lon lat] :zoom (zoom-for lat width-m) :pitch pitch :bearing bearing
+                            :padding (.-padding fly)}
+                 alt (doto (aset "elevation" alt))))
+    (doseq [[id color] [["edge" "#ffffff"] ["line" (.-color fly)]]]
+      (.setPaintProperty m id "line-gradient" (up-to color progress)))
+    (.triggerRepaint m)))
+
+;; ---------------------------------------------------------------------------
+;; The film's canvas
+
+(defn- shade! "A dark veil from `y0`, where it is clear, to `y1`." [^js ctx w y0 y1 strength]
+  (let [veil (.createLinearGradient ctx 0 y0 0 y1)]
+    (.addColorStop veil 0 "rgba(10,12,16,0)")
+    (.addColorStop veil 1 (str "rgba(10,12,16," strength ")"))
+    (set! (.-fillStyle ctx) veil)
+    (.fillRect ctx 0 (min y0 y1) w (abs (- y1 y0)))))
+
+(defn- dot! [^js ctx x y r color]
+  (.beginPath ctx)
+  (.arc ctx x y r 0 (* 2 js/Math.PI))
+  (set! (.-fillStyle ctx) color)
+  (.fill ctx))
+
+(defn- profile!
+  "The route's heights in the box, its first `share` in the sport's colour."
+  [^js ctx points [x y w h] share color]
+  (let [n    (count points)
+        alts (map peek points)
+        low  (apply min alts)
+        span (max 50 (- (apply max alts) low))
+        shape! (fn []
+                 (.beginPath ctx)
+                 (.moveTo ctx x (+ y h))
+                 (doseq [[i a] (map-indexed vector alts)]
+                   (.lineTo ctx (+ x (* w (/ i (dec n)))) (- (+ y h) 3 (* (- h 3) (/ (- a low) span)))))
+                 (.lineTo ctx (+ x w) (+ y h))
+                 (.closePath ctx))]
+    (shape!)
+    (set! (.-fillStyle ctx) "rgba(255,255,255,.28)")
+    (.fill ctx)
+    (.save ctx)
+    (.beginPath ctx)
+    (.rect ctx x y (* w share) h)
+    (.clip ctx)
+    (shape!)
+    (set! (.-fillStyle ctx) color)
+    (.fill ctx)
+    (.restore ctx)))
+
+(defn- numbers
+  "[label value] of what is shown at this moment. The distance and the climbing are the activity's own totals at the
+  end, not what the route adds up to."
+  [{:keys [progress climbed here]} {:keys [distance climb]}]
+  (cond-> [[(t "Distance") (str (.toFixed (/ (* progress distance) 1000) 1) " km")]]
+    (peek here)         (conj [(t "Altitude") (str (ui/thousands (js/Math.round (peek here))) " m")])
+    (and climbed climb) (conj [(t "Elevation gain") (str (ui/thousands (js/Math.round (* climbed climb))) " m")])))
+
+(defn- paint!
+  "The map's picture and the texts on the film's canvas."
+  [^js fly]
+  (when-let [{:keys [here progress] :as now} (.-now fly)]
+    (let [^js film (.-film fly) ^js ctx (.getContext film "2d") ^js m (.-map fly)
+          w (.-width film) h (.-height film)
+          {:keys [title sub] :as facts} (.-facts fly)
+          color  (.-color fly)
+          ^js at (.project m #js [(second here) (first here)])
+          margin 40
+          room   (- w margin margin)
+          wide?  (> w h)
+          foot   (- h (if wide? 145 200))]
+      (.drawImage ctx (.getCanvas m) 0 0 w h)
+      (dot! ctx (.-x at) (.-y at) 13 "#ffffff")
+      (dot! ctx (.-x at) (.-y at) 8 color)
+      (shade! ctx w 190 0 0.7)
+      (shade! ctx w (- h 380) h 0.9)
+      (binding [c/*tokens* (.-node fly)]
+        (fit-text! ctx title {:x margin :y 78 :w room :size 40 :weight 800 :color "--text"})
+        (fit-text! ctx sub {:x margin :y 114 :w room :size 24 :weight 600 :color "--text"})
+        (doseq [[i [label value]] (map-indexed vector (numbers now facts))
+                :let [column (/ (min room 760) 3) x (+ margin (* i column))]]
+          (fit-text! ctx label {:x x :y (- foot 42) :w (- column 16) :size 22 :weight 700 :color "--text"})
+          (fit-text! ctx value {:x x :y foot :w (- column 16) :size 40 :weight 800 :color "--text"}))
+        (when (seq (.-profile fly))
+          (profile! ctx (.-profile fly) [margin (+ foot 24) room (if wide? 60 100)] progress color))
+        (fit-text! ctx credit {:x margin :y (- h 26) :w room :size 16 :weight 600 :color "--text"})))))
+
+;; ---------------------------------------------------------------------------
+;; Playing
+
+(defn- play! [^js fly]
+  (when (>= (.-s fly) (.-seconds fly)) (set! (.-s fly) 0))
+  (set! (.-playing fly) true)
+  (tell! fly {:phase "playing"})
+  (let [before (volatile! nil)
+        step (fn step [now]
+               (when (and (.-playing fly) (not (.-gone fly)))
+                 ;; a page that was in the background goes on where it was
+                 (let [s (min (.-seconds fly) (+ (.-s fly) (if @before (min 0.1 (/ (- now @before) 1000)) 0)))]
+                   (vreset! before now)
+                   (show! fly s)
+                   (if (< s (.-seconds fly))
+                     (js/requestAnimationFrame step)
+                     (do (set! (.-playing fly) false)
+                         (tell! fly {:phase "ended"}))))))]
+    (js/requestAnimationFrame step)))
+
+(defn- pause! [^js fly]
+  (set! (.-playing fly) false)
+  (tell! fly {:phase "paused"}))
+
+(defn- still!
+  "A promise of second `s` on the film's canvas, with everything of the map there. While the page is in the background
+  the browser draws nothing, and that time doesn't count."
+  [^js fly s]
+  (js/Promise.
+   (fn [resolve reject]
+     (let [^js m (.-map fly)
+           waited (volatile! 0)
+           timer  (volatile! nil)
+           done   (fn [] (js/clearInterval @timer) (resolve nil))]
+       (vreset! timer (js/setInterval
+                       (fn []
+                         (when-not js/document.hidden (vswap! waited + 1000))
+                         (when (or (.-gone fly) (> @waited patience-ms))
+                           (js/clearInterval @timer)
+                           (.off m "idle" done)
+                           (reject (js/Error. (t "the map servers don't answer")))))
+                       1000))
+       (show! fly s)
+       (.once m "idle" done)))))
+
+(defn- file-name [{:keys [title date]}]
+  (str date " " (.trim (.replace title (js/RegExp. "[^\\p{L}\\p{N} _-]+" "gu") " ")) ".mp4"))
+
+(defn- save! [^js fly]
+  (set! (.-playing fly) false)
+  (set! (.-cancelled fly) false)
+  (tell! fly {:phase "saving" :done 0 :error nil})
+  (let [shown (volatile! 0)]
+    (-> (video/record! {:canvas     (.-film fly)
+                        :seconds    (.-seconds fly)
+                        :draw       #(still! fly %)
+                        :cancelled? #(or (.-gone fly) (.-cancelled fly))
+                        :file-name  (file-name (.-facts fly))
+                        :progress   (fn [share]
+                                      (let [percent (js/Math.floor (* 100 share))]
+                                        (when (not= percent @shown)
+                                          (vreset! shown percent)
+                                          (tell! fly {:done percent}))))})
+        (.then (fn [file] (tell! fly (if file {:phase "ready" :file file} {:phase "paused"}))))
+        (.catch (fn [^js e]
+                  (js/console.error "Video not saved" e)
+                  (tell! fly {:phase "paused" :error (t "The video could not be saved: {0}" (.-message e))}))))))
+
+;; ---------------------------------------------------------------------------
+;; The element
+
+(defn- fit! "Scales the film's canvas so that all of it is in the element." [^js node ^js film]
+  (let [k (min (/ (.-clientWidth node) (.-width film)) (/ (.-clientHeight node) (.-height film)))]
+    (set! (.. film -style -width) (str (* k (.-width film)) "px"))
+    (set! (.. film -style -height) (str (* k (.-height film)) "px"))))
+
+(defn- start! [^js ml ^js fly points still?]
+  (let [^js m (new (.-Map ml)
+                   #js {:container (.-ground fly) :style (style points (.-color fly)) :interactive false
+                        :attributionControl false :fadeDuration 0 :pixelRatio 1 :maxPitch 80})]
+    (set! (.-map fly) m)
+    ;; the camera's height comes from the smoothed route; over the bare ground it would jump with every bump
+    (.setCenterClampedToGround m (nil? (peek (first points))))
+    (.on m "render" #(paint! fly))
+    (.on m "error" (fn [^js e] (js/console.warn "Flyover map" (some-> e .-error .-message))))
+    (.once m "load"
+           (fn []
+             (-> (still! fly (if still? (.-seconds fly) 0))
+                 (.catch (fn [_]))      ; slow map servers: it plays with what is there
+                 (.then #(when-not (.-gone fly)
+                           (if still? (tell! fly {:phase "ended"}) (play! fly)))))))))
+
+(defn- mount! [^js node {:keys [stream hide? shape color facts]}]
+  (let [[w h]  (sizes shape)
+        route  (flyover/route stream (if hide? flyover/hidden-m 0))
+        ground (js/document.createElement "div")
+        film   (js/document.createElement "canvas")
+        still? (.-matches (js/matchMedia "(prefers-reduced-motion: reduce)"))
+        points (:points route)
+        fly    #js {:node node :route route :seconds (:seconds route) :ground ground :film film :s 0
+                    :color (binding [c/*tokens* node] (c/css-var color))
+                    :facts (update facts :distance #(or % (:length-m route)))
+                    :profile (when (peek (first points)) (take-nth 16 points))
+                    :padding #js {:top 60 :bottom (if (= "wide" shape) 210 260) :left 0 :right 0}}]
+    (set! (.-__fly node) fly)
+    (if-not route
+      (js/setTimeout #(tell! fly {:phase "short"}))
+      (do
+        (set! (.-className ground) "flyover-ground")
+        (set! (.. ground -style -width) (str w "px"))
+        (set! (.. ground -style -height) (str h "px"))
+        (set! (.-className film) "flyover-film")
+        (set! (.-width film) w)
+        (set! (.-height film) h)
+        (.append node ground film)
+        (fit! node film)
+        (c/observe-resize! node #(fit! node film))
+        (-> (js/Promise.all #js [(vendor/maplibre) (canvas-text/load-fonts)])
+            (.then (fn [[ml]] (when-not (.-gone fly) (start! ml fly points still?))))
+            (.catch (fn [^js e]
+                      (js/console.error e)
+                      (tell! fly {:phase "failed"
+                                  :error (t "The 3D map could not be loaded: {0}" (ex-message e))}))))))))
+
+(defn stage
+  "The film, playing in the space it gets. `props`: the activity's GPS `:stream`, whether to `:hide?` its ends, the
+  `:shape` (`sizes`), the sport's `:color` (a CSS variable) and the `:facts` {:title :sub :date :distance :climb}.
+  Another shape or other ends are another film."
+  [id {:keys [hide? shape] :as props}]
+  [:div.flyover-stage
+   {:replicant/key (str "flyover|" id "|" shape "|" hide?)
+    :role "img" :aria-label (t "Flyover of {0}" (:title (:facts props)))
+    :replicant/on-render
+    (fn [{:replicant/keys [life-cycle] :as hook}]
+      (let [^js node (:replicant/node hook)]
+        (case life-cycle
+          :replicant.life-cycle/mount (mount! node props)
+          :replicant.life-cycle/unmount (when-let [^js fly (.-__fly node)]
+                                          (set! (.-gone fly) true)
+                                          (some-> (.-map fly) .remove))
+          nil)))}])
+
+(defn command!
+  "play, pause, save, cancel; `file` is the finished film for download and share."
+  [[what file]]
+  (when-let [^js fly (some-> (js/document.querySelector ".flyover-stage") .-__fly)]
+    (case what
+      "play"     (play! fly)
+      "pause"    (pause! fly)
+      "save"     (save! fly)
+      "cancel"   (set! (.-cancelled fly) true)
+      "download" (files/save! file)
+      "share"    (files/share! file false))))
