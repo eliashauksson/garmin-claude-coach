@@ -42,8 +42,8 @@ road 130 m away and the way down as traps; three runs each at 3, 6 and 10 m of G
 | Pairs of the same route | 2,505 of 2,592 (97 %) | 0 |
 
 The time on a climb was typically 2 to 6 s off; in the worst 5 % of cases 7 to 62 s. Two findings shape the build. A climb kept as
-the first recording had it missed most outings that came by another road (about 3 in 10 times lost), so it is **trimmed to the
-stretch that all outings share**. And the track must be **smoothed** first: without it, a 10 m error lost a third of the routes.
+the first recording had it missed most outings that came by another road (about one time in three lost), so it is **trimmed to the
+stretch that all outings share**. And the track must be **smoothed** first: without it, a 10 m error lost almost 4 in 10 routes.
 
 **Not tried: real recordings.** So the first stage of the build is the matcher alone, run read-only on the user's own data, on their
 computer. If it misses clearly more there than here, or finds a wrong match, I come back before building the pages.
