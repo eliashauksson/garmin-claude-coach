@@ -111,6 +111,9 @@ namespace works is in [architecture.md](architecture.md).
 - GPS tracks never leave the machine. A new outside service goes into the README's Privacy table.
 - The year in review's picture is made in the browser and uploaded nowhere. The tracks are on it only once the athlete
   switches them on, which is page state: never a URL parameter or a stored setting.
+- A flyover is made in the browser too. The first and last 200 m stay out of it until the athlete switches that off (page
+  state again), also out of the camera's path; its distance and climbing are the activity's own totals.
+- The credits of Esri and Mapterhorn stand in every frame of a film. Everything saved as a video goes through `coach.video`.
 
 ## Kept in step by hand
 Rules that exist more than once, with no test that holds all the copies together:

@@ -191,7 +191,9 @@
                          (when (or (.-gone fly) (> @waited patience-ms))
                            (js/clearInterval @timer)
                            (.off m "idle" done)
-                           (reject (js/Error. (t "the map servers don't answer")))))
+                           (if (.-gone fly)
+                             (resolve nil) ; the page was left
+                             (reject (js/Error. (t "the map servers don't answer"))))))
                        1000))
        (show! fly s)
        (.once m "idle" done)))))

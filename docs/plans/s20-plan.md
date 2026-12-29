@@ -77,3 +77,18 @@ software graphics and four runs side by side. How fast a real graphics card or a
 ## Out of scope
 Music, photos, summit names on the way, heart rate, flyovers of planned routes, several activities in one film, saving the
 animations of S18 (S19).
+
+## Execute notes
+- The map is always as large as the film (720 x 1280 or 1280 x 720) and its picture is copied to the film's canvas, which the page
+  shows scaled. So there is one drawing for playing and saving, and a phone needs only one map.
+- `at` gives the width of the ground in the picture instead of a zoom. The marker's distance and climbing are shares of the
+  activity's own totals, so the film ends on the numbers of the activity's page, though its ends are hidden.
+- After saving, the page offers Download and Share as buttons: Safari opens the share sheet only straight from a tap.
+- `coach.vendor`, `coach.files` and `coach.canvas-text` were taken out of `heat` and `views/year/summary`, unchanged but for the
+  loader, which now asks again after a failure.
+- Tested in Chromium on made-up data: the file (H.264, 30 frames a second), cancelling, leaving the page while saving, a track that is
+  too short, no heights, a phone's size, German. Each of 12 rules of `coach.flyover` was broken once and caught.
+
+**Where it stopped (2026-12-29):** the user is asked for a look, with the time that saving takes on his computer and his phone. Then:
+his changes; README (feature, Privacy table), user guide and a picture; the final review (his computer with Codex, or
+`/code-review high` here: his choice); the test from a clean checkout; his approval of the merge.
