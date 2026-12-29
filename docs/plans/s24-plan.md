@@ -25,7 +25,7 @@ free choice of parts and jobs are the user's own ideas from the same day.
 and a watch may record plain "cycling". So the type can't tell road from gravel. The pinned Garmin server
 has `get_gear`, but it isn't needed.
 
-- **`src/clj/coach/gear.clj`,** new, pure: `(used activities part)` → km, hours and days since the part's start; `(next-check range
+- **`src/cljc/coach/gear.cljc`,** new, pure: `(used activities part)` → km, hours and days since the part's start; `(next-check range
   last-check)`; `(state …)`; `(learned published past)`; `(gear-for activity gears)` → the gear a new activity gets.
 - **States:** `:ok` (green) before the range, `:check` (amber) in it, `:past` (red) beyond it. The bar ends at the range's upper end.
 - **Checks:** the first at the lower end. After "Still good" the next comes after a third of what is left to the upper end, but at least
@@ -96,3 +96,10 @@ Estimated time: one to two hours to build and test, then the user's look and the
 ## Out of scope
 Phone notifications, gear from or to Garmin, moving a part or wheels from one bike to another, prices, wear by weather or
 power, learning from other athletes, the coach taking gear into account.
+
+## Where it stands (2026-12-29)
+Built and tested on the branch, waiting for the user's look at the page. Then: where the review runs (skill `step`, "Finish"), `docs/architecture.md`,
+README, user guide and `HISTORY.md`, and the merge.
+
+Changed while building: `gear.cljc` is shared, so that the page offers the same items and works out the same checks. Walks get no shoes by
+themselves, as they are done in any shoes. A pair of shoes is one part of its gear. A bike or pair can be renamed or deleted.

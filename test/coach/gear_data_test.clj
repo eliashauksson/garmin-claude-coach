@@ -160,7 +160,8 @@
         "a job doesn't wear out")
     (testing "a job of the athlete's own can count days"
       (gear-data/change-part! ds 3 {:low 14 :high 28 :unit "days"})
-      (is (= ["days" 0 14.0] ((juxt :unit :used :next) (first (filter :name (get-in (overview ds) [:gear 0 :parts])))))))
+      (is (= ["days" 0 14.0] ((juxt :unit :used :next)
+                                 (first (filter :name (get-in (overview ds) [:gear 0 :parts])))))))
     (testing "what can't be added"
       (doseq [bad [{:item "shoes"} {:item "wings"} {:name " "} {:item "chain" :km -1} {:item "sealant" :since (day 1)}
                    {:item "sealant" :since "yesterday"}]]

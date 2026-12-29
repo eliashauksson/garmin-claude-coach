@@ -104,7 +104,7 @@
 
 (defn- shown-part
   "A running part or job as the page shows it. `ended`: every ended one with its :used and :use."
-  [{:keys [id item name model job unit low high last_check started_at gear_id] :as part} use acts ended today]
+  [{:keys [id item name model job unit low high last_check started_at base_km gear_id] :as part} use acts ended today]
   (let [job?      (= 1 job)
         km        (used part acts today)
         before    (filter #(same-item? part %) ended)
@@ -122,7 +122,7 @@
      :state (gear/state rng km)
      :due (boolean (and next-at (>= km next-at)))
      :learned (when-not own (vec past))
-     :started_on (when (not= beginning started_at) (subs started_at 0 10))
+     :started_on (when (and (not= beginning started_at) (zero? base_km)) (subs started_at 0 10))
      ;; the ones before on this gear, the newest first; of a job the days it was done
      :before (->> mine (sort-by :ended_at) reverse
                   (mapv #(-> (select-keys % [:model :used]) (assoc :worn (= 1 (:worn %))

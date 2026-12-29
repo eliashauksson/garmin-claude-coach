@@ -5,6 +5,7 @@
             [coach.ui :as ui]
             [coach.views.debrief :as debrief]
             [coach.views.feedback :as feedback]
+            [coach.views.gear :as gear]
             [coach.views.structure :as st]
             [coach.workout :as w]))
 
@@ -320,7 +321,7 @@
                               (some->> (ui/time-of (:start_time_local a)) (str " · ")))]]
         [:div {:replicant/key "tiles"} (tile-row a family)]
         (debrief/activity-card a)
-        (feedback/activity-card ui-state a)
+        (feedback/activity-card ui-state a (get data gear/url))
         (when-let [p (:planned a)] (planned-section p s))
         (when (seq pts)
           [:div {:replicant/key "map"}
