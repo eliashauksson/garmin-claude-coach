@@ -2943,6 +2943,9 @@
    ;; An activity's flyover
    "Flyover" "Überflug"
    "Flyover of {0}" "Überflug von {0}"
+   "Fastest minute" "Schnellste Minute"
+   "Highest point" "Höchster Punkt"
+   "Top speed" "Höchsttempo"
    "Hide the first and last 200 m" "Die ersten und letzten 200 m verbergen"
    "Saving the video" "Video wird gespeichert"
    "Saving the video: {0} %. Keep this page open." "Video wird gespeichert: {0} %. Lass diese Seite offen."

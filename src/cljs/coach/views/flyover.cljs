@@ -15,6 +15,7 @@
   {:title    (:name a)
    :sub      (str (t (:label (ui/family (:sport a)))) " · " (ui/date-long (:date a)))
    :date     (:date a)
+   :family   (:id (ui/family (:sport a)))
    :distance (when (some-> (:distance_m a) pos?) (:distance_m a))
    :climb    (:elev_gain_m a)})
 
@@ -73,8 +74,8 @@
       [:button.story-close {:aria-label (t "Close") :on {:click [[:back]]}} "×"]]
      [:div.flyover-box {:replicant/key "box"}
       (when a
-        (flyover-map/stage (:id a) {:stream (select-keys (:streams a) [:lat :lon :alt]) :hide? hide? :shape shape
-                                    :color (:color (ui/family (:sport a))) :facts (facts a)}))
+        (flyover-map/stage (:id a) {:stream (select-keys (:streams a) [:t :lat :lon :alt :speed])
+                                    :hide? hide? :shape shape :color (:color (ui/family (:sport a))) :facts (facts a)}))
       (when note [:p.flyover-note {:replicant/key "note"} note])]
      (when (and a (not (#{"short" "failed"} phase)))
        [:div.flyover-controls {:replicant/key "controls"} (controls film shape hide?)])]))

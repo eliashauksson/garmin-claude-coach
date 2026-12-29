@@ -169,7 +169,8 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   saving; what the film is doing is under `[:ui :flyover]`. flyover-map draws it: MapLibre's picture of the second is copied to a canvas of
   the film's size, which gets the texts and is both what is shown and what is filmed
 - cljc flyover: pure, the flight as a function of the film's time: `route` prepares the GPS stream (ends hidden, resampled, a smoothed camera
-  path), `at` says for a second where the camera is and how far the athlete has come
+  path, its highlights), `clear-view` keeps mountains out of the camera's sight, `at` says for a second where the camera is, how far the
+  athlete has come and which labels show
 - video: any drawing that depends on the time saved as an MP4, frame by frame (`record!`: WebCodecs and mediabunny, in
   resources/public/vendor/mediabunny/); it knows nothing of what is drawn. files: saving and sharing a file made in the browser.
   canvas-text: the app's font on a canvas. vendor: loads the libraries under /vendor/ on their first use

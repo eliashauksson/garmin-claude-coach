@@ -114,13 +114,76 @@
     (.fill ctx)
     (.restore ctx)))
 
+(defn- metres "Whole metres; never \"-0 m\"." [x] (str (ui/thousands (+ 0 (js/Math.round x))) " m"))
+
+(defn- highlight-text "[label value] of a highlight." [{:keys [kind value]} family]
+  (case kind
+    :highest [(t "Highest point") (metres value)]
+    :fastest (if (= :run family)
+               [(t "Fastest minute") (str (ui/pace value) " /km")]
+               [(t "Top speed") (str (ui/kmh value) " km/h")])))
+
+(defn- box! [^js ctx x y w h r color]
+  (.beginPath ctx)
+  (.moveTo ctx (+ x r) y)
+  (doseq [[x1 y1 x2 y2] [[(+ x w) y (+ x w) (+ y h)] [(+ x w) (+ y h) x (+ y h)] [x (+ y h) x y] [x y (+ x w) y]]]
+    (.arcTo ctx x1 y1 x2 y2 r))
+  (.closePath ctx)
+  (set! (.-fillStyle ctx) color)
+  (.fill ctx))
+
+(def ^:private label-size [230 92])
+
+(defn- label-spots
+  "Where the labels stand: above their points and inside the picture between `top` and `foot`, a later one above an
+  earlier one that it would cover."
+  [points w top foot]
+  (let [[lw lh] label-size]
+    (reduce (fn [spots [px py]]
+              (let [x (max 20 (min (- w lw 20) (- px (/ lw 2))))
+                    y (max top (min (- foot lh) (- py lh 46)))]
+                (conj spots (reduce (fn [[x y] [ox oy]]
+                                      (if (and (< (abs (- x ox)) (+ lw 8)) (< (abs (- y oy)) (+ lh 8)))
+                                        [x (if (>= (- oy lh 10) top) (- oy lh 10) (+ oy lh 10))]
+                                        [x y]))
+                                    [x y] spots))))
+            [] points)))
+
+(defn- highlights!
+  "A pin on each highlight the flight has reached, and its label while `labels` says so."
+  [^js ctx ^js m {:keys [highlights]} {:keys [progress labels]} {:keys [family]} {:keys [w top foot color]}]
+  (let [points (mapv (fn [{[lat lon] :at}] (let [^js p (.project m #js [lon lat])] [(.-x p) (.-y p)])) highlights)
+        spots  (label-spots points w top foot)
+        [lw lh] label-size]
+    (doseq [[[x y] light] (map vector points highlights) :when (>= progress (:progress light))]
+      (dot! ctx x y 9 "#ffffff")
+      (dot! ctx x y 5 "#0f1115"))
+    ;; all stems first: one may pass behind the other label
+    (doseq [[[px py] [x y] strength] (map vector points spots labels) :when (pos? strength)]
+      (set! (.-globalAlpha ctx) strength)
+      (.beginPath ctx)
+      (.moveTo ctx (max (+ x 20) (min (- (+ x lw) 20) px)) (+ y (/ lh 2)))
+      (.lineTo ctx px (- py 9))
+      (set! (.-strokeStyle ctx) "#ffffff")
+      (set! (.-lineWidth ctx) 3)
+      (.stroke ctx))
+    (doseq [[[x y] light strength] (map vector spots highlights labels)
+            :when (pos? strength)
+            :let [[label value] (highlight-text light family)]]
+      (set! (.-globalAlpha ctx) strength)
+      (box! ctx x y lw lh 14 "rgba(15,17,21,.92)")
+      (box! ctx x (+ y 20) 6 (- lh 40) 3 color)
+      (fit-text! ctx label {:x (+ x 24) :y (+ y 34) :w (- lw 40) :size 21 :weight 700 :color "--text-2"})
+      (fit-text! ctx value {:x (+ x 24) :y (+ y 74) :w (- lw 40) :size 36 :weight 800 :color "--text"}))
+    (set! (.-globalAlpha ctx) 1)))
+
 (defn- numbers
   "[label value] of what is shown at this moment. The distance and the climbing are the activity's own totals at the
   end, not what the route adds up to."
   [{:keys [progress climbed here]} {:keys [distance climb]}]
   (cond-> [[(t "Distance") (str (.toFixed (/ (* progress distance) 1000) 1) " km")]]
-    (peek here)         (conj [(t "Altitude") (str (ui/thousands (js/Math.round (peek here))) " m")])
-    (and climbed climb) (conj [(t "Elevation gain") (str (ui/thousands (js/Math.round (* climbed climb))) " m")])))
+    (peek here)         (conj [(t "Altitude") (metres (peek here))])
+    (and climbed climb) (conj [(t "Elevation gain") (metres (* climbed climb))])))
 
 (defn- paint!
   "The map's picture and the texts on the film's canvas."
@@ -141,6 +204,7 @@
       (shade! ctx w 190 0 0.7)
       (shade! ctx w (- h 380) h 0.9)
       (binding [c/*tokens* (.-node fly)]
+        (highlights! ctx m (.-route fly) now facts {:w w :top 140 :foot (- foot 90) :color color})
         (fit-text! ctx title {:x margin :y 78 :w room :size 40 :weight 800 :color "--text"})
         (fit-text! ctx sub {:x margin :y 114 :w room :size 24 :weight 600 :color "--text"})
         (doseq [[i [label value]] (map-indexed vector (numbers now facts))
@@ -175,10 +239,10 @@
   (set! (.-playing fly) false)
   (tell! fly {:phase "paused"}))
 
-(defn- still!
-  "A promise of second `s` on the film's canvas, with everything of the map there. While the page is in the background
-  the browser draws nothing, and that time doesn't count."
-  [^js fly s]
+(defn- when-idle!
+  "Runs `move!`, which changes the map, and returns a promise of everything of the map being there. While the page is
+  in the background the browser draws nothing, and that time doesn't count."
+  [^js fly move!]
   (js/Promise.
    (fn [resolve reject]
      (let [^js m (.-map fly)
@@ -195,8 +259,11 @@
                              (resolve nil) ; the page was left
                              (reject (js/Error. (t "the map servers don't answer"))))))
                        1000))
-       (show! fly s)
+       (move!)
        (.once m "idle" done)))))
+
+(defn- still! "A promise of second `s` on the film's canvas." [^js fly s]
+  (when-idle! fly #(show! fly s)))
 
 (defn- file-name [{:keys [title date]}]
   (str date " " (.trim (.replace title (js/RegExp. "[^\\p{L}\\p{N} _-]+" "gu") " ")) ".mp4"))
@@ -229,6 +296,23 @@
     (set! (.. film -style -width) (str (* k (.-width film)) "px"))
     (set! (.. film -style -height) (str (* k (.-height film)) "px"))))
 
+(defn- look-over!
+  "A promise of the route with a camera that no mountain blocks: loads the terrain around the whole route once, from
+  high above. Without it (slow map servers) the route stays as it is."
+  [^js fly]
+  (let [^js m (.-map fly)
+        {:keys [whole width-m] :as route} (.-route fly)
+        [w h] [(.-width (.-film fly)) (.-height (.-film fly))]
+        reach (/ (* 1.5 h) (min w h))
+        {:keys [lat lon]} whole]
+    (-> (when-idle! fly #(.jumpTo m #js {:center #js [lon lat] :pitch 0 :bearing 0
+                                         :zoom (zoom-for lat (+ (:width-m whole) (* 2 reach width-m)))}))
+        (.then (fn [_]
+                 (when-not (.-gone fly)
+                   (set! (.-route fly)
+                         (flyover/clear-view route (fn [lat lon] (.queryTerrainElevation m #js [lon lat])) reach)))))
+        (.catch (fn [_])))))
+
 (defn- start! [^js ml ^js fly points still?]
   (let [^js m (new (.-Map ml)
                    #js {:container (.-ground fly) :style (style points (.-color fly)) :interactive false
@@ -240,14 +324,18 @@
     (.on m "error" (fn [^js e] (js/console.warn "Flyover map" (some-> e .-error .-message))))
     (.once m "load"
            (fn []
-             (-> (still! fly (if still? (.-seconds fly) 0))
+             (-> (look-over! fly)
+                 (.then #(still! fly (if still? (.-seconds fly) 0)))
                  (.catch (fn [_]))      ; slow map servers: it plays with what is there
                  (.then #(when-not (.-gone fly)
                            (if still? (tell! fly {:phase "ended"}) (play! fly)))))))))
 
 (defn- mount! [^js node {:keys [stream hide? shape color facts]}]
   (let [[w h]  (sizes shape)
-        route  (flyover/route stream (if hide? flyover/hidden-m 0))
+        wide?  (= "wide" shape)
+        route  (some-> (flyover/route stream (:family facts) (if hide? flyover/hidden-m 0))
+                       ;; the numbers cover more of a wide picture's height
+                       (cond-> wide? (update-in [:whole :width-m] * 1.4)))
         ground (js/document.createElement "div")
         film   (js/document.createElement "canvas")
         still? (.-matches (js/matchMedia "(prefers-reduced-motion: reduce)"))
@@ -256,7 +344,7 @@
                     :color (binding [c/*tokens* node] (c/css-var color))
                     :facts (update facts :distance #(or % (:length-m route)))
                     :profile (when (peek (first points)) (take-nth 16 points))
-                    :padding #js {:top 60 :bottom (if (= "wide" shape) 210 260) :left 0 :right 0}}]
+                    :padding #js {:top 60 :bottom (if wide? 210 260) :left 0 :right 0}}]
     (set! (.-__fly node) fly)
     (if-not route
       (js/setTimeout #(tell! fly {:phase "short"}))
@@ -279,8 +367,8 @@
 
 (defn stage
   "The film, playing in the space it gets. `props`: the activity's GPS `:stream`, whether to `:hide?` its ends, the
-  `:shape` (`sizes`), the sport's `:color` (a CSS variable) and the `:facts` {:title :sub :date :distance :climb}.
-  Another shape or other ends are another film."
+  `:shape` (`sizes`), the sport's `:color` (a CSS variable) and the `:facts`
+  {:title :sub :date :family :distance :climb}. Another shape or other ends are another film."
   [id {:keys [hide? shape] :as props}]
   [:div.flyover-stage
    {:replicant/key (str "flyover|" id "|" shape "|" hide?)

@@ -91,6 +91,15 @@ animations of S18 (S19).
 
 - Saving on the user's computer (Intel Iris Xe): a 25 s upright film in 42 s in Chrome 159 and 54 s in Firefox 162, without page errors.
 
-**Where it stopped (2026-12-29):** the user is asked for a look; a phone can be tried once the app is on the server. Then:
+- **After the user's look (2026-12-29):** "Make it a bit more immersive: Zoom in a bit more, have it go faster. And also show highlights,
+  like fastest speed, highest altitude (not always, but if sensible)". So this holds instead of the figures above:
+  - Length 14 s and 0.3 s for each km, 45 s at most, and 1.5 s for each highlight (10 km: 17 s, before 25 s). The picture is as wide as 2.5 s of
+    flight, before 6 s: 1.9 km instead of 3.2 km for a run of 10 km. The camera is tilted by 65 degrees, before 60.
+  - Highlights: the flight slows to about half around them, a label shows, and again over the whole route at the end. Fastest: a ride's or
+    ski tour's best 5 s, a run's best minute (the windows of "Peak values" on the activity's page), if a quarter faster than the
+    average. Highest: 100 m between bottom and top and 50 m above the start. One in the hidden 200 m is left out, not replaced.
+  - Closer up, ridges hid the route: `clear-view` tries 160 places against the terrain and lets the camera look down more steeply there.
+
+**Where it stopped (2026-12-29):** the user looks again; a phone can be tried once the app is on the server. Then:
 his changes; README (feature, Privacy table), user guide and a picture; the final review (his computer with Codex, or
 `/code-review high` here: his choice); the test from a clean checkout; his approval of the merge.

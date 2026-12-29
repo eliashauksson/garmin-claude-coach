@@ -112,7 +112,8 @@ namespace works is in [architecture.md](architecture.md).
 - The year in review's picture is made in the browser and uploaded nowhere. The tracks are on it only once the athlete
   switches them on, which is page state: never a URL parameter or a stored setting.
 - A flyover is made in the browser too. The first and last 200 m stay out of it until the athlete switches that off (page
-  state again), also out of the camera's path; its distance and climbing are the activity's own totals.
+  state again), also out of the camera's path; its distance and climbing are the activity's own totals. A
+  highlight in the hidden part is left out, and the next best is never shown as the fastest or highest.
 - The credits of Esri and Mapterhorn stand in every frame of a film. Everything saved as a video goes through `coach.video`.
 
 ## Kept in step by hand
