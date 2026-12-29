@@ -40,6 +40,7 @@
             [coach.routing :as routing]
             [coach.season :as season]
             [coach.season-plan :as season-plan]
+            [coach.stretching-data :as stretching-data]
             [coach.sync :as sync]
             [coach.token :as token]
             [coach.translate :as translate]
@@ -146,6 +147,7 @@
                (let [[from to] (date-range query-params 0)]
                  (ok-tr ds {:weeks (plan/weeks ds from to)
                       :workouts (plan/workouts ds from to)
+                      :stretches (plan/stretches ds from to)
                       :extra (with-training-time (plan/extras ds from to))
                       :season (plan/week-info ds (season/today))
                       :block_ending (season-plan/next-block? ds (season/today))})))}]
@@ -376,6 +378,7 @@
                                                              (update :activities with-training-time))
                                                  :season (plan/week-info ds date)
                                                  :planned (plan/workouts ds date date)
+                                                 :stretches (plan/stretches ds date date)
                                                  :extra (mapv :id (plan/extras ds date date))
                                                  ;; the app's own score when Garmin has none
                                                  :readiness_estimate (readiness-estimate/for-date ds date))
@@ -615,6 +618,13 @@
                           (ok {:ok true})))}]
      ["/looking-back/years" {:get (fn [_] (ok (looking-back/years ds)))}]]))
 
+(defn- stretching-routes
+  "The athlete's choices for the stretching routines (coach.stretching), and the main sport they are offered for."
+  [ds]
+  (let [answer (fn [] (ok {:sport (athlete/sport) :prefs (stretching-data/prefs ds)}))]
+    [["/stretching" {:get (fn [_] (answer))
+                     :put (guarded (fn [req] (stretching-data/save-prefs! ds (body req)) (answer)))}]]))
+
 (defn- gear-routes
   "Bikes, shoes, other things and their parts (coach.gear-data). Each change answers with the whole list."
   [ds]
@@ -811,6 +821,7 @@
     (planned-route-routes ds)
     (looking-back-routes ds)
     (gear-routes ds)
+    (stretching-routes ds)
     (cycle-routes ds)
     (trend-routes ds)
     (claude-routes ds)

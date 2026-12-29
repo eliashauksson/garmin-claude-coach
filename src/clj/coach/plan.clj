@@ -9,6 +9,7 @@
             [coach.plan-rules :as rules]
             [coach.season :as season]
             [coach.sport :as sport]
+            [coach.stretching :as stretching]
             [next.jdbc :as jdbc]
             [next.jdbc.result-set :as rs])
   (:import (java.time Instant LocalDate)))
@@ -193,18 +194,28 @@
 
 (defn- resolve-done [ds from to today activities]
   (mapv parse-blocks
-        (with-done (db/query ds ["SELECT * FROM planned_workouts WHERE date BETWEEN ? AND ? AND status <> 'cancelled'
-                                  ORDER BY date, slot" from to])
+        (with-done (remove stretching/stretch?
+                           (db/query ds ["SELECT * FROM planned_workouts WHERE date BETWEEN ? AND ?
+                                          AND status <> 'cancelled' ORDER BY date, slot" from to]))
           activities today (links ds from to))))
 
 (defn workouts
   "Planned workouts in [from, to] with done/missed resolved as of `today`.
-  Cancelled ones (removed by an accepted adjustment) are left out. The athlete's own sessions have :own and their
-  estimated load, :load_est."
+  Cancelled ones (removed by an accepted adjustment) and stretching routines (`stretches`) are left out. The athlete's
+  own sessions have :own and their estimated load, :load_est."
   ([ds from to] (workouts ds from to (today)))
   ([ds from to today]
    (mapv #(cond-> % (rules/own? %) (assoc :own true :load_est (Math/round (double (rules/own-load %)))))
          (resolve-done ds from to today (recorded ds from to)))))
+
+(defn stretches
+  "The stretching routines (coach.stretching) planned in [from, to]. They are no sessions: no recording ticks one off
+  and none is ever missed, so each has the status it was given."
+  [ds from to]
+  (vec (for [w (db/query ds ["SELECT id, date, slot, session_id, reason, status FROM planned_workouts
+                              WHERE date BETWEEN ? AND ? AND status <> 'cancelled' ORDER BY date, slot, id" from to])
+             :when (stretching/stretch? w)]
+         w)))
 
 (defn extra-of
   "The activities among `activities` that are extra: those that were one of the athlete's own sessions in `ws`, with its

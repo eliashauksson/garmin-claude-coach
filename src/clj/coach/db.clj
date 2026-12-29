@@ -439,7 +439,12 @@
       gear_id     INTEGER NOT NULL,
       used        INTEGER NOT NULL DEFAULT 1,
       PRIMARY KEY (activity_id, gear_id))"
-   "CREATE INDEX IF NOT EXISTS activity_things_gear ON activity_things(gear_id)"])
+   "CREATE INDEX IF NOT EXISTS activity_things_gear ON activity_things(gear_id)"
+   ;; the athlete's choices for the stretching routines, one row of JSON (coach.stretching/clean)
+   "CREATE TABLE IF NOT EXISTS stretch_prefs (
+      id         INTEGER PRIMARY KEY CHECK (id = 1),
+      prefs      TEXT NOT NULL,
+      updated_at TEXT NOT NULL)"])
 
 (def ^:private peaks-ddl
   "The shared peaks database (coach.peaks): the same for every athlete of an install; what an athlete
