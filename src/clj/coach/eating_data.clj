@@ -140,7 +140,8 @@
       {:way_of_eating (:way athlete)
        :avoids        (into (:avoid athlete) (:other athlete))
        :supplements_taken (:supplements athlete)
-       :words_only    (:words-only athlete)
+       :words_only    (and (:words-only athlete) (not (:pending athlete)))
+       :athlete_file_unread (:pending athlete)
        :days (mapv (fn [d]
                      {:date (:date d) :suggestion ((if (= today (:date d)) :title :later_title) d) :meaning (:meaning d)
                       :carbohydrate_g (:carbs d) :protein_g (:protein d)

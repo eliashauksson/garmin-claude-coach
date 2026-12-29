@@ -206,7 +206,7 @@ empty and `edits` must be [].")
                           :messages [[:user summary-request]]
                           :schema schema
                           :task :athlete_summary})]
-    (athlete/save-summary-only! (tidy (:summary response)))
+    (athlete/save-summary-only! (tidy (:summary response)) doc)
     (claude/translate-soon! (translate/overview-texts (tidy (:summary response))))
     {:summary (tidy (:summary response)) :usage usage}))
 

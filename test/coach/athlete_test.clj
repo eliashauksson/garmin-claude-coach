@@ -175,6 +175,12 @@
           (testing "after an edit the last known holds, marked as such"
             (athlete/save! "# Me, now with diabetes" nil)
             (is (= {:way "vegan" :pending true} (athlete/eating))))
+          (testing "an answer for the text before an edit doesn't pass for the new one"
+            (with-redefs [claude/request (fn [_] (athlete/save! "# Me, now with a nut allergy" nil)
+                                           {:response {:summary (assoc fresh :eating {:way "keto"})} :usage {}})]
+              (chat/summarise!)
+              (is (nil? (athlete/summary)))
+              (is (= {:way "vegan" :pending true} (athlete/eating)))))
           (athlete/save-summary-only! fresh)
           (reset! requests 5))
         (testing "one that doesn't say whether the athlete trains without a race is kept with a date, rewritten without"

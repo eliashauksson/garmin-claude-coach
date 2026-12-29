@@ -394,12 +394,14 @@
   (let [[lo hi] per_hour
         no-gluten? (some #{"gluten"} (:avoid athlete))]
     (cond
+      (:pending athlete)
+      [(text (tk "What to eat and drink during it follows once the coach has read your athlete information."))]
+      (:words-only athlete)
+      [(text (tk "Agree with your doctor or dietitian what to eat and drink during it."))]
       (nil? per_hour)
       [(text (cond (> (or (:min s) 0) 150) (tk "Take food along and eat when you feel like it.")
                    (>= (or (:min s) 0) 75) (tk "Water is enough. Take something to eat in case it gets longer.")
                    :else                   (tk "Water is enough.")))]
-      (:words-only athlete)
-      [(text (tk "Agree with your doctor or dietitian what to eat and drink during it."))]
       (keto? athlete)
       [(text (tk "Water and salt. Take a gel along in case you run empty."))]
       :else
@@ -461,7 +463,7 @@
 (def ^:private keto-meanings
   {0 (tk "Vegetables, a portion of protein at every meal, and enough fat to be full.")
    1 (tk "Vegetables, a portion of protein at every meal, and a bit more fat than usual.")
-   2 (tk "Bigger portions of protein and fat at every meal, and something soon after training.")
+   2 (tk "Bigger portions of protein and fat at every meal, and something soon after training. Keto costs the most speed in long and hard sessions.")
    3 (tk "Clearly bigger meals with more fat, and an extra one. This is the kind of day where keto fits training least.")})
 
 (def ^:private plates "Shares of the plate: starchy food (keto: fatty food), protein, vegetables and fruit."
@@ -595,9 +597,8 @@
   Everything, with nothing avoided, for one without it; an unknown way or food is dropped. While it is `pending` (Claude
   hasn't read the athlete's current file), nobody knows of a new illness or allergy: then `:words-only` holds too."
   [{:keys [avoid other supplements words_only pending] :as eating}]
-  (let [known (way (:way eating))
-        avoid (vec (filter avoidable (distinct avoid)))
-        other (vec (remove str/blank? other))]
-    {:way (:id known "everything") :known? (boolean (or known (seq avoid) (seq other)))
-     :avoid avoid :other other :supplements (vec (remove str/blank? supplements))
+  (let [known (way (:way eating))]
+    {:way (:id known "everything") :known? (boolean known)
+     :avoid (vec (filter avoidable (distinct avoid)))
+     :other (vec (remove str/blank? other)) :supplements (vec (remove str/blank? supplements))
      :pending (true? pending) :words-only (boolean (or (true? words_only) (true? pending)))}))

@@ -99,12 +99,15 @@
   (reduce + 0 (for [{:keys [food amount]} items :when amount]
                 (* 0.01 amount (get grams-of-one food 1) (nth (per-100 food) n)))))
 
+(defn- during-carbs "g carbohydrate eaten during a day's sessions, the middle." [day]
+  (reduce + (for [{{:keys [per_hour] :as s} :session} (:meals day) :when per_hour]
+              (* (/ (reduce + per_hour) 2) (/ (:min s) 60.0)))))
+
 (defn- eaten
   "[least most] g of nutrient `n` in a day, whichever ideas are chosen, with what is eaten during the sessions
   (carbohydrate only, the middle)."
   [day n]
-  (let [during (if (pos? n) 0 (reduce + (for [{{:keys [per_hour] :as s} :session} (:meals day) :when per_hour]
-                                          (* (/ (reduce + per_hour) 2) (/ (:min s) 60.0)))))
+  (let [during (if (pos? n) 0 (during-carbs day))
         ideas  (for [m (:meals day) :when (:ideas m)] (map #(brings n %) (:ideas m)))]
     [(+ during (reduce + (map #(apply min %) ideas))) (+ during (reduce + (map #(apply max %) ideas)))]))
 
@@ -187,6 +190,15 @@
                     per-kg (/ mean kg (if (= "snack" (:id m)) 0.65 1))]]
         (is (= (cond (< per-kg 1.25) 0 (< per-kg 1.75) 1 :else 2) (:carb m)) (pr-str kg s (:id m) per-kg))))))
 
+(deftest a-very-long-hard-day-still-has-meals
+  (testing "7 h with 60 to 90 g/h fill a light athlete's band, 540 g at most; the meals bring 2.2 g per kg all the same"
+    (doseq [way (remove #{"keto"} (map :id eating/ways)) avoid avoid-sets
+            :let [day           (eating/day [(ride 420 true)] [] {:way way :avoid avoid :kg 45 :amounts? true})
+                  [least most]  (eaten day 0)]]
+      (is (= [520 620] (:carbs day)) "60 g x 7 h + 99 g; 75 g x 7 h + 99 g, to 10 g")
+      (is (>= (- least (during-carbs day)) (* 2.2 45 0.9)) (pr-str way avoid))
+      (is (<= most (* 1.15 620)) (pr-str way avoid)))))
+
 (def is-or-has
   "What each food is or contains, by hand, in the words of the ways and of `avoid`."
   {"oats" #{"gluten"} "bread" #{"gluten"} "bread-jam" #{"gluten"} "pasta" #{"gluten"} "oat-drink" #{"gluten"}
@@ -250,7 +262,8 @@
     (is (nil? (:carbs day)) "no carbohydrate is asked for")
     (is (= 125 (:protein day)))
     (is (not-any? :per_hour (map :session (:meals day))))
-    (is (= 1 (count (re-seq #"keto" (pr-str (eating/day [(ride 120) (run 100)] [] (assoc me :way "keto"))))))
+    (is (= [1 1] (for [s [[(ride 120)] [(ride 120) (run 100)]]]
+                   (count (re-seq #"(?i)keto" (pr-str (eating/day s [] (assoc me :way "keto")))))))
         "what it costs is said once, however many sessions")))
 
 (deftest nothing-for-an-ill-athlete-to-dose
@@ -261,6 +274,10 @@
                                     (eating/supplements a {:days some-days :month 1 :race-in 3})
                                     (map #(eating/day % [] a) some-days))))
           way))
+    (testing "nor told that water is enough; an unread file sends nobody to the doctor"
+      (doseq [s [[(run 45)] [(run 85)] [(ride 240)]]
+              [flags said] [[{} #"Agree with your doctor"] [{:pending true} #"once the coach has read"]]]
+        (is (every? #(re-find said (pr-str %)) (keep :lines (:meals (eating/day s [] (merge ill flags))))) (pr-str s))))
     (is (re-find #"15 µg" (pr-str (eating/nutrients me))) "the others see it")
     (testing "without grams: none for creatine either"
       (is (not (re-find #"\d g" (pr-str (eating/supplements (assoc me :way "vegan" :amounts? false)
@@ -302,9 +319,8 @@
   (testing "while Claude hasn't read the current file: what was known, and no amounts"
     (is (= [["nuts"] true true] ((juxt :avoid :words-only :pending)
                                  (eating/from-summary {:avoid ["nuts"] :words_only false :pending true})))))
-  (testing "an allergy alone is something to know"
-    (is (= [true "everything"] ((juxt :known? :way) (eating/from-summary {:way "" :avoid ["nuts"]}))))
-    (is (true? (:known? (eating/from-summary {:way "" :other ["celery"]})))))
+  (testing "an allergy alone is kept, and says nothing about meat"
+    (is (= [false "everything" ["nuts"]] ((juxt :known? :way :avoid) (eating/from-summary {:way "" :avoid ["nuts"]})))))
   (is (= {:way "vegan" :known? true :avoid ["soy"] :other ["celery"] :supplements ["B12"] :words-only true
           :pending false}
          (eating/from-summary {:way "vegan" :avoid ["soy" "soy" "air"] :other ["celery" ""] :supplements ["B12"]

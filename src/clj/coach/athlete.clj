@@ -138,7 +138,11 @@
       (spit (doc-file) (str (str/trim text) "\n"))
       (save-summary! (content) nil))))
 
-(defn save-summary-only! [overview] (save-summary! (content) overview))
+(defn save-summary-only!
+  "Stores the `overview` made for `text` (default: the current one). One for a text that has changed meanwhile is
+  dropped: it knows nothing of what was added."
+  ([overview] (save-summary-only! overview (content)))
+  ([overview text] (when (= text (content)) (save-summary! text overview))))
 
 (defn status []
   {:exists  (boolean (content))

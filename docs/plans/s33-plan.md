@@ -93,7 +93,8 @@ cost for hard and long sessions once and never marks carbohydrate as missing. Fo
 
 ## Changed after the reviews
 
-- While Claude hasn't read the current athlete file, the last known way of eating and allergies hold, and no amounts are shown.
+- While Claude hasn't read the current athlete file, the last known way of eating and allergies hold, and no amounts are shown;
+  a button has Claude read it. An answer of Claude for a file that was edited meanwhile is dropped.
 - Very long days of light athletes stay under 80% of the day's energy; a gentle sport beside another counts as an hour at most.
 - A second protein food when the first one's portion isn't enough. Hard rides get 60 to 90 g/h from 2.5 hours (d).
 - With `words_only` no dose stands anywhere, and what to eat during a session is for the doctor or dietitian.

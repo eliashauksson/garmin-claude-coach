@@ -123,23 +123,28 @@
   (ui/card {:class "eat-way"}
            (ui/label-row {:icon :fork :accent "--green" :tint "--tint-green" :soft? true :label (t "How you eat")
                           :right right})
+           (when (or known (seq avoid))
+             [:div.pills (when known [:span.pill.current (t label)])
+              (for [a avoid] [:span.pill {:replicant/key a} (t "without {0}" (inside a))])])
            (if known
-             (list
-              [:div.pills [:span.pill.current (t label)]
-               (for [a avoid] [:span.pill {:replicant/key a} (t "without {0}" (inside a))])]
-              [:p (t note)])
+             [:p (t note)]
              [:p (t "The coach doesn't know yet how you eat. Tell it with Edit with Claude: for example that you eat vegetarian, what you don't tolerate and which supplements you take.")])
            (when (seq other) [:p (t "You also leave out: {0}." (str/join ", " other))])
            (when (seq taken) [:p (t "You take: {0}." (str/join ", " taken))])))
 
 (defn- meal-notes
   "What to know about the example meals: whom they are for, and what they can't take into account."
-  [{:keys [way avoid other words_only pending weight grams]}]
+  [{:keys [way avoid other words_only pending summarising weight grams]}]
   [:div.eat-notes
    (when pending
-     [:p.notice (t "The coach hasn't read your current athlete information yet. Until then there are no amounts, and you have to check yourself that the meals fit you.")])
+     [:p.notice (t "The coach hasn't read your current athlete information. Until it has, there are no amounts, and you have to check yourself that the meals fit you.") " "
+      (if summarising
+        [:span.sub (t "Claude is reading it…")]
+        [:button.pill {:on {:click [[:athlete-summary]]}} (t "Let Claude read it now")])])
    (when-not (or (:known way) pending)
-     [:p.notice (t "The coach doesn't know yet how you eat, so these meals are for someone who eats everything.") " "
+     [:p.notice (if (seq avoid)
+                  (t "The coach knows what you leave out, but not yet whether you eat meat, fish and dairy.")
+                  (t "The coach doesn't know yet how you eat, so these meals are for someone who eats everything.")) " "
       [:a.link {:href "#/athlete"} (t "Tell it under Athlete")]])
    (when (seq other)
      [:p.notice (t "You also leave out: {0}. The examples don't take that into account, so check them yourself." (str/join ", " other))])

@@ -161,6 +161,7 @@
           (is (str/includes? system "Never give a calorie target"))
           (is (= "vegan" (:way_of_eating sent)))
           (is (= [(:carbs shown) (:protein shown)] ((juxt :carbohydrate_g :protein_g) (first (:days sent)))))
+          (is (= [false false] ((juxt :words_only :athlete_file_unread) sent)))
           (is (= [[60 90]] (map :carbohydrate_g_per_hour (:during (first (:days sent)))))))))))
 
 (deftest the-overview-names-how-the-athlete-eats
