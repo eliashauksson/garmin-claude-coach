@@ -1,6 +1,7 @@
 (ns coach.credit-test
   "The monthly API credit of a Claude Max plan: better models while it lasts, for all athletes together."
-  (:require [clojure.test :refer [deftest is testing use-fixtures]]
+  (:require [clojure.data.json :as json]
+            [clojure.test :refer [deftest is testing use-fixtures]]
             [coach.ai-settings :as ai]
             [coach.claude :as claude]
             [coach.costs :as costs]
@@ -112,7 +113,10 @@
 (deftest own-choice-test
   (testing "a model or effort chosen before stays"
     (ai/save! *main* "week_plan" {:line "opus" :effort "low" :delivery "auto"})
-    (ai/save! *main* "debrief" {:line "sonnet" :effort "medium" :delivery "batch"})
+    ;; as earlier versions stored it when only the delivery was changed
+    (db/set-state! *main* :ai_settings
+                   (json/write-str (assoc (json/read-str (db/get-state *main* :ai_settings))
+                                          "debrief" {:line "sonnet" :effort "medium" :delivery "batch"})))
     (costs/save-credit! true)
     (is (= ["opus" "low"] (used :week_plan)))
     (is (nil? (:with_credit (shown "week_plan")))))
