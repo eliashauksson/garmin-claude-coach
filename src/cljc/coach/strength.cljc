@@ -16,31 +16,31 @@
   seconds in place of repetitions; :legs; :heavy, its repetitions follow the program's phase; :with, the equipment it
   can be done with. In the order they are offered."
   (array-map
-   "squat"        {:move :squat :step 2.5 :legs true :heavy true :with #{"gym"}}
-   "goblet"       {:move :squat :step 2 :legs true :heavy true :with #{"gym" "dumbbells"}}
-   "airsquat"     {:move :squat :legs true :with #{"gym" "dumbbells" "none"}}
-   "rdl"          {:move :hinge :step 2.5 :legs true :heavy true :with #{"gym"}}
-   "rdldb"        {:move :hinge :step 2 :each true :legs true :heavy true :with #{"gym" "dumbbells"}}
-   "hipthrust"    {:move :hinge :step 2.5 :legs true :heavy true :with #{"gym"}}
-   "bridge"       {:move :hinge :sides true :legs true :with #{"gym" "dumbbells" "none"}}
-   "split"        {:move :single :step 2 :each true :sides true :legs true :heavy true :with #{"gym" "dumbbells" "none"}}
-   "stepup"       {:move :single :step 2 :each true :sides true :legs true :heavy true :with #{"gym" "dumbbells" "none"}}
-   "lunge"        {:move :single :step 2 :each true :sides true :legs true :heavy true :with #{"gym" "dumbbells" "none"}}
-   "calf"         {:move :calf :step 2 :each true :legs true :with #{"gym" "dumbbells" "none"}}
-   "calfseat"     {:move :calf :step 2 :each true :legs true :with #{"gym" "dumbbells"}}
-   "hipside"      {:move :hip :sides true :with #{"gym" "dumbbells" "none"}}
-   "deadbug"      {:move :trunk :sides true :with #{"gym" "dumbbells" "none"}}
-   "birddog"      {:move :trunk :sides true :with #{"gym" "dumbbells" "none"}}
-   "plank"        {:move :trunk :sides true :timed true :with #{"gym" "dumbbells" "none"}}
-   "frontplank"   {:move :trunk :timed true :with #{"gym" "dumbbells" "none"}}
-   "pallof"       {:move :trunk :sides true :with #{"gym" "dumbbells"}}
-   "row"          {:move :pull :step 2 :sides true :with #{"gym" "dumbbells"}}
-   "pullup"       {:move :pull :with #{"gym"}}
-   "pulldown"     {:move :pull :step 2.5 :with #{"gym"}}
-   "pushup"       {:move :push :with #{"gym" "dumbbells" "none"}}
-   "bench"        {:move :push :step 2.5 :with #{"gym"}}
-   "press"        {:move :push :step 2 :each true :with #{"gym" "dumbbells"}}
-   "rotate"       {:move :shoulder :sides true :with #{"gym" "dumbbells"}}))
+   "squat"       {:move :squat :step 2.5 :legs true :heavy true :with #{"gym"}}
+   "goblet"      {:move :squat :step 2 :legs true :heavy true :with #{"gym" "dumbbells"}}
+   "airsquat"    {:move :squat :legs true :with #{"gym" "dumbbells" "none"}}
+   "rdl"         {:move :hinge :step 2.5 :legs true :heavy true :with #{"gym"}}
+   "rdldb"       {:move :hinge :step 2 :each true :legs true :heavy true :with #{"gym" "dumbbells"}}
+   "hipthrust"   {:move :hinge :step 2.5 :legs true :heavy true :with #{"gym"}}
+   "bridge"      {:move :hinge :sides true :legs true :with #{"gym" "dumbbells" "none"}}
+   "split"       {:move :single :step 2 :each true :sides true :legs true :heavy true :with #{"gym" "dumbbells" "none"}}
+   "stepup"      {:move :single :step 2 :each true :sides true :legs true :heavy true :with #{"gym" "dumbbells" "none"}}
+   "lunge"       {:move :single :step 2 :each true :sides true :legs true :heavy true :with #{"gym" "dumbbells" "none"}}
+   "calf"        {:move :calf :step 2 :each true :legs true :with #{"gym" "dumbbells" "none"}}
+   "calfseat"    {:move :calf :step 2 :each true :legs true :with #{"gym" "dumbbells"}}
+   "hipside"     {:move :hip :sides true :with #{"gym" "dumbbells" "none"}}
+   "deadbug"     {:move :trunk :sides true :with #{"gym" "dumbbells" "none"}}
+   "birddog"     {:move :trunk :sides true :with #{"gym" "dumbbells" "none"}}
+   "plank"       {:move :trunk :sides true :timed true :with #{"gym" "dumbbells" "none"}}
+   "frontplank"  {:move :trunk :timed true :with #{"gym" "dumbbells" "none"}}
+   "pallof"      {:move :trunk :sides true :with #{"gym" "dumbbells"}}
+   "row"         {:move :pull :step 2 :sides true :with #{"gym" "dumbbells"}}
+   "pullup"      {:move :pull :with #{"gym"}}
+   "pulldown"    {:move :pull :step 2.5 :with #{"gym"}}
+   "pushup"      {:move :push :with #{"gym" "dumbbells" "none"}}
+   "bench"       {:move :push :step 2.5 :with #{"gym"}}
+   "press"       {:move :push :step 2 :each true :with #{"gym" "dumbbells"}}
+   "rotate"      {:move :shoulder :sides true :with #{"gym" "dumbbells"}}))
 
 (def equipments [["gym" (tk "Gym with a barbell")] ["dumbbells" (tk "Dumbbells at home")] ["none" (tk "No equipment")]])
 (def equipment-ids (set (map first equipments)))
@@ -81,8 +81,8 @@
 (defn- heavy [n] [[:heavy1 (half-up n)] [:heavy2 (- n (half-up n))]])
 
 (defn- keeping
-  "The `left` weeks after a heavy block: once a week, but never more than 10 weeks of that in a row, as strength fades. In
-  between comes another heavy block of up to 8 weeks, the last one ending 4 weeks before the goal."
+  "The `left` weeks after a heavy block: once a week, but never more than 10 weeks of that in a row, as strength fades.
+  In between comes another heavy block of up to 8 weeks, the last one ending 4 weeks before the goal."
   [left]
   (cond (<= left 10) [[:keep left]]
         (<= left 22) (let [again (min 8 (- left 7))]
@@ -91,8 +91,8 @@
 
 (defn phases
   "How `weeks` weeks are split: 4 to learn the movements, 8 to 12 heavy ones (fewer when the goal is near), then once a
-  week until the goal (`keeping`). Without a dated goal (`ongoing?`) there is nothing to keep it for: all is learning and
-  heavy. [{:id :learn|:heavy1|:heavy2|:keep :from :to}], weeks counted from 1."
+  week until the goal (`keeping`). Without a dated goal (`ongoing?`) there is nothing to keep it for: all is learning
+  and heavy. [{:id :learn|:heavy1|:heavy2|:keep :from :to}], weeks counted from 1."
   [weeks & [ongoing?]]
   (let [block #(concat [[:learn 4]] (heavy %))
         near  (max 0 (- weeks 6))
@@ -140,8 +140,8 @@
   (when kg (let [n (long kg)] (if (== n kg) n (double kg)))))
 
 (defn- held-kg
-  "The heaviest weight at which all planned sets were done with all planned repetitions, nil when there is none. More sets
-  than planned, or lighter ones to warm up, don't matter."
+  "The heaviest weight at which all planned sets were done with all planned repetitions, nil when there is none. More
+  sets than planned, or lighter ones to warm up, don't matter."
   [{:keys [plan sets]}]
   (let [full (sort > (keep #(when (>= (:reps %) (:reps plan)) (or (:kg %) 0)) sets))]
     (when (and (pos? (:sets plan)) (>= (count full) (:sets plan))) (nth full (dec (:sets plan))))))
@@ -195,8 +195,8 @@
                     (some #(some-> (:kg %) pos?) (mapcat :sets logs))))))
 
 (defn target
-  "What to do for `entry` next time: {:sets :reps :kg :change}. `logs`: this exercise's logged sessions, the newest first,
-  each {:at :plan {:sets :reps :kg} :sets [{:reps :kg :left}]}; `reps`: those of the heavy exercises now (`reps-in`);
+  "What to do for `entry` next time: {:sets :reps :kg :change}. `logs`: this exercise's logged sessions, the newest
+  first, each {:at :plan {:sets :reps :kg} :sets [{:reps :kg :left}]}; `reps`: those of the heavy exercises now (`reps-in`);
   `keep?`: only two sets. What the athlete set by hand (:set_at) counts until the next log.
   :change says why: :start, :find (weight not known yet), :phase, :up, :close, :missed, :less, :top."
   [entry {:keys [equipment reps keep? logs]}]
@@ -266,7 +266,8 @@
   (let [entries (mapcat sessions letters)
         moves   (set (map (comp :move exercise) entries))]
     (vec (remove nil?
-                 [(when-not (some #{:squat :single} moves) (t "No exercise bends the knees under load, such as a squat."))
+                 [(when-not (some #{:squat :single} moves)
+                    (t "No exercise bends the knees under load, such as a squat."))
                   (when-not (moves :hinge) (t "No exercise for the back of the legs, such as a Romanian deadlift."))
                   (when-not (moves :trunk) (t "No exercise for the trunk."))
                   (when (some #(and (not (own? %)) (not (contains? (:with (exercise %)) equipment))) entries)
@@ -285,8 +286,8 @@
              [letter (into kept (remove (fn [p] (some #(same-exercise? p %) kept)) pinned))])))
 
 (defn with-details
-  "`sessions` proposed by Claude with what `before` knows of the same exercise and the answer can't say: when the athlete
-  set it by hand."
+  "`sessions` proposed by Claude with what `before` knows of the same exercise and the answer can't say: when the
+  athlete set it by hand."
   [before sessions]
   (let [known (mapcat before letters)]
     (update-vals sessions
