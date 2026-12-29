@@ -335,7 +335,44 @@
       created_at  TEXT NOT NULL)"
    "CREATE UNIQUE INDEX IF NOT EXISTS summits_peak_activity ON summits(peak_id, activity_id)
       WHERE activity_id IS NOT NULL"
-   "CREATE INDEX IF NOT EXISTS summits_activity ON summits(activity_id)"])
+   "CREATE INDEX IF NOT EXISTS summits_activity ON summits(activity_id)"
+   ;; bikes and shoes (coach.gear-data). base_km: before the app counts. default_from/_to: the dates between which new
+   ;; activities get it (coach.gear/gear-for)
+   "CREATE TABLE IF NOT EXISTS gear (
+      id           INTEGER PRIMARY KEY AUTOINCREMENT,
+      kind         TEXT NOT NULL,
+      name         TEXT NOT NULL,
+      use          TEXT NOT NULL,
+      base_km      REAL NOT NULL DEFAULT 0,
+      default_from TEXT,
+      default_to   TEXT,
+      retired_at   TEXT,
+      created_at   TEXT NOT NULL)"
+   ;; a bike's parts and jobs; a pair of shoes is one part of its gear. A replaced part, or a job done, ends its row
+   ;; (ended_at) and starts a new one. item: coach.gear/items, or null for one with a name of the athlete's. low/high:
+   ;; the athlete's own range. started_at/ended_at: local date and time, as activities have them
+   "CREATE TABLE IF NOT EXISTS gear_parts (
+      id         INTEGER PRIMARY KEY AUTOINCREMENT,
+      gear_id    INTEGER NOT NULL,
+      item       TEXT,
+      name       TEXT,
+      model      TEXT,
+      job        INTEGER NOT NULL DEFAULT 0,
+      unit       TEXT NOT NULL DEFAULT 'km',
+      low        REAL,
+      high       REAL,
+      base_km    REAL NOT NULL DEFAULT 0,
+      started_at TEXT NOT NULL,
+      last_check REAL,
+      ended_at   TEXT,
+      worn       INTEGER NOT NULL DEFAULT 0)"
+   "CREATE INDEX IF NOT EXISTS gear_parts_gear ON gear_parts(gear_id)"
+   ;; the gear of an activity; gear_id null: the athlete said none
+   "CREATE TABLE IF NOT EXISTS activity_gear (
+      activity_id INTEGER PRIMARY KEY,
+      gear_id     INTEGER,
+      by_hand     INTEGER NOT NULL DEFAULT 0)"
+   "CREATE INDEX IF NOT EXISTS activity_gear_gear ON activity_gear(gear_id)"])
 
 (def ^:private peaks-ddl
   "The shared peaks database (coach.peaks): the same for every athlete of an install; what an athlete

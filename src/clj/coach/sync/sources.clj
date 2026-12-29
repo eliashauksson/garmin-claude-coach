@@ -78,14 +78,14 @@
       id)))
 
 (defn drop-activity! [ds id]
-  (doseq [t ["activity_streams" "activity_metrics"]]
+  (doseq [t ["activity_streams" "activity_metrics" "activity_gear"]]
     (next.jdbc/execute! ds [(str "DELETE FROM " t " WHERE activity_id = ?") id]))
   (next.jdbc/execute! ds ["DELETE FROM activities WHERE id = ?" id]))
 
 (defn relink-stored!
   "Activities stored under their source's own id (before local-id-base, too
   big for the browser) are stored again through store-source-activity!,
-  without fetching anything. Feedback moves along. Returns the new ids."
+  without fetching anything. Feedback and gear move along. Returns the new ids."
   [ds]
   (let [rows (db/query ds ["SELECT * FROM activities WHERE id > ?" js-max-int])]
     (vec
@@ -100,6 +100,7 @@
          (next.jdbc/execute! ds
                              ["UPDATE OR IGNORE activity_feedback SET activity_id = ? WHERE activity_id = ?" new old])
          (next.jdbc/execute! ds ["DELETE FROM activity_feedback WHERE activity_id = ?" old])
+         (next.jdbc/execute! ds ["UPDATE OR IGNORE activity_gear SET activity_id = ? WHERE activity_id = ?" new old])
          (drop-activity! ds old)
          new)))))
 
