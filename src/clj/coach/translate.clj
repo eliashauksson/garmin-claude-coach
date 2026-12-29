@@ -1,6 +1,6 @@
 (ns coach.translate
   "Claude's own texts (season plan, proposals, planned sessions, the athlete
-  overview, coach's notes, reviews of a year) in every dashboard language.
+  overview, coach's notes, reviews of a year, the strength program) in every dashboard language.
 
   When a Claude result comes back, its texts are translated once into the
   other languages (task :translation, Claude Sonnet at low effort by
@@ -81,7 +81,12 @@
                  ;; the reviews of the years (coach.year-review)
                  (mapcat #(conj (json/read-str (:paragraphs %)) (:next_year %))
                          (db/query ds ["SELECT paragraphs, next_year FROM year_reviews
-                                        WHERE paragraphs IS NOT NULL ORDER BY year"])))
+                                        WHERE paragraphs IS NOT NULL ORDER BY year"]))
+                 ;; the strength program and the open proposal (coach.strength-plan)
+                 (mapcat #(cons (:reply %) (for [[_ entries] (json/read-str (:sessions %) :key-fn keyword), e entries]
+                                             (:why e)))
+                         (db/query ds ["SELECT reply, sessions FROM strength_programs
+                                        WHERE status IN ('active', 'proposed') AND sessions IS NOT NULL"])))
          (filter translatable?)
          distinct
          vec)))

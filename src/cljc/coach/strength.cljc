@@ -286,15 +286,19 @@
              [letter (into kept (remove (fn [p] (some #(same-exercise? p %) kept)) pinned))])))
 
 (defn with-details
-  "`sessions` proposed by Claude with what `before` knows of the same exercise and the answer can't say: when the
-  athlete set it by hand."
-  [before sessions]
-  (let [known (mapcat before letters)]
-    (update-vals sessions
-                 (fn [entries]
-                   (mapv (fn [e]
-                           (let [was (some #(when (same-exercise? e %) %) known)]
-                             (cond-> e
-                               (and (:set_at was) (= (:reps e) (:reps was)) (= (:kg e) (:kg was)))
-                               (assoc :set_at (:set_at was)))))
-                         entries)))))
+  "`sessions` proposed by Claude, who saw `shown`, the entries of the program with their :target, and answers with
+  weights and repetitions of today. Where they are the target's, the stored entry holds and goes on following the log;
+  where they differ, they count from `at` on, as a value set by hand. No weight in the answer is no change of it."
+  [shown sessions at]
+  (into {} (for [letter letters
+                 :let [known (concat (shown letter) (mapcat shown letters))]]
+             [letter
+              (mapv (fn [{:keys [kg reps] :as e}]
+                      (if-let [{:keys [target] :as was} (some #(when (same-exercise? e %) %) known)]
+                        (let [kg    (or (when (and kg (pos? kg)) kg) (:kg target))
+                              follows-phase? (and (:heavy (exercise e)) (:kg target))]
+                          (if (and (= (tidy kg) (:kg target)) (or follows-phase? (= reps (:reps target))))
+                            (merge (dissoc e :set_at) (select-keys was [:kg :reps :set_at]))
+                            (assoc e :kg kg :set_at at)))
+                        e))
+                    (get sessions letter))])))

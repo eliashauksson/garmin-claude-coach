@@ -1,0 +1,236 @@
+(ns coach.strength-data-test
+  "Programs, logs and what the page and the planner see of them. Weeks and weights are worked out by hand."
+  (:require [clojure.test :refer [deftest is testing]]
+            [coach.athlete :as athlete]
+            [coach.db :as db]
+            [coach.plan :as plan]
+            [coach.season :as season]
+            [coach.strength :as strength]
+            [coach.strength-data :as data]
+            [coach.strength-sports :as sports]))
+
+(def ^:private today "A Wednesday; its week begins on 2026-03-02." "2026-03-04")
+
+(defn- temp-ds []
+  (let [f (java.io.File/createTempFile "coach-strength" ".db")]
+    (.deleteOnExit f)
+    (doto (db/datasource (str f)) db/migrate!)))
+
+(defn- with-athlete
+  "Runs `f` with a new database, for an athlete of `sport` with a race on `date`."
+  [{:keys [sport date] :or {sport :running}} f]
+  (with-redefs [athlete/sport (constantly sport)
+                athlete/race  (constantly {:name "Test race" :date date})
+                plan/today    (constantly today)]
+    (f (temp-ds))))
+
+(def ^:private squat {:exercise "squat" :sets 3 :reps 10 :kg 60})
+(def ^:private plank {:exercise "plank" :sets 2 :reps 30 :kg nil})
+(def ^:private wall {:exercise "own" :name "Wall sit" :sets 2 :reps 40 :kg nil :pin true})
+
+(defn- started
+  "A running program with `sessions`, begun in the week of `day`. Returns its id."
+  [ds sessions & [day]]
+  (let [id (data/add-proposal! ds {:status "proposed" :equipment "gym" :sessions sessions})]
+    (data/accept! ds id (or day today))
+    id))
+
+(defn- log [date session & exercises] {:date date :session session :exercises exercises})
+
+(defn- did [exercise reps kg n & [left]]
+  {:exercise exercise :plan {:sets n :reps reps :kg kg} :sets (repeat n {:reps reps :kg kg :left left})})
+
+(deftest every-suggestion-is-a-program
+  (doseq [sport (keys sports/sports), equipment strength/equipment-ids
+          :let [sessions (sports/suggestion sport equipment)]]
+    (testing [sport equipment]
+      (is (nil? (strength/error sessions)))
+      (is (= [] (strength/warnings sessions equipment)))
+      (is (every? #(< 20 (strength/minutes %) 60) (vals sessions))))))
+
+(deftest a-program-runs-to-the-goal
+  (with-athlete {:date "2026-07-18"}
+    (fn [ds]
+      (testing "nothing counts before the yes"
+        (data/suggest! ds "gym")
+        (let [o (data/overview ds today)]
+          (is (nil? (:program o)))
+          (is (= ["proposed" 20 "2026-07-18"] ((juxt :status :weeks :goal_date) (:proposal o)))
+              "2 March to 18 July: the race is in the 20th week")))
+      (data/accept! ds (:id (data/proposal ds)) today)
+      (let [{:keys [program proposal next today]} (data/overview ds today)]
+        (is (nil? proposal))
+        (is (= [1 20 "learn" 2] ((juxt :week :weeks (comp name :phase) :per_week) program)))
+        (is (= :A next))
+        (is (= (mapv first (get-in sports/sports [:running :A])) (mapv :exercise (:A today))))
+        (is (= {:sets 3 :reps 10 :kg nil :change :find} (:target (first (:A today)))) "the weight is found first")))))
+
+(deftest without-a-date-it-runs-in-blocks
+  (with-athlete {}
+    (fn [ds]
+      (let [id (started ds {:A [squat] :B [plank]})]
+        (is (= 12 (get-in (data/overview ds today) [:program :weeks])))
+        (is (nil? (get-in (data/overview ds today) [:program :new_weeks])))
+        (testing "after 12 weeks the next block is offered, and starts on the athlete's word"
+          (let [later "2026-05-27"]                 ; Wednesday of the 13th week
+            (is (= [true 12] ((juxt :over :weeks) (get-in (data/overview ds later) [:program :new_weeks]))))
+            (is (= 13 (get-in (data/overview ds later) [:program :week])))
+            (data/refit! ds id later)
+            (is (= [1 "2026-05-25"] ((juxt :week :start_monday) (:program (data/overview ds later)))))))))))
+
+(deftest a-moved-goal-changes-the-weeks-when-accepted
+  (with-athlete {:date "2026-07-18"}
+    (fn [ds]
+      (let [id (started ds {:A [squat] :B [plank]})]
+        (with-redefs [athlete/race (constantly {:name "Test race" :date "2026-08-01"})]
+          (is (= [22 false] ((juxt :weeks :over) (get-in (data/overview ds today) [:program :new_weeks]))))
+          (is (= 20 (get-in (data/overview ds today) [:program :weeks])) "not by itself")
+          (data/refit! ds id today)
+          (is (= [22 "2026-08-01" nil]
+                 ((juxt :weeks :goal_date :new_weeks) (:program (data/overview ds today))))))))))
+
+(deftest a-change-keeps-the-weeks-and-what-is-always-in
+  (with-athlete {:date "2026-07-18"}
+    (fn [ds]
+      (let [id     (started ds {:A [squat wall] :B [plank]})
+            change (data/add-proposal! ds {:status "proposed" :change_of id :equipment "gym"
+                                           :sessions {:A [(assoc squat :sets 2)] :B [plank]}})]
+        (is (true? (get-in (data/overview ds "2026-03-18") [:proposal :change])))
+        (data/accept! ds change "2026-03-18")
+        (let [p (:program (data/overview ds "2026-03-18"))]
+          (is (= [id 3 20] ((juxt :id :week :weeks) p)))
+          (is (= [["squat" 2] ["own" 2]] (map (juxt :exercise :sets) (get-in p [:sessions :A])))))
+        (is (thrown? Exception (data/accept! ds change today)) "only once")
+        (testing "a new program takes its place and starts this week"
+          (let [n (data/suggest! ds "none")]
+            (data/accept! ds n "2026-03-18")
+            (is (= [n 1 "none"] ((juxt :id :week :equipment) (:program (data/overview ds "2026-03-18")))))
+            (is (= "ended" (:status (data/program ds id))))))))))
+
+(deftest one-proposal-at-a-time
+  (with-athlete {}
+    (fn [ds]
+      (let [writing (data/add-proposal! ds {:status "writing" :equipment "gym"})]
+        (is (= "running" (:status (data/overview ds today))) "the page asks again")
+        (data/suggest! ds "gym")
+        (data/finish-proposal! ds writing {:sessions {:A [squat] :B [plank]} :reply "Late"})
+        (data/fail-proposal! ds writing "Late")
+        (is (= "dismissed" (:status (data/program ds writing))) "a late answer changes nothing")
+        (is (= "proposed" (get-in (data/overview ds today) [:proposal :status])))
+        (data/drop! ds (:id (data/proposal ds)))
+        (is (nil? (:proposal (data/overview ds today))))
+        (is (thrown? Exception (data/suggest! ds "trampoline")))))))
+
+(deftest the-athlete-sets-a-weight
+  (with-athlete {}
+    (fn [ds]
+      (let [today  (season/today)               ; what counts is whether the log came after the change
+            id     (started ds {:A [squat] :B [(assoc squat :reps 8) plank]} today)
+            target (fn [l] (:target (first (get-in (data/overview ds today) [:today l]))))]
+        (data/save-log! ds "log-00001" (log today "A" (did "squat" 10 60 3 3)) today)
+        (is (= [62.5 :up] ((juxt :kg :change) (target :A))) "one step up after 3 × 10 with 3 left")
+        (data/save-sessions! ds id {:sessions {:A [(assoc squat :kg 50 :changed true)] :B [(assoc squat :reps 8) plank]}})
+        (is (= [50 :start] ((juxt :kg :change) (target :A))) "the hand-set weight counts")
+        (is (= 50 (:kg (target :B))) "in both sessions")
+        (testing "until the next log"
+          (Thread/sleep 5)
+          (data/save-log! ds "log-00002" (log today "B" (did "squat" 10 50 3 2)) today)
+          (is (= 52.5 (:kg (target :A)))))
+        (is (thrown-with-msg? Exception #"twice" (data/save-sessions! ds id {:sessions {:A [squat squat] :B [plank]}})))
+        (is (thrown? Exception (data/save-sessions! ds 999 {:sessions {:A [squat] :B [plank]}})))))))
+
+(deftest a-log-sent-twice-is-one
+  (with-athlete {}
+    (fn [ds]
+      (started ds {:A [squat] :B [plank]})
+      (dotimes [_ 2] (data/save-log! ds "log-00001" (log today "A" (did "squat" 10 60 3)) today))
+      (is (= 1 (count (data/logs ds))))
+      (is (= :B (:next (data/overview ds today))) "then comes the other session")
+      (doseq [[id change] {"short" {} "log-00002" {:date "2026-03-06"} "log-00003" {:date "today"}
+                           "log-00004" {:exercises []}
+                           "log-00005" {:exercises [{:exercise "flying" :sets [{:reps 5}]}]}
+                           "log-00006" {:exercises [{:exercise "squat" :sets [{:reps "5"}]}]}
+                           "log-00007" {:exercises [{:exercise "squat" :sets [{:reps 5 :kg 4000}]}]}}]
+        (is (thrown? Exception (data/save-log! ds id (merge (log today "A" (did "squat" 10 60 3)) change) today)) id))
+      (is (= 1 (count (data/logs ds)))))))
+
+(defn- gym! [ds date & [session-id]]
+  (plan/add-workout! ds {:date date :slot "AM" :session_id (or session-id "GYM_LOWER") :title "Strength"
+                         :duration_min 45}))
+
+(deftest a-log-ticks-off-the-planned-session
+  (with-athlete {}
+    (fn [ds]
+      (started ds {:A [squat] :B [plank]})
+      (let [w      (gym! ds today)
+            status #(:status (plan/workout ds w))]
+        (data/save-log! ds "log-00001" (log today "A" (did "squat" 10 60 3)) today)
+        (is (= "done" (status)))
+        (data/save-log! ds "log-00001" (log "2026-03-03" "A" (did "squat" 10 60 3)) today)
+        (is (= "planned" (status)) "it was another day")
+        (data/save-log! ds "log-00001" (log today "A" (did "squat" 10 60 3)) today)
+        (data/delete-log! ds "log-00001")
+        (is (= ["planned" []] [(status) (vec (data/logs ds))]))))))
+
+(deftest planned-gym-sessions-are-a-and-b-in-turn
+  (with-athlete {}
+    (fn [ds]
+      (let [[a b c] (mapv #(gym! ds %) [today "2026-03-06" "2026-03-10"])
+            run     (plan/add-workout! ds {:date "2026-03-05" :slot "AM" :session_id "EASY" :duration_min 40})]
+        (is (= {} (data/planned-letters ds today)) "without a program they stay as they are")
+        (started ds {:A [squat] :B [plank]})
+        (is (= {a "A" b "B" c "A"} (data/planned-letters ds today)))
+        (data/save-log! ds "log-00001" (log today "A" (did "squat" 10 60 3)) today)
+        (is (= {b "B" c "A"} (data/planned-letters ds today)))
+        (is (= [nil "B"] (map :strength_session (data/with-letters ds (map #(plan/workout ds %) [run b]) today))))))))
+
+(defn- recorded! [ds id at sport]
+  (db/upsert-activities! ds [{:id id :date today :start_time_local (str today " " at) :sport sport :name "Gym"
+                              :duration_s 2700 :moving_s 2700}]))
+
+(deftest a-log-and-the-recording-are-one
+  (with-athlete {}
+    (fn [ds]
+      (recorded! ds 1 "07:00:00" "running")
+      (recorded! ds 2 "18:00:00" "strength_training")
+      (recorded! ds 3 "20:00:00" "strength_training")
+      (db/upsert-exercise-sets! ds (for [id [2 3]] {:activity_id id :raw "{}" :fetched_at "x"
+                                                    :summary "[{\"exercise\":\"DEADLIFT\",\"sets\":9}]"}))
+      (data/save-log! ds "log-00001" (log today "A" {:exercise "squat" :plan {:sets 2 :reps 10 :kg 60}
+                                                     :sets [{:reps 10 :kg 60 :left 2} {:reps 8 :kg 62.5}]}) today)
+      (let [xs (data/exercises ds (db/query ds ["SELECT * FROM activities"]))]
+        (is (= #{2 3} (set (keys xs))) "never the run")
+        (is (= [{:exercise "Back squat" :sets 2 :reps 18 :max_kg 62.5 :each_set "10 × 60 kg (2 left), 8 × 62.5 kg"}]
+               (xs 2)) "the log wins over the watch")
+        (is (= "DEADLIFT" (:exercise (first (xs 3)))) "one log is one session")))))
+
+(deftest what-the-planner-gets
+  (with-athlete {:date "2026-07-18"}
+    (fn [ds]
+      (is (nil? (data/planner-context ds "2026-03-09" today)))
+      (started ds {:A [squat wall] :B [plank]})
+      (let [c (data/planner-context ds "2026-03-09" today)]
+        (is (= [2 20 :learn 2 "2026-07-08"]
+               ((juxt :week :weeks :phase :sessions_this_week :no_heavy_legs_from) c)))
+        (is (= {:exercises ["Back squat" "Wall sit"] :plan_as "GYM_LOWER"} (dissoc (get-in c [:sessions :A]) :minutes)))
+        (is (= "GYM_UPPER" (get-in c [:sessions :B :plan_as])))
+        (is (not (contains? c :logged_without_recording))))
+      (testing "near the goal it is one short session"
+        (let [c (data/planner-context ds "2026-07-06" today)]
+          (is (= [19 :keep 1 "GYM_MAINT"]
+                 ((juxt :week :phase :sessions_this_week #(get-in % [:sessions :A :plan_as])) c)))))
+      (testing "a log without a recording is told, one with it comes with the activity"
+        (data/save-log! ds "log-00001" (log today "A" (did "squat" 10 60 3)) today)
+        (is (= [today] (map :date (:logged_without_recording (data/planner-context ds "2026-03-09" today)))))
+        (recorded! ds 2 "18:00:00" "strength_training")
+        (is (not (contains? (data/planner-context ds "2026-03-09" today) :logged_without_recording)))))))
+
+(deftest progress-per-exercise
+  (with-athlete {}
+    (fn [ds]
+      (started ds {:A [squat] :B [plank]})
+      (data/save-log! ds "log-00001" (log "2026-03-02" "A" (did "squat" 10 60 3)) today)
+      (data/save-log! ds "log-00002" (log today "A" (did "squat" 10 62.5 3) (did "plank" 35 nil 2)) today)
+      (is (= [{:exercise "squat" :points [{:date "2026-03-02" :kg 60 :reps 10} {:date today :kg 62.5 :reps 10}]}
+              {:exercise "plank" :points [{:date today :kg nil :reps 35}]}]
+             (:progress (data/overview ds today)))))))

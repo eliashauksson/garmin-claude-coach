@@ -40,6 +40,8 @@
             [coach.routing :as routing]
             [coach.season :as season]
             [coach.season-plan :as season-plan]
+            [coach.strength-data :as strength-data]
+            [coach.strength-plan :as strength-plan]
             [coach.sync :as sync]
             [coach.token :as token]
             [coach.translate :as translate]
@@ -145,7 +147,7 @@
    ["" {:get (fn [{:keys [query-params]}]
                (let [[from to] (date-range query-params 0)]
                  (ok-tr ds {:weeks (plan/weeks ds from to)
-                      :workouts (plan/workouts ds from to)
+                      :workouts (strength-data/with-letters ds (plan/workouts ds from to) (season/today))
                       :extra (with-training-time (plan/extras ds from to))
                       :season (plan/week-info ds (season/today))
                       :block_ending (season-plan/next-block? ds (season/today))})))}]
@@ -211,7 +213,8 @@
                                                    (ok-tr ds (assoc w :send (push/info w))))))}]
    ["/workouts/:id" {:get    (fn [{:keys [path-params]}]
                                (if-let [w (plan/workout ds (parse-long (:id path-params)))]
-                                 (ok-tr ds (assoc w :send (push/info w)))
+                                 (ok-tr ds (-> (first (strength-data/with-letters ds [w] (season/today)))
+                                               (assoc :send (push/info w))))
                                  (json-response 404 {:error "not found"})))
                      :patch  (guarded (fn [{:keys [path-params] :as req}]
                                         (let [id (parse-long (:id path-params))
@@ -375,7 +378,8 @@
                               (ok-tr ds (cond-> (assoc (-> (analysis/day-summary ds date)
                                                              (update :activities with-training-time))
                                                  :season (plan/week-info ds date)
-                                                 :planned (plan/workouts ds date date)
+                                                 :planned (strength-data/with-letters ds (plan/workouts ds date date)
+                                                                                      (season/today))
                                                  :extra (mapv :id (plan/extras ds date date))
                                                  ;; the app's own score when Garmin has none
                                                  :readiness_estimate (readiness-estimate/for-date ds date))
@@ -508,6 +512,8 @@
                       (= "true" (get query-params "streams")) (assoc :streams (first (analysis/stream-with-hr ds a)))
                       ;; the peaks its track passed
                       true (assoc :summits (peaks/activity-summits ds id))
+                      ;; the sets the athlete wrote down for it
+                      true (assoc :strength_log (get (strength-data/logs-of-activities ds [a]) id))
                       ;; the coach's note after it (coach.debrief)
                       true (assoc :debrief (debrief/shown ds id))
                       ;; the planned session it fulfilled, in the current language
@@ -635,6 +641,31 @@
      ["/activities/:id/gear" {:put (changes (fn [req]
                                                 (let [{:keys [gear_id used]} (body req)]
                                                   (gear-data/choose! ds (by-id req) gear_id used))))}]]))
+
+(defn- strength-routes
+  "The strength program, the proposal for it and the logs (coach.strength-data). Each change answers with the page."
+  [ds]
+  (let [answer  (fn [_] (ok-tr ds (strength-data/overview ds (season/today))))
+        by-id   (fn [req] (parse-long (get-in req [:path-params :id])))
+        changes (fn [f] (guarded (fn [req] (f req) (answer req))))]
+    [["/strength" {:get answer}]
+     ;; Claude's proposal, or its change of the running program; `suggested`: the app's own suggestion, without Claude
+     ["/strength/proposals" {:post (changes (fn [req]
+                                              (let [{:keys [equipment suggested] :as m} (body req)]
+                                                (if suggested
+                                                  (strength-data/suggest! ds equipment)
+                                                  (do (claude/api-key)
+                                                      (claude/principles)
+                                                      (strength-plan/ask! ds (assoc m :change? (:change m))
+                                                                          (season/today)))))))}]
+     ["/strength/programs/:id" {:put    (changes #(strength-data/save-sessions! ds (by-id %) (body %)))
+                                :delete (changes #(strength-data/drop! ds (by-id %)))}]
+     ["/strength/programs/:id/accept" {:post (changes #(strength-data/accept! ds (by-id %) (season/today)))}]
+     ;; the weeks fitted to a goal that moved, or the next weeks after the last one
+     ["/strength/programs/:id/weeks" {:post (changes #(strength-data/refit! ds (by-id %) (season/today)))}]
+     ["/strength/logs/:id" {:put    (changes #(strength-data/save-log! ds (get-in % [:path-params :id]) (body %)
+                                                                       (season/today)))
+                            :delete (changes #(strength-data/delete-log! ds (get-in % [:path-params :id])))}]]))
 
 (defn- cycle-routes
   "Sex and cycle tracking (Settings): the choices, the phases per day, the athlete's own log."
@@ -811,6 +842,7 @@
     (planned-route-routes ds)
     (looking-back-routes ds)
     (gear-routes ds)
+    (strength-routes ds)
     (cycle-routes ds)
     (trend-routes ds)
     (claude-routes ds)
