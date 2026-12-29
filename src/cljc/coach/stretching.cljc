@@ -171,7 +171,7 @@
 (defn minutes [steps] (Math/round (/ (seconds steps) 60.0)))
 
 ;; ---------------------------------------------------------------------------
-;; The guided mode: {:parts :i :ready? :left :paused? :done?}. Before each part there is `change-s` to get into position.
+;; The guided mode: {:parts :i :ready? :left :paused? :done?}. Each part starts with `change-s` to get into position.
 
 (defn- part-at [p i] (assoc p :i i :ready? true :left change-s))
 

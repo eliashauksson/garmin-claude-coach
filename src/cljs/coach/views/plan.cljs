@@ -315,7 +315,9 @@
                      running? (t "Adjusting…") :else (t "Re-plan rest of week"))]]
              (when open? (proposal-panel adjust workouts ui-state (:monday adjust))))))
 
-(defn- week-view [{:keys [data errors route] ui-state :ui} [plan-url signals-url adjust-url season-url prefs-url & proposal-urls]]
+(defn- week-view
+  [{:keys [data errors route] ui-state :ui}
+   [plan-url signals-url adjust-url season-url prefs-url & proposal-urls]]
   (let [p     (get data plan-url)
         props (map #(get data %) proposal-urls)]
     (list
@@ -327,7 +329,8 @@
        (for [[wk prop] (map vector (:weeks p) props)]
          [:div {:replicant/key (:monday wk)}
           (week-card wk (:workouts p) (:extra p)
-                     {:planned (:stretches p) :prefs (:prefs (get data prefs-url))} prop ui-state (some? (:plan (get data season-url))))])))))
+                     {:planned (:stretches p) :prefs (:prefs (get data prefs-url))}
+                     prop ui-state (some? (:plan (get data season-url))))])))))
 
 (defn- head
   "Title and view switch: in the same place on every view."

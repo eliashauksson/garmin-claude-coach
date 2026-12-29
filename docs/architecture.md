@@ -61,6 +61,10 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   1, 2 and 1/2), `gear-for` (the default of an activity's day), `things-for` (the other things it counts for) · gear-data: its DB glue. Tables `gear`, `gear_parts` (a replacement ends a row and
   starts the next), `activity_gear` (stored per activity, so another default never changes old ones), `activity_things` (any number of other things
   per activity; `used` 0 is a "no" that stays); `assign-new!` runs after each sync
+- stretching (cljc): pure, the 15 stretches, the routines and which fit a main sport, what the athlete changed (`toggle`, `take-out`, `put-in`),
+  a routine's `steps` and length, and the guided mode (`start`, `tick`) · stretch-texts (cljc): their words and the evidence · stretching-data: the
+  choices (table `stretch_prefs`, one JSON row) and what Claude is told and may answer (`guide`, `schema`, `rows`). A routine lies in
+  `planned_workouts` as `STRETCH_…`, but `plan/workouts` leaves it out and `plan/stretches` returns it, so no rule, load, signal or push sees it
 - main-sport: pure, `sports` defines running, cycling, mountain, swimming, triathlon and duathlon plans. `combined` builds
   the last two entries from cycling and running (`:parts`), adding swimming for triathlon. Each entry sets the available sessions,
   Claude's instructions (`fill`), field names, limits and texts. Only `:mountain` sets `:climbing?` to plan and check
@@ -237,6 +241,9 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   map's layers are made from its `tiers`
 - views/gear: the Gear page (`#/gear`, under More) with its dialogs (`[:ui :gear]`), `today-card` when something is due, and `chooser`, the bike or
   shoes of an activity, inside `views/feedback`
+- views/stretching: the Stretching page (`#/stretching`, under More): overview, routine (`?r=`, planned `&w=`), stretch (`?s=`) and guided mode;
+  also `plan-row`, `proposal-part` and `line` for Plan, Today, a day and the calendar · stretch-player: the guided mode's clock
+  (`[:ui :stretch-play]`), wake lock, ticks the planned routine off
 - views/peaks: the Peaks page (`#/peaks`, under More): stats, the download map (`square_map.cljs`: 1° squares, search), bagged peaks; the Map tab
   draws peaks like komoot: rounded triangles with a white outline (grey, bagged crimson), under the activity pins
 - cljc sport: pure, the sport family of a Garmin type key (`family`), the rides that count for power (`unassisted-ride?`,

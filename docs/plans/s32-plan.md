@@ -40,7 +40,7 @@ So the general rules (dose, timing) have good support, and which stretches suit 
 ## Approach
 
 - **Content belongs to the app, not to Claude.** 15 stretches and 6 routines are fixed data (`/mnt/project-files/stretching/prototype/stretches.js`, `moves.js`). Claude picks a routine's ID and day only: nothing is invented, and a week costs few extra tokens.
-- **Session IDs** `STRETCH_…` in `plan-rules/sessions`, with a kind of their own (`:stretch`) and `:rest?`. They count in no load, week's time, strength minimum or hard session.
+- **Session IDs** `STRETCH_…` in `planned_workouts`. Changed while building: they are not in `plan-rules/sessions`. `plan/workouts` leaves them out and `plan/stretches` returns them, so no load, week's time, strength minimum, hard session, signal or push can count them. Claude suggests them in a list of their own (`stretching`).
 - **Trial** (`trial.clj`, made-up week, today's code): filed as strength, a routine silences "No strength session", and a recorded gym session ticks off the stretching instead. With a kind of its own both are gone, but it shows as "missed" the next day.
 - **So** a routine is done by finishing it or by a tap, is never "missed", and starts no adjustment.
 - **Timing rules:** long holds in the evening, never before a hard session or lifting on the same day; morning routine moves instead of holding; nothing into pain or on an injured spot.
@@ -66,3 +66,7 @@ So the general rules (dose, timing) have good support, and which stretches suit 
 ## Out of scope
 
 Sending to a watch, yoga classes, exercises for injuries. The notes were not checked by a physiotherapist.
+
+## Where it stopped
+
+2026-12-29: built and tested on made-up data in three languages, on a phone's width and a wide screen. It sits on top of step S31, whose figure it uses, so S31 merges first. Open: the user's look, the review, a real answer from Claude with routines, a README picture. `views/stretching` draws the figure itself; if S31 brings a shared figure view, use that one, and keep one copy of the `--fig-*` colours in `app.css`.

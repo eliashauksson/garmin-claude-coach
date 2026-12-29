@@ -17,7 +17,8 @@
 (defn urls [{{:keys [w]} :params}] (cond-> [url] w (conj (workout-url w))))
 
 (defn- href [params]
-  (str "#/stretching" (when-let [qs (seq (for [[k v] params :when v] (str (name k) "=" v)))] (str "?" (str/join "&" qs)))))
+  (let [qs (for [[k v] params :when v] (str (name k) "=" v))]
+    (str "#/stretching" (when (seq qs) (str "?" (str/join "&" qs))))))
 
 (defn- top [params] {:href (href params) :on {:click [[:scroll-top]]}})
 
@@ -225,7 +226,7 @@
                  [:a.stretch-routine (assoc (top {:r id}) :replicant/key id)
                   (figure {:id (:stretch (first (stretching/steps id prefs))) :still true})
                   [:span [:b (routine-name id)]
-                   [:span.sub (str (t (texts/times (:when (stretching/routines id)))) " · " (minutes-of id prefs) " min")]
+                   [:span.sub (t (texts/times (:when (stretching/routines id)))) " · " (minutes-of id prefs) " min"]
                    (when (some #{id} offered) [:span.sub (t "Fits your sport")])]])])
      (ui/card {}
               [:h2.section-title (t "Where do you feel stiff?")]
@@ -272,7 +273,8 @@
                                    (assoc here :s stretch)
                                    [:button.stretch-x {:type "button"
                                                        :aria-label (t "Remove {0}" (stretch-name stretch))
-                                                       :on {:click [(save (stretching/take-out prefs routine stretch))]}}
+                                                       :on {:click [(save (stretching/take-out prefs routine
+                                                                                               stretch))]}}
                                     "✕"]))]
                 [:p (t "No stretches left. Add one below.")]))
      (ui/card {}
