@@ -248,16 +248,17 @@ recoveries, cool-down) with its targets, and four mornings with what the app sug
 
 ### 🏋️ Strength training with moving figures
 
-- **Your program** in **More › Strength**: two sessions, A and B, that stay the same up to your goal. Only repetitions
-  and weight change. Claude builds it from your sport, goal, equipment and wishes, or you start from the app's own
-  suggestion without Claude. Nothing counts until you accept it.
-- **You decide.** Swap, add or remove exercises, set the weight, mark an exercise as always in, or ask Claude for a
-  change in your own words.
-- **25 exercises as a moving figure** you can turn, with what to do, what you should feel and the common mistakes. Tap a
-  mistake to see it.
-- **Log on your phone**, set by set with a rest timer or all at once afterwards, also without a connection. The app works
-  out next time's weight from it and shows your progress.
-- The week plan says when A and B are due. Exercises aren't sent to Garmin or COROS.
+- **More › Strength** gives you two sessions, A and B. Until your goal, only repetitions and weight change. Your week
+  plan shows when each is due.
+- **Choose a starting point.** Claude builds a program around your sport, goal, equipment and wishes. Or use the app's
+  suggestion without Claude. Nothing counts until you accept.
+- **Make it yours.** Add, swap or remove exercises, set weights or mark exercises as always in. You can also tell Claude
+  what to change in your own words.
+- **Explore 25 exercises.** Turn each moving figure to see how to move. Read what to do, what to feel and which mistakes
+  are common. Tap a mistake to see it.
+- **Log on your phone** after each set with a rest timer or all at once afterwards. For offline logging, open the page
+  before losing your connection. The app uses your log to calculate your next weight and show your progress.
+- Exercises aren't sent to Garmin or COROS.
 
 ### 🧘 Stretching
 
@@ -344,7 +345,7 @@ The guide also covers more athletes on one server.
 | Goes out | Why |
 |---|---|
 | Garmin Connect / COROS | reading your data, and sending a workout or a whole planned route (start and finish included, so often your home) only when you press *Send* |
-| Claude API | the coach: training summaries, what you write in a chat, your athlete document and plans, including names you give your own sessions, your strength program with its goal and equipment, what you lifted and what you ask for; for a year's review, when you ask for one, the year's numbers and the names of the summits you reached. Once a day also a look at the list of Claude models and, when there is a new one or the API rejects one, a made-up test request: no personal data |
+| Claude API | the coach: training summaries, what you write in a chat, your athlete document and plans, including names you give your own sessions, your strength program, its goal and equipment, what you lifted and your requests to build or change the program; for a year's review, when you ask for one, the year's numbers and the names of the summits you reached. Once a day also a look at the list of Claude models and, when there is a new one or the API rejects one, a made-up test request: no personal data |
 | Map tile servers (including OpenFreeMap) | the map area you look at or fly over, including views in the route builder, and the places of your recorded tracks in the animation Place by place (OpenStreetMap) |
 | GitHub | one download of the routing program BRouter on your first route |
 | brouter.de | which 5° square of roads you need. The app requests its download size first and downloads the square only after you approve that size |

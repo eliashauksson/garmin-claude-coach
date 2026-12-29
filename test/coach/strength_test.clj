@@ -61,7 +61,13 @@
         "a set to warm up doesn't count")
     (is (= [3 6 62.5 :up] (next-time squat 6 (log 3 6 60 [6 60 nil] [6 60 nil] [6 60 nil] [3 70 nil])))
         "nor does a heavy one on top")
-    (is (= [3 6 67.5 :up] (next-time squat 6 (log 3 6 nil [6 65 nil] [6 65 nil] [6 65 nil]))) "weight found by trying"))
+    (is (= [3 6 67.5 :up] (next-time squat 6 (log 3 6 nil [6 65 nil] [6 65 nil] [6 65 nil]))) "weight found by trying")
+    (is (= [3 10 60 :start] (next-time squat 10 (log 3 10 nil [10 40 nil] [10 50 nil] [10 60 2]))) "going up to it")
+    (is (= [3 10 50 :start] (next-time squat 10 (log 3 10 nil [10 40 nil] [10 50 nil] [7 60 0]))) "one step too far")
+    ;; 60 × 42 / 38 = 66.3
+    (is (= [3 6 65 :phase] (next-time squat 6 (log 3 10 nil [10 40 nil] [10 50 nil] [10 60 2]))) "into the next phase")
+    (is (= [3 10 nil :find] (next-time (assoc squat :kg nil) 10 (log 3 10 nil [10 nil] [10 nil] [10 nil])))
+        "no weight written down: still to be found"))
   (testing "missed"
     (is (= [3 6 60 :missed] (next-time squat 6 (log 3 6 60 [6 60 0] [5 60 0] [4 60 0]))) "the same again")
     (is (= [3 6 60 :missed] (next-time squat 6 (log 3 6 60 [6 60 nil] [6 60 nil]))) "a set left out")
@@ -99,7 +105,9 @@
       (let [swing {:exercise "own" :name "Kettlebell swing" :sets 3 :reps 12}]
         (is (= [3 13 nil :up] (next-time swing 6 (log 3 12 nil [12 nil] [12 nil] [12 nil]))))
         (is (= [3 12 18.5 :up] (next-time swing 6 (log 3 12 nil [12 16 nil] [12 16 nil] [12 16 nil])))
-            "weight counts once there was some")))))
+            "weight counts once there was some")
+        (is (= 16 (:kg (strength/target (assoc swing :kg 16) {:equipment "none" :logs []})))
+            "with a weight of their own")))))
 
 (deftest legs-rest-before-the-goal
   (are [exercise days rests?] (= rests? (strength/rests? {:exercise exercise} "gym" days))
@@ -143,17 +151,20 @@
 (deftest what-is-always-in-stays
   (let [before (assoc-in good [:A 1 :pin] true)
         pinned (get-in before [:A 1])]
-    (is (= [squat pinned] (:A (strength/with-pinned before {:A [squat] :B (:B good)}))) "put back when left out")
-    (is (= [pinned] (:A (strength/with-pinned before {:A [{:exercise "rdl" :sets 1 :reps 6 :kg 20}] :B (:B good)})))
+    (is (= [squat pinned] (:A (strength/with-pinned before {:A [squat] :B (:B good)} "gym"))) "put back when left out")
+    (is (= [squat] (:A (strength/with-pinned before {:A [squat] :B (:B good)} "none"))) "but not without a barbell")
+    (is (= [pinned] (:A (strength/with-pinned before {:A [{:exercise "rdl" :sets 1 :reps 6 :kg 20}] :B (:B good)}
+                                                   "gym")))
         "unchanged when kept")
-    (is (= (:B good) (:B (strength/with-pinned before {:A [squat] :B (:B good)}))))))
+    (is (= (:B good) (:B (strength/with-pinned before {:A [squat] :B (:B good)} "gym"))))))
 
 (deftest claude-answers-with-the-weights-of-today
   (let [stored {:exercise "squat" :sets 3 :reps 10 :kg 50 :set_at "2027-01-11T08:00:00Z"}
         calf   {:exercise "calf" :sets 3 :reps 10 :kg 16}
         shown  {:A [(assoc stored :target {:sets 3 :reps 6 :kg 72.5}) (assoc calf :target {:sets 3 :reps 10 :kg 20})]
                 :B []}
-        answer (fn [e] (-> (strength/with-details shown {:A [] :B [e]} "later") :B first
+        answer (fn [e & [equipment]] (-> (strength/with-details shown {:A [] :B [e]} (or equipment "gym") "later")
+                                         :B first
                            (select-keys [:kg :reps :set_at])))]
     (testing "today's values repeated: the log goes on"
       (is (= {:kg 50 :reps 10 :set_at "2027-01-11T08:00:00Z"}
@@ -164,6 +175,11 @@
     (testing "others count from now on"
       (is (= {:kg 40 :reps 10 :set_at "later"} (answer {:exercise "squat" :sets 3 :reps 10 :kg 40})))
       (is (= {:kg 20 :reps 15 :set_at "later"} (answer {:exercise "calf" :sets 3 :reps 15 :kg 20}))))
+    (testing "a heavy exercise whose weight isn't known yet, and without weights at all"
+      (let [shown  {:A [{:exercise "split" :sets 3 :reps 10 :target {:sets 3 :reps 13 :kg nil}}] :B []}
+            answer (fn [reps equipment] (-> {:A [{:exercise "split" :sets 3 :reps reps :kg nil}] :B []}
+                                            (#(strength/with-details shown % equipment "later")) :A first :set_at))]
+        (is (= [nil nil "later"] [(answer 10 "gym") (answer 13 "none") (answer 10 "none")]))))
     (is (= {:kg nil :reps 8} (answer {:exercise "row" :sets 3 :reps 8 :kg nil})) "a new exercise as it is")))
 
 (deftest every-exercise-is-complete

@@ -926,6 +926,9 @@
   (cond-> (-> (assoc s :route route) (update :ui dissoc :flyover :film :gear :stretch-play :stretch-fig)
               ;; nor the mistake a figure shows, an old error or an exercise being edited
               (update-in [:ui :strength] dissoc :fig :error :edit :adding))
+    ;; a planned session opens the one it is; what was chosen on the Strength page holds while the athlete is on it
+    (or (get-in route [:params :session]) (not= (:page route) (get-in s [:route :page])))
+    (assoc-in [:ui :strength :session] (get-in route [:params :session]))
     (and (= :map (:page route)) (not= :map (get-in s [:route :page])))
     (update :ui (fn [ui]
                   (-> (apply dissoc ui :heat-next (keys heatmap/defaults))

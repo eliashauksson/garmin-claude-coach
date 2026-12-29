@@ -352,7 +352,9 @@
      "failed"   (failed-card proposal)
      "proposed" (when (:change proposal) (change-view {:proposal proposal :today today :sport sport} u))
      nil)
-   (editor program sport today u)
+   ;; accepting a change replaces the sessions, so an edit made meanwhile would get lost
+   (when-not (and (:change proposal) (#{"writing" "proposed"} (:status proposal)))
+     (editor program sport today u))
    (when-not proposal (ask-card (cond-> u (:id draft) (dissoc :error)) claude?))
    (weeks-card program)
    (science-card sport)
@@ -445,7 +447,13 @@
                     :replicant.life-cycle/unmount (js/clearInterval memory)
                     nil))}])
 
-(defn- gym-view [{:keys [live fig]}]
+(defn- how-many-left [left action]
+  [:div {:replicant/key "left"} [:p.sub (t "How many more could you have done?")]
+   [:div.strength-left
+    (for [[n label] [[0 "0"] [1 "1"] [2 "2"] [3 "3"] [4 "4+"]]]
+      (button {:aria-pressed (str (= n left)) :on {:click [(action n)]}} label))]])
+
+(defn- gym-view [{:keys [live fig error]}]
   (let [{:keys [i items now rest-until equipment]} live
         {:keys [plan sets] :as it} (session/item live)
         {:keys [step timed sides each]} (strength/exercise it)
@@ -484,10 +492,7 @@
                  (stepper (if each (t "Kg each") (t "Weight in kg")) (if (:kg now) (number (:kg now)) "–")
                           (live* :nudge :kg -1) (live* :nudge :kg 1)))]
               (when (and weighs step)
-                [:div {:replicant/key "left"} [:p.sub (t "How many more could you have done?")]
-                 [:div.strength-left
-                  (for [[n label] [[0 "0"] [1 "1"] [2 "2"] [3 "3"] [4 "4+"]]]
-                    (button {:aria-pressed (str (= n (:left now))) :on {:click [(live* :left n)]}} label))]])
+                (how-many-left (:left now) #(live* :left %)))
               (button {:class (if over? "btn-ghost big" "btn-ink big") :replicant/key "done"
                        :disabled (not (pos? (or (:reps now) 0)))
                        :on {:click [(act :set-done)]}}
@@ -498,6 +503,7 @@
                                                 :on {:click [(live* :take-back j)]}} (str "✓ " (set-text it s))]) sets)
                (for [j (range (count sets) (:sets plan))] [:span {:replicant/key j} (set-text it plan)])]
               (when (seq sets) [:p.sub (t "Tap a set to correct it.")]))
+     (when error [:p.error {:replicant/key "error"} error])
      [:div.strength-buttons.wide {:replicant/key "nav"}
       (button {:class "btn-ghost big" :disabled (zero? i)
                :on {:click [(live* :goto (dec i)) [:set-in-ui :strength :fig nil] [:scroll-top]]}}
@@ -526,7 +532,7 @@
       [:input {:type "date" :value date :max (ui/iso-today) :on {:change [(act :day :event/target-value)]}}]]
      (map-indexed
       (fn [i {:keys [sets] :as it}]
-        (let [{:keys [timed each]} (strength/exercise it) weighs (session/weighs? it equipment)]
+        (let [{:keys [timed each step]} (strength/exercise it) weighs (session/weighs? it equipment)]
           [:section.card.strength-card {:replicant/key i}
            [:h2.fig-h (exercise-name it)]
            [:div.strength-log {:class (when-not weighs "no-kg")}
@@ -541,7 +547,8 @@
                        (field :reps reps "numeric" (t "Repetitions, set {0}" (inc j)))
                        (when weighs (field :kg kg "decimal" (t "Weight, set {0}" (inc j)))))))
              sets)]
-           (button {:class "link" :on {:click [(act :live :add-set i)]}} (t "Another set"))]))
+           (button {:class "link" :on {:click [(act :live :add-set i)]}} (t "Another set"))
+           (when (and weighs step (seq sets)) (how-many-left (:left (peek sets)) #(act :live :left-after i %)))]))
       items)
      (when error [:p.error {:replicant/key "error"} error])
      (button {:class "btn-ink big" :replicant/key "save" :on {:click [(act :finish) [:scroll-top]]}} (t "Save"))
@@ -583,6 +590,7 @@
                         (t "The log of {0} waits for a connection. It is kept on this device and sent by itself." (ui/date-short date)))]
                 (when error
                   [:div.strength-buttons
+                   (button {:class "btn-ink" :on {:click [(act :correct-waiting id)]}} (t "Correct"))
                    (button {:class "btn-ghost" :on {:click [(act :send-again id)]}} (t "Try again"))
                    (button {:class "btn-ghost" :on {:click [(act :drop-waiting id)]}} (t "Delete"))])]))))
 
@@ -602,7 +610,9 @@
       (or (nil? program) (= v "new"))
       (list (setup-card u d claude? (if program (t "A new program") (t "Your strength program")))
             (when program [:a.back {:replicant/key "back" :href "#/strength?view=program"} (t "← Back")])
-            (science-card (:sport d)))
+            (science-card (:sport d))
+            ;; what was logged stays within reach without a program
+            (when (and (nil? program) (seq (:logs d))) (progress-view d)))
 
       :else
       (let [v (#{"program" "progress"} v)]

@@ -17,6 +17,7 @@
             [coach.context :as context]
             [coach.db :as db]
             [coach.i18n :as i18n]
+            [coach.i18n-de :as i18n-de]
             [coach.main-sport :as main-sport]
             [coach.plan :as plan]
             [coach.season :as season]
@@ -82,8 +83,10 @@
                  (mapcat #(conj (json/read-str (:paragraphs %)) (:next_year %))
                          (db/query ds ["SELECT paragraphs, next_year FROM year_reviews
                                         WHERE paragraphs IS NOT NULL ORDER BY year"]))
-                 ;; the strength program and the open proposal (coach.strength-plan)
-                 (mapcat #(cons (:reply %) (for [[_ entries] (json/read-str (:sessions %) :key-fn keyword), e entries]
+                 ;; the strength program and the open proposal (coach.strength-plan);
+                 ;; the app's own reasons are translated already
+                 (mapcat #(cons (:reply %) (for [[_ entries] (json/read-str (:sessions %) :key-fn keyword), e entries
+                                                         :when (not (i18n-de/de (:why e)))]
                                              (:why e)))
                          (db/query ds ["SELECT reply, sessions FROM strength_programs
                                         WHERE status IN ('active', 'proposed') AND sessions IS NOT NULL"])))

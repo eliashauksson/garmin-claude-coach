@@ -330,6 +330,9 @@
         (is (= [5] (->> {:sessions (assoc sessions :A [(assoc squat :sets 5)])}
                         (send :put (str "/programs/" id)) :program :sessions :A (map :sets))))
         (is (= [["log-one-1" "A"]] (map (juxt :id :session) (:logs (send :put "/logs/log-one-1" log)))))
+        (is (= [["squat"] 200] (let [[status body] (get-json app (str "/api/strength/day/" (:date log)))]
+                            [(map :exercise (:A body)) status])) "what a day asked for")
+        (is (<= 400 (first (get-json app "/api/strength/day/yesterday")) 499))
         (is (= 1 (count (:logs (send :put "/logs/log-one-1" log)))) "sent twice after a lost answer, it is one log")
         (is (empty? (:logs (send :delete "/logs/log-one-1" nil)))))
       (testing "what makes no sense is refused with a sentence, and nothing changes"

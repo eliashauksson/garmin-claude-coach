@@ -69,7 +69,7 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   `active`, `accepted`, `ended`; a change of the program is a row with `change_of`) and `strength_logs` (the id comes from the phone, so a
   log sent twice is one). Weights are worked out from the logs on reading; only what the athlete set by hand is stored (`:set_at`). A log ticks off
   the day's planned gym session, and log and recording of a day are one entry (`logs-of-activities`). `planned-letters` says which planned
-  session is A or B, `planner-context` is what the week planner gets · strength-plan: Claude's proposal or change (task `strength_plan`);
+  session is A or B (one planned for the upper body never gets the leg session), `day-sessions` what an earlier day asked for, `planner-context` is what the week planner gets · strength-plan: Claude's proposal or change (task `strength_plan`);
   exercises outside the list or without the equipment are left out, those marked always in stay
 - gear (cljc): wear of bikes, their parts and shoes (S24, pure): the items to add with their published ranges, `next-check`, `learned` (weights
   1, 2 and 1/2), `gear-for` (the default of an activity's day), `things-for` (the other things it counts for) · gear-data: its DB glue. Tables `gear`, `gear_parts` (a replacement ends a row and
@@ -255,7 +255,7 @@ later step could break are in [conventions.md](conventions.md); the decisions an
 - cljc peak-density: pure, which peaks the map draws at a zoom (prominence bands: 1500 m at the world view, 1000 m from zoom 3, 500 m at 5 … all at zoom 10); the 3D
   map's layers are made from its `tiers`
 - strength-page: the state of the Strength page (`#/strength`, under More) and its actions `[:strength op …]`. The open session and logs not yet
-  sent are kept in localStorage (`strength-live`, `strength-outbox`) and sent on opening the page or when the connection is back · views/strength:
+  sent are kept in localStorage, shared by all tabs (`strength-live`, `strength-outbox`) and sent on opening the page or when the connection is back · views/strength:
   its views; the page's class is `strength-page`, as `.chip.strength` exists · views/figure: the moving figure (`stage`, `still`, `controls`,
   `notes`), used for any move in `resources/public/figures/` (own code, format in docs/figures.md)
 - views/gear: the Gear page (`#/gear`, under More) with its dialogs (`[:ui :gear]`), `today-card` when something is due, and `chooser`, the bike or

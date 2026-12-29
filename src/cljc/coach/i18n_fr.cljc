@@ -4085,6 +4085,7 @@
    "warm-up" "échauffement"
    "cool-down" "retour au calme"
    "Lap" "Tour"
+   "Decide on Claude's suggestion first." "Décide d'abord de la suggestion de Claude."
 
    ;; --- stretching ---------------------------------------------------------
    "A deeper, lower pull, just above the Achilles tendon."

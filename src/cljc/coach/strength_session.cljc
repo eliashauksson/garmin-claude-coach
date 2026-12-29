@@ -2,6 +2,7 @@
   "Pure. A strength session while the athlete writes it down, set by set in the gym or all at once afterwards. The page
   keeps it in the browser (coach.strength-page), so it survives a lost connection; `payload` is what the server gets."
   (:require [clojure.string :as str]
+            [coach.i18n :refer [t]]
             [coach.strength :as strength]))
 
 (defn number
@@ -27,8 +28,8 @@
 (defn begin
   "A session of `entries`, each with its :target; one that rests isn't in it. With `after?` every set is filled in as
   planned."
-  [{:keys [id date session entries equipment after?]}]
-  (goto {:id id :date date :session session :equipment equipment :after? (boolean after?)
+  [{:keys [id date session program entries equipment after?]}]
+  (goto {:id id :date date :session session :program program :equipment equipment :after? (boolean after?)
          :items (vec (for [{:keys [target] :as e} entries :when (not (:rest e))
                            :let [plan (select-keys target [:sets :reps :kg])]]
                        (assoc (select-keys e [:exercise :name :last]) :entry (dissoc e :target :last) :plan plan
@@ -37,9 +38,15 @@
 
 (defn reopen
   "A stored log, to be corrected."
-  [{:keys [id date session exercises]} equipment]
-  (goto {:id id :date date :session session :equipment equipment :after? true :again? true
+  [{:keys [id date session exercises program_id]} equipment]
+  (goto {:id id :date date :session session :program program_id :equipment equipment :after? true :again? true
          :items (mapv #(update % :sets vec) exercises)} 0))
+
+(defn set-aside
+  "`correction`, a reopened log, with the session `open` kept behind it; one being corrected already gives way."
+  [open correction]
+  (let [kept (if (:again? open) (:behind open) open)]
+    (cond-> correction kept (assoc :behind kept))))
 
 (defn nudge
   "The repetitions or the weight of the set to come, one step up or down (`dir` 1 or -1)."
@@ -83,19 +90,56 @@
   (update-in s [:items i] (fn [{:keys [plan sets] :as it}]
                             (assoc it :sets (conj sets (select-keys (or (peek sets) plan) [:reps :kg]))))))
 
+(defn left-after
+  "How many more were possible after the last set of exercise `i`; the same tapped again takes it back."
+  [s i n]
+  (let [j (dec (count (get-in s [:items i :sets])))]
+    (cond-> s (>= j 0) (update-in [:items i :sets j :left] #(when (not= n %) n)))))
+
 (defn- clean-set [{:keys [reps kg left]}]
   (let [reps (number reps) kg (number kg)]
     (when (and reps (pos? reps))
       (cond-> {:reps (long reps) :kg (when (and kg (pos? kg)) kg)} left (assoc :left left)))))
 
+(defn on-day
+  "The session filled in afterwards, moved to `date`, when the program asked for `entries`. Sets the athlete has changed
+  stay; the others are filled in as planned then, with the answer how many more were possible."
+  [s date entries]
+  (let [new   (:items (begin (assoc s :entries entries :after? true)))
+        plain (fn [{:keys [plan]}] (vec (repeat (:sets plan) (select-keys plan [:reps :kg]))))
+        typed (fn [sets] (map #(dissoc (clean-set %) :left) sets))
+        mine  (filterv #(not= (typed (:sets %)) (typed (plain %))) (:items s))
+        same  (fn [items it] (some #(when (strength/same-exercise? it %) %) items))]
+    (assoc s :date date
+           :items (into (mapv (fn [it]
+                              (let [left (:left (peek (or (:sets (same (:items s) it)) [])))]
+                                (cond (same mine it) (assoc it :sets (:sets (same mine it)))
+                                      left           (assoc-in it [:sets (dec (count (:sets it))) :left] left)
+                                      :else          it)))
+                            new)
+                        (remove #(same new %) mine)))))
+
 (defn- done [it] (vec (keep clean-set (:sets it))))
 
 (defn payload
   "What the server stores; without an exercise when nothing was done."
-  [{:keys [date session items]}]
-  {:date date :session session
-   :exercises (vec (for [it items :let [sets (done it)] :when (seq sets)]
-                     (assoc (select-keys it [:exercise :name :plan]) :sets sets)))})
+  [{:keys [date session program items]}]
+  (cond-> {:date date :session session
+           :exercises (vec (for [it items :let [sets (done it)] :when (seq sets)]
+                             (assoc (select-keys it [:exercise :name :plan]) :sets sets)))}
+    program (assoc :program_id program)))
+
+(defn problem
+  "Why the server wouldn't take the session as typed, or nil. `last-day`: the latest day allowed."
+  [{:keys [date items]} last-day]
+  (let [typed   (fn [k] (remove #(or (nil? %) (and (string? %) (str/blank? %))) (map k (mapcat :sets items))))
+        fits?   (fn [most x] (when-let [n (number x)] (<= 0 n most)))
+        {:keys [kg seconds]} strength/limits]
+    (cond (or (str/blank? date) (pos? (compare date last-day))) (t "Choose a day that has begun.")
+          (not-every? #(and (fits? (* 2 seconds) %) (== (number %) (long (number %)))) (typed :reps))
+          (t "Enter the repetitions as a number.")
+          (not-every? #(fits? kg %) (typed :kg))   (t "Enter a weight up to {0} kg." kg)
+          (every? (comp empty? done) items)        (t "Write down at least one set."))))
 
 (defn progress "The share of the planned sets that is done, 0 to 1." [{:keys [items]}]
   (let [planned (reduce + (map #(get-in % [:plan :sets]) items))]

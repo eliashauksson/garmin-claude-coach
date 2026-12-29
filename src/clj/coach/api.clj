@@ -663,6 +663,8 @@
         by-id   (fn [req] (parse-long (get-in req [:path-params :id])))
         changes (fn [f] (guarded (fn [req] (f req) (answer req))))]
     [["/strength" {:get answer}]
+     ["/strength/day/:date" {:get (guarded #(ok-tr ds (strength-data/day-sessions
+                                                       ds (get-in % [:path-params :date]))))}]
      ;; Claude's proposal, or its change of the running program; `suggested`: the app's own suggestion, without Claude
      ["/strength/proposals" {:post (changes (fn [req]
                                               (let [{:keys [equipment suggested] :as m} (body req)]

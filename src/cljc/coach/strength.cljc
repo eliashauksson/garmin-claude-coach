@@ -139,12 +139,22 @@
 (defn- tidy "60.0 as 60, for texts and JSON." [kg]
   (when kg (let [n (long kg)] (if (== n kg) n (double kg)))))
 
+(defn- finding? "Whether the log is of a session that looked for the weight." [{:keys [plan sets]}]
+  (and (nil? (:kg plan)) (some :kg sets)))
+
 (defn- held-kg
   "The heaviest weight at which all planned sets were done with all planned repetitions, nil when there is none. More
-  sets than planned, or lighter ones to warm up, don't matter."
-  [{:keys [plan sets]}]
+  sets than planned, or lighter ones to warm up, don't matter. Without a planned weight the sets went up to find it:
+  then the heaviest one with all repetitions."
+  [{:keys [plan sets] :as log}]
   (let [full (sort > (keep #(when (>= (:reps %) (:reps plan)) (or (:kg %) 0)) sets))]
-    (when (and (pos? (:sets plan)) (>= (count full) (:sets plan))) (nth full (dec (:sets plan))))))
+    (cond (finding? log)                                                  (first full)
+          (and (pos? (:sets plan)) (>= (count full) (:sets plan))) (nth full (dec (:sets plan))))))
+
+(defn- held-in-all?
+  "Whether the weight held was that of all planned sets, not only of the last ones while finding it."
+  [{:keys [plan sets] :as log}]
+  (>= (count (filter #(and (>= (:reps %) (:reps plan)) (= (:kg %) (held-kg log))) sets)) (:sets plan)))
 
 (defn- left-in
   "How many more repetitions the last set that says so had in it."
@@ -170,6 +180,8 @@
   (let [kg (held-kg log) left (left-in log)]
     (cond
       (not= reps (:reps (:plan log)))  [(for-other-reps step log reps) :phase]
+      ;; the weight just found is tried in all sets first
+      (and kg (finding? log) (not (held-in-all? log))) [kg :start]
       (and kg (or (nil? left) (>= left 2))) [(+ kg step) :up]
       kg                               [kg :close]
       (and before (= reps (:reps (:plan before))) (nil? (held-kg before)) (= (lifted before) (lifted log)))
@@ -185,14 +197,12 @@
           :else                [(min most (+ reps by)) :up])))
 
 (defn weighted?
-  "Whether the weight of `entry` is what changes: not without equipment, and an exercise of the athlete's own only once
-  it had some."
+  "Whether the weight of `entry` is what changes: not without equipment. An exercise of the athlete's own has whatever
+  they gave it: weight counts once there was some."
   [entry equipment logs]
-  (boolean (and (:step (exercise entry))
-                (not= "none" equipment)
-                (or (not (own? entry))
-                    (some-> (:kg entry) pos?)
-                    (some #(some-> (:kg %) pos?) (mapcat :sets logs))))))
+  (boolean (if (own? entry)
+             (or (some-> (:kg entry) pos?) (some #(some-> (:kg %) pos?) (mapcat :sets logs)))
+             (and (:step (exercise entry)) (not= "none" equipment)))))
 
 (defn target
   "What to do for `entry` next time: {:sets :reps :kg :change}. `logs`: this exercise's logged sessions, the newest
@@ -204,6 +214,8 @@
         logs  (vec (cond->> (remove #(empty? (:sets %)) logs)
                      (:set_at entry) (filter #(pos? (compare (:at %) (:set_at entry))))))
         loaded? (weighted? entry equipment logs)
+        ;; sets written down without their weight say nothing about it
+        logs  (if loaded? (filterv #(some (comp some? :kg) (:sets %)) logs) logs)
         reps  (if (and heavy loaded? reps) reps (:reps entry))
         sets  (if keep? (min 2 (:sets entry)) (:sets entry))
         [reps kg change]
@@ -277,10 +289,11 @@
 
 (defn with-pinned
   "`sessions` proposed by Claude with every exercise that is always in, in `before`, as it was: put back into its place
-  where it is missing, unchanged where it is there."
-  [before sessions]
+  where it is missing, unchanged where it is there. One that `equipment` doesn't allow is not put back."
+  [before sessions equipment]
   (into {} (for [letter letters
-                 :let [pinned (filter :pin (get before letter))
+                 :let [pinned (filter #(and (:pin %) (or (own? %) (contains? (:with (exercise %)) equipment)))
+                                      (get before letter))
                        pin-of (fn [e] (some #(when (same-exercise? e %) %) pinned))
                        kept   (mapv #(or (pin-of %) %) (get sessions letter))]]
              [letter (into kept (remove (fn [p] (some #(same-exercise? p %) kept)) pinned))])))
@@ -288,15 +301,16 @@
 (defn with-details
   "`sessions` proposed by Claude, who saw `shown`, the entries of the program with their :target, and answers with
   weights and repetitions of today. Where they are the target's, the stored entry holds and goes on following the log;
-  where they differ, they count from `at` on, as a value set by hand. No weight in the answer is no change of it."
-  [shown sessions at]
+  where they differ, they count from `at` on, as a value set by hand. No weight in the answer is no change of it. The
+  repetitions of a heavy exercise belong to the phase, unless `equipment` is \"none\": then they grow with the log."
+  [shown sessions equipment at]
   (into {} (for [letter letters
                  :let [known (concat (shown letter) (mapcat shown letters))]]
              [letter
               (mapv (fn [{:keys [kg reps] :as e}]
                       (if-let [{:keys [target] :as was} (some #(when (same-exercise? e %) %) known)]
                         (let [kg    (or (when (and kg (pos? kg)) kg) (:kg target))
-                              follows-phase? (and (:heavy (exercise e)) (:kg target))]
+                              follows-phase? (and (:heavy (exercise e)) (not= "none" equipment))]
                           (if (and (= (tidy kg) (:kg target)) (or follows-phase? (= reps (:reps target))))
                             (merge (dissoc e :set_at) (select-keys was [:kg :reps :set_at]))
                             (assoc e :kg kg :set_at at)))

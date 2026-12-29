@@ -22,21 +22,27 @@
   ((:go! @app) (str "#/strength" (when view (str "?view=" view))))
   (js/window.scrollTo 0 0))
 
+(defonce ^:private outbox-kept? (atom true)) ; whether this browser holds the logs on their way
+
 (defn- stored [k]
   (try (some-> (.getItem js/localStorage k) reader/read-string) (catch :default _ nil)))
 
 (defn- store! [k v]
-  ;; a full or forbidden storage only costs the reload
+  ;; whether it is kept: in a full or forbidden storage it isn't, and lives in this page alone
   (try (if (seq v) (.setItem js/localStorage k (pr-str v)) (.removeItem js/localStorage k))
-       (catch :default _ nil)))
+       true
+       (catch :default _ false)))
 
 (defn- live! "Changes the open session, and keeps it." [f & args]
   (set-now! update :live #(apply f % args))
   (store! live-key (:live (now))))
 
-(defn- outbox! [f & args]
-  (set-now! update :outbox #(apply f % args))
-  (store! outbox-key (:outbox (now))))
+(defn- outbox!
+  "Changes the logs on their way. Another tab may have put one there, so what counts is what the browser holds."
+  [f & args]
+  (let [waiting (apply f (if @outbox-kept? (stored outbox-key) (:outbox (now))) args)]
+    (set-now! assoc :outbox waiting)
+    (reset! outbox-kept? (store! outbox-key waiting))))
 
 (defn- new-id []
   (if (.-randomUUID js/crypto) (.randomUUID js/crypto) ; missing where the app isn't opened over https
@@ -153,7 +159,9 @@
 
 (defn- begin! [letter after?]
   (let [{:keys [program today]} (data)]
-    (live! (constantly (assoc (session/begin {:id (new-id) :date (ui/iso-today) :session (name letter) :after? after?
+    (live! (constantly (assoc (session/begin {:id (new-id) :date (ui/iso-today) :session (name letter)
+                                              :program (:id program)
+                                              :after? after?
                                               :entries (get today letter) :equipment (:equipment program)})
                               :ctx (context))))
     (go! (if after? "after" "gym"))))
@@ -161,23 +169,48 @@
 (defn- finish! []
   (let [{:keys [id again? ctx] :as live} (:live (now))
         body (session/payload live)]
-    (if (empty? (:exercises body))
-      (set-now! assoc :error (t "Write down at least one set."))
+    (if-let [problem (session/problem live (ui/iso-today))]
+      (set-now! assoc :error problem)
       (do (outbox! assoc id body)
           (set-now! assoc :error nil
                     :saved {:session (:session live) :sets (reduce + (map (comp count :sets) (:exercises body)))
                             :kg (session/moved-kg live)
                             :next (when-not again? (session/next-time live ctx (.toISOString (js/Date.))))})
-          (live! (constantly nil))
+          (live! :behind)
           (go! "saved")
           (flush!)))))
+
+(defn- on-day!
+  "Another day for a session written down afterwards, with what the program asked for on that day. Without a connection
+  only the day changes."
+  [date]
+  (live! assoc :date date)
+  (set-now! dissoc :error)
+  (let [{:keys [id again? session]} (:live (now))]
+    (when-not (or again? (str/blank? date))
+      (-> (js/fetch (str url "/day/" date))
+          (.then #(if (.-ok %) (.json %) (throw (js/Error. "no plan"))))
+          (.then (fn [plan]
+                   (let [entries (get (js->clj plan :keywordize-keys true) (keyword session))]
+                     (when (and (seq entries) (= [id date] ((juxt :id :date) (:live (now)))))
+                       (live! session/on-day date entries)))))
+          (.catch (fn [_] nil))))))
+
+(defn- correct! "Opens a log again; a session still open waits behind it." [log]
+  (live! session/set-aside (session/reopen log (get-in (data) [:program :equipment])))
+  (set-now! dissoc :error)
+  (go! "after"))
 
 (defn handle [[op & args]]
   (case op
     :suggest  (request! "POST" "/proposals" {:equipment (first args) :suggested true} nil)
     :ask      (request! "POST" "/proposals" {:equipment (first args) :note (:wish (now))} #(set-now! dissoc :wish))
-    :change   (request! "POST" "/proposals" {:change true :note (:wish (now))} #(set-now! dissoc :wish))
-    :accept   (save-draft! (fn [] (request! "POST" (str "/programs/" (first args) "/accept") {} #(go! nil))))
+    ;; what is edited but not saved goes into the program first, so that Claude sees it
+    :change   (save-draft! (fn [] (request! "POST" "/proposals" {:change true :note (:wish (now))}
+                                            #(set-now! dissoc :wish))))
+    ;; an edit of the proposal comes along; one of the running program, made in another tab, can't
+    :accept   ((if (= (first args) (:id (:draft (now)))) save-draft! (fn [then] (set-now! dissoc :draft) (then)))
+               (fn [] (request! "POST" (str "/programs/" (first args) "/accept") {} #(go! nil))))
     :drop     (request! "DELETE" (str "/programs/" (first args)) nil #(set-now! dissoc :draft))
     :end      (when (js/confirm (t "End this program? What you logged stays."))
                 (request! "DELETE" (str "/programs/" (first args)) nil #(set-now! dissoc :draft)))
@@ -187,23 +220,26 @@
     :save     (save-draft! nil)
     :undo     (set-now! dissoc :draft :edit :adding :error)
     :begin    (apply begin! args)
-    :live     (apply live! ({:nudge session/nudge :left session/how-many-left :take-back session/take-back
-                             :goto session/goto :longer session/longer :go-on session/go-on
-                             :write session/write :add-set session/add-set} (first args))
-                     (rest args))
-    :set-done (live! session/set-done (js/Date.now))
-    :day      (live! assoc :date (first args))
+    :live     (do (set-now! dissoc :error)
+                  (apply live! ({:nudge session/nudge :left session/how-many-left :take-back session/take-back
+                                 :goto session/goto :longer session/longer :go-on session/go-on
+                                 :left-after session/left-after :write session/write :add-set session/add-set}
+                                (first args))
+                         (rest args)))
+    :set-done (do (set-now! dissoc :error) (live! session/set-done (js/Date.now)))
+    :day      (on-day! (first args))
     :finish   (finish!)
     :throw-away (when (js/confirm (t "Throw away what you wrote down for this session?"))
-                  (live! (constantly nil)) (go! nil))
-    :correct  (do (live! (constantly (session/reopen (first args) (get-in (data) [:program :equipment]))))
-                  (go! "after"))
+                  (live! :behind) (set-now! dissoc :error) (go! nil))
+    :correct  (correct! (first args))
+    ;; one the server didn't take: saving it again takes its place
+    :correct-waiting (let [id (first args)] (correct! (assoc (get-in (now) [:outbox id]) :id id)))
     :delete-log (when (js/confirm (t "Delete this log?"))
                   (request! "DELETE" (str "/logs/" (first args)) nil nil))
     :send-again (do (outbox! update (first args) dissoc :error) (flush!))
     :drop-waiting (when (js/confirm (t "Delete this log?")) (outbox! dissoc (first args)))))
 
-(defn enter! "The page was opened." [] (flush!))
+(defn enter! "The page was opened." [] (outbox! identity) (flush!))
 
 (defn install!
   "`handlers`: :refresh! loads the page's data again, :go! opens a hash."

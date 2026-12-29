@@ -20,6 +20,12 @@
 
 (defn- now [] (str (Instant/now)))
 
+(defn- in-line!
+  "First in a transaction that reads before it writes. SQLite refuses such a one at once when another has written
+  meanwhile; beginning with a write, it waits its turn."
+  [tx]
+  (jdbc/execute! tx ["DELETE FROM strength_logs WHERE 0"]))
+
 (defn- fail! [msg] (throw (ex-info msg {})))
 
 (defn- iso? [s] (and (string? s) (try (LocalDate/parse s) (catch Exception _ nil))))
@@ -115,11 +121,23 @@
                                  (entry (cond-> e c (assoc :reps (:reps c) :kg (:kg c) :set_at at)))))
                              (get sessions letter))]))))
 
+(def stuck-after-min "A proposal being written for longer was cut off: the app stopped meanwhile." 15)
+
+(defn- stuck? [{:keys [status updated_at]}]
+  (and (= "writing" status)
+       (neg? (compare updated_at (str (.minusSeconds (Instant/now) (* 60 stuck-after-min)))))))
+
+(defn- open-change? "Whether Claude's change of the program `id` is being written or waits for the yes." [ds id]
+  (let [{:keys [status change_of] :as p} (proposal ds)]
+    (and (= id change_of) (#{"writing" "proposed"} status) (not (stuck? p)))))
+
 (defn save-sessions!
   "The athlete's own changes to the active program or the open proposal `id`."
   [ds id {:keys [sessions equipment]}]
   (let [{:keys [status] :as p} (program ds id)]
     (when-not (#{"active" "proposed"} status) (gone!))
+    ;; accepting it would throw the edit away
+    (when (open-change? ds id) (fail! (t "Decide on Claude's suggestion first.")))
     (when-not (and (map? sessions) (every? #(and (sequential? %) (every? map? %)) (vals sessions)))
       (fail! (t "The program could not be read.")))
     (when-not (or (nil? equipment) (strength/equipment-ids equipment)) (fail! (t "Choose your equipment.")))
@@ -132,15 +150,19 @@
   new one starts this week and takes the old one's place."
   [ds id today]
   (jdbc/with-transaction [tx ds]
+    (in-line! tx)
     (let [{:keys [status change_of sessions equipment]} (program tx id)
           current (active tx)]
       (when-not (= "proposed" status) (gone!))
       (if (and current (= change_of (:id current)))
-        (do (set-columns! tx change_of {:sessions (json/write-str (strength/with-pinned (:sessions current) sessions))
+        (do (set-columns! tx change_of {:sessions (json/write-str (strength/with-pinned (:sessions current) sessions
+                                                                                              equipment))
                                         :equipment equipment})
             (set-columns! tx id {:status "accepted"}))
         (do (when current (set-columns! tx (:id current) {:status "ended"}))
-            (set-columns! tx id (assoc (fit (season/monday today) (goal today)) :status "active")))))))
+            (set-columns! tx id (assoc (fit (season/monday today) (goal today))
+                                         ;; a program begins when it is accepted
+                                         :status "active" :created_at (now))))))))
 
 (defn drop!
   "Turns the proposal `id` down, or ends the program `id`. The logs stay."
@@ -155,12 +177,18 @@
 
 (defn- new-weeks
   "The weeks the active program `p` would get for today's goal, nil when they are those it has. One that is over starts
-  again."
+  again; so does one whose goal has passed once there is a new goal, and one that the new weeks would end at once."
   [p today]
-  (let [g     (goal today)
-        over? (> (week-of p today) (:weeks p))]
-    (when (or over? (not= (:date g) (:goal_date p)))
-      (assoc (fit (if over? (season/monday today) (:start_monday p)) g) :over over?))))
+  (let [g       (goal today)
+        over?   (> (week-of p today) (:weeks p))
+        passed? (and (:goal_date p) (not (neg? (compare today (:goal_date p)))))
+        kept    (fit (:start_monday p) g)]
+    (cond
+      (or over? (and passed? (:date g)))                   (assoc (fit (season/monday today) g) :over true)
+      ;; the days between the goal and the end of its week
+      (or passed? (= (:date g) (:goal_date p)))            nil
+      (> (week-of p today) (:weeks kept))                  (assoc (fit (season/monday today) g) :over false)
+      :else                                                (assoc kept :over false))))
 
 (defn refit!
   "Fits the active program `id` to today's goal, on the athlete's word."
@@ -225,7 +253,7 @@
 
 (defn save-log!
   "Stores what was done, under the id the phone made: sent again, it is the same log. Returns it."
-  [ds id {:keys [date session exercises]} today]
+  [ds id {:keys [date session exercises program_id]} today]
   (when-not (re-matches #"[A-Za-z0-9-]{8,64}" (str id)) (fail! (t "The log could not be read.")))
   ;; a phone may be a day ahead of the server
   (when-not (and (iso? date) (<= (compare date (season/add-days today 1)) 0))
@@ -235,11 +263,15 @@
   (let [exercises (filterv (comp seq :sets) (map log-exercise exercises))]
     (when (empty? exercises) (fail! (t "Write down at least one set.")))
     (jdbc/with-transaction [tx ds]
+      (in-line! tx)
       (let [was        (first (db/query tx ["SELECT date, program_id, workout_id FROM strength_logs WHERE id = ?" id]))
             same-day?  (= date (:date was))
             _          (when (and was (not same-day?)) (untick! tx (:workout_id was)))
             workout-id (if same-day? (:workout_id was) (tick-off! tx date))
-            program-id (if was (:program_id was) (:id (active tx)))]
+            ;; a log that waited for a connection belongs to the program it was begun with
+            program-id (cond was                                              (:program_id was)
+                             (and (int? program_id) (program tx program_id)) program_id
+                             :else                                            (:id (active tx)))]
         (jdbc/execute! tx ["INSERT INTO strength_logs (id, date, program_id, session, workout_id, exercises, created_at,
                               updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                             ON CONFLICT(id) DO UPDATE SET date = excluded.date, workout_id = excluded.workout_id,
@@ -250,6 +282,7 @@
 
 (defn delete-log! [ds id]
   (jdbc/with-transaction [tx ds]
+    (in-line! tx)
     (untick! tx (:workout_id (first (db/query tx ["SELECT workout_id FROM strength_logs WHERE id = ?" id]))))
     (jdbc/execute! tx ["DELETE FROM strength_logs WHERE id = ?" id])))
 
@@ -319,18 +352,47 @@
            (seq ls) (assoc :last (first ls))
            (strength/rests? e equipment days-left) (assoc :rest true)))))
 
+(def ^:private other {:A :B :B :A})
+
+(defn- legs? "Whether a session has heavy leg work, so that the week plan has it as \"Gym: lower body\"." [entries equipment]
+  (boolean (some #(strength/rests? % equipment 0) entries)))
+
+(defn- in-turn
+  "`workouts`, planned gym sessions, as [workout letter], beginning with `letter`. Where only one session of the program
+  loads the legs, one planned for the upper body is the other: heavy legs there could be too close to a hard day."
+  [{:keys [sessions equipment]} letter workouts]
+  (let [[light :as lights] (remove #(legs? (% sessions) equipment) strength/letters)]
+    (loop [[w & more] workouts, letter letter, out []]
+      (if w
+        (let [l (if (and (= 1 (count lights)) (= "GYM_UPPER" (:session_id w))) light letter)]
+          (recur more (other l) (conj out [w l])))
+        out))))
+
 (defn- next-letter
-  "The session after the last one logged with this program."
-  [{:keys [id]} logs]
-  (case (some #(when (= id (:program_id %)) (:session %)) logs) "A" :B :A))
+  "The session after the last one done with this program: logged, or since then only recorded by the watch, which ticks
+  off the planned one."
+  [ds {:keys [id created_at] :as p} logs today]
+  (let [mine     (filter #(= id (:program_id %)) logs)
+        letter   (case (some :session mine) "A" :B :A)
+        since    (if (seq mine)
+                   (season/add-days (:date (first mine)) 1)
+                   (str (LocalDate/ofInstant (Instant/parse created_at) (ZoneId/systemDefault))))
+        ;; on the day it was accepted, only a session ticked off afterwards is one of this program
+        ours?    #(or (seq mine) (pos? (compare (:updated_at %) created_at)))
+        recorded (when-not (pos? (compare since today))
+                   (->> (plan/workouts ds since today)
+                        (filter #(and (gym-session? %) (= "done" (:status %)) (ours? %)))
+                        (remove (comp (set (keep :workout_id logs)) :id))))]
+    (if-let [[_ l] (peek (in-turn p letter recorded))] (other l) letter)))
 
 (defn planned-letters
   "Workout id -> \"A\" or \"B\" for the gym sessions still planned from today on, in turn; those of a program."
   [ds today]
   (if-let [p (active ds)]
-    (zipmap (map :id (filter #(and (gym-session? %) (= "planned" (:status %)))
-                             (plan/workouts ds today (season/add-days today 27))))
-            (map name (iterate {:A :B :B :A} (next-letter p (logs ds)))))
+    (->> (plan/workouts ds today (season/add-days today 27))
+         (filter #(and (gym-session? %) (= "planned" (:status %))))
+         (in-turn p (next-letter ds p (logs ds) today))
+         (into {} (map (fn [[w l]] [(:id w) (name l)]))))
     {}))
 
 (defn with-letters
@@ -352,19 +414,26 @@
                   :points (vec (for [{:keys [date] :as l} ls :let [kg (strength/best-kg l)]]
                                  {:date date :kg (when (pos? kg) kg) :reps (apply max (map :reps (:sets l)))})))))))
 
-(def stuck-after-min "A proposal being written for longer was cut off: the app stopped meanwhile." 15)
-
 (defn- shown-proposal
-  [{:keys [status updated_at change_of sessions equipment] :as p} current today]
-  (let [stuck?  (and (= "writing" status)
-                     (neg? (compare updated_at (str (.minusSeconds (Instant/now) (* 60 stuck-after-min))))))
-        change? (and current (= change_of (:id current)))
+  [{:keys [status change_of sessions equipment] :as p} current today]
+  (let [change? (and current (= change_of (:id current)))
         weeks   (if change? current (assoc (fit (season/monday today) (goal today)) :equipment equipment))]
     (cond-> (merge (select-keys p [:id :equipment :sessions :note :reply :error])
                    (select-keys weeks [:start_monday :weeks :goal_date :goal_name])
                    {:status status :change (boolean change?) :phases (:phases (on-day weeks today))})
       sessions (assoc :warnings (strength/warnings sessions equipment))
-      stuck?   (assoc :status "failed" :error (t "It took too long. Try again.")))))
+      (stuck? p) (assoc :status "failed" :error (t "It took too long. Try again.")))))
+
+(defn- sessions-on [p day logs]
+  (into {} (for [l strength/letters] [l (session-on (get-in p [:sessions l]) day logs)])))
+
+(defn day-sessions
+  "What the program asked for on `date`, for a log written down later: {:A :B}, from the logs before that day."
+  [ds date]
+  (when-not (iso? date) (fail! (t "Choose a day that has begun.")))
+  (if-let [p (active ds)]
+    (sessions-on p (on-day p date) (filter #(neg? (compare (:date %) date)) (logs ds)))
+    (gone!)))
 
 (defn overview
   "What the Strength page shows."
@@ -378,7 +447,6 @@
                 :progress (progress p logs)}]
     (cond-> base
       p (merge (let [day      (on-day p today)
-                     letter   (next-letter p logs)
                      letters  (planned-letters ds today)
                      planned  (->> (plan/workouts ds today (season/add-days today 13))
                                    (filter #(letters (:id %)))
@@ -388,14 +456,21 @@
                                   {:warnings (strength/warnings (:sessions p) (:equipment p))
                                    :new_weeks (when-let [w (new-weeks p today)]
                                                 (assoc w :phases (strength/phases (:weeks w) (nil? (:goal_date w)))))})
-                  :next letter
+                  :next (or (some-> (first planned) :session keyword) (next-letter ds p logs today))
                   :planned planned
-                  :today (into {} (for [l strength/letters] [l (session-on (get-in p [:sessions l]) day logs)]))}))
+                  :today (sessions-on p day logs)}))
       ;; the page asks again while this says so
       (= "writing" (:status shown)) (assoc :status "running"))))
 
 ;; ---------------------------------------------------------------------------
 ;; What the week planner gets
+
+(defn unrecorded
+  "The logs from `from` on that go with none of `activities`, which the planner and Claude get from the watch."
+  [ds activities from]
+  (let [paired (set (map :id (vals (logs-of-activities ds activities))))]
+    (vec (for [l (logs ds) :when (and (not (paired (:id l))) (<= (compare from (:date l)) 0))]
+           {:date (:date l) :exercises (summary l)}))))
 
 (defn planner-context
   "The accepted program as the week of `monday` needs it, nil without one."
@@ -403,18 +478,14 @@
   (when-let [{:keys [sessions goal_date equipment] :as p} (active ds)]
     (let [{:keys [week weeks phase per_week]} (assoc (on-day p monday) :weeks (:weeks p))
           logs   (logs ds)
-          acts   (analysis/activities ds {:from (season/add-days today -14) :to today})
-          paired (set (map :id (vals (logs-of-activities ds acts))))]
+          from   (season/add-days today -14)
+          alone  (unrecorded ds (analysis/activities ds {:from from :to today}) from)]
       (cond-> {:week week :weeks weeks :phase phase :sessions_this_week per_week
-               :next_session (next-letter p logs)
+               :next_session (next-letter ds p logs today)
                :sessions (into {} (for [l strength/letters :let [es (l sessions)]]
                                     [l {:exercises (mapv shown-name es) :minutes (strength/minutes es)
                                         :plan_as (cond (= :keep phase) "GYM_MAINT"
-                                                       (some #(strength/rests? % equipment 0) es) "GYM_LOWER"
+                                                       (legs? es equipment) "GYM_LOWER"
                                                        :else "GYM_UPPER")}]))}
         goal_date (assoc :no_heavy_legs_from (season/add-days goal_date (- strength/leg-rest-days)))
-        (some #(and (not (paired (:id %))) (<= (compare (season/add-days today -14) (:date %)) 0)) logs)
-        (assoc :logged_without_recording
-               (vec (for [l logs
-                          :when (and (not (paired (:id l))) (<= (compare (season/add-days today -14) (:date l)) 0))]
-                      {:date (:date l) :exercises (summary l)})))))))
+        (seq alone) (assoc :logged_without_recording alone)))))
