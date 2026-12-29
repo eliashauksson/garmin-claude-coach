@@ -9,6 +9,7 @@
             [coach.context :as context]
             [coach.db :as db]
             [coach.i18n :as i18n]
+            [coach.peaks :as peaks]
             [coach.route :as route]
             [coach.route-draft :as draft]
             [coach.routing :as routing]
@@ -19,11 +20,16 @@
 ;; ---------------------------------------------------------------------------
 ;; What the page sends
 
-(defn- check-point! [p]
+(defn- check-place! [p]
   (let [[lon lat] (when (sequential? p) p)]
-    (if (and (= 2 (count p)) (number? lon) (number? lat) (<= -180 lon 180) (<= -85 lat 85))
+    (if (and (<= 2 (count p) 3) (number? lon) (number? lat) (<= -180 lon 180) (<= -85 lat 85))
       [(double lon) (double lat)]
       (wrong "Not a place on earth."))))
+
+(defn- check-point!
+  "A place, and whether a straight line leads there (coach.route-draft)."
+  [p]
+  (cond-> (check-place! p) (draft/straight? p) (conj true)))
 
 (defn- check-settings [{:keys [sport pref flat]}]
   (when-not (route/sports sport) (wrong (str "Unknown sport: " sport)))
@@ -108,13 +114,41 @@
 (defonce ^:private found (atom {})) ; {question line}: undo, redo and saving ask for the same again
 (def ^:private most-found 60)
 
-(defn- line-through [{:keys [sport pref flat]} stops]
+(defn- path-through [{:keys [sport pref flat]} stops]
   (let [q [(:profile (route/sports sport)) (route/setting sport pref flat) stops]]
     (or (@found q)
         (let [line (route/line (apply routing/answer q))]
           (when (< (count line) 2) (wrong (i18n/t "No way through for this sport. Move the point, or undo.")))
           (swap! found #(assoc (if (>= (count %) most-found) {} %) q line))
           line))))
+
+(def ^:private terrain-wait-ms 10000)
+
+(defn- heights
+  "The terrain's heights at the places; all nil when its server can't be reached (`missing!` is told)."
+  [missing! places]
+  (let [asked (future (try (peaks/heights places)
+                           (catch Exception e (println "Heights for a route not loaded:" (str e)))))
+        hs    (deref asked terrain-wait-ms nil)]
+    (when-not (some identity hs) (missing!))
+    (or hs (vec (repeat (count places) nil)))))
+
+(defn- line-through
+  "{:line} through the stops, along paths or straight; `:no_heights` when a straight part's couldn't be loaded."
+  [{:keys [closed] :as settings} stops]
+  (let [parts   (route/stretches stops)
+        missing (atom false)]
+    (if (not-any? :straight parts)
+      {:line (path-through settings stops)}
+      (let [parts (mapv #(cond-> % (not (:straight %)) (assoc :line (path-through settings (:points %)))) parts)
+            line  (route/with-straight parts closed (partial heights #(reset! missing true)))]
+        (when (< (count line) 2) (wrong (i18n/t "A route needs at least two points.")))
+        {:line line :no_heights @missing}))))
+
+(defn- roads-missing
+  "The squares to download for the parts along paths."
+  [stops]
+  (seq (distinct (mapcat (comp routing/missing :points) (remove :straight (route/stretches stops))))))
 
 (defn- shown [{:keys [sport points]} line figures]
   {:line line :vias (route/via-indices line points) :figures (with-time sport figures)})
@@ -124,10 +158,10 @@
   [body]
   (let [d     (check body)
         stops (draft/stops d)]
-    (if-let [need (seq (routing/missing stops))]
+    (if-let [need (roads-missing stops)]
       {:need (routing/offer need)}
-      (let [line (line-through d stops)]
-        (shown d line (route/measure (:sport d) line))))))
+      (let [{:keys [line no_heights]} (line-through d stops)]
+        (cond-> (shown d line (route/measure (:sport d) line)) no_heights (assoc :no_heights true))))))
 
 (def ^:private tries "How often a loop's circle is made larger or smaller to reach the length." 3)
 
@@ -135,7 +169,7 @@
   "The loop for a circle of radius `r`: its dead ends cut off, its points on what is left; nil when that is nothing."
   [{:keys [sport] :as settings} start r direction goal]
   (let [points (route/circle start r direction)
-        line   (route/cut-spurs (line-through settings (conj points (first points))))]
+        line   (route/cut-spurs (path-through settings (conj points (first points))))]
     (when (> (count line) 2)
       (let [f (route/measure sport line)]
         {:points (into [(first points)] (map #(vec (take 2 (line (route/nearest line %))))) (rest points))
@@ -147,7 +181,7 @@
   none of a good length fits there, {:need …} as `find!`."
   [{:keys [start km direction] :as body}]
   (let [settings   (check-settings body)
-        start      (check-point! start)
+        start      (check-place! start)
         [low high] (:km (route/sports (:sport settings)))]
     (when-not (and (number? km) (<= low km high)) (wrong (str "Not a length for this sport: " km)))
     (when-not (and (number? direction) (<= 0 direction 360)) (wrong (str "Not a direction: " direction)))
@@ -191,7 +225,7 @@
   [ds body]
   (let [route-name (check-name! (:name body))
         d          (check body)
-        line       (line-through d (draft/stops d))
+        line       (:line (line-through d (draft/stops d)))
         id         (db/save-route! ds (assoc d :name route-name :line line
                                              :figures (route/measure (:sport d) line)))]
     {:id id :routes (saved ds)}))

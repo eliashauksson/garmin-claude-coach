@@ -217,3 +217,56 @@
     (is (< 9.9 (route/slope p 100) 10.1))
     (is (< -0.1 (route/slope p 1000) 0.1))
     (is (= 0 (route/slope {:step 0 :h [1 1]} 0)))))
+
+(deftest straight-lines
+  (let [a [7.0 46.0] b [7.0 46.01] c [7.01 46.01] d [7.02 46.01]
+        hill (fn [places] (mapv (fn [[_ lat]] (+ 1000 (* 10000 (- lat 46.0)))) places))] ; 100 m up from a to b
+    (testing "legs of one manner that follow each other stay together"
+      (is (= [{:straight false :points [a b c]} {:straight true :points [c d a]}]
+             (route/stretches [a b c (conj d true) (conj a true)]))))
+    (testing "a point every 25 m: 0.01° of a meridian are 1112 m"
+      (let [l (route/dotted [a b])]
+        (is (= [a b] [(first l) (peek l)]))
+        (is (= 46 (count l)))
+        (is (every? #(< 24 % 25) (map route/metres l (rest l))))))
+    (is (= (route/dotted [a b]) (route/dotted [a a b b])) "the same point twice")
+    (testing "on its own: from point to point over the terrain"
+      (let [l (route/with-straight (route/stretches [a (conj b true)]) false hill)
+            {:keys [distance up ground]} (route/measure "hike" l)]
+        (is (every? #(= 3 (peek %)) l))
+        (is (< (abs (- 1111.95 distance)) 1))
+        (is (< 90 up 100.1) "smoothing takes a little off both ends")
+        (is (= [0 0 0] (map int (take 3 ground))))
+        (is (< (abs (- 1111.95 (nth ground 3))) 1))))
+    (testing "joined to the roads before and after, which don't reach the athlete's points"
+      (let [near-b [7.0 46.0099 500.0 0] near-c [7.0099 46.01 560.0 1]
+            l (route/with-straight [{:straight false :points [a b] :line [[7.0 46.0 490.0 0] near-b]}
+                                    {:straight true :points [b c]}
+                                    {:straight false :points [c d] :line [near-c [7.02 46.01 600.0 1]]}]
+                                   false (fn [ps] (vec (repeat (count ps) 1000))))
+            between (filter #(= 3 (peek %)) l)]
+        (is (= [[7.0 46.0 490.0 0] near-b] (take 2 l)))
+        (is (= [7.02 46.01 600.0 1] (peek l)))
+        (is (= (count l) (count (distinct (map #(take 2 %) l)))) "no place twice")
+        (is (< (abs (- 560 (nth (last between) 2))) 0.01) "the heights meet those of the road")
+        (is (apply < 500 (map #(nth % 2) (butlast between))) "no step between the two height models")))
+    (testing "a round trip closes, whichever part is the straight one"
+      (doseq [parts [[{:straight true :points [a b]}
+                      {:straight false :points [b a] :line [(conj b 5 0) [7.0001 46.0 5 0]]}]
+                     [{:straight false :points [a b] :line [[7.0001 46.0 5 0] (conj b 5 0)]}
+                      {:straight true :points [b a]}]]
+              :let [l (route/with-straight parts true hill)]]
+        (is (= [7.0001 46.0] (take 2 (first l)) (take 2 (peek l))))))
+    (testing "heights"
+      (is (= [500.0 510.0 520.0] (route/leveled [nil nil nil] 500.0 520.0)) "none known: a steady rise")
+      (is (= [0.0 0.0] (route/leveled [nil nil] nil nil)))
+      (is (= [7.0 7.0] (route/leveled [nil nil] nil 7.0)))
+      (is (= [10.0 10.0 30.0 30.0] (route/leveled [nil 10 30 nil] nil nil)) "a gap keeps the height before it")
+      (is (= [100.0 140.0] (route/leveled [90 130] 100.0 nil)) "one end known: all of it moves"))))
+
+(deftest points-off-the-way
+  (let [line [[7.0 46.0 0 0] [7.0 46.01 0 0] [7.0 46.02 0 0]]]
+    (is (nil? (route/off-the-way [[7.0 46.002] [7.0 46.02]] line [0 2])) "222 m are near")
+    (let [[i m] (route/off-the-way [[7.0 46.003] [7.0 46.015] [7.0 46.02]] line [0 1 2])]
+      (is (= 1 i) "0.005° of a meridian, more than the start's 0.003°")
+      (is (< (abs (- 556 m)) 1)))))

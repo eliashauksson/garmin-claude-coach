@@ -63,12 +63,12 @@
       (finally (when-not @whole? (io/delete-file f true))))))
 
 (defn guarded
-  "Turns bad input (ex-info) into a 400 instead of a 500."
+  "Turns bad input (ex-info) into a 400 instead of a 500, with the `:kind` of what went wrong if it has one."
   [handler]
   (fn [req]
     (try (handler req)
          (catch clojure.lang.ExceptionInfo e
-           (json-response 400 {:error (ex-message e)})))))
+           (json-response 400 (into {:error (ex-message e)} (select-keys (ex-data e) [:kind])))))))
 
 (defn wrap-errors
   "Unexpected exceptions become a JSON 500 with the message (and a log line),

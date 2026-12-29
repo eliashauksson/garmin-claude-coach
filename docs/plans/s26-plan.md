@@ -106,6 +106,15 @@ Built 2026-12-29 in a cloud session, on `claude/project-thread-mszu9h` (locally 
 - One engine for each running app, not for the whole install. It stops after 10 idle minutes.
 - `coach.vendor` and `coach.files` are taken over unchanged from S20's branch, which isn't merged.
 
+**Added after the first look, on the user's wish (2026-12-29): straight lines where there is no path**
+- A point can be reached in a straight line: `[lon lat true]`, in the draft, the request and saved routes. A switch beside
+  undo sets it for the next points, a point's menu for the way to it; both kinds mix in one route.
+- The page offers it where the roads aren't downloaded, where BRouter finds no way, and where the nearest way is over 300 m
+  from the point (BRouter goes to the nearest one, up to kilometres off, without saying so).
+- Straight parts need no downloaded roads. Their heights come from Mapterhorn (`peaks/heights`), moved to meet the road's at
+  both ends; without a connection they rise steadily, and the page says so. Time counts them as natural ground, a guess.
+- For the Privacy table: the server fetches Mapterhorn's tiles, some 7 km wide, that straight parts cross.
+
 **Checked:** in Chromium on made-up rides: drawing, dragging points and the line, undo, redo, reload, loops for all four sports,
 saving, renaming, GPX, every ground, 3D; phone size upright and sideways with touch; engine killed (starts again by itself), no
 connection, disk full, app gone, a first download (Madeira, 2 MB).

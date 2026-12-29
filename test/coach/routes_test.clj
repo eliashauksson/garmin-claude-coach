@@ -5,6 +5,7 @@
             [clojure.test :refer [deftest is testing use-fixtures]]
             [coach.api :as api]
             [coach.db :as db]
+            [coach.peaks :as peaks]
             [coach.route :as route]
             [coach.routes :as routes]
             [coach.routing :as routing]
@@ -87,6 +88,11 @@
              (send :post "/loop" (merge draft {:start [7 46] :km 35 :direction 0}))))
       (is (empty? @asked)))))
 
+(deftest no-way-there
+  (with-redefs [routing/answer (fn [& _] (throw (ex-info "No way." {:kind :no-way})))]
+    (is (= [400 {:error "No way." :kind "no-way"}] ((app (temp-db)) :post "/find" draft))
+        "the page offers a straight line for this kind")))
+
 (deftest saving-and-the-others
   (let [ds (temp-db) send (app ds) others (app (temp-db))
         [status {:keys [id routes]}] (send :post "" (assoc draft :name " Over  the hill "))]
@@ -104,6 +110,40 @@
     (is (= ["Berg"] (map :name (:routes (second (send :get ""))))))
     (is (= [] (:routes (second (send :delete (str "/saved/" id))))))
     (is (= 404 (first (send :get (str "/saved/" id)))))))
+
+(deftest straight-parts
+  (let [ds (temp-db) send (app ds)
+        way  {:points [[7.0 46.0] [7.0 46.1] [7.0 46.11 true]]}
+        gone (atom false)]
+    (with-redefs [peaks/heights (fn [places]
+                                  (if @gone (throw (ex-info "offline" {})) (vec (repeat (count places) 800.0))))
+                  routing/missing (fn [points] (when (some #(> (second %) 46.105) points) ["E5_N45"]))
+                  routing/offer vec]
+      (let [{:keys [line figures vias] :as answer} (second (send :post "/find" (merge draft way)))]
+        (is (= [["bike" 110 [[7.0 46.0] [7.0 46.1]]]] @asked) "the engine gets the part along paths only")
+        (is (= [7.0 46.11] (take 2 (peek line))))
+        (is (< (abs (- 1112 (nth (:ground figures) 3))) 20) "0.01° of a meridian, counted in pieces of 20 m")
+        (is (zero? (:up figures)) "the terrain is 300 m off the road's heights here, but level")
+        (is (= [0 1 (dec (count line))] vias))
+        (is (not (:no_heights answer))))
+      (testing "without any roads downloaded"
+        (reset! asked [])
+        (is (= [[7.0 46.2] [7.0 46.21] [7.0 46.2]]
+               (let [{:keys [line vias]} (second (send :post "/find" (assoc draft :closed true :points
+                                                                            [[7.0 46.2 true] [7.0 46.21 true]])))]
+                 (map #(take 2 (nth line %)) (conj vias (dec (count line)))))))
+        (is (empty? @asked)))
+      (testing "saved and opened again, the same parts are straight"
+        (let [{:keys [id]} (second (send :post "" (merge draft way {:name "x"})))]
+          (is (= (:points way) (:points (second (send :get (str "/saved/" id))))))))
+      (testing "what isn't a point"
+        (doseq [p [[7.0 46.1 true true] [7.0]]]
+          (is (= 400 (first (send :post "/find" (assoc draft :points [[7.0 46.0] p])))))))
+      (reset! gone true)
+      (testing "the terrain can't be reached: the way is there, and says so"
+        (let [{:keys [line no_heights]} (second (send :post "/find" (merge draft way)))]
+          (is no_heights)
+          (is (= #{500.0} (set (map #(nth % 2) line)))))))))
 
 (deftest round-trips
   (let [send (app (temp-db))

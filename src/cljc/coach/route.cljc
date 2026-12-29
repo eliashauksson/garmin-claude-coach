@@ -3,7 +3,8 @@
   ground under the wheels, climbing, time, round trips, GPX.
 
   A route's line is a vector of [lon lat height kind]; `kind` belongs to the piece that ends at the point: the ground
-  (0 paved, 1 gravel, 2 natural), +4 when that is assumed because the map doesn't say, +8 on a main road."
+  (0 paved, 1 gravel, 2 natural, 3 a straight line of the athlete's, whatever is there), +4 when that is assumed
+  because the map doesn't say, +8 on a main road."
   (:require [clojure.string :as str]
             [coach.track :as track]))
 
@@ -128,10 +129,10 @@
   "Metres per second at the slope `g` (rise over run) on this ground: a general model, not the athlete's own."
   [sport g ground]
   (case (:profile (sports sport))
-    "bike" (let [flat (* (/ (if (= sport "road") 27 25) 3.6) ([1 0.82 0.6] ground))]
+    "bike" (let [flat (* (/ (if (= sport "road") 27 25) 3.6) ([1 0.82 0.6 0.6] ground))]
              (if (pos? g)
                (* (min flat (/ 0.22 g)) (if (> g 0.02) 0.97 1))
-               (min ([13 9 5] ground) (* flat (- 1 (* 7 g))))))
+               (min ([13 9 5 5] ground) (* flat (- 1 (* 7 g))))))
     "foot" (let [[kmh lift] (if (= sport "hike") [4.8 9] [9.5 7])]
              (/ kmh 3.6 (+ 1 (* lift (max 0 g)) (* 5 (max 0 (- (- g) 0.1))))))))
 
@@ -152,7 +153,7 @@
         [up down] (climbing h)
         length (fn [f] (* step (count (filter f kinds))))]
     {:distance (peek d) :up up :down down :high (reduce max h)
-     :ground     (mapv (fn [g] (length #(= g (ground-of %)))) (range 3))
+     :ground     (mapv (fn [g] (length #(= g (ground-of %)))) (range 4))
      :assumed    (length assumed?)
      :main_roads (length main-road?)
      :seconds    (seconds sport step h (map ground-of kinds))}))
@@ -170,6 +171,78 @@
      :factor     (if (< n min-activities)
                    1.0
                    (/ (+ (ratios (quot (dec n) 2)) (ratios (quot n 2))) 2))}))
+
+;; ---------------------------------------------------------------------------
+;; Straight lines, where the athlete doesn't want to follow a path
+
+(def ^:private straight-m "A straight line has a point about this often, for its heights." 25)
+(def ^:private straight-most "…but no more points than this." 2000)
+
+(defn stretches
+  "The stops ([lon lat], or [lon lat true] when a straight line leads there) as [{:straight :points}]: the legs that
+  follow each other in the same manner, together."
+  [stops]
+  (reduce (fn [out [a b]]
+            (let [straight (true? (nth b 2 nil)) p #(vec (take 2 %))]
+              (if (= straight (:straight (peek out)))
+                (update-in out [(dec (count out)) :points] conj (p b))
+                (conj out {:straight straight :points [(p a) (p b)]}))))
+          [] (partition 2 1 stops)))
+
+(def ^:private far-m "Further than this from the athlete's point, the way doesn't go there." 300)
+
+(defn off-the-way
+  "[i metres] of the point the way passes furthest from, nil when it comes near all of them: the engine takes the
+  nearest road, however far that is. `vias`: where on the `line` each point is."
+  [points line vias]
+  (let [off (map-indexed (fn [i [p via]] [i (metres p (nth line via))]) (map vector points vias))
+        [_ m :as worst] (when (seq off) (apply max-key second off))]
+    (when (and m (> m far-m)) worst)))
+
+(defn dotted
+  "The places along the straight lines through `points`, [lon lat] each."
+  [points]
+  (into [(first points)]
+        (mapcat (fn [[[x1 y1 :as a] [x2 y2 :as b]]]
+                  (let [n (-> (metres a b) (/ straight-m) int inc (min straight-most))]
+                    (for [i (range 1 (inc n)) :let [u (/ i (double n))]]
+                      (if (= i n) [x2 y2] [(+ x1 (* u (- x2 x1))) (+ y1 (* u (- y2 y1)))])))))
+        (partition 2 1 (dedupe points))))
+
+(defn leveled
+  "Heights (nil where unknown) that begin and end at the heights `from` and `to` of the roads there (nil without one):
+  two height models are some metres apart, and that is no climb. All unknown: a steady rise from one to the other."
+  [heights from to]
+  (let [n     (dec (count heights))
+        known (keep identity heights)
+        flat  (or from to 0.0)
+        hs    (if (seq known)
+                (vec (rest (reductions #(if (nil? %2) %1 %2) (first known) heights)))
+                (vec (repeat (count heights) flat)))
+        off   (fn [want have] (when want (- want have)))
+        a     (off from (first hs)) b (off to (peek hs))
+        a     (or a b 0.0) b (or b a)]
+    (vec (map-indexed (fn [i h] (+ h a (* (- b a) (/ i (double (max 1 n)))))) hs))))
+
+(defn with-straight
+  "One line through all the `stretches`, of which those along paths have their `:line`. A straight one begins where the
+  line before it ends, passes its points, and goes on to where the next one begins; in a round trip (`closed`) the last
+  and the first are neighbours. `heights`: a function of places [lon lat] to their heights."
+  [stretches closed heights]
+  (let [n        (count stretches)
+        neighbour (fn [i] (when (or closed (< -1 i n)) (:line (nth stretches (mod i n)))))
+        drawn    (fn [i {:keys [line points]}]
+                   (or line
+                       (let [from  (peek (or (neighbour (dec i)) []))
+                             to    (first (neighbour (inc i)))
+                             at    #(vec (take 2 %))
+                             spots (dotted (cond-> (vec points) from (assoc 0 (at from)) to (conj (at to))))]
+                         (mapv (fn [[lon lat] h] [lon lat h 3])
+                               spots (leveled (heights spots) (when from (nth from 2)) (when to (nth to 2)))))))]
+    (reduce (fn [out line]
+              (into out (if (= (take 2 (peek out)) (take 2 (first line))) (rest line) line)))
+            (vec (drawn 0 (first stretches)))
+            (map-indexed (fn [i s] (drawn (inc i) s)) (rest stretches)))))
 
 ;; ---------------------------------------------------------------------------
 ;; Round trips: points on a circle through the start, joined by BRouter, then judged

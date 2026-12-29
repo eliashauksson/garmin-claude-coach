@@ -276,6 +276,8 @@
    :undo       [[:path {:d "M9 14 4 9l5-5"}] [:path {:d "M4 9h10a6 6 0 0 1 0 12h-3"}]]
    :redo       [[:path {:d "m15 14 5-5-5-5"}] [:path {:d "M20 9H10a6 6 0 0 0 0 12h3"}]]
    :turn       [[:path {:d "M7 4 3 8l4 4M3 8h14M17 12l4 4-4 4M21 16H7"}]]
+   :straight   [[:path {:d "M8 16l1.5-1.5M11.5 12.5l1.5-1.5M15 9l1-1"}] [:circle {:cx 5.5 :cy 18.5 :r 2.2}]
+                [:circle {:cx 18.5 :cy 5.5 :r 2.2}]]
    :loop       [[:path {:d "M20 12a8 8 0 1 1-2.5-5.8M20 3v5h-5"}]]
    :bin        [[:path {:d "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"}]]
    :pencil     [[:path {:d "M4 20h4L19 9l-4-4L4 16zM13 7l4 4"}]]

@@ -19,12 +19,12 @@
   {:land "#f3f2ec" :wood "#d3e3c8" :grass "#e6ecd9" :water "#a9cfe8" :town "#e9e7e2" :build "#dbd7d0" :road "#ffffff"
    :case "#cdc8bf" :big "#fbdc94" :track "#a68250" :path "#8d8579" :text "#3a3f4a" :halo "#ffffff" :rail "#b4b1ac"
    :shade "#5a5648" :shine "#ffffff" :relief 0.38 :line-case "#ffffff" :arrow-halo "#16181d"
-   :paved "#2577d9" :gravel "#e08a12" :natural "#7a4a21"})
+   :paved "#2577d9" :gravel "#e08a12" :natural "#7a4a21" :straight "#a3278f"})
 (def ^:private dark
   {:land "#15181e" :wood "#18241d" :grass "#182019" :water "#1c3550" :town "#1b1f27" :build "#232833" :road "#3a4150"
    :case "#0f1115" :big "#566074" :track "#7d6a4b" :path "#6d7585" :text "#c3c8d2" :halo "#12151a" :rail "#444b5a"
    :shade "#000000" :shine "#3d4658" :relief 0.45 :line-case "#0f1115" :arrow-halo "#0f1115"
-   :paved "#4c8dff" :gravel "#ffb547" :natural "#d08a56"})
+   :paved "#4c8dff" :gravel "#ffb547" :natural "#d08a56" :straight "#ee7fd8"})
 
 (defn- by-zoom [& stops] (into ["interpolate" ["exponential" 1.5] ["zoom"]] stops))
 (defn- class? [& classes] ["in" ["get" "class"] ["literal" (vec classes)]])
@@ -103,9 +103,12 @@
         width (fn [a b] ["interpolate" ["linear"] ["zoom"] 10 a 16 b])]
     [{:id "route-case" :type "line" :source "whole" :layout round
       :paint {:line-color (:line-case c) :line-width (width 7 12)}}
-     {:id "route" :type "line" :source "route" :layout {:line-cap "butt" :line-join "round"}
+     {:id "route" :type "line" :source "route" :filter ["!=" ["get" "ground"] 3]
+      :layout {:line-cap "butt" :line-join "round"}
       :paint {:line-width (width 4 7.5)
               :line-color ["match" ["get" "ground"] 0 (:paved c) 1 (:gravel c) (:natural c)]}}
+     {:id "route-straight" :type "line" :source "route" :filter ["==" ["get" "ground"] 3] :layout {:line-join "round"}
+      :paint {:line-width (width 4 7.5) :line-color (:straight c) :line-dasharray [1.6 0.9]}}
      {:id "route-assumed" :type "line" :source "route" :filter ["==" ["get" "assumed"] true]
       :layout {:line-join "round"}
       :paint {:line-width (width 1.6 3) :line-color (:line-case c) :line-dasharray [1.5 2.5]}}]))
@@ -176,7 +179,7 @@
   "What can be done with the route's point `i`."
   [^js node i]
   (close-popup! node)
-  (let [{:keys [draft]} (props node)
+  (let [{:keys [draft straight?]} (props node)
         ^js ml (.-__ml node)
         ^js p  (new (.-Popup ml) #js {:closeButton false :offset 18 :className "map-popup"})
         n    (count (:points draft))
@@ -188,7 +191,12 @@
                  (.addEventListener b "click" (fn [_] (close-popup! node) (act! node :change action)))
                  (.appendChild box b)))]
     (row (t "Remove this point") #(draft/remove-point % i))
-    (when (and (zero? i) (> n 1) (not (:closed draft))) (row (t "Finish here (round trip)") draft/close))
+    (when (and (> n 1) (or (pos? i) (:closed draft)))
+      (if (draft/straight? (nth (:points draft) i))
+        (row (t "Follow paths to here") #(draft/straighten % i false))
+        (row (t "Straight line to here") #(draft/straighten % i true))))
+    (when (and (zero? i) (> n 1) (not (:closed draft))) 
+      (row (t "Finish here (round trip)") #(draft/close % straight?)))
     (when (and (pos? i) (:closed draft)) (row (t "Start here") #(draft/start-at % i)))
     (.setLngLat p (.getLngLat ^js (nth (.-__pins node) i)))
     (.setDOMContent p box)
@@ -403,7 +411,8 @@
 
 (defn view
   "Props: `:draft`, its `:line` and `:vias` (coach.routes), `:here` a place on it to mark, `:theme`, `:ground` (\"map\" or
-  one of coach.heat's) with `:map-key`, `:gravel?`, `:solid?`, `:start` where to begin without a route, `:act`.
+  one of coach.heat's) with `:map-key`, `:gravel?`, `:solid?`, `:straight?` how a round trip is finished,
+  `:start` where to begin without a route, `:act`.
   `:fit` and `:zoom` are counters: a new number shows the whole route, or goes nearer (up) or further (down)."
   [p]
   [:div.map.route-map

@@ -1,6 +1,8 @@
 (ns coach.route-draft
   "Pure. The route the athlete is drawing and its undo and redo: {:now draft :past [] :future []}. A draft is
-  {:name :sport :pref :flat :closed :points}; its points are [lon lat], a closed one ends where it starts.")
+  {:name :sport :pref :flat :closed :points}; its points are [lon lat], a closed one ends where it starts. A point
+  [lon lat true] is reached in a straight line from the one before it, whatever is there; the start of a round trip
+  so from the last one.")
 
 (def max-points "As many points as the server takes (coach.routes)." 50)
 (def ^:private max-past 80)
@@ -24,18 +26,46 @@
 
 (defn add-point [draft p] (update draft :points conj p))
 
-(defn insert-point
-  "`p` between the points `leg` and `leg` + 1."
-  [draft leg p]
-  (update draft :points #(vec (concat (take (inc leg) %) [p] (drop (inc leg) %)))))
+(defn straight? "Whether the way to this point is a straight line." [p] (true? (nth p 2 nil)))
+(defn- as [p straight] (cond-> (vec (take 2 p)) straight (conj true)))
 
-(defn move-point [draft i p] (assoc-in draft [:points i] p))
+(defn straighten
+  "The way to point `i` as a straight line, or along paths again."
+  [draft i straight]
+  (update-in draft [:points i] as straight))
+
+(defn insert-point
+  "`p` between the points `leg` and `leg` + 1; a straight line stays one on both sides."
+  [{:keys [points] :as draft} leg p]
+  (let [p (as p (straight? (nth points (mod (inc leg) (count points)))))]
+    (assoc draft :points (vec (concat (take (inc leg) points) [p] (drop (inc leg) points))))))
+
+(defn move-point [draft i p] (update-in draft [:points i] #(as p (straight? %))))
+
+;; the legs, each as the index of the point it leads to with its two ends
+(defn- legs [{:keys [closed points]}]
+  (let [at #(vec (take 2 %)) n (count points)]
+    (for [i (range (if closed 0 1) n) :when (> n 1)] [i [(at (nth points (mod (dec i) n))) (at (nth points i))]])))
+
+(defn new-legs
+  "The points that are reached along paths, in a way `before` (a draft, or nil) didn't have."
+  [draft before]
+  (let [known (set (map second (when before (legs before))))]
+    (for [[i ends] (legs draft) :when (not (or (known ends) (straight? (nth (:points draft) i))))] i)))
+
+(defn- from-its-start
+  "Nothing leads to the start of a way that isn't a round trip."
+  [{:keys [closed points] :as draft}]
+  (cond-> draft (and (not closed) (seq points)) (straighten 0 false)))
 
 (defn remove-point [draft i]
   (let [d (update draft :points #(vec (concat (take i %) (drop (inc i) %))))]
-    (cond-> d (< (count (:points d)) 2) (assoc :closed false))))
+    (from-its-start (cond-> d (< (count (:points d)) 2) (assoc :closed false)))))
 
-(defn close [draft] (cond-> draft (> (count (:points draft)) 1) (assoc :closed true)))
+(defn close
+  "Back to the start, in a straight line if `straight`."
+  [draft straight]
+  (cond-> draft (> (count (:points draft)) 1) (-> (assoc :closed true) (straighten 0 straight))))
 
 (defn start-at
   "A round trip that starts at its point `i` instead."
@@ -44,8 +74,11 @@
 
 (defn turn-around
   "The same way in the other direction; a round trip keeps its start."
-  [{:keys [closed] :as draft}]
-  (update draft :points #(if closed (into (vec (take 1 %)) (reverse (rest %))) (vec (reverse %)))))
+  [{:keys [closed points] :as draft}]
+  (let [;; what led from a point to the next one now leads to it
+        turned (mapv (fn [p after] (as p (straight? after))) points (concat (rest points) (take 1 points)))]
+    (from-its-start
+     (assoc draft :points (if closed (into (vec (take 1 turned)) (reverse (rest turned))) (vec (reverse turned)))))))
 
 (defn clear [draft] (assoc draft :points [] :closed false :name nil))
 

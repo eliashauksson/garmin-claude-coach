@@ -20,7 +20,7 @@
    "hike"   [(tk "Way") [(tk "Direct") (tk "Balanced") (tk "Signed trails")]]
    "trail"  [(tk "Way") [(tk "Direct") (tk "Balanced") (tk "Mostly trails")]]})
 (def ^:private sport-icons {"road" :sport-bike "gravel" :gravel-bike "hike" :sport-hike "trail" :sport-run})
-(def ^:private grounds [(tk "Paved") (tk "Gravel") (tk "Natural ground")])
+(def ^:private grounds [(tk "Paved") (tk "Gravel") (tk "Natural ground") (tk "Straight line")])
 
 (defn- km [m] (route/fixed (/ m 1000) (if (< m 99950) 1 0)))
 (def ^:private km-text "`km`, where that name is taken." km)
@@ -54,7 +54,7 @@
      (for [[i m] (map-indexed vector (:ground figures)) :when (> (/ m total) 0.004)]
        [:i {:replicant/key i :class (str "ground-" i) :style {:width (str (* 100 (/ m total)) "%")}}])]))
 
-(defn- numbers [{:keys [found finding? history]}]
+(defn- numbers [{:keys [found finding? history straight?]}]
   (if-let [{:keys [distance up time_s own_time assumed] :as figures} (:figures found)]
     (let [total (max 1 (reduce + (:ground figures)))]
       [:div.route-numbers {:replicant/key "numbers" :class (when finding? "finding")}
@@ -67,6 +67,9 @@
         (for [[i m] (map-indexed vector (:ground figures)) :when (>= (/ m total) 0.005)]
           [:span {:replicant/key i} [:i.route-dot {:class (str "ground-" i)}] (t (grounds i)) " "
            [:b (js/Math.round (* 100 (/ m total))) "%"]])]
+       (when (:no_heights found)
+         [:div.route-unsure
+          (t "The heights of the straight part couldn't be loaded. Climbing and time leave them out.")])
        (when (> assumed 150)
          [:div.route-unsure
           (t "For {0} km the map doesn't say what the surface is. It is assumed from the kind of way, and dashed on the map."
@@ -76,12 +79,28 @@
        [:b (cond finding? (t "Looking for the way…") started? (t "Now tap where you want to go.")
                  :else (t "Tap the map to set the start."))]
        [:p (if started?
-             (t "Each tap adds a point. The route follows roads and paths that suit the sport.")
+             (if straight?
+               (t "Each tap adds a point, joined by a straight line.")
+               (t "Each tap adds a point. The route follows roads and paths that suit the sport."))
              (t "Or open a saved route, or let the app suggest a loop."))]])))
+
+(defn- beeline
+  "Offers a straight line to the points `is`."
+  [s is]
+  (when (and (= "draw" (:tab s "draw")) (seq is))
+    [:button.btn {:type "button" :on {:click [[:route :beeline (vec is)]]}} (t "Draw a straight line there")]))
+
+(defn- off-card
+  "Says when the way doesn't go where the athlete tapped."
+  [s]
+  (when-let [[is m] (page/off-way s)]
+    [:div.route-need {:replicant/key "off" :role "status"}
+     [:p (t "The nearest road or path for this sport is {0} km from where you tapped." (route/fixed (/ m 1000) 1))]
+     (beeline s is)]))
 
 (defn- need-card
   "Asks before roads are downloaded, and shows how far that is."
-  [{:keys [need squares]}]
+  [{:keys [need squares] :as s}]
   (when (seq need)
     (let [by      (into {} (map (juxt :square identity)) squares)
           states  (map #(by (:square %)) need)
@@ -98,17 +117,18 @@
                  (if (pos? mb) mb "?"))]
           (when failed [:p.route-error failed])
           [:button.btn-ink {:type "button" :on {:click [[:route :download (mapv :square need)]]}}
-           (if failed (t "Try again") (t "Download"))]))])))
+           (if failed (t "Try again") (t "Download"))]
+          (beeline s (page/blocked s))))])))
 
-(defn- problem [{:keys [error]}]
-  (when error [:div.route-error {:replicant/key "error" :role "alert"} error]))
+(defn- problem [{:keys [error way?] :as s}]
+  (when error [:div.route-error {:replicant/key "error" :role "alert"} error (when way? (beeline s (page/blocked s)))]))
 
 (defn- draw-tab [{:keys [history need error] :as s}]
   (let [{:keys [sport pref flat]} (:now history) [label steps] (preferences sport)]
     [:div.route-tab {:replicant/key "draw"}
      (need-card s)
      (problem s)
-     (when-not (or (seq need) (and error (not (:found s)))) (numbers s))
+     (when-not (or (seq need) (and error (not (:found s)))) (list (numbers s) (off-card s)))
      [:div.route-prefs
       (pick (t label) pref (map-indexed vector steps) [:route :pref])
       (pick (t "Climbing") flat [[false (tk "Normal")] [true (tk "Avoid climbs")]] [:route :flat])]]))
@@ -343,11 +363,13 @@
         [:button.btn {:type "button" :disabled (not found) :title (t "Download the route as a GPX file")
                       :on {:click [[:route :gpx]]}} "GPX"]])]))
 
-(defn- tools [{:keys [history]}]
+(defn- tools [{:keys [history straight? tab]}]
   (let [{:keys [now past future]} history n (count (:points now))]
     [:div.route-tools {:role "group" :aria-label (t "Edit the route")}
      (button :undo (tk "Undo") [:route :undo] {:off? (empty? past)})
      (button :redo (tk "Redo") [:route :redo] {:off? (empty? future)})
+     (when-not (= "loop" tab)
+       (button :straight (tk "Straight line instead of paths") [:route :straight] {:on straight?}))
      (button :turn (tk "Turn the route around") [:route :turn] {:off? (< n 2)})
      (button :loop (tk "Back to the start") [:route :close] {:off? (or (< n 2) (:closed now))})
      (button :bin (tk "Clear the route") [:route :clear] {:off? (zero? n)})]))
@@ -393,7 +415,7 @@
 (def ^:private last-start-once (memoize last-start))
 
 (defn view [{:keys [data routes]}]
-  (let [{:keys [history live found here note menu? gravel? solid? ground fit zoom low?] :as s}
+  (let [{:keys [history live found here note menu? gravel? solid? straight? ground fit zoom low?] :as s}
         (or routes page/first-state)
         map-key (not-empty (:tracestrack (get data heatmap/map-keys-url)))
         points  (:points (:profile found))]
@@ -403,6 +425,7 @@
                       :here (when (and here (< here (count points))) (nth (:line found) (nth points here)))
                       :theme (.. js/document -documentElement -dataset -theme)
                       :ground ground :map-key map-key :gravel? (boolean gravel?) :solid? (boolean solid?)
+                      :straight? (boolean straight?)
                       :start (last-start-once (get data heatmap/url)) :fit fit :zoom zoom
                       :act page/handle})
      (ui/map-sides "#/map/routes")

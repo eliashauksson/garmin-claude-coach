@@ -47,7 +47,9 @@
       (.then (fn [res]
                (-> (.json res)
                    (.catch (fn [_] #js {:error (str "HTTP " (.-status res))}))
-                   (.then #(if (.-ok res) (js->clj % :keywordize-keys true) (throw (js/Error. (.-error %))))))))))
+                   (.then #(if (.-ok res)
+                             (js->clj % :keywordize-keys true)
+                             (throw (doto (js/Error. (.-error %)) (aset "kind" (.-kind %)))))))))))
 
 (defonce ^:private note-timer (atom nil))
 
@@ -65,7 +67,8 @@
 (defn- answered [d {:keys [line need] :as answer}]
   (if need
     {:need need}
-    {:found (assoc (select-keys answer [:line :vias :figures]) :question (question d) :profile (route/profile line))}))
+    {:found (assoc (select-keys answer [:line :vias :figures :no_heights])
+                   :question (question d) :profile (route/profile line))}))
 
 (defn- ask!
   "The way through `d`. While a point is dragged (`:live?`) what fails is left out: the line stays as it was."
@@ -77,7 +80,8 @@
                    (reset! asking {})
                    ;; the way of a route that has been cleared or changed since isn't shown, that on the way there is
                    (when (or (and live? (:live (now))) (= (question d) (question (:now (:history (now))))))
-                     (set-now! #(cond-> (-> % (dissoc :need :error) (merge r) (assoc :finding? (some? next-job)))
+                     (set-now! #(cond-> (-> % (dissoc :need :error :way?) (merge r) (assoc :finding? (some? next-job)))
+                                  (:found r) (assoc :worked (:question (:found r)))
                                   ;; the drawing of last time: now that its way is known, show all of it
                                   (and (:found r) (:fit-first? %)) (-> (dissoc :fit-first?) (update :fit inc)))))
                    (if next-job (ask! next-job) (set-now! assoc :finding? false))))]
@@ -85,7 +89,7 @@
       (set-now! assoc :finding? true)
       (-> (send! "POST" "/find" (question d))
           (.then #(done (answered d %)))
-          (.catch #(done (when-not live? {:error (.-message %) :found nil})))))))
+          (.catch #(done (when-not live? {:error (.-message %) :way? (some? (aget % "kind")) :found nil})))))))
 
 (defn- find-way! []
   (let [{:keys [history found]} (now) d (:now history)]
@@ -125,7 +129,30 @@
   [p]
   (if (= "loop" (:tab (now)))
     (do (drop-loops!) (change! #(assoc (draft/clear %) :points [p])))
-    (change! #(draft/add-point % p))))
+    (change! #(draft/add-point % (cond-> p (and (:straight? (now)) (seq (:points %))) (conj true))))))
+
+(defn- straight! []
+  (set-now! update :straight? not)
+  (note! (if (:straight? (now))
+           (t "The next points are joined by a straight line, whatever is there.")
+           (t "The next points follow roads and paths again."))))
+
+(defn blocked
+  "The points whose way couldn't be found or needs a download: those not in the last way that worked."
+  [{:keys [history worked]}]
+  (draft/new-legs (:now history) worked))
+
+(defn off-way
+  "[points metres]: the furthest a point is from the way, and which points a straight line leads there over."
+  [{:keys [history found loops]}]
+  (let [{:keys [line vias question]} found {:keys [points closed]} (:now history)]
+    (when (and line (not loops) (= (:points question) points))
+      (when-let [[i m] (route/off-the-way points line vias)]
+        [[(if (and (zero? i) (not closed)) 1 i)] m]))))
+
+(defn- beeline! [is]
+  (set-now! assoc :straight? true)
+  (change! #(reduce (fn [d i] (draft/straighten d i true)) % is)))
 
 (defn- sport! [id]
   (drop-loops!)
@@ -142,7 +169,7 @@
         {:keys [figures] :as l} (nth shown i)
         d (merge (:now base) {:name nil :closed true :points (:points l)})]
     (set-now! #(-> % (dissoc :need :error :here :live)
-                   (assoc :history (draft/change base (constantly d)) :found (:found (answered d l))
+                   (assoc :history (draft/change base (constantly d)) :found (:found (answered d l)) :worked d
                           :loops (assoc loops :on (:direction l)))
                    (update :fit inc)))
     (keep!)
@@ -250,7 +277,7 @@
                (let [d (select-keys r [:name :sport :pref :flat :closed :points])]
                  (set-now! #(-> % (dissoc :loops :need :error :here :live)
                                 (update :history draft/change (constantly d))
-                                (assoc :found (:found (answered d r)) :tab "draw" :low? (phone?))
+                                (assoc :found (:found (answered d r)) :worked d :tab "draw" :low? (phone?))
                                 (update :fit inc)))
                  (keep!))))
       (.catch #(note! (.-message %)))))
@@ -277,7 +304,9 @@
    :undo      #(step! draft/undo)
    :redo      #(step! draft/redo)
    :turn      #(change! draft/turn-around)
-   :close     #(change! draft/close)
+   :close     (fn [] (let [straight? (boolean (:straight? (now)))] (change! #(draft/close % straight?))))
+   :straight  straight!
+   :beeline   beeline!
    :clear     #(do (drop-loops!) (change! draft/clear))
    :sport     sport!
    :pref      (fn [v] (change! #(assoc % :pref v)))
