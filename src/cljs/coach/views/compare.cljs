@@ -121,19 +121,23 @@
                                                   (str (js/Math.round (/ size 60)) " min")
                                                   (ui/hms (* 5 (js/Math.round (/ size 5)))))
                      (>= size 995)              (str (/ (js/Math.round (/ size 10)) 100) " km")
-                     :else                      (str (* 10 (js/Math.round (/ size 10))) " m"))))
+                     :else                      (let [step (if (< size 100) 5 10)] ; a pool's 25 m
+                                                  (str (* step (js/Math.round (/ size step))) " m")))))
 
 (defn- fast-speed "The speed over all the fast laps of a session, in m/s; nil without distances." [{:keys [m sec]}]
-  (when (and (pos? m) (pos? sec)) (/ m sec)))
+  (when m (/ m sec)))
+
+(defn- gap-text "What lies between two speeds in m/s, in the family's words: 7 s /km, 1.2 km/h." [family v u]
+  (let [unit (if (= "swim" family) 100 1000)]
+    (if (= "bike" family)
+      (str (ui/fixed (js/Math.abs (* 3.6 (- v u))) 1) " km/h")
+      (str (parts/span (- (/ unit v) (/ unit u))) (if (= "swim" family) " /100 m" " /km")))))
 
 (defn- against-text
   "How much faster `v` is than `usual`, both m/s, in the family's words; nil when they look the same."
   [family v usual]
   (when-not (= (parts/speed-text family v) (parts/speed-text family usual))
-    (let [unit (if (= "swim" family) 100 1000)
-          by   (if (= "bike" family)
-                 (str (ui/fixed (js/Math.abs (* 3.6 (- v usual))) 1) " km/h")
-                 (str (parts/span (- (/ unit v) (/ unit usual))) (if (= "swim" family) " /100 m" " /km")))]
+    (let [by (gap-text family v usual)]
       (if (> v usual) (t "{0} faster" by) (t "{0} slower" by)))))
 
 (defn- sessions-card [[this before :as sessions] family]
@@ -236,11 +240,10 @@
 
 (defn- evenness
   "How even the fast laps of an interval session were, nil without one."
-  [{:keys [spread n] :as session} family]
+  [{:keys [slowest fastest n] :as session} family]
   (when-let [v (when session (fast-speed session))]
     (str (t "{0} fast laps, {1} on average." n (parts/speed-text family v)) " "
-         (when (and spread (= "run" family))
-           (t "{0} per km between the fastest and the slowest." (parts/span spread))))))
+         (t "{0} between the fastest and the slowest." (gap-text family fastest slowest)))))
 
 (defn- lap-kind [kind fast]
   (cond fast (t "fast") (= "warmup" kind) (t "warm-up") (= "cooldown" kind) (t "cool-down") (= "rest" kind) (t "easy")))
@@ -277,9 +280,11 @@
                 [:div.table-wrap.splits
                  [:table.plain-rows
                   [:thead [:tr (for [[i h] (map-indexed vector heads) :when h]
-                                 [:th {:replicant/key i :class (remove nil? [(when (> i 2) "r")
-                                                                                (when (= 4 i) "narrow-hide")
-                                                                             (when (= 2 i) "bar-col")])} h])]]
+                                 [:th {:replicant/key i
+                                       :class (remove nil? [(when (> i 2) "r") (when (= 2 i) "bar-col")
+                                                            ;; no room on a phone: the bars of laps, or the climbing
+                                                            (when (= (if laps? 2 4) i) "narrow-hide")])}
+                                  h])]]
                   [:tbody
                    (for [[i {:keys [from to sec hr up down place m kind fast] :as r}] (map-indexed vector rows)]
                      [:tr.click {:replicant/key i :class (when (= i row) "on") :tabindex 0
@@ -290,13 +295,14 @@
                                      :else         (t "at km {0}" (ui/fixed (/ from 1000) 1)))]]
                       (when climbs? [:td (str (ui/km (- to from)) " km")])
                       (when laps?
-                        [:td (when m (if (= "swim" family) (str (js/Math.round m) " m") (str (ui/km m) " km")))])
-                      [:td.bar-col [:div.cmp-bar {:class (if (and laps? (:session d) (not fast)) "" family)
-                                                  :style {:width (str (max 4 (* 100 (/ (- (speed r) low)
-                                                                                        (max 1e-9 (- top low)))))
-                                                                      "%")}}]]
+                        [:td (when m
+                               (if (= "swim" family) (str (js/Math.round m) " m") (str (ui/km m) " km")))])
+                      [:td.bar-col {:class (when laps? "narrow-hide")}
+                       [:div.cmp-bar {:class (if (and laps? (:session d) (not fast)) "" family)
+                                      :style {:width (str (max 4 (* 100 (/ (- (speed r) low) (max 1e-9 (- top low)))))
+                                                          "%")}}]]
                       [:td.r [:b (when (pos? (speed r)) (first (str/split (parts/speed-text family (speed r)) #" ")))]]
-                      [:td.r.narrow-hide (if (or climbs? laps?)
+                      [:td.r {:class (when-not laps? "narrow-hide")} (if (or climbs? laps?)
                                            (ui/hms sec)
                                            (when up (str "+" (js/Math.round up) " / −" (js/Math.round down) " m")))]
                       [:td.r (if climbs? (ui/thousands (/ up sec (/ 1 3600))) (some-> hr js/Math.round))]])]]])])))

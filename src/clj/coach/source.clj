@@ -62,7 +62,8 @@
 (defprotocol LapSource
   "A source that is asked for the laps of an activity on its own (read-only)."
   (fetch-laps [this activity]
-    "The laps (coach.laps) of a stored `activity` {:id :start_time_gmt}, [] without any."))
+    "{:laps :raw} of a stored `activity` {:id :start_time_gmt}: its laps (coach.laps), [] without any, and the answer
+    they were read from."))
 
 (defprotocol CycleSource
   "Menstrual cycle days from the watch's app (read-only, only asked for when the athlete turned cycle tracking on)."

@@ -252,7 +252,7 @@
           msgs   (fit/decode (download url))]
       {:activity (activity-row summary msgs)
        :stream   (fit/records->stream (get msgs "record") {:zero-means-none zero-means-none})
-       :laps     (laps/from-fit msgs)})))
+       :laps     {:laps (laps/from-fit msgs) :raw (vec (get msgs "lap"))}})))
 
 (defn connect!
   "A connected MCP client with the stored login (no source around it)."

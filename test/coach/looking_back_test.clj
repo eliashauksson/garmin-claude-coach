@@ -295,7 +295,7 @@
                                           (range n))))
         run!*   (fn [id date laps & [m]]
                   (save! ds id date [[0 0 400] [9000 0 400]] {:speed 3} m)
-                  (db/save-laps! ds id laps))]
+                  (db/save-laps! ds id {:laps laps :raw {}}))]
     (doseq [i (range 1 7)] (run!* i (str "2026-01-0" i) (session 5 (- 250 i))))
     (run!* 7 "2026-02-01" (session 8 240))
     (run!* 8 "2026-02-02" (session 5 200) {:sport "cycling"})
@@ -313,6 +313,23 @@
       (doseq [[id date] [[20 "2026-03-01"] [21 "2026-03-02"]]]
         (run!* id date (mapv #(dissoc % :m) (session 5 200)) {:sport "strength_training"}))
       (is (nil? (:sessions (looking-back/compared ds 21)))))
+    (testing "an earlier one without distances doesn't count"
+      (run!* 22 "2026-02-05" (mapv #(if (= "work" (:kind %)) (dissoc % :m) %) (session 5 230)))
+      (run!* 23 "2026-02-06" (session 5 230))
+      (is (= [23 11 10 6 5] (map :id (:sessions (looking-back/compared ds 23))))))
+    (testing "an e-bike's laps are shown, but neither compared nor compared with"
+      (run!* 30 "2026-03-05" (session 5 200) {:sport "e_bike_fitness"})
+      (run!* 31 "2026-03-06" (session 5 200) {:sport "e_bike_fitness"})
+      (run!* 32 "2026-03-07" (session 5 200) {:sport "cycling"})
+      (let [[e bike] (map #(looking-back/compared ds %) [31 32])]
+        (is (= [11 5] [(count (:laps e)) (:n (:session e))]))
+        (is (nil? (:sessions e)))
+        (is (= [32 8] (map :id (:sessions bike))))))
+    (testing "an earlier one told in minutes by itself is told in metres here"
+      (run!* 40 "2026-04-01" (map #(cond-> % (= 600 (:start %)) (assoc :m 1040.0)) (session 3 240)))
+      (run!* 41 "2026-04-02" (map #(cond-> % (= 600 (:start %)) (assoc :sec 250.0)) (session 3 240)))
+      (is (= "sec" (some-> (looking-back/compared ds 40) :session :by name)))
+      (is (= [[41 :m 1000.0] [40 :m 1000.0]] (map (juxt :id :by :size) (:sessions (looking-back/compared ds 41))))))
     (testing "the first of its kind has nothing to compare, automatic laps aren't shown"
       (is (nil? (:sessions (looking-back/compared ds 7))))
       (is (= 5 (:n (:session (looking-back/compared ds 8)))))

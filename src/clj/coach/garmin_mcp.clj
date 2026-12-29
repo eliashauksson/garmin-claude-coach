@@ -491,7 +491,8 @@
   source/LapSource
   (fetch-laps [_ {:keys [id start_time_gmt]}]
     (Thread/sleep (long delay-ms))
-    (laps/from-garmin (call client "get_activity_splits" {"activity_id" id}) start_time_gmt))
+    (let [res (call client "get_activity_splits" {"activity_id" id})]
+      {:laps (laps/from-garmin res start_time_gmt) :raw res}))
 
   source/CycleSource
   (fetch-cycle [_ start-date end-date]

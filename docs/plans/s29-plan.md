@@ -77,6 +77,12 @@ reported as counts. If the watch names its laps otherwise than expected, I come 
 - Built: loading, table, `coach.laps`, the laps and "The same session before" on the activity page, texts in three languages, two wiki entries,
   README, user guide, architecture, conventions. All tests pass (705), each new rule was seen failing with its rule broken.
 - **The page was built before the trial on real laps,** other than planned: the login on the user's computer had run out, so the trial waits for a new
-  one. Only made-up laps have been read so far. If the watch names its laps otherwise, `coach.laps` changes, not what is stored.
+  one. Only made-up laps have been read so far. If the watch names its laps otherwise, `coach.laps` changes; Garmin's answer is stored
+  too (`raw`), so nothing has to be loaded again.
 - Sessions without distances (strength exercises by time) have no "same session before".
-- **Where it stopped:** next the trial (about 40 activities, counts only), then the user's look on their own data, new pictures, the two reviews.
+- **The user approved the look** on made-up data (2026-12-29).
+- **Reviews** (Codex 10 findings, the `reviewer` 11, some the same), all fixed with a test each: laps lost when one had no start, a ride from COROS
+  that Garmin has too kept no laps, wrong pace with a distance missing, pauses standing still hid the fast laps, two pressed laps taken for
+  automatic, workouts without rests, 5 × 1 km told in minutes one day and metres the next, no spread for rides and swims, 25 m told as 30 m.
+  On a phone the laps now show their times in place of the bars. "The last five times" are this one and four before.
+- **Where it stopped:** next the trial (about 40 activities, counts only), then the user's look on their own data, new pictures.

@@ -585,14 +585,17 @@
   "The last times the athlete did the interval session of activity `a`, that one first; nil when it was the first,
   or without distances, as for strength exercises."
   [ds {:keys [id sport]} family session]
-  (when-not (or (nil? (:by session)) (zero? (:m session)) (str/starts-with? (str sport) "e_"))
+  (when-not (or (nil? (:by session)) (nil? (:m session)) (str/starts-with? (str sport) "e_"))
     (let [stored (into {} (map (juxt :activity_id :laps))
                        (db/query ds ["SELECT activity_id, laps FROM activity_laps WHERE laps <> '[]'"]))
           before (->> (take-while #(not= id (:id %)) family)
                       reverse
                       (remove #(str/starts-with? (str (:sport %)) "e_"))
                       (keep (fn [a] (when-let [s (some-> (stored (:id a)) db/read-json laps/session)]
-                                      (when (laps/same? session s) (merge (brief a) s)))))
+                                      (when (and (:m s) (laps/same? session s))
+                                        ;; told as this one is: 5 × 1 km, not 5 × 4 min
+                                        (merge (brief a) s (when-let [size (get (:lengths s) (:by session))]
+                                                             {:by (:by session) :size size}))))))
                       (take (dec sessions-shown)))]
       (when (seq before) (into [session] before)))))
 

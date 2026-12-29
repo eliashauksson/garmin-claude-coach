@@ -10,6 +10,7 @@
   gets the per-second data if it has none."
   (:require [coach.analysis :as analysis]
             [coach.db :as db]
+            [coach.laps :as laps]
             [coach.season :as season]
             [coach.source :as source]
             [next.jdbc])
@@ -50,6 +51,10 @@
                               start_time_gmt start_time_gmt same-ride-s
                               start_time_gmt start_time_local same-ride-s])))))
 
+(defn- seconds-between "From the start of the stored activity `id` to that of `activity`, nil without both." [ds id activity]
+  (:s (first (db/query ds ["SELECT strftime('%s', ?) - strftime('%s', start_time_gmt) AS s FROM activities WHERE id = ?"
+                           (:start_time_gmt activity) id]))))
+
 (defn samples [ds id]
   (or (:samples (first (db/query ds ["SELECT samples FROM activity_streams WHERE activity_id = ?" id]))) 0))
 
@@ -59,16 +64,24 @@
                              merged = excluded.merged"
                           source (str source-id) activity-id (if merged? 1 0)]))
 
+(defn- merge-laps!
+  "The laps of a ride that Garmin has too, when it has none of its own but automatic ones. `shift`: seconds from the
+  start of the recording that is kept to the start of this one."
+  [ds id read shift]
+  (when (and (:laps read) (not (laps/automatic? (:laps read))) (laps/automatic? (db/load-laps ds id)))
+    (db/save-laps! ds id (update read :laps (partial mapv (fn [l] (update l :start #(max 0 (+ % shift)))))))))
+
 (defn store-source-activity!
   "Stores one activity from source `source` (its own id `source-id`):
   merged into the same ride from Garmin, else as an activity of its own.
   Returns the stored activity's id."
   [ds source source-id {:keys [activity stream laps]}]
   (if-let [gid (same-ride ds activity true)]
-    (do (when (and stream (zero? (samples ds gid)))
-          (db/save-stream! ds gid stream nil))
-        (link! ds source source-id gid true)
-        gid)
+    (let [ours? (and stream (zero? (samples ds gid)))]
+      (when ours? (db/save-stream! ds gid stream nil))
+      (merge-laps! ds gid laps (if ours? 0 (or (seconds-between ds gid activity) 0)))
+      (link! ds source source-id gid true)
+      gid)
     (let [id (local-id (:start_time_gmt activity))]
       (db/upsert-activities! ds [(-> activity
                                      (assoc :id id)

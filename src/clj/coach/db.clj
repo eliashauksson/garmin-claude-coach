@@ -283,10 +283,12 @@
       altitude_m REAL,
       raw        TEXT NOT NULL,
       fetched_at TEXT NOT NULL)"
-   ;; the laps of an activity (coach.laps) as JSON, \"[]\" for one asked about and without any
+   ;; the laps of an activity (coach.laps) as JSON, \"[]\" for one asked about and without any; raw: as the source sent
+   ;; them, to read them again if coach.laps should read them differently one day
    "CREATE TABLE IF NOT EXISTS activity_laps (
       activity_id INTEGER PRIMARY KEY,
       laps        TEXT NOT NULL,
+      raw         TEXT NOT NULL,
       fetched_at  TEXT NOT NULL)"
    ;; summary: JSON list of exercises, \"[]\" for an activity checked and without any
    "CREATE TABLE IF NOT EXISTS exercise_sets (
@@ -692,9 +694,9 @@
 (defn upsert-exercise-sets! [ds rows]
   (upsert! ds "exercise_sets" "activity_id" [:activity_id :summary :raw :fetched_at] rows))
 
-(defn save-laps! [ds activity-id laps]
-  (upsert! ds "activity_laps" "activity_id" [:activity_id :laps :fetched_at]
-           [{:activity_id activity-id :laps (json/write-str laps)}]))
+(defn save-laps! "`laps` as read by coach.laps, `raw` as the source sent them." [ds activity-id {:keys [laps raw]}]
+  (upsert! ds "activity_laps" "activity_id" [:activity_id :laps :raw :fetched_at]
+           [{:activity_id activity-id :laps (json/write-str laps) :raw raw}]))
 
 (defn upsert-cycle-days! [ds rows]
   (upsert! ds "cycle_days" "date" [:date :cycle_day :phase :period :predicted :raw :fetched_at] rows))

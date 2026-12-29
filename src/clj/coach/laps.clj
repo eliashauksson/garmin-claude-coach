@@ -17,39 +17,44 @@
    5 "work" 4 "rest" 1 "rest" 2 "warmup" 3 "cooldown"})
 
 (defn- some-num [x] (when (and (number? x) (pos? x)) (double x)))
+(defn- metres "0 is a lap standing still." [x] (when (and (number? x) (not (neg? x))) (double x)))
 (defn- compact [lap] (into {} (remove (comp nil? val)) lap))
 
 (defn- unix [iso] (.toEpochSecond (LocalDateTime/parse (subs iso 0 19)) ZoneOffset/UTC))
+
+(defn- in-order "Laps without a start of their own begin where the one before ended." [laps]
+  (vec (rest (reductions (fn [before l] (update l :start #(or % (Math/round (+ (:start before) (:span before 0.0))))))
+                         {:start 0} laps))))
 
 (defn from-garmin
   "The laps in garmin_mcp's get_activity_splits, `start-gmt` the activity's start (ISO, UTC). Empty without any."
   [res start-gmt]
   (let [rows (filter #(some-num (:duration_seconds %)) (:laps (when (map? res) res)))
-        ats  (mapv #(some-> (:start_time_gmt %) (str/replace " " "T") unix) rows)
+        ats  (map #(some-> (:start_time_gmt %) (str/replace " " "T") unix) rows)
         zero (or (some-> start-gmt (str/replace " " "T") unix) (first ats))]
-    (if (some nil? ats)
-      []
-      (mapv (fn [{:keys [duration_seconds elapsed_duration_seconds distance_meters avg_hr_bpm avg_power_watts
-                         elevation_gain_meters intensity_type workout_step_index]} at]
-              (compact {:start (max 0 (- at zero)) :sec (some-num duration_seconds)
-                        :span  (or (some-num elapsed_duration_seconds) (some-num duration_seconds))
-                        :m     (some-num distance_meters) :hr (some-num avg_hr_bpm) :power (some-num avg_power_watts)
-                        :up    (some-num elevation_gain_meters) :kind (kinds intensity_type) :step workout_step_index}))
-            rows ats))))
+    (in-order
+     (map (fn [{:keys [duration_seconds elapsed_duration_seconds distance_meters avg_hr_bpm avg_power_watts
+                       elevation_gain_meters intensity_type workout_step_index]} at]
+            (compact {:start (when (and at zero) (max 0 (- at zero))) :sec (some-num duration_seconds)
+                      :span  (or (some-num elapsed_duration_seconds) (some-num duration_seconds))
+                      :m     (metres distance_meters) :hr (some-num avg_hr_bpm) :power (some-num avg_power_watts)
+                      :up    (some-num elevation_gain_meters) :kind (kinds intensity_type) :step workout_step_index}))
+          rows ats))))
 
 (defn from-fit
   "The laps of a decoded FIT file (coach.fit/decode), counted from its first record as the stream is."
   [msgs]
   (let [zero (or (some->> (get msgs "record") (keep #(get % "timestamp")) seq (apply min))
                  (some-> (first (get msgs "session")) (get "start_time")))]
-    (vec (for [l (get msgs "lap")
-               :let [at (get l "start_time") sec (some-num (get l "total_timer_time"))]
-               :when (and zero (number? at) sec)]
-           (compact {:start (max 0 (- (long at) (long zero))) :sec sec
-                     :span  (or (some-num (get l "total_elapsed_time")) sec)
-                     :m     (some-num (get l "total_distance")) :hr (some-num (get l "avg_heart_rate"))
-                     :power (some-num (get l "avg_power")) :up (some-num (get l "total_ascent"))
-                     :kind  (some-> (get l "intensity") long kinds) :step (get l "wkt_step_index")})))))
+    (in-order
+     (for [l (get msgs "lap")
+           :let [at (get l "start_time") sec (some-num (get l "total_timer_time"))]
+           :when sec]
+       (compact {:start (when (and zero (number? at)) (max 0 (- (long at) (long zero)))) :sec sec
+                 :span  (or (some-num (get l "total_elapsed_time")) sec)
+                 :m     (metres (get l "total_distance")) :hr (some-num (get l "avg_heart_rate"))
+                 :power (some-num (get l "avg_power")) :up (some-num (get l "total_ascent"))
+                 :kind  (some-> (get l "intensity") long kinds) :step (get l "wkt_step_index")})))))
 
 ;; ---------------------------------------------------------------------------
 ;; Fast laps
@@ -60,23 +65,36 @@
 (def ^:private fewest "Fewer fast laps are no interval session." 3)
 
 (defn- median [xs] (nth (sort xs) (quot (count xs) 2)))
-(defn- near? [a b tolerance] (<= (abs (dec (/ a (double b)))) tolerance))
+(defn- near? "Whether the longer is at most `tolerance` longer, the limit itself included." [a b tolerance]
+  (<= (/ (max a b) (double (min a b))) (+ 1 tolerance 1e-9)))
 
-(defn- even-length
-  "Whether the laps are equally long: [:m metres] or [:sec seconds], whichever they agree on better, or nil."
+(defn- lengths
+  "In what the laps are equally long: {:m {:size :off} :sec {...}}, the middle one and how far the others are off."
   [laps tolerance]
-  (->> (for [k [:m :sec] :let [xs (keep k laps)] :when (= (count xs) (count laps))]
-         (let [mid (median xs)] {:by k :size mid :off (apply max (map #(abs (dec (/ % (double mid)))) xs))}))
-       (filter #(<= (:off %) tolerance))
-       (sort-by :off)
-       first))
+  (into {} (for [k     [:m :sec]
+                 :let  [xs (keep k laps)]
+                 :when (and (seq xs) (= (count xs) (count laps)) (every? pos? xs))
+                 :let  [mid (median xs)
+                        off (apply max (map #(abs (dec (/ % (double mid)))) xs))]
+                 :when (<= off (+ tolerance 1e-9))]
+             [k {:size mid :off off}])))
+
+(defn- told-by
+  "Whether a session is told in metres or in seconds. Metres, unless they vary by more than a stretch measured by
+  GPS does and clearly more than the times."
+  [{:keys [m sec]}]
+  (cond (nil? m) (when sec :sec)
+        (and sec (> (:off m) (max 0.01 (* 2 (:off sec))))) :sec
+        :else :m))
 
 (defn automatic?
-  "Whether the watch made the laps by itself, every kilometre say: all equally long, but for the last."
+  "Whether the watch made the laps by itself, every kilometre say: all equally long, and the last no longer. Two laps
+  pressed by hand, the second one shorter, can't be told from that."
   [laps]
   (and (not-any? (comp #{"rest" "warmup" "cooldown"} :kind) laps)
-       (boolean (or (< (count laps) 2) (even-length (butlast laps) auto-alike)))
-       (or (< (count laps) 3) (<= (:sec (last laps)) (* 1.5 (:sec (first laps)))))))
+       (or (< (count laps) 2)
+           (boolean (some (fn [[k {:keys [size]}]] (<= (k (last laps) 0) (* size (+ 1 auto-alike))))
+                          (lengths (butlast laps) auto-alike))))))
 
 (defn- joined
   "Laps of one step of a workout in a row as one: automatic laps cut a long repeat into pieces."
@@ -87,7 +105,8 @@
     (reduce (fn [out l]
               (let [p (peek out)]
                 (if (and p (:step l) (= (:step p) (:step l)) (= (:kind p) (:kind l)))
-                  (conj (pop out) (compact (assoc p :sec (sum :sec p l) :span (sum :span p l) :m (sum :m p l)
+                  (conj (pop out) (compact (assoc p :sec (sum :sec p l) :span (sum :span p l)
+                                                  :m (when (and (:m p) (:m l)) (sum :m p l))
                                                   :up (sum :up p l) :hr (avg :hr p l) :power (avg :power p l))))
                   (conj out l))))
             [] laps)))
@@ -97,7 +116,7 @@
   [laps]
   (let [v     (mapv #(when (:m %) (/ (:m %) (:sec %))) laps)
         fast? (fn [i] (let [[a b c] (map #(get v %) [(dec i) i (inc i)])]
-                        (and a b c (> b (* quicker (max a c))))))
+                        (and a b c (>= (/ b (max a c 1e-9)) (- quicker 1e-9)))))
         runs  (reduce (fn [out i] (if (= i (some-> (peek (peek out)) (+ 2)))
                                     (conj (pop out) (conj (peek out) i))
                                     (conj out [i])))
@@ -106,15 +125,25 @@
       (let [best (apply max-key count (reverse runs))
             all  (map laps (range (first best) (inc (peek best))))]
         ;; automatic laps up and down a hill: the slow ones are as long as the fast ones
-        (when-not (even-length all 0.03) (mapv laps best))))))
+        (when (empty? (lengths all 0.03)) (mapv laps best))))))
+
+(defn- named
+  "The laps of a workout that the watch calls work. Outside a workout Garmin can call every lap that, so there must be
+  rests too, or a warm-up or cool-down and a step of its own for each."
+  [laps]
+  (let [kind  (set (map :kind laps))
+        work  (filterv (comp #{"work"} :kind) (joined laps))
+        steps (map :step work)]
+    (when (and (seq work)
+               (or (kind "rest")
+                   (and (or (kind "warmup") (kind "cooldown")) (every? some? steps) (apply distinct? steps))))
+      work)))
 
 (defn fast
   "The fast laps of an interval session, at least three, or nil. The watch's own word counts where it had a workout."
   [laps]
   (let [laps  (vec laps)
-        found (if (some (comp #{"rest"} :kind) laps)
-                (filterv (comp #{"work"} :kind) (joined laps))
-                (when-not (automatic? laps) (pressed laps)))]
+        found (or (named laps) (when-not (automatic? laps) (pressed laps)))]
     (when (>= (count found) fewest) found)))
 
 (defn marked
@@ -128,22 +157,25 @@
           laps)))
 
 (defn session
-  "The interval session in `laps`: {:n :by :size :m :sec :hr :power :spread}, how many fast laps, equally long by :m
-  or :sec and how long, their metres and seconds in all, their average heart rate and watts, and the seconds per km
-  between the fastest and the slowest. Nil when there were none; :by nil when they weren't equally long."
+  "The interval session in `laps`: {:n :lengths :by :size :m :sec :hr :power :slowest :fastest}, how many fast laps,
+  how long (`lengths`; :by and :size the one to show, nil when they weren't equally long), their metres and seconds
+  in all, their average heart rate and watts, and the m/s of the slowest and the fastest. No metres and speeds unless
+  every one has a distance. Nil when there were none."
   [laps]
   (when-let [fast (fast laps)]
-    (let [sum  (fn [k] (reduce + (keep k fast)))
-          sec  (sum :sec)
-          mean (fn [k] (when (every? k fast) (/ (reduce + (map #(* (k %) (:sec %)) fast)) sec)))
-          pace (when (every? :m fast) (map #(/ (:sec %) (/ (:m %) 1000)) fast))]
-      (merge {:n (count fast) :sec sec :m (sum :m) :hr (mean :hr) :power (mean :power)
-              :spread (when pace (- (apply max pace) (apply min pace)))}
-             (select-keys (even-length fast alike) [:by :size])))))
+    (let [sum    (fn [k] (reduce + (map k fast)))
+          sec    (sum :sec)
+          mean   (fn [k] (when (every? k fast) (/ (reduce + (map #(* (k %) (:sec %)) fast)) sec)))
+          speeds (when (every? #(pos? (:m % 0)) fast) (map #(/ (:m %) (:sec %)) fast))
+          ls     (lengths fast alike)
+          by     (told-by ls)]
+      {:n (count fast) :lengths (update-vals ls :size) :by by :size (get-in ls [by :size])
+       :m (when speeds (sum :m)) :sec sec :hr (mean :hr) :power (mean :power)
+       :slowest (when speeds (apply min speeds)) :fastest (when speeds (apply max speeds))})))
 
 (defn same?
-  "Whether two sessions of one sport are the same one: fast laps equally long, and at most one more or less of them."
+  "Whether two sessions of one sport are the same one: fast laps equally long, in metres or in seconds, and at most
+  one more or less of them."
   [a b]
-  (boolean (and (:by a) (= (:by a) (:by b))
-                (near? (:size b) (:size a) alike)
-                (<= (abs (- (:n a) (:n b))) 1))))
+  (boolean (and (<= (abs (- (:n a) (:n b))) 1)
+                (some (fn [k] (let [[x y] (map (comp k :lengths) [a b])] (and x y (near? x y alike)))) [:m :sec]))))

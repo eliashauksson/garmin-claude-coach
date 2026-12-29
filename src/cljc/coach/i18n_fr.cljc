@@ -3579,7 +3579,7 @@
    "fast laps as quick as last time." "aussi vite que la dernière fois, sur les tours rapides."
    "Averages over the fast laps." "Moyennes sur les tours rapides."
    "{0} fast laps, {1} on average." "{0} tours rapides, {1} en moyenne."
-   "{0} per km between the fastest and the slowest." "{0} par km entre le plus rapide et le plus lent."
+   "{0} between the fastest and the slowest." "{0} entre le plus rapide et le plus lent."
    "fast" "rapide"
    "warm-up" "échauffement"
    "cool-down" "retour au calme"
