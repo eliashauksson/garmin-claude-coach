@@ -8,7 +8,7 @@
             [coach.summits :as summits]
             [next.jdbc :as jdbc]))
 
-(def query-version "Bump when `query` asks for more: the tiles are fetched again when a name is next looked for." 1)
+(def query-version "Bump when `query` asks for more: the tiles are fetched again when a name is next looked for." 2)
 
 (defn query
   "Overpass QL for the named places of a [south west north east] box."
@@ -17,7 +17,7 @@
     (str "[out:json][timeout:120];("
          "node[\"name\"][\"mountain_pass\"=\"yes\"]" box ";"
          "node[\"name\"][\"natural\"~\"^(saddle|peak|volcano|hill)$\"]" box ";"
-         "node[\"name\"][\"place\"~\"^(city|town|village|suburb|quarter|hamlet)$\"]" box ";"
+         "node[\"name\"][\"place\"~\"^(city|town|village|suburb|quarter|hamlet|locality|isolated_dwelling|farm)$\"]" box ";"
          "nwr[\"name\"][\"tourism\"~\"^(alpine_hut|viewpoint)$\"]" box ";"
          ");out center tags;")))
 

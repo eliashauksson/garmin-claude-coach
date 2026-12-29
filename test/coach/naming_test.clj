@@ -35,6 +35,11 @@
     (testing "a village at the top"
       (is (= {:form "climb-from" :to "Bergen" :from "Aldorf"} (naming/climb up [a (place "hamlet" "Bergen" 4000 500)])))
       (is (= {:form "climb-near" :near "Aldorf"} (naming/climb up [a (place "hamlet" "Bergen" 4000 700)]))))
+    (testing "with nothing better at the top, the name of a field or a farm there"
+      (let [f (place "locality" "Langacher" 4100 0)]
+        (is (= {:form "climb-from" :to "Langacher" :from "Aldorf"} (naming/climb up [a f])))
+        (is (= "Bergen" (:to (naming/climb up [a f (place "hamlet" "Bergen" 4000 500)]))))
+        (is (= "climb-near" (:form (naming/climb up [a (place "farm" "Hof" 4500 0)]))))))
     (testing "a climb inside one village"
       (is (= {:form "climb-to" :to "Aldorf"} (naming/climb up [(place "village" "Aldorf" 4000 100)
                                                                (place "suburb" "Aldorf" 0 100)]))))

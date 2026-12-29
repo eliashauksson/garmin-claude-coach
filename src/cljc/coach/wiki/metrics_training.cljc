@@ -341,7 +341,7 @@
       :see ["repeat-routes" "same-heart-rate"]
       :more {:formula (tk "Average grade = metres climbed ÷ length. Climbing rate in m/h = metres climbed ÷ time × 3600.")
              :limits (tk "GPS is off by a few metres, so times can be off by some seconds, more so on short climbs. Two parallel paths less than about 45 m apart count as one. Climbs by lift are left out by their speed.")
-             :used (tk "Only shown to you. The app names a climb after the map: the pass, summit, hut or village at the top, and the village it starts from. You can rename or hide it at any time under Looking back › Repeats.")}}
+             :used (tk "Only shown to you. The app names a climb after the map: the pass, summit, hut or place at the top, and the village it starts from. You can rename or hide it at any time under Looking back › Repeats.")}}
      {:id "repeat-routes" :name (tk "Routes you repeat") :src :app
       :what (tk "The same way from start to finish, done several times in the same direction.")
       :how (tk "Two activities are on the same route when they run close to each other all the way and their lengths differ by no more than 3 %. On a round trip you may start somewhere else.")

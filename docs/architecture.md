@@ -158,7 +158,7 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   `api.jobs/looking-back-soon!`); then `name-places!`. Tables: `places` (climbs and routes; `name` is the athlete's, `map_name` the
   map's as JSON), the times each was done, the best efforts and the records left out: see "looking back" in `db/ddl`. All but the
   athlete's names, hidden places and left-out records can be worked out again
-  - naming: pure, which places on the map name a climb (pass, hut, summit or village at the top, from the village at its start) or a
+  - naming: pure, which places on the map name a climb (pass, hut, summit, village or named field at the top, from the village at its start) or a
     route (start, most notable place, end), as {:form …}; the interface makes the words
   - map-names: those places from Overpass, whole 0.25° tiles, kept in shared/peaks.db (`map_names`, `map_name_tiles`)
 

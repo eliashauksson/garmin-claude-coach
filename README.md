@@ -141,7 +141,7 @@ of the training done and the button Plan the next 12 weeks (made-up data)">
 - **At the end of every activity**: your best efforts in it, how it ranks on a route or climb you have done before, and your
   pace and heart rate against similar activities. Splits per kilometre and per climb open in the charts and on the map.
 - **Your climbs and routes, found by themselves.** Do one three times and it gets its own page: every time, two days
-  side by side, and your times at the same heart rate. The app names it after the map, such as the pass at the top or
+  side by side, and your times at the same heart rate. The app names it after the map, such as the pass or place at the top or
   the village at the start. You can rename or hide it at any time.
 - **Records** for distances, climbs and cycling power, with how each improved. A false one can be left out.
 - **Find any old activity** by name, your own notes, sport, date, distance or climbing, and compare this year with

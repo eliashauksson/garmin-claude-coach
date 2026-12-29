@@ -4,13 +4,16 @@
   names, which the interface puts into words in its language (coach.views.looking-back.parts/place-name)."
   (:require [coach.track :as track]))
 
-(def version "Bump when the names would come out differently: every climb and route is named again." 1)
+(def version "Bump when the names would come out differently: every climb and route is named again." 2)
 
 (def ^:private spots
   "The kinds of place that name the spot itself, and how near (m) one has to be."
   {"pass" 400 "hut" 250 "peak" 150 "view" 150})
 
 (def ^:private settlements #{"city" "town" "village" "suburb" "quarter" "hamlet"})
+(def ^:private fields "Names of a spot nobody lives at, or one farm: they name a top that has no other name."
+  #{"locality" "isolated_dwelling" "farm"})
+(def ^:private field-m "How near one of `fields` has to be." 400)
 (def ^:private peak-above-m "A summit this much higher than the track was only passed by." 60)
 (def ^:private in-village-m "A climb ending this near a village ends in it." 600)
 (def ^:private start-m "The village an outing starts from is at most this far." 3000)
@@ -42,7 +45,8 @@
   [{:keys [lat lon alt]} places]
   (let [end    (dec (count lat))
         at     (fn [i] [(nth lat i) (nth lon i)])
-        top    (or (spot places (at end) (get alt end)) (village places (at end) in-village-m))
+        top    (or (spot places (at end) (get alt end)) (village places (at end) in-village-m)
+                   (nearest (filter (comp fields :kind) places) (at end) (constantly field-m)))
         from   (village places (at 0) start-m)
         around (when-not (or top from) (village places (at (quot end 2)) around-m))]
     (cond
