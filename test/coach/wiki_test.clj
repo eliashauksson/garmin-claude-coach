@@ -88,7 +88,7 @@
    "CYCLING" ["cycling"
     "1688616b3c0c3ee6066a594bb6a2f548aa6265d60a69178169d260bdbd39e4b0"]
    "MOUNTAIN SPORTS" ["mountain"
-    "91bfa32b98039d75a6a6ff1e95e29060e33170ae10864c9b0a8ea7c55c2e0453"]
+    "c0970f67e3bcb5e9c9e9f0e88f9dda6df0cf1b7a9cee4ff1ce9272c060342b4f"]
    "SWIMMING" ["swimming"
     "2b4b986500f76c8f67dd090f0a4f4d987b3e3e5ef97b799437da85f27c9ed5b8"]
    "TRIATHLON / DUATHLON" ["triathlon"

@@ -121,9 +121,14 @@
           (is (= [(limit 12) (limit 20)] [(found race 176) (found race 160)])
               "race pace isn't Z3-Z5 work, but a wider gap never allows more than a smaller one")
           (is (= [] (found (remove #(= "2026-11-27" (:date %)) race) 160)))
+          (is (= (cons "3 hard sessions; the limit is 1 a week with an AeT-LT gap of 20% (ADS)." (ads 20))
+                 (found (conj race (w "2026-11-28" "THR" 50 "PM")) 160 3)) "also beside a Z3-Z5 session")
+          (is (= (ads 20) (found (conj (vec (butlast race)) (w "2026-11-28" "THR" 50 "PM")) 160))
+              "without the Z3-Z5 session one is left, which is allowed")
           (testing "a gap just over a limit doesn't read as the limit"
             (let [pct (fn [lt aet]
-                        (some #(second (re-find #"gap (?:of|is) ([\d.]+)%" %)) (tested hard {:lt_hr lt :easy_hr_max aet})))]
+                        (some #(second (re-find #"gap (?:of|is) ([\d.]+)%" %))
+                              (tested hard {:lt_hr lt :easy_hr_max aet})))]
               (is (= ["15.3" "10.4" "10.1"] [(pct 170 144) (pct 174 156) (pct 219 197)]) "15.29, 10.34 and 10.05%")))))
       (is (not (has? (tested (conj ok-week (w "2026-11-25" "LT_TEST" 50 "PM")) {:lt_hr 174 :easy_hr_max 140}) "ADS"))
           "tests are allowed")))

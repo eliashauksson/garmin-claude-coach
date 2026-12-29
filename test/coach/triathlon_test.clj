@@ -273,9 +273,17 @@
           (is (= [(str "You have 2 hard runs. Keep to 1 a week: in running, the gap between your aerobic and lactate "
                        "thresholds is 20% (Triathlon / Duathlon: Replaces in GENERAL).")]
                  (found (assoc run :easy_hr_max 136) "RACE_PACE" "RACE_PACE")))
-          (is (= 1 (count (found (assoc ride :ride_easy_hr_max 120) "RIDE_LONG_RP" "RIDE_LONG_RP")))))
+          (is (= 1 (count (found (assoc ride :ride_easy_hr_max 120) "RIDE_LONG_RP" "RIDE_LONG_RP"))))
+          (let [[limit ads & more] (found (assoc run :easy_hr_max 136) "RACE_PACE" "RACE_PACE" "THR")]
+            (is (str/starts-with? limit "You have 3 hard runs. Keep to 1 a week") "also beside a Z3-Z5 session")
+            (is (str/includes? ads "Skip runs in Z3–Z5"))
+            (is (nil? more)))
+          (is (= 1 (count (found (assoc run :easy_hr_max 136) "RACE_PACE" "THR"))) "one other hard run is allowed"))
         (testing "the athlete's own limit of 0 is named in both warnings"
-          (is (str/includes? (first (found (assoc ride :quality_max 0) "RIDE_THR" "RIDE_VO2")) "Keep to 0 a week")))
+          (is (str/includes? (first (found (assoc ride :quality_max 0) "RIDE_THR" "RIDE_VO2")) "Keep to 0 a week"))
+          (is (str/includes? (first (matching #"hard rides" (check [(w 1 "RIDE_THR" 40) (w 4 "RIDE_VO2" 40)]
+                                                                   {:settings {:quality_max 0}})))
+                             "Keep to 0 a week until")))
         (is (= [(str "You have 2 hard runs. Keep to 1 a week: in running, the gap between your aerobic and lactate "
                      "thresholds is 13% (Triathlon / Duathlon: Replaces in GENERAL).")]
                (found run "THR" "VO2")))))))

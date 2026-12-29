@@ -70,3 +70,4 @@ The 10% weekly growth, the drift test, and the limits of cycling, swimming and t
 - Claude plans the long run by running time; the app warns by endurance time. The rule says so now. The old 30% and 35% had
   the same difference.
 - Texts that the middle level contradicted: the base period and skimo racing. Also the cycling line on "GENERAL's 4–8" weeks.
+- A second look at these fixes found the same gap in weeks that mix race pace with Z3–Z5: both warnings now appear there.

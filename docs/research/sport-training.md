@@ -210,7 +210,6 @@ studies add. Most of these studies are about running and cycling.
 - **Stricter than studies:** blocks of 5–6 hard sessions in a week gave slightly better VO2max [29, 30], but with low
   study quality and no data on injuries. The app stays at two.
 - **Stricter than coaching:** two long days in a row only for goals that last several days.
-- **Longer strength phase** than the general 4–8 weeks, as in the trials [47].
 
 ### Not found
 - A safe weekly increase, the rhythm of recovery weeks and the best length of the long ride.

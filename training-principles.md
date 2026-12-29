@@ -292,7 +292,7 @@ Structure: shared rules + matching subsection. TRAIL / MOUNTAIN rules also hold 
 - Plan backwards from snow. Off-snow: steep hiking with poles, uphill running, bike, roller ski; strength 2×/wk. [C]
 - First 3–4 wk on snow: easy volume + technique; replace, don't add (d); then intensity. [C]
 - Typical recreational tour ~3 h, ~1050 m D+. [B]
-- Skimo racing, non-ADS: vertical/individual (~20 min–2 h) = threshold + VO2max uphill, 2/wk (gap >10%: 1/wk); sprint = 1.5–3 min hard uphill repeats, repeatable. [B demands, C sessions]
+- Skimo racing, non-ADS: vertical/individual (~20 min–2 h) = threshold + VO2max uphill, 2/wk (gap >10–15%: 1/wk); sprint = 1.5–3 min hard uphill repeats, repeatable. [B demands, C sessions]
 - Transitions: 10–15 min practice weekly (d), then under fatigue. [C]
 - Falls/knee injuries happen mostly downhill: ski descents with fresh-enough legs. [B]
 - Race season: races replace quality. [C]

@@ -313,8 +313,8 @@
           {:pct  (str (quot tenths 10) (when (pos? (rem tenths 10)) (str "." (rem tenths 10))))
            :ads? (> gap ads-gap)})))))
 
-(defn- z3-work? "Whether `ws` has Z3-Z5 work besides tests." [ws]
-  (boolean (some #(and (flag % :z3?) (not (flag % :test?))) ws)))
+(defn- z3-work? "Whether the session is Z3-Z5 work; tests aren't." [w]
+  (boolean (and (flag w :z3?) (not (flag w :test?)))))
 
 (defn- volume-warnings
   "The main sport's time (and climbing) against that of the week it is compared with (`prev`, see `check-week`), and its
@@ -346,10 +346,13 @@
   (let [{:keys [no-ads? texts]} (main-sport/of sport)
         {:keys [aet_tested quality_max]} settings
         {:keys [pct ads?]} (when-not no-ads? (threshold-gap settings))
-        n     (count (filter hard? workouts))
+        hard  (filter hard? workouts)
+        n     (count hard)
         own   (or quality_max 2)
-        z3?   (and ads? (z3-work? workouts)) ; has its own warning, which allows none
-        q-max (if (and aet_tested (or z3? (not pct))) own (min 1 own))]
+        z3?   (and ads? (some z3-work? workouts))
+        ;; the ADS warning already rules out the Z3-Z5 sessions, so the lower limit is only named for the others
+        gap?  (and pct (or (not z3?) (> (count (remove z3-work? hard)) 1)))
+        q-max (if (and aet_tested (not gap?)) own (min 1 own))]
     [(when (> n q-max)
        (cond
          (not aet_tested) (t (:untested texts) n (long q-max))
@@ -423,12 +426,13 @@
            :let [n (number ws)]
            :when (and (not (:aet_tested settings)) (> n 1))]
        (t (:untested texts) n (long (min 1 q-max))))
-     (for [{:keys [texts ws settings]} parts
-           :let [{:keys [pct ads?]} (threshold-gap settings)
-                 z3? (and ads? (z3-work? ws))
-                 n   (number ws)]
-           :when (or z3? (and pct (> n 1)))]
-       (if z3? (t (:ads texts) pct) (t (:gap texts) n (long (min 1 q-max)) pct))))))
+     (mapcat (fn [{:keys [texts ws settings]}]
+               (let [{:keys [pct ads?]} (threshold-gap settings)
+                     z3? (and ads? (some z3-work? ws))]
+                 [(when (and pct (> (number (if z3? (remove z3-work? ws) ws)) 1)) ; as in `intensity-warnings`
+                    (t (:gap texts) (number ws) (long (min 1 q-max)) pct))
+                  (when z3? (t (:ads texts) pct))]))
+             parts))))
 
 (defn lone-bricks
   "The brick runs among `workouts` without a ride in their slot."
