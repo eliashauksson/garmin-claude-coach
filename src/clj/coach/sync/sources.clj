@@ -109,6 +109,9 @@
                                   SELECT ?, gear_id, used FROM activity_things WHERE activity_id = ?
                                   ON CONFLICT(activity_id, gear_id) DO UPDATE SET used = min(used, excluded.used)"
                                  new old])
+         ;; and their word on which planned session it was
+         (next.jdbc/execute! ds ["UPDATE OR IGNORE activity_plan SET activity_id = ? WHERE activity_id = ?" new old])
+         (next.jdbc/execute! ds ["DELETE FROM activity_plan WHERE activity_id = ?" old])
          (drop-activity! ds old)
          new)))))
 

@@ -90,3 +90,9 @@ Findings outside a step's scope, ideas a review left, measurements for later. Mo
 - S24: gear keeps only one period as default. Switched from A to B and back to A days later, a ride from A's first period that is synced only then
   gets no gear, and the athlete has to choose it. Keep every period?
 - S24: "Retired gear keeps its kilometres" is also said of things counted in hours or days. Reword it when a step touches the page?
+- Accepting a week with "replace" also deletes sessions of that week that a recording has fulfilled, as their stored status is
+  still `planned` (found by Codex in S25, not new). A correction the athlete made to such an activity then points to nothing. Keep what is done?
+- "Re-plan rest of week" and "Re-plan week" can leave an older adjustment open that no page shows, and `planner/check!` starts nothing
+  while one is open (found in S25, not new; `planner/restart!` withdraws the older one). Do the same for the buttons?
+- Moving a planned session to another day (the user, 2026-12-29: a later, separate step). `PATCH /api/plan/workouts/:id` already
+  takes a date; the button and the check of the week are missing.

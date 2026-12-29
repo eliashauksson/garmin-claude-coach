@@ -295,11 +295,16 @@
     (analysis/save-feedback! ds (inc big) {:rpe 6})
     (jdbc/execute! ds ["INSERT INTO activity_gear (activity_id, gear_id, by_hand) VALUES (?, 7, 1)" (inc big)])
     (jdbc/execute! ds ["INSERT INTO activity_things (activity_id, gear_id) VALUES (?, 8)" (inc big)])
+    (doseq [[id w] [[big 3] [(inc big) nil]]]
+      (jdbc/execute! ds ["INSERT INTO activity_plan (activity_id, workout_id) VALUES (?, ?)" id w]))
     (let [new-id (sources/local-id "2025-06-14T17:12:24")]
       (is (= #{(:id garmin-copy) new-id} (set (sources/relink-stored! ds))))
       (is (= [(:id garmin-copy) new-id] (ids ds)) "the double is gone, the other renumbered")
       (is (= [130 131] (:hr (db/load-stream ds (:id garmin-copy)))))
       (is (= [140 141] (:hr (db/load-stream ds new-id))))
+      (is (= {(:id garmin-copy) 3 new-id nil}
+             (into {} (map (juxt :activity_id :workout_id)) (db/query ds ["SELECT * FROM activity_plan"])))
+          "what the athlete said they were moves along")
       (is (= 6 (:rpe (first (db/query ds ["SELECT rpe FROM activity_feedback WHERE activity_id = ?" new-id])))))
       (is (= [{:activity_id new-id :gear_id 7 :by_hand 1}] (db/query ds ["SELECT * FROM activity_gear"])))
       (is (= [{:activity_id new-id :gear_id 8 :used 1}] (db/query ds ["SELECT * FROM activity_things"])))

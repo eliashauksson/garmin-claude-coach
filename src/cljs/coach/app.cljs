@@ -1,7 +1,9 @@
 (ns coach.app
   (:require [clojure.string :as str]
+            [coach.flyover-map :as flyover-map]
             [coach.heat :as heat]
             [coach.i18n :as i18n :refer [t]]
+            [coach.own :as own]
             [coach.ui :as ui]
             [coach.views.activity :as activity]
             [coach.views.athlete :as athlete]
@@ -9,6 +11,7 @@
             [coach.views.coach :as coach]
             [coach.views.costs :as costs]
             [coach.views.day :as day]
+            [coach.views.flyover :as flyover]
             [coach.views.gear :as gear]
             [coach.views.heatmap :as heatmap]
             [coach.views.metrics :as metrics]
@@ -42,7 +45,7 @@
     (case (first segs)
       ;; an activity's page; the activities list and the Data page are gone
       "activities" (if-let [id (second segs)]
-                     {:page :activity :id id}
+                     {:page (if (= "flyover" (nth segs 2 nil)) :flyover :activity) :id id}
                      {:page :today :params {}})
       ;; old link: the calendar is a view of the Plan page
       "calendar"   {:page :plan :params (assoc params :view "calendar")}
@@ -69,13 +72,15 @@
 (defn route-hash [{:keys [page id params]}]
   (let [qs (str/join "&" (for [[k v] params :when (some? v)]
                            (str (name k) "=" (js/encodeURIComponent v))))]
-    (str "#/" (case page :today "" :activity (str "activities/" id) :workout (str "workouts/" id) (name page))
+    (str "#/" (case page :today "" :activity (str "activities/" id) :flyover (str "activities/" id "/flyover")
+              :workout (str "workouts/" id) (name page))
          (when (seq qs) (str "?" qs)))))
 
 (defn urls [{:keys [page id] :as route}]
   (case page
     :day        [(day/url (:date route))]
     :activity   [(str "/api/activities/" id "?streams=true") gear/url]
+    :flyover    [(str "/api/activities/" id "?streams=true")]
     :workout    [(workout/url id)]
     :map        [heatmap/url heatmap/peaks-url heatmap/map-keys-url]
     :peaks      [peaks/url peaks/squares-url]
@@ -153,6 +158,13 @@
 
 (defonce sync-timer (atom nil))
 
+(defn- kept-urls
+  "The data that stays when everything is loaded again: the sidebar's backup status, and a flyover's activity, as the
+  film that is playing or being saved would end without it."
+  []
+  (cond-> [status/backup-url]
+    (= :flyover (:page (:route @state))) (into (urls (:route @state)))))
+
 (defn- sync-state! [s]
   (let [{was :running done :finished_at translating :translating} (:sync @state)]
     (swap! state assoc :sync s)
@@ -165,7 +177,7 @@
       ;; new data: drop the cache and reload this page. The sidebar's backup
       ;; status isn't page data: keep it, and refresh it (a sync can make the
       ;; day's backup)
-      (swap! state update :data select-keys [status/backup-url])
+      (swap! state update :data select-keys (kept-urls))
       (load-route! {:force true}) ; also what is under way: it may be from before the sync
       (fetch! status/backup-url {:force true}))))
 
@@ -182,7 +194,8 @@
                                  (not= from (:started_at b)))]
                  (when (or (:server-down @state) restarted)
                    ;; back after a restart: reload what failed while it was down
-                   (swap! state assoc :server-down false :quit false :restarting nil :errors {} :data {})
+                   (swap! state assoc :server-down false :quit false :restarting nil :errors {})
+                   (swap! state update :data select-keys (rest (kept-urls)))
                    (load-route! {:force true})
                    (fetch! status/backup-url))
                  (sync-state! b))))
@@ -454,12 +467,40 @@
                (refresh!)))
       (.catch (fn [e] (swap! state update-in [:ui :send id] assoc :busy nil :error (.-message e))))))
 
+(defn- own-close! [[id]]
+  (swap! state update-in [:ui :own] dissoc id)
+  ;; opened from a day: the date is in the address
+  (when (get-in @state [:route :params :own]) (set-hash! "#/plan")))
+
+(defn- own-save!
+  "Saves the form of the athlete's own session `id` (:new or the day for one more), kept under [:ui :own id]. A :note
+  then says for a while whether the coach looks at the days around it."
+  [[id fields]]
+  (swap! state update-in [:ui :own id] assoc :busy true :error nil)
+  (-> (if-not (number? id)
+        (post-json "/api/plan/workouts" (own/form-values fields))
+        (send-json "PUT" (str "/api/plan/workouts/" id "/own") (own/form-values fields)))
+      (.then (fn [{:keys [proposal]}]
+               (own-close! [id])
+               (let [at (if (number? id) id :new)]
+                 (js/setTimeout #(swap! state update-in [:ui :own at] dissoc :note) 15000)
+                 (swap! state assoc-in [:ui :own at]
+                        {:note (if proposal
+                               (t "Saved. The coach is reviewing the days before and after your session. You'll see the suggested changes on the Plan page.")
+                               (t "Saved."))}))
+               (refresh!)))
+      (.catch (fn [e] (swap! state update-in [:ui :own id] assoc :busy nil :error (.-message e))))))
+
+(defn- own-remove! [[id]]
+  (-> (api! "DELETE" (str "/api/plan/workouts/" id) nil)
+      (.then #(set-hash! "#/plan"))))
+
 (defn- ai-setting! [[task field value]]
   (let [current (some #(when (= task (:id %)) %)
                       (get-in @state [:data costs/settings-url :tasks]))]
     (swap! state dissoc :flash)
     (api! "PUT" (str costs/settings-url "/" task)
-          (assoc (select-keys current [:line :effort :delivery :scope]) field value))))
+          (assoc (select-keys current [:line :effort :delivery :scope :with_credit]) field value :field (name field)))))
 
 (defn- claude-limits! [_]
   (let [{:keys [ui data route]} @state
@@ -646,6 +687,9 @@
    :set-in-ui         (fn [args] (swap! state assoc-in (into [:ui] (butlast args)) (last args)))
    :api               api-action!
    :send-workout      send-workout!
+   :own-save          own-save!
+   :own-close         own-close!
+   :own-remove        own-remove!
    :sync              (fn [_] (start-sync!))
    :sync-coros        (fn [_] (start-sync! "/api/coros/sync"))
    :ai-setting        ai-setting!
@@ -695,6 +739,13 @@
    :scroll-to         scroll-to!
    :scroll-top        (fn [_] (js/window.scrollTo 0 0))
    :back              back!
+   :flyover           flyover-map/command!
+   :flyover-state     (fn [[changes]] (swap! state update-in [:ui :flyover] merge changes))
+   ;; another film: what the one before was doing no longer holds
+   :flyover-option    (fn [[k v]] (swap! state update-in [:ui :flyover]
+                                         #(if (= v (get % k ({:shape "upright" :hide? true} k)))
+                                            %
+                                            (assoc (select-keys % [:shape :hide?]) k v))))
    :year-picture-save  (fn [_] (summary/download!))
    :year-picture-share (fn [_] (summary/share!))
    :set-lang          (fn [[lang]] (set-lang! lang))
@@ -757,7 +808,7 @@
 (defn view [{:keys [route loading] :as s}]
   (let [page (:page route)
         active (case page
-                 (:activity :day :workout) :plan
+                 (:activity :flyover :day :workout) :plan
                  :coach :today
                  (:metrics :wiki :settings :athlete :peaks :gear :year) :more
                  page)]
@@ -779,6 +830,7 @@
       (case page
         :day        (day/view s (first (urls route)) (:date route))
         :activity   (activity/view s (first (urls route)))
+        :flyover    (flyover/view s (first (urls route)))
         :workout    (workout/view s (first (urls route)))
         :map        (heatmap/view s)
         :plan       (plan/view s (urls route))
@@ -799,9 +851,10 @@
 
 (defn- enter-route
   "The state on `route`. Coming to the Map tab from elsewhere (or loading it) puts its settings back to
-  their defaults, plus what the link there asked for (`:heat-next`)."
+  their defaults, plus what the link there asked for (`:heat-next`). A flyover begins with its own."
   [s route]
-  (cond-> (-> s (assoc :route route) (update :ui dissoc :gear)) ; an open gear dialog doesn't wait elsewhere
+  ;; an open gear dialog, too, doesn't wait elsewhere
+  (cond-> (-> (assoc s :route route) (update :ui dissoc :flyover :gear))
     (and (= :map (:page route)) (not= :map (get-in s [:route :page])))
     (update :ui (fn [ui]
                   (-> (apply dissoc ui :heat-next (keys heatmap/defaults))

@@ -114,3 +114,4 @@ Everything up to v1.23.1 was built before the workflow: see `git log` and the `v
 - Faster checks: a test pass counts everywhere, and the code is reviewed beside the documents. The app is unchanged. Approved 2026-12-25.
 - Smoke test: Claude goes through the dashboard in Chrome, in full before a release and in buffer steps. The app is unchanged. Approved 2026-12-25.
 - S17: the wiki: every metric in depth, how a training is built, the training principles of each sport and the research behind them. 539 tests. Approved 2026-12-25.
+- S25: Own sessions in the plan, extra training and suggestions around it. 567 tests. Approved 2026-12-29.

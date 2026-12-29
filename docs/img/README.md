@@ -39,4 +39,5 @@ change. Finish in the same step, before its merge.
 | `trends.png` | Trends: fitness, fatigue and form | 2026-12-24 |
 | `peaks.png`, `map-3d.jpg`, `globe.jpg` | the Peaks page, the 3D map and the globe | 2026-12-24 |
 | `gear.png` | Gear: two bikes, trail shoes and touring skis with their parts and jobs | 2026-12-29 |
+| `flyover.jpg` | three moments of a flyover in portrait: the climb, the highest point, the whole route | S20 |
 | `year.jpg` | four cards of the year in review at phone size, side by side: totals, tracks, fitness, summary | S8 |

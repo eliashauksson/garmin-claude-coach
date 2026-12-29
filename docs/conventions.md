@@ -22,6 +22,8 @@ namespace works is in [architecture.md](architecture.md).
 - Claude never changes anything by itself: proposals and edits are stored and applied only when the athlete accepts.
 - Every Claude call goes through `claude/request` or its batches, so it is logged with its cost. A new task gets an
   entry in `ai-settings/tasks` and `defaults`.
+- `ai-settings/all` is what the athlete chose or the default, `in-use` what a request gets now, with the better models while the
+  Max credit lasts (`costs/credit`). Requests ask `for-task`. A choice made by hand always wins.
 - Tasks and saved choices name a line of models ("opus"), never a version. The app moves to a line's newest model by
   itself, after a test request (`models/check!`), and never leaves a bundled one. A new line needs an entry in
   `models/lines`, a new model a price in `costs/prices` (until then its cost is an estimate); a release bundles the
@@ -36,6 +38,14 @@ namespace works is in [architecture.md](architecture.md).
   `main-sport/sports` entry that needs it. `claude/unsent-sections` excludes sections listed only for other main sports.
   Everyone gets RUNNING. The first interview (`:any`) gets all sections. A new rule for a listed sport
   ends with a grade ([A], [B], [C]) or "(d)", and an [A] or [B] has a finding with its source in `docs/research/sport-training.md`.
+- The athlete's own sessions (`plan-rules/own?`) are theirs: no proposal, replaced week or deleted season plan changes them
+  (`validate-adjustment`, `accept-all!`, `clear-upcoming!`), a week with nothing else counts as unplanned, and they are never
+  offered to Claude as sessions, sent to a device or translated. Requests take plan rows from `plan/request-rows`, which marks
+  them `own`; `planner/own-rules` go along only then or with extra training, so all other requests stay as they were.
+- Extra training starts at most one suggestion per question (`adapt/own-key`, the IDs of the activities), except that a failed
+  request asks again. A changed own session starts one that takes the place of every other, running ones too, with their
+  signals and note (`planner/restart!`): the page shows only the newest. Days fitted to an own session that is off, lighter or
+  moved since then are a question of their own (`back:` keys in `adapt_signals`), open until a request answers it.
 - What differs between main sports (offered sessions, words in the instructions, field names, limits, the texts of checks and
   signals) is in `main-sport/sports`; the docstring of `coach.main-sport` lists what else a new sport needs. Requests and answers follow the
   sport named in the request's context (`main-sport/of-request`), not the athlete's sport when a batch comes back. A
@@ -56,6 +66,7 @@ namespace works is in [architecture.md](architecture.md).
 - One app serves several athletes. State that belongs to an athlete uses `context/per-athlete-atom`, never a plain
   global `atom`; work on another thread keeps the athlete (`context/athlete-fn` for executors, futures carry it).
 - Data shared by all athletes lives in shared/peaks.db, the rest in the athlete's own database. No SQL joins across the two.
+  Settings for the whole app are EDN files in the app folder (`claude-limits.edn`, `claude-credit.edn`, `claude-models.edn`).
 - The server listens on 127.0.0.1 only. Which requests may call a route is decided in `api.security`; routes only the
   main athlete may use are wrapped in its `admin-only` in `api.clj`, as is whatever stops or changes the app for
   everyone. A new route that changes something is one of these or on the list in `api_routes_test`.
@@ -111,6 +122,10 @@ namespace works is in [architecture.md](architecture.md).
 - GPS tracks never leave the machine. A new outside service goes into the README's Privacy table.
 - The year in review's picture is made in the browser and uploaded nowhere. The tracks are on it only once the athlete
   switches them on, which is page state: never a URL parameter or a stored setting.
+- A flyover is made in the browser too. The first and last 200 m stay out of it until the athlete switches that off (page
+  state again), also out of the camera's path; its distance and climbing are the activity's own totals. A
+  highlight in the hidden part is left out, and the next best is never shown as the fastest or highest.
+- The credits of Esri and Mapterhorn stand in every frame of a film. Everything saved as a video goes through `coach.video`.
 
 ## Kept in step by hand
 Rules that exist more than once, with no test that holds all the copies together:

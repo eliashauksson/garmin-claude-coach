@@ -69,7 +69,9 @@
                     (db/query ds ["SELECT id FROM plan_proposals WHERE status <> 'failed' ORDER BY id DESC LIMIT 20"]))]
     (->> (concat (response-texts (:response sp))
                  (mapcat #(concat (response-texts (:response %)) (mapcat workout-texts (:items %))) props)
-                 (mapcat workout-texts (db/query ds ["SELECT * FROM planned_workouts WHERE date >= ?"
+                 ;; the names of the athlete's own sessions are the athlete's words
+                 (mapcat workout-texts (db/query ds ["SELECT * FROM planned_workouts WHERE date >= ?
+                                                      AND session_id NOT LIKE 'OWN!_%' ESCAPE '!'"
                                                      (season/add-days today -14)]))
                  (overview-texts (athlete/summary))
                  ;; the coach's notes after workouts (coach.debrief)
@@ -228,18 +230,30 @@ Rules:
 ;; ---------------------------------------------------------------------------
 ;; Showing them
 
+(deftype ^:private Verbatim [s])
+
+(defn- keep-own-titles
+  "`x` with the names the athlete gave their own sessions wrapped, so that `localize` leaves them alone also where
+  Claude used the same words."
+  [x]
+  (walk/postwalk #(if (and (map? %) (:own %) (string? (:title %))) (update % :title ->Verbatim) %) x))
+
+(defn- unwrap [x] (walk/postwalk #(if (instance? Verbatim %) (.-s ^Verbatim %) %) x))
+
 (defn localize
   "`x` (a response map) with every string that has a stored translation for
   `lang` replaced by it. Only Claude's texts are in the store."
   [ds lang x]
-  (let [strings (atom #{})]
+  (let [strings (atom #{})
+        given   x
+        x       (keep-own-titles x)]
     (walk/postwalk #(do (when (translatable? %) (swap! strings conj %)) %) x)
     (if (empty? @strings)
-      x
+      given
       (let [hashes (into {} (map (juxt text-hash identity)) @strings)
             rows   (db/query ds (into [(str "SELECT hash, text FROM translations WHERE lang = ? AND hash IN ("
                                             (str/join "," (repeat (count hashes) "?")) ")")
                                        lang]
                                       (keys hashes)))
             tr     (into {} (for [{:keys [hash text]} rows] [(hashes hash) text]))]
-        (if (empty? tr) x (walk/postwalk #(if (string? %) (get tr % %) %) x))))))
+        (if (empty? tr) given (unwrap (walk/postwalk #(if (string? %) (get tr % %) %) x)))))))

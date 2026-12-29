@@ -6,6 +6,7 @@
             [coach.views.debrief :as debrief]
             [coach.views.feedback :as feedback]
             [coach.views.gear :as gear]
+            [coach.views.own :as own]
             [coach.views.structure :as st]
             [coach.workout :as w]))
 
@@ -322,12 +323,15 @@
         [:div {:replicant/key "tiles"} (tile-row a family)]
         (debrief/activity-card a)
         (feedback/activity-card ui-state a (get data gear/url))
-        (when-let [p (:planned a)] (planned-section p s))
+        (own/match-card a)
+        (when-let [p (:planned a)] (when-not (:own p) (planned-section p s)))
         (when (seq pts)
           [:div {:replicant/key "map"}
            (ui/card {} (c/route-map {:key (str "map-" (:id a) "-" (count (:summits a))) :latlngs pts
                                      :family family
-                                     :markers (:summits a)}))])
+                                     :markers (:summits a)})
+                    [:div.map-actions
+                     [:a.btn-ink {:href (str "#/activities/" (:id a) "/flyover")} (t "Flyover")]])])
         (when (seq (:exercises a)) (sets-card (:exercises a)))
         (when (seq (:summits a)) (summits-card (:summits a)))
         (when (seq ts)
