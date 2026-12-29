@@ -105,6 +105,36 @@
      (level-bars level)
      [:span.sub (if (pos? minutes) (time-of minutes) (t "Rest"))]]))
 
+(defn way-card
+  "How the athlete eats, on the Athlete page. `right`: what stands beside the title."
+  [{:keys [known label note avoid other taken]} right]
+  (ui/card {:class "eat-way"}
+           (ui/label-row {:icon :fork :accent "--green" :tint "--tint-green" :soft? true :label (t "How you eat")
+                          :right right})
+           (if known
+             (list
+              [:div.pills [:span.pill.current (t label)]
+               (for [a avoid] [:span.pill {:replicant/key a} (t "without {0}" (inside a))])]
+              [:p (t note)])
+             [:p (t "The coach doesn't know yet how you eat. Tell it with Edit with Claude: for example that you eat vegetarian, what you don't tolerate and which supplements you take.")])
+           (when (seq other) [:p (t "You also leave out: {0}." (str/join ", " other))])
+           (when (seq taken) [:p (t "You take: {0}." (str/join ", " taken))])))
+
+(defn- meal-notes
+  "What to know about the example meals: whom they are for, and what they can't take into account."
+  [{:keys [way avoid other words_only weight grams]}]
+  [:div.eat-notes
+   (when-not (:known way)
+     [:p.notice (t "The coach doesn't know yet how you eat, so these meals are for someone who eats everything.") " "
+      [:a.link {:href "#/athlete"} (t "Tell it under Athlete")]])
+   (when (seq other)
+     [:p.notice (t "You also leave out: {0}. The examples don't take that into account, so check them yourself." (str/join ", " other))])
+   (when words_only
+     [:p.notice (t "From what is in your athlete information, amounts should come from a doctor or a dietitian, so the coach names none.")])
+   (when (and grams (nil? weight) (not words_only))
+     [:p.sub (t "Without your weight there are no amounts. The coach takes it from Garmin.")])
+   (when (or (seq avoid) (seq other)) [:p.sub (t "With an allergy, always check the label.")])])
+
 (defn- day-cards [{:keys [days way] :as d} chosen]
   (let [day   (get days chosen)
         keto? (= "keto" (:id way))]
@@ -120,28 +150,12 @@
                (figures day d))
       (ui/card {:flex "2 1 420px" :class "eat-meals"}
                [:div.lab (t "What that can look like")]
+               (meal-notes d)
                (map-indexed meal (:meals day))
                [:p.sub (t "Examples, not a menu: swap freely for what you like.")])])))
 
 ;; ---------------------------------------------------------------------------
-;; How you eat, nutrients, supplements
-
-(defn- way-card [{:keys [way avoid other taken words_only weight grams]}]
-  (ui/card {:class "eat-way"}
-           (ui/label-row {:icon :heart :accent "--blue" :tint "--tint-blue" :soft? true :label (t "How you eat")
-                          :right [:a.link {:href "#/athlete"} (t "Change")]})
-           [:div.pills [:span.pill.current (t (:label way))]
-            (for [a avoid] [:span.pill {:replicant/key a} (t "without {0}" (inside a))])]
-           [:p (if (:known way)
-                 (t (:note way))
-                 (t "The coach doesn't know yet how you eat, so this is for someone who eats everything. Tell it under Athlete, with Edit with Claude: for example that you eat vegetarian, what you don't tolerate and which supplements you take."))]
-           (when (seq other)
-             [:p (t "You also leave out: {0}. The examples don't take that into account, so check them yourself." (str/join ", " other))])
-           (when (seq taken) [:p (t "You take: {0}." (str/join ", " taken))])
-           (when (or (seq avoid) (seq other)) [:p.sub (t "With an allergy, always check the label.")])
-           (cond
-             words_only [:p.notice (t "From what is in your athlete information, amounts should come from a doctor or a dietitian, so the coach names none.")]
-             (and grams (nil? weight)) [:p.sub (t "Without your weight there are no amounts. The coach takes it from Garmin.")])))
+;; Nutrients, supplements
 
 (defn- nutrient-card [nutrients]
   (ui/card {:class "eat-nutrients"}
@@ -182,14 +196,13 @@
   (let [{:keys [days nutrients supplements] :as d} (get data url)
         chosen (min (or (:eating-day ui-state) 0) (max 0 (dec (count days))))]
     [:div.eating {:style {:display "contents"}}
-     [:div.page-head [:div.title [:h1 (t "Eating")]]]
+     [:div.page-head [:div.title (ui/back-link) [:h1 (t "Eating")]]]
      (when-let [e (get errors url)] [:div.error (t "Could not load: {0}" e)])
      (when d
        (if-not (:on d)
          (off-card)
          (list
           (day-cards d chosen)
-          (way-card d)
           (nutrient-card nutrients)
           (supplement-card supplements (:words_only d))
           [:p.sub {:replicant/key "foot"}

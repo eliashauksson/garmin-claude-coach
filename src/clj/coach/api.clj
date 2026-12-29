@@ -232,16 +232,21 @@
                                           (when (and (:own w) (= "planned" status)) (planner/suggest-around! ds id w))
                                           (ok {:ok true}))))}]])
 
+(defn- athlete-page
+  "The Athlete page's data: the file, its overview and how the athlete eats."
+  [ds status]
+  (assoc (athlete-tr ds status) :eats (eating-data/how)))
+
 (defn athlete-routes [ds]
   ["/athlete"
-   ["" {:get    (fn [_] (ok (athlete-tr ds (merge (athlete/status)
-                                       (when (claude/api-key?) (athlete-chat/ensure-summary!))))))
+   ["" {:get    (fn [_] (ok (athlete-page ds (merge (athlete/status)
+                                                    (when (claude/api-key?) (athlete-chat/ensure-summary!))))))
         :put    (guarded (fn [req]
                            (let [{:keys [content summary source]} (body req)]
                              (athlete/save! content summary source)
                              (when summary
                                (claude/translate-soon! (translate/overview-texts summary))) ; the chat's new overview
-                             (ok (athlete-tr ds (athlete/status))))))
+                             (ok (athlete-page ds (athlete/status))))))
         :delete (guarded (fn [_] (athlete/delete!) (ok (athlete/status))))}]
    ["/chat"    {:post (guarded (fn [req]
                                  (claude/api-key)

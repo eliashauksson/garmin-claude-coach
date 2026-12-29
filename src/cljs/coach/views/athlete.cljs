@@ -5,6 +5,7 @@
   (:require [clojure.string :as str]
             [coach.i18n :refer [t tk]]
             [coach.ui :as ui]
+            [coach.views.eating :as eating]
             [coach.views.interview :as interview]))
 
 (def url "/api/athlete")
@@ -190,4 +191,9 @@
     [:div {:style {:display "contents"}}
      [:div.page-head [:div.title (ui/back-link) [:h1 (t "Athlete")]]]
      (when-let [e (get errors url)] [:div.error (t "Could not load: {0}" e)])
-     (when a (card a (:athlete ui-state) sync))]))
+     (when a (card a (:athlete ui-state) sync))
+     ;; from the overview, so only once Claude has written it
+     (when (and (:exists a) (map? (:summary a)) (:eats a))
+       (eating/way-card (:eats a) (when-not (or (get-in ui-state [:athlete :chat]) (get-in ui-state [:athlete :editor]))
+                                    [:button.pill {:on {:click [[:set-in-ui :athlete :chat {:messages []}]]}}
+                                     (t "Change")])))]))

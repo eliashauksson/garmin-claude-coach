@@ -3,6 +3,7 @@
   (:require [clojure.data.json :as json]
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
+            [coach.api :as api]
             [coach.athlete :as athlete]
             [coach.athlete-chat :as athlete-chat]
             [coach.claude :as claude]
@@ -95,6 +96,21 @@
       (let [page (data/page ds today)]
         (is (= [nil nil true] [(carbs) (:weight page) (:words_only page)]))
         (is (not (str/includes? (json/write-str (:days page)) "amount")))))))
+
+(deftest how-the-athlete-eats
+  (eats {:way "vegan" :avoid ["soy"] :other ["celery"] :supplements ["B12"]}
+    (is (= {:known true :label "Vegan" :avoid ["Soy"] :other ["celery"] :taken ["B12"]} (dissoc (data/how) :note)))
+    (testing "the Athlete page gets it, also while the suggestions are off"
+      (let [ds  (temp-ds)
+            get (some (fn [[path handlers]] (when (= "" path) (:get handlers))) (rest (api/athlete-routes ds)))]
+        (with-redefs [claude/api-key? (constantly false)
+                      athlete/status  (constantly {:exists true})]
+          (is (re-find #"\"eats\":\{[^}]*\"label\":\"Vegan\"" (:body (get {})))))
+        (on! ds)
+        (testing "and the Eating page only what its meals need"
+          (is (= [{:id "vegan" :known true} ["Soy"] ["celery"] nil]
+                 ((juxt :way :avoid :other :taken) (data/page ds today))))))))
+  (eats nil (is (false? (:known (data/how))) "the file doesn't say")))
 
 (deftest claude-in-the-chat
   (let [ds   (temp-ds)

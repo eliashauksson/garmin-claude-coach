@@ -80,18 +80,24 @@
     (mapv (fn [date here tomorrow] (assoc (eating/day here tomorrow athlete) :date date))
           (take n dates) sessions (rest sessions))))
 
+(defn how
+  "How the athlete eats, as their file says it, for the Athlete page. The same whether the suggestions are on or off."
+  []
+  (let [{:keys [way known? avoid other supplements]} (eating/from-summary (athlete/eating))
+        {:keys [label note]} (eating/way way)]
+    {:known known? :label label :note note :avoid (mapv eating/avoid-labels avoid) :other other :taken supplements}))
+
 (defn page
   "What the Eating page shows. Only the switches while it is off."
   [ds today]
   (if-not (on? ds)
     (settings ds)
     (let [athlete (who ds today)
-          {:keys [id label note]} (eating/way (:way athlete))]
+          {:keys [known avoid other]} (how)]
       (merge (settings ds)
-             {:way         {:id id :label label :note note :known (:known? athlete)}
-              :avoid       (mapv eating/avoid-labels (:avoid athlete))
-              :other       (:other athlete)
-              :taken       (:supplements athlete)
+             {:way         {:id (:way athlete) :known known}
+              :avoid       avoid
+              :other       other
               :words_only  (:words-only athlete)
               :weight      (when (:amounts? athlete) (analysis/current-weight ds today))
               :days        (days ds today days-ahead athlete)
