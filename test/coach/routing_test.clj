@@ -131,7 +131,7 @@
         (with-redefs-fn {#'routing/program-url (str url "b.zip")}
           (fn []
             (testing "another checksum: refused, nothing is kept"
-              (is (re-find #"isn't the expected one" (ex-message (error-of #(#'routing/install!)))))
+              (is (re-find #"didn't match the expected version" (ex-message (error-of #(#'routing/install!)))))
               (is (empty? (filter #(.isFile ^File %) (remove #(str/ends-with? (str %) ".lock") (file-seq (in-dir)))))))
             (with-redefs [routing/program-sha256 (sha256 zip)]
               (#'routing/install!)
@@ -160,7 +160,7 @@
               (is (wait-for #(nil? (:percent (first (routing/squares))))))
               (is (= 3000000 (.length (in-dir "brouter" "squares" "E5_N45.rd5"))))))
           (testing "one that doesn't exist (the open sea) says so and can be tried again"
-            (is (re-find #"no roads to download" (ex-message (error-of #(routing/offer ["W30_N10"])))))
+            (is (re-find #"No roads or paths are available" (ex-message (error-of #(routing/offer ["W30_N10"])))))
             (routing/load-squares! ["W30_N10"])
             (is (wait-for #(:error (last (routing/squares)))))
             (is (= ["E5_N45" "W30_N10"] (map :square (routing/squares)))))
@@ -169,7 +169,7 @@
               (fn []
                 (routing/load-squares! ["E10_N45"])
                 (is (wait-for (fn [] (some #(and (= "E10_N45" (:square %))
-                                                 (re-find #"enough space" (str (:error %))))
+                                                 (re-find #"enough disk space" (str (:error %))))
                                            (routing/squares)))))))
             (is (= ["E5_N45.rd5"] (map #(.getName ^File %) (.listFiles (in-dir "brouter" "squares")))))))))))
 
