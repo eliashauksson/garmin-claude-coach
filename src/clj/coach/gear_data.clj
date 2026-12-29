@@ -112,10 +112,10 @@
 
 (defn- used
   "A part's use so far, or until it ended: days, or the km (or hours) before the app counted plus those of the
-  activities that began in its time."
-  [{:keys [unit base_km started_at ended_at]} acts today]
+  activities that began in its time. Days end when its gear is `retired`."
+  [{:keys [unit base_km started_at ended_at retired]} acts today]
   (if (= "days" unit)
-    (days-between started_at (or ended_at today))
+    (days-between started_at (or ended_at retired today))
     (transduce (comp (filter #(and (:at %) (<= (compare started_at (:at %)) 0)
                                    (or (nil? ended_at) (neg? (compare (:at %) ended_at)))))
                      (map (if (= "hours" unit) #(/ (:s %) 3600.0) :km)))
@@ -164,7 +164,7 @@
         by-id (into {} (map (juxt :id identity)) all)
         acts  (activities-of ds)
         parts (for [p (db/query ds ["SELECT * FROM gear_parts ORDER BY id"]) :let [g (by-id (:gear_id p))] :when g]
-                (assoc p :use (:use g) :kind (:kind g)))
+                (assoc p :use (:use g) :kind (:kind g) :retired (:retired_at g)))
         ended (for [p parts :when (:ended_at p)]
                 (assoc p :used (used p (acts (:gear_id p)) today)))
         ;; the shoes or the thing itself first, also after a replacement

@@ -58,7 +58,7 @@
   (if-not high
     [:div.sub
      (if job
-       (if-let [day (or (:ended_on (first before)) (when (= "days" unit) started_on))]
+       (if-let [day (or (when (= "days" unit) started_on) (:ended_on (first before)))]
          (t "Last done {0}, {1} ago" (ui/date-short day) (amount used unit))
          (t "{0} since last done" (amount used unit)))
        (list [:b (t "Counting")] " · " (amount used unit) " · "
@@ -153,10 +153,12 @@
     (take 5 (iterate after (if due (after used) next)))))
 
 (defn- part-dialog [{:keys [low high unit used job own last_check before started_on] :as part} g ui-state]
-  (let [text   (fn [k v] (str (get ui-state k (or v ""))))
+  (let [unit   (:unit ui-state unit)
+        ;; a range in km says nothing about days
+        [low high own] (when (= unit (:unit part)) [low high own])
+        text   (fn [k v] (str (get ui-state k (or v ""))))
         lo     (number-of (text :low low))
         hi     (number-of (text :high high))
-        unit   (:unit ui-state unit)
         empty  (and (str/blank? (text :low low)) (str/blank? (text :high high)))
         valid? (or empty (and lo hi (< 0 lo hi)))
         number (fn [label k v]
@@ -167,7 +169,7 @@
              (when last_check (str " " (t "Last checked at {0}." (amount last_check (:unit part)))))]
             (when (and high (not job))
               [:p.sub (t "If it stays in good condition, the next checks are at {0} {1}."
-                         (str/join ", " (map ui/thousands (upcoming part))) (unit-of (:unit part)))])
+                         (str/join ", " (distinct (map ui/thousands (upcoming part)))) (unit-of (:unit part)))])
             (when-let [w (why part (gear/use-label (:kind g) (:use g)))] [:p.sub w])
             (when (seq before)
               [:div [:h3 (if job (t "Done on") (t "Before this one"))]
@@ -190,8 +192,7 @@
             [:div.gear-buttons
              [:button.btn-ink {:type "button" :disabled (not valid?)
                                :on {:click [[:api "PUT" (part-url part)
-                                             ;; untouched fields leave the app's own range as it is, unless
-                                             ;; they now stand for another unit
+                                             ;; untouched fields leave the app's own range as it is
                                              (merge {:unit unit}
                                                     (when (or own (not= [lo hi] [low high]) (not= unit (:unit part)))
                                                       {:low lo :high hi}))]

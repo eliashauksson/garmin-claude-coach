@@ -312,6 +312,15 @@
     (is (= [{:used 50.0 :unit "km" :ended_on (day 0)}]
            (map #(select-keys % [:used :unit :ended_on]) (:before (part-of ds "Red")))))))
 
+(deftest retired-gear-doesnt-age
+  (let [ds (temp-ds)]
+    (gear-data/add! ds {:kind "other" :name "Battery" :use "any" :unit "days" :from (day -40)})
+    (gear-data/change! ds 1 {:retired true})
+    (jdbc/execute! ds ["UPDATE gear SET retired_at = ?" (str (day -10) "T12:00:00")])
+    (is (= 30 (:used (part-of ds "Battery"))) "until the day it was retired")
+    (gear-data/change! ds 1 {:retired false})
+    (is (= 40 (:used (part-of ds "Battery"))))))
+
 (deftest parts-of-two-things-teach-each-other-only-as-the-same-model
   (let [ds     (temp-ds)
         worn!  (fn [gear-id model] (part-row! ds gear-id -9 :item nil :name "Battery" :model model :unit "hours"
