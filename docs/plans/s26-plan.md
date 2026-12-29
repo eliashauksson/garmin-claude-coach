@@ -128,4 +128,4 @@ point put on a long piece of the line could land in the next leg; walkers were l
 trip tried again ended 22 m beside its start; the athlete's time was learned before the streams had come. Cycleways and minor roads
 without a surface now count as assumed; streets and main roads stay "paved", on purpose. Left as a known limit: the date line.
 
-**Stopped at:** the user has seen it and finds it good (2026-12-29). Waits for the approval of the merge; then the records.
+**Finished:** approved and merged 2026-12-29.
