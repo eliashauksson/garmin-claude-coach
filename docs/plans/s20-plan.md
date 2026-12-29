@@ -101,6 +101,20 @@ animations of S18 (S19).
   - Closer up, ridges hid the route: `clear-view` tries 160 places against the terrain and lets the camera look down more steeply there, with room below its sight, so that
     the route just done stays visible.
 
-**Where it stopped (2026-12-29):** the user looks again; a phone can be tried once the app is on the server. Then:
-his changes; README (feature, Privacy table), user guide and a picture; the final review (his computer with Codex, or
-`/code-review high` here: his choice); the test from a clean checkout; his approval of the merge.
+- **The user on the second look (2026-12-29):** "Yes the flyover looks good".
+- **Final review:** Codex (10 findings) and the `reviewer` (8 and gaps in the tests), both on ff5f050; all held up and are fixed:
+  - A sync that ended while a film was being saved threw it away. The flyover's activity now stays (`kept-urls` in `app.cljs`).
+  - A tile that failed counted as there, so a film could have holes. Such tiles are asked for again, three times a frame; then saving
+    fails with its message.
+  - 200 m are hidden on short routes too, before only a fifth of the route. With less than 100 m left there is no film until the
+    switch is off.
+  - Playing again after saving starts at the beginning, and Download stays. Choosing the shape that is chosen already does nothing.
+  - The screen's wake lock when the library doesn't load, cancelling while the map is loading, browsers without a codec, an activity
+    without a name, an old error that stayed.
+  - Highlights: a few speeds between gaps are no fastest stretch, a summit within 5 m of the fix before counts. Routes over the
+    180th meridian.
+- Codex wrote the README and guide texts and went over the interface texts ("Portrait", "Landscape").
+- Checked in Chromium on made-up data after the fixes: a sync while saving, tiles that fail once and for good, playing after saving, the
+  same shape twice, no codec.
+
+**Where it stopped (2026-12-29):** the test from a clean checkout, then the user's approval of the merge. Phones and Safari are untested.

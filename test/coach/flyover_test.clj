@@ -35,10 +35,43 @@
         (is (every? (fn [[la]] (< 47.00179 la 47.09821)) (:points r)))
         (is (every? (fn [s] (< 47.00179 (first (:here (flyover/at r s))) 47.09821))
                     (range 0 (:seconds r) 0.5))))))
-  (testing "a route of 556 m loses a fifth at each end"
+  (testing "nor does the camera look at them, before it rises at the end"
+    (let [r (flyover/route (line [47.0 8.0] [47.1 8.0] 1000) :hike 200.0)]
+      (is (every? #(< 47.00179 (:lat (flyover/at r %)) 47.09821) (range 0 (:seconds r) 0.1)))))
+  (testing "a short route loses as much: 156 m of 556 are left, and nothing worth a film of 489 m"
     (let [r (flyover/route (line [47.0 8.0] [47.005 8.0] 100) :hike 200.0)]
-      (is (near? 47.001 1e-5 (first-lat r)))
-      (is (near? 47.004 1e-5 (last-lat r))))))
+      (is (near? 47.0017986 1e-5 (first-lat r)))
+      (is (near? 47.0032014 1e-5 (last-lat r))))
+    (is (nil? (flyover/route (line [47.0 8.0] [47.0044 8.0] 100) :hike 200.0)))
+    (is (some? (flyover/route (line [47.0 8.0] [47.0044 8.0] 100) :hike 0.0)))))
+
+(deftest date-line
+  (testing "from 179.99 east to 179.99 west at the equator are 0.02 degrees, not 359.98"
+    (let [lons (mapv #(let [x (+ 179.99 (* 0.02 (/ % 100.0)))] (if (> x 180) (- x 360) x)) (range 101))]
+      (doseq [lons [lons (vec (rseq lons))]
+              :let [r (flyover/route {:lat (vec (repeat 101 0.0)) :lon lons} :hike 0.0)]]
+        (is (near? (* 20 degree-km) 1 (:length-m r)))
+        (is (near? 180 0.011 (abs (second (:here (flyover/at r 8))))))))))
+
+(deftest climbing
+  (testing "up 200 m, down 200, up 200: half of the climbing is done in the middle, and the way down adds none"
+    (let [n 901
+          r (flyover/route {:lat (mapv #(+ 47.0 (* 0.1 (/ % 900.0))) (range n)) :lon (vec (repeat n 8.0))
+                            :alt (mapv #(cond (<= % 300) (+ 500 (/ % 1.5)) (<= % 600) (- 700 (/ (- % 300) 1.5))
+                                              :else (+ 500 (/ (- % 600) 1.5))) (range n))}
+                           :hike 0.0)
+          climbed (fn [p] (:climbed (first (filter #(>= (:progress %) p) (map #(flyover/at r %) (range 0 30 0.02))))))]
+      (is (near? 0.5 0.01 (climbed 0.34)))
+      (is (near? 0.5 0.01 (climbed 0.66)))
+      (is (near? 0.75 0.01 (climbed 0.8333))))))
+
+(deftest nearness
+  (testing "the picture is as wide as 2.5 s of flight: 11,119 m in 17.3 - 5.5 s"
+    (let [r (flyover/route (line [47.0 8.0] [47.1 8.0] 1000) :hike 0.0)]
+      (is (near? 2350 10 (:width-m (flyover/at r (/ (:seconds r) 2)))))))
+  (testing "at least 600 m, at most 15 km"
+    (is (= 600.0 (:width-m (flyover/route (line [47.0 8.0] [47.01 8.0] 1000) :hike 0.0))))
+    (is (= 15000.0 (:width-m (flyover/route (line [47.0 8.0] [52.0 8.0] 9000) :hike 0.0))))))
 
 (deftest gaps-and-pauses
   (let [stream {:lat (vec (concat [nil 47.0 47.001] (repeat 300 47.001) [nil nil 47.003 47.004]))
@@ -145,6 +178,18 @@
     (is (= [16.0] (map :value (lights (update (ride (spread 300 5 20.0) {}) :t
                                                  (partial mapv #(if (> % 301) (+ % 600) %)))
                                       :bike 0.0)))))
+  (testing "two values of 30 m/s four seconds apart are no five seconds; the second with four at 10 makes 14"
+    (is (= [14.0] (map :value (lights (update (ride (spread 300 2 30.0) {}) :t
+                                (partial mapv #(cond (> % 300) (+ % 6) (= % 300) (+ % 3) :else %)))
+                        :bike 0.0)))))
+  (testing "a run's minute may be recorded every ten seconds"
+    (is (= [5.0] (map :value (lights (-> (ride (spread 300 7 5.0) {}) (update :t (partial mapv #(* 10 %)))
+                                         (update :speed (partial mapv #(if (= % 10.0) 3.0 %))))
+                                     :run 0.0)))))
+  (testing "skiing over five seconds up to 45 m/s, running up to 10 m/s"
+    (is (= [44.0] (map :value (lights (ride (spread 300 5 44.0) {}) :ski 0.0))))
+    (is (empty? (lights (ride (spread 300 5 46.0) {}) :ski 0.0)))
+    (is (empty? (lights (assoc (ride {} {}) :speed (mapv #(if (<= 400 % 470) 10.5 3.0) (range 1000))) :run 0.0))))
   (testing "a hike or a swim has none, nor an activity without speeds"
     (is (empty? (lights (ride (spread 300 5 20.0) {}) :hike 0.0)))
     (is (empty? (lights (ride (spread 300 5 20.0) {}) :swim 0.0)))
@@ -155,6 +200,10 @@
     (is (= [[:highest 600.0]] (map (juxt :kind :value) (lights (ride {} {500 600.0}) :hike 0.0))))
     (is (empty? (lights (ride {} {500 599.0}) :hike 0.0)))
     (is (empty? (lights (ride {} (merge (spread 0 2 560.0) {500 600.0})) :hike 0.0)) "40 m above the start"))
+  (testing "a summit two metres after the fix before it"
+    (let [s (update (ride {} {500 650.0}) :lat #(assoc % 500 (+ (% 499) 0.00002)))]
+      (is (= [650.0] (map :value (lights s :hike 0.0))))
+      (is (near? 0.5 0.002 (:progress (first (lights s :hike 0.0)))))))
   (testing "a summit at the finish counts, a start at the top doesn't"
     (is (near? 1.0 0.001 (:progress (first (lights (ride {} {999 700.0}) :hike 0.0)))))
     (is (empty? (lights (ride {} {0 700.0}) :hike 0.0)))))

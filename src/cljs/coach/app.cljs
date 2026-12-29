@@ -153,6 +153,13 @@
 
 (defonce sync-timer (atom nil))
 
+(defn- kept-urls
+  "The data that stays when everything is loaded again: the sidebar's backup status, and a flyover's activity, as the
+  film that is playing or being saved would end without it."
+  []
+  (cond-> [status/backup-url]
+    (= :flyover (:page (:route @state))) (into (urls (:route @state)))))
+
 (defn- sync-state! [s]
   (let [{was :running done :finished_at translating :translating} (:sync @state)]
     (swap! state assoc :sync s)
@@ -165,7 +172,7 @@
       ;; new data: drop the cache and reload this page. The sidebar's backup
       ;; status isn't page data: keep it, and refresh it (a sync can make the
       ;; day's backup)
-      (swap! state update :data select-keys [status/backup-url])
+      (swap! state update :data select-keys (kept-urls))
       (load-route! {:force true}) ; also what is under way: it may be from before the sync
       (fetch! status/backup-url {:force true}))))
 
@@ -182,7 +189,8 @@
                                  (not= from (:started_at b)))]
                  (when (or (:server-down @state) restarted)
                    ;; back after a restart: reload what failed while it was down
-                   (swap! state assoc :server-down false :quit false :restarting nil :errors {} :data {})
+                   (swap! state assoc :server-down false :quit false :restarting nil :errors {})
+                   (swap! state update :data select-keys (rest (kept-urls)))
                    (load-route! {:force true})
                    (fetch! status/backup-url))
                  (sync-state! b))))
@@ -699,7 +707,9 @@
    :flyover-state     (fn [[changes]] (swap! state update-in [:ui :flyover] merge changes))
    ;; another film: what the one before was doing no longer holds
    :flyover-option    (fn [[k v]] (swap! state update-in [:ui :flyover]
-                                         #(assoc (select-keys % [:shape :hide?]) k v)))
+                                         #(if (= v (get % k ({:shape "upright" :hide? true} k)))
+                                            %
+                                            (assoc (select-keys % [:shape :hide?]) k v))))
    :year-picture-save  (fn [_] (summary/download!))
    :year-picture-share (fn [_] (summary/share!))
    :set-lang          (fn [[lang]] (set-lang! lang))

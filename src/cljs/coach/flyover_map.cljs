@@ -4,8 +4,9 @@
   is what the page shows, scaled to fit, and what is filmed, so the film is what was seen.
 
   The player is `.-__fly` on the element; the page sends it `command!`s, and it tells the page its phase with the
-  action :flyover-state: loading, playing, paused, ended, saving (with :done, in per cent), ready (with the :file),
-  short (no flight over so short a route) or failed (with the :error)."
+  action :flyover-state: loading, playing, paused, ended, saving (with :done, in per cent; then ended, with the :file),
+  short (no flight over so short a route) or failed (with the :error). Beside its phase it tells whether the browser
+  :can-save?."
   (:require [coach.canvas-text :as canvas-text :refer [fit-text!]]
             [coach.charts :as c]
             [coach.files :as files]
@@ -21,6 +22,7 @@
 (def ^:private credit "In every frame, as the owners of the pictures ask for it."
   "Imagery © Esri and its licensors · Terrain © Mapterhorn")
 (def ^:private patience-ms "How long a frame may wait for its map." 20000)
+(def ^:private tries "How often a frame asks again for tiles that failed." 3)
 
 (defn- tell! [^js fly state]
   (when-not (.-gone fly) (@heat/action-handler [:flyover-state state])))
@@ -221,7 +223,7 @@
 (defn- play! [^js fly]
   (when (>= (.-s fly) (.-seconds fly)) (set! (.-s fly) 0))
   (set! (.-playing fly) true)
-  (tell! fly {:phase "playing"})
+  (tell! fly {:phase "playing" :error nil})
   (let [before (volatile! nil)
         step (fn step [now]
                (when (and (.-playing fly) (not (.-gone fly)))
@@ -252,18 +254,39 @@
        (vreset! timer (js/setInterval
                        (fn []
                          (when-not js/document.hidden (vswap! waited + 1000))
-                         (when (or (.-gone fly) (> @waited patience-ms))
+                         (when (or (.-gone fly) (.-cancelled fly) (> @waited patience-ms))
                            (js/clearInterval @timer)
                            (.off m "idle" done)
-                           (if (.-gone fly)
-                             (resolve nil) ; the page was left
-                             (reject (js/Error. (t "the map servers don't answer"))))))
+                           (if (or (.-gone fly) (.-cancelled fly))
+                             (resolve nil) ; nobody wants the picture any more
+                             (reject (js/Error. (t "the map servers aren't responding"))))))
                        1000))
        (move!)
        (.once m "idle" done)))))
 
-(defn- still! "A promise of second `s` on the film's canvas." [^js fly s]
-  (when-idle! fly #(show! fly s)))
+(defn- ask-again!
+  "Asks for the tiles that failed once more; those that are out of the picture by now don't matter."
+  [^js fly]
+  (let [^js m (.-map fly) failed (.-failed fly)]
+    (set! (.-failed fly) [])
+    (doseq [[source ^js tile] failed]
+      (.refreshTiles m source #js [(.. tile -tileID -canonical)])
+      ;; MapLibre takes a tile that is asked for again for one it can draw, and this one has no picture yet
+      (when (= "expired" (.-state tile)) (set! (.-state tile) "loading")))
+    (.triggerRepaint m)))
+
+(defn- still!
+  "A promise of second `s` on the film's canvas, with all of its map: MapLibre counts a tile that failed as done, so
+  those are asked for again, and the promise fails when they keep failing."
+  [^js fly s]
+  (let [complete! (fn complete! [n]
+                    (cond
+                      (or (empty? (.-failed fly)) (.-gone fly) (.-cancelled fly)) nil
+                      (= n tries) (throw (js/Error. (t "the map servers aren't responding")))
+                      :else (-> (js/Promise. (fn [resolve] (js/setTimeout resolve (* 1000 n))))
+                                (.then #(when-not (.-gone fly) (when-idle! fly (fn [] (ask-again! fly)))))
+                                (.then #(complete! (inc n))))))]
+    (.then (when-idle! fly #(show! fly s)) #(complete! 0))))
 
 (defn- file-name [{:keys [title date]}]
   (str date " " (.trim (.replace title (js/RegExp. "[^\\p{L}\\p{N} _-]+" "gu") " ")) ".mp4"))
@@ -283,7 +306,10 @@
                                         (when (not= percent @shown)
                                           (vreset! shown percent)
                                           (tell! fly {:done percent}))))})
-        (.then (fn [file] (tell! fly (if file {:phase "ready" :file file} {:phase "paused"}))))
+        (.then (fn [file]
+                 ;; the film's last picture is a moment before its end
+                 (when file (set! (.-s fly) (.-seconds fly)))
+                 (tell! fly (if file {:phase "ended" :file file} {:phase "paused"}))))
         (.catch (fn [^js e]
                   (js/console.error "Video not saved" e)
                   (tell! fly {:phase "paused" :error (t "The video could not be saved: {0}" (.-message e))}))))))
@@ -321,7 +347,10 @@
     ;; the camera's height comes from the smoothed route; over the bare ground it would jump with every bump
     (.setCenterClampedToGround m (nil? (peek (first points))))
     (.on m "render" #(paint! fly))
-    (.on m "error" (fn [^js e] (js/console.warn "Flyover map" (some-> e .-error .-message))))
+    (.on m "error" (fn [^js e]
+                     (js/console.warn "Flyover map" (some-> e .-error .-message))
+                     (when-let [^js tile (.-tile e)]
+                       (set! (.-failed fly) (conj (.-failed fly) [(.-sourceId e) tile])))))
     (.once m "load"
            (fn []
              (-> (look-over! fly)
@@ -341,6 +370,7 @@
         still? (.-matches (js/matchMedia "(prefers-reduced-motion: reduce)"))
         points (:points route)
         fly    #js {:node node :route route :seconds (:seconds route) :ground ground :film film :s 0
+                    :failed [] ; [source tile] of the map's tiles that didn't come
                     :color (binding [c/*tokens* node] (c/css-var color))
                     :facts (update facts :distance #(or % (:length-m route)))
                     :profile (when (peek (first points)) (take-nth 16 points))
@@ -358,6 +388,9 @@
         (.append node ground film)
         (fit! node film)
         (c/observe-resize! node #(fit! node film))
+        (-> (video/supported? w h)
+            (.then #(tell! fly {:can-save? %}))
+            (.catch (fn [_]))) ; saving will say what is wrong
         (-> (js/Promise.all #js [(vendor/maplibre) (canvas-text/load-fonts)])
             (.then (fn [[ml]] (when-not (.-gone fly) (start! ml fly points still?))))
             (.catch (fn [^js e]

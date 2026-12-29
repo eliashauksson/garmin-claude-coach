@@ -152,6 +152,13 @@ recoveries, cool-down) with its targets, and four mornings with what the app sug
 - A **heatmap of every GPS activity**, filtered by time and sport, in five colour schemes.
 - **Real 3D terrain** you can tilt and fly through, on satellite, topo or street maps
   (OpenStreetMap, Esri, Tracestrack, OpenTopoMap, CyclOSM, swisstopo and more).
+- **Flyover** takes you along any GPS track over 3D satellite terrain. A 10 km run
+  takes about 18 seconds, a very long activity at most about 50 seconds.
+  Save a silent MP4 on your device. Your browser uploads no video and fetches
+  only satellite images from Esri and terrain from Mapterhorn for the area flown over.
+
+  <img src="docs/img/flyover.jpg" alt="Three moments of a flyover video of a mountain run: the climb, the highest point and the whole route (made-up data)">
+
 - Zoom all the way out and the map becomes a **globe floating in the real night sky**: stars,
   the Milky Way, the sun and the moon where they are right now.
 
@@ -243,10 +250,10 @@ The guide also covers more athletes on one server.
 |---|---|
 | Garmin Connect / COROS | reading your data, and writing a workout only when you press *Send to device* |
 | Claude API | the coach: training summaries, what you write in a chat, your athlete document and plans; for a year's review, when you ask for one, the year's numbers and the names of the summits you reached. Once a day also a look at the list of Claude models and, when there is a new one or the API rejects one, a made-up test request: no personal data |
-| Map tile servers | the map area you look at |
+| Map tile servers | the map area you look at or fly over |
 | GitHub, Overpass, Nominatim | the peak dataset blocks, summit names and place search |
 | GitHub, by the installed app only | whether there is a newer version |
-| Mapterhorn | the elevation tiles of downloaded peak squares, to put summits on the top of the terrain |
+| Mapterhorn | the elevation tiles of downloaded peak squares, to put summits on the top of the terrain, and terrain for the map area you look at in 3D or fly over |
 
 Your GPS tracks, health data and plans **never leave your machine** except as summaries sent to
 Claude. The app listens only on `127.0.0.1`.
@@ -255,7 +262,7 @@ Claude. The app listens only on `127.0.0.1`.
 
 [Clojure](https://clojure.org) 1.12 (reitit, ring, next.jdbc, malli) · [SQLite](https://sqlite.org) ·
 [ClojureScript](https://clojurescript.org) with shadow-cljs and [Replicant](https://github.com/cjohansen/replicant) ·
-[ECharts](https://echarts.apache.org) · [Leaflet](https://leafletjs.com) · [MapLibre GL](https://maplibre.org) ·
+[ECharts](https://echarts.apache.org) · [Leaflet](https://leafletjs.com) · [MapLibre GL](https://maplibre.org) · [Mediabunny](https://mediabunny.dev) ·
 [anthropic-java](https://github.com/anthropics/anthropic-sdk-java) · [garmin_mcp](https://github.com/Taxuspt/garmin_mcp) ·
 COROS's official MCP server · the Garmin FIT SDK
 

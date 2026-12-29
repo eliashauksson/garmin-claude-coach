@@ -46,7 +46,9 @@
   [{:keys [^js canvas seconds draw progress cancelled? file-name]}]
   (let [w (.-width canvas) h (.-height canvas)
         n (js/Math.round (* fps seconds))]
-    (-> (js/Promise.all #js [(vendor/mediabunny) (stay-awake!)])
+    (-> (vendor/mediabunny)
+        ;; the library first: without it nothing would let the screen sleep again
+        (.then (fn [mb] (.then (stay-awake!) (fn [let-sleep] #js [mb let-sleep]))))
         (.then
          (fn [[^js mb let-sleep]]
            (-> (codec mb w h)
@@ -70,7 +72,8 @@
                         (.then (fn [whole?]
                                  (if whole?
                                    (.then (.finalize output)
-                                          #(js/File. #js [(.-buffer target)] file-name #js {:type "video/mp4"}))
+                                          #(when-not (cancelled?)
+                                             (js/File. #js [(.-buffer target)] file-name #js {:type "video/mp4"})))
                                    (.then (.cancel output) (fn [_] nil)))))
                         (.catch (fn [e] (.catch (.cancel output) (fn [_])) (throw e)))))))
                (.finally let-sleep)))))))

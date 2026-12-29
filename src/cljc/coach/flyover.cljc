@@ -25,6 +25,8 @@
 (defn- mix [a b k] (+ a (* k (- b a))))
 (defn- clamp [x] (max 0.0 (min 1.0 x)))
 (defn- smooth-step [x] (let [x (clamp x)] (* x x (- 3.0 (* 2.0 x)))))
+(defn- turn "The way from direction `a` to `b` in degrees, -180 to 180: the shorter one." [a b]
+  (let [d (- b a)] (- d (* 360.0 (Math/floor (/ (+ d 180.0) 360.0))))))
 (def ^:private degree "One degree in radians." (/ #?(:clj Math/PI :cljs js/Math.PI) 180.0))
 (def ^:private degree-m "One degree of latitude in metres." (* 6371000.0 degree))
 
@@ -39,12 +41,15 @@
 
 (defn- fixes
   "The stream's fixes as [lat lon height place in the stream], without those that are missing or too near the one
-  before."
+  before. Over the 180th meridian the longitudes go on, to 181 or -181."
   [{:keys [lat lon alt]}]
   (let [alts (or (filled alt) (repeat nil))
         pts  (for [[la lo a i] (map vector lat lon alts (range)) :when (and (number? la) (number? lo))] [la lo a i])]
     (reduce (fn [kept p]
-              (if (and (seq kept) (< (track/metres-between (peek kept) p) apart-m)) kept (conj kept p)))
+              (if-let [[_ before :as last-kept] (peek kept)]
+                (let [p (update p 1 #(if (> (abs (- % before)) 180) (+ before (turn before %)) %))]
+                  (if (< (track/metres-between last-kept p) apart-m) kept (conj kept p)))
+                [p]))
             [] pts)))
 
 (defn- distances "Metres from the start to each point." [pts]
@@ -73,9 +78,6 @@
                      sums (vec (reductions + 0.0 (concat (repeat w (first xs)) xs (repeat w (peek xs)))))]
                  (mapv #(/ (- (sums (+ % w w 1)) (sums %)) (+ w w 1.0)) (range n))))]
     (if (pos? w) (once (once xs)) xs)))
-
-(defn- turn "The way from direction `a` to `b` in degrees, -180 to 180: the shorter one." [a b]
-  (let [d (- b a)] (- d (* 360.0 (Math/floor (/ (+ d 180.0) 360.0))))))
 
 (defn- directions
   "The direction of travel at each point in degrees from north, over `w` places both ways. It goes on past 360, so that
@@ -111,6 +113,8 @@
         speed  (vec speed)
         sums   (vec (reductions + 0.0 (map #(if (ok? %) % 0.0) speed)))
         bad    (vec (reductions + 0 (map #(if (ok? %) 0 1) speed)))
+        ;; how often the recording stopped up to each value: a few values can't stand for the whole time
+        stops  (vec (reductions + 0 (map #(if (> (- %2 %1) (max 2 (/ over 6))) 1 0) t (rest t))))
         moving (filter #(and (ok? %) (> % 0.5)) speed)
         best   (loop [i 0 j 0 best nil]
                  (cond
@@ -119,7 +123,7 @@
                    :else (let [mean (/ (- (sums (inc j)) (sums i)) (- (inc j) i))]
                            (recur (inc i) (max j (inc i))
                                   ;; without gaps in the recording or in the speeds
-                                  (if (and (< (- (t j) (t i)) (* 2 over)) (= (bad i) (bad (inc j)))
+                                  (if (and (= (stops i) (stops j)) (= (bad i) (bad (inc j)))
                                            (> mean (:value best 0.0)))
                                     {:value mean :i (quot (+ i j) 2)}
                                     best)))))]
@@ -135,12 +139,14 @@
         progress (fn [d] (/ (- d hide) (- all hide hide)))
         place    (fn [i] (progress (dist (max 0 (dec (count (take-while #(<= (nth % 3) i) pts)))))))
         fast     (some->> (fastest-over family) (fastest stream))
-        alts     (map #(nth % 2) pts)
-        top      (when (first alts) (apply max alts))]
+        ;; of all fixes: a summit may be too near the one before to be in `pts`
+        alts     (keep (fn [[la lo a i]] (when (every? number? [la lo a]) [a i]))
+                       (map vector (:lat stream) (:lon stream) (:alt stream) (range)))
+        [top at] (when (seq alts) (reduce #(if (> (first %2) (first %1)) %2 %1) alts))
+        low      (when top (apply min (map first alts)))]
     (->> [(when fast {:kind :fastest :value (:value fast) :progress (place (:i fast))})
-          (when (and top (>= (- top (apply min alts)) 100) (>= (- top (first alts)) 50))
-            {:kind :highest :value top
-             :progress (progress (some (fn [[p d]] (when (= top (nth p 2)) d)) (map vector pts dist)))})]
+          (when (and top (>= (- top low) 100) (>= (- top (ffirst alts)) 50))
+            {:kind :highest :value top :progress (place at)})]
          (filter #(and % (<= 0.0 (:progress %) 1.0)))
          (sort-by :progress)
          vec)))
@@ -168,16 +174,16 @@
 
 (defn route
   "The flight over a GPS stream {:t :lat :lon :alt :speed} (a value each second, some missing) of an activity of a sport
-  `family` (coach.sport), `hide-m` of it left out at each end, but at most a fifth. Nil when the route is too short:
+  `family` (coach.sport), `hide-m` of it left out at each end. Nil when what is left is too short:
   {:points [[lat lon height] …]  at even distances, height nil without any
    :length-m of all of it, :seconds the film's length, :highlights, and what `at` needs}"
   [stream family hide-m]
   (let [pts  (fixes stream)
         dist (distances pts)
-        all  (peek dist)]
-    (when (and (next pts) (>= all shortest-m))
-      (let [hide   (min hide-m (/ all 5.0))
-            line   (resampled (mapv pop pts) dist hide (- all hide) samples)
+        all  (peek dist)
+        hide hide-m]
+    (when (and (next pts) (>= (- all hide hide) shortest-m))
+      (let [line   (resampled (mapv pop pts) dist hide (- all hide) samples)
             lights (highlights stream family pts dist hide)
             secs   (seconds (/ all 1000.0) (count lights))
             flight (- secs intro outro)

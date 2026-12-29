@@ -6,13 +6,10 @@
             [coach.i18n :refer [t tk]]
             [coach.ui :as ui]))
 
-(def ^:private can-save?
-  "Whether the browser has a video encoder; Firefox on Android has none."
-  (exists? js/VideoEncoder))
 (def ^:private can-share? (delay (files/can-share? "flyover.mp4" "video/mp4")))
 
 (defn- facts [a]
-  {:title    (:name a)
+  {:title    (or (:name a) (t (:label (ui/family (:sport a)))))
    :sub      (str (t (:label (ui/family (:sport a)))) " · " (ui/date-long (:date a)))
    :date     (:date a)
    :family   (:id (ui/family (:sport a)))
@@ -28,35 +25,31 @@
    [:span (t "Hide the first and last 200 m")]
    [:span.map-switch {:aria-hidden "true"}]])
 
-(defn- controls [{:keys [phase done file error]} shape hide?]
-  (case phase
-    "saving"
+(defn- controls [{:keys [phase done file error can-save?]} shape hide?]
+  (if (= "saving" phase)
     (list [:div.flyover-progress {:replicant/key "bar" :role "progressbar" :aria-valuenow (str done)
                                   :aria-valuemin "0" :aria-valuemax "100" :aria-label (t "Saving the video")}
            [:span {:style {:width (str done "%")}}]]
-          [:p.story-hint {:replicant/key "hint"} (t "Saving the video: {0} %. Keep this page open." done)]
+          [:p.story-hint {:replicant/key "hint"} (t "Saving the video: {0}%. Keep this page open." done)]
           [:div.story-buttons {:replicant/key "buttons"} (button "btn-ghost" "cancel" (t "Cancel"))])
 
-    "ready"
-    (list [:p.story-hint {:replicant/key "hint"} (t "Your video is ready.")]
-          [:div.story-buttons {:replicant/key "buttons"}
-           (button "btn-ink" "download" (t "Download") file)
-           (when @can-share? (button "btn-ghost" "share" (t "Share video") file))
-           (button "btn-ghost" "play" (t "Play again"))])
-
     (list [:div.flyover-options {:replicant/key "options"}
-           (ui/seg shape [["upright" (tk "Upright")] ["wide" (tk "Wide")]] [:flyover-option :shape])
+           (ui/seg shape [["upright" (tk "Portrait")] ["wide" (tk "Landscape")]] [:flyover-option :shape])
            (hide-switch hide?)]
           (when error [:p.error {:replicant/key "error" :role "alert"} error])
-          (when-not can-save?
-            [:p.story-hint {:replicant/key "hint"} (t "This browser can't save videos. Chrome and Safari can.")])
+          (when-let [hint (cond file                (t "Your video is ready.")
+                                (false? can-save?) (t "This browser can't save videos. Try Chrome or Safari."))]
+            [:p.story-hint {:replicant/key "hint"} hint])
           [:div.story-buttons {:replicant/key "buttons"}
            (case phase
              "playing" (button "btn-ghost" "pause" (t "Pause"))
              "paused"  (button "btn-ghost" "play" (t "Play"))
              "ended"   (button "btn-ghost" "play" (t "Play again"))
              nil)
-           (when (and can-save? (#{"playing" "paused" "ended"} phase))
+           (cond
+             file (list (when @can-share? (button "btn-ghost" "share" (t "Share video") file))
+                        (button "btn-ink" "download" (t "Download") file))
+             (and (not (false? can-save?)) (#{"playing" "paused" "ended"} phase))
              (button "btn-ink" "save" (t "Save video")))])))
 
 (defn view [{:keys [data errors] ui-state :ui} url]
@@ -77,5 +70,8 @@
         (flyover-map/stage (:id a) {:stream (select-keys (:streams a) [:t :lat :lon :alt :speed])
                                     :hide? hide? :shape shape :color (:color (ui/family (:sport a))) :facts (facts a)}))
       (when note [:p.flyover-note {:replicant/key "note"} note])]
-     (when (and a (not (#{"short" "failed"} phase)))
-       [:div.flyover-controls {:replicant/key "controls"} (controls film shape hide?)])]))
+     (when (and a (not= "failed" phase) (or (not= "short" phase) hide?))
+       [:div.flyover-controls {:replicant/key "controls"}
+        (if (= "short" phase)
+          [:div.flyover-options {:replicant/key "options"} (hide-switch hide?)] ; with its ends it may be long enough
+          (controls film shape hide?))])]))
