@@ -116,7 +116,7 @@
     (button {:aria-label (t "{0}: more" label) :on {:click [plus]}} "+")]])
 
 (defn- entry-editor [id equipment entries letter i e]
-  (let [change (fn [what & [v]] (act :edit id what letter i v))
+  (let [change (fn [what & v] (into (act :edit id what letter i) v))
         shown  (if (and (:target e) (not (:changed e))) (:target e) e)
         {:keys [heavy timed move]} (strength/exercise e)
         weighs (session/weighs? e equipment)]
@@ -129,14 +129,14 @@
       (when weighs
         [:label.strength-kg {:replicant/key "kg"} [:small (if (:each (strength/exercise e)) (t "Kg each") (t "Weight in kg"))]
          [:input {:type "text" :inputmode "decimal" :value (if (:kg shown) (number (:kg shown)) "") :placeholder (t "open")
-                  :on {:change [(conj (change :kg) :event/target-value)]}}]])]
+                  :on {:change [(change :kg :event/target-value)]}}]])]
      (when (and heavy weighs) [:p.sub (t "The repetitions follow the weeks of the program.")])
      [:div.strength-buttons
       (button {:class "btn-ghost" :aria-pressed (str (boolean (:pin e))) :on {:click [(change :pin)]}} (t "Always in"))
       (when (pos? i) (button {:class "btn-ghost" :on {:click [(change :up)]}} (t "Move up")))
       (when (> (count entries) 1) (button {:class "btn-ghost" :on {:click [(change :remove)]}} (t "Remove")))]
      [:select {:replicant/key (str "swap" (:exercise e)) :aria-label (t "Swap for")
-               :on {:change [(conj (vec (butlast (change :swap))) :event/target-value)]}}
+               :on {:change [(change :swap :event/target-value)]}}
       (options (t "Swap for…") equipment entries move)]]))
 
 (defn- adder [id equipment entries letter {:keys [adding own-name]}]
