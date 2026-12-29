@@ -3,6 +3,7 @@
             [coach.flyover-map :as flyover-map]
             [coach.heat :as heat]
             [coach.i18n :as i18n :refer [t]]
+            [coach.own :as own]
             [coach.ui :as ui]
             [coach.views.activity :as activity]
             [coach.views.athlete :as athlete]
@@ -462,6 +463,34 @@
                (refresh!)))
       (.catch (fn [e] (swap! state update-in [:ui :send id] assoc :busy nil :error (.-message e))))))
 
+(defn- own-close! [[id]]
+  (swap! state update-in [:ui :own] dissoc id)
+  ;; opened from a day: the date is in the address
+  (when (get-in @state [:route :params :own]) (set-hash! "#/plan")))
+
+(defn- own-save!
+  "Saves the form of the athlete's own session `id` (:new or the day for one more), kept under [:ui :own id]. A :note
+  then says for a while whether the coach looks at the days around it."
+  [[id fields]]
+  (swap! state update-in [:ui :own id] assoc :busy true :error nil)
+  (-> (if-not (number? id)
+        (post-json "/api/plan/workouts" (own/form-values fields))
+        (send-json "PUT" (str "/api/plan/workouts/" id "/own") (own/form-values fields)))
+      (.then (fn [{:keys [proposal]}]
+               (own-close! [id])
+               (let [at (if (number? id) id :new)]
+                 (js/setTimeout #(swap! state update-in [:ui :own at] dissoc :note) 15000)
+                 (swap! state assoc-in [:ui :own at]
+                        {:note (if proposal
+                               (t "Saved. The coach is reviewing the days before and after your session. You'll see the suggested changes on the Plan page.")
+                               (t "Saved."))}))
+               (refresh!)))
+      (.catch (fn [e] (swap! state update-in [:ui :own id] assoc :busy nil :error (.-message e))))))
+
+(defn- own-remove! [[id]]
+  (-> (api! "DELETE" (str "/api/plan/workouts/" id) nil)
+      (.then #(set-hash! "#/plan"))))
+
 (defn- ai-setting! [[task field value]]
   (let [current (some #(when (= task (:id %)) %)
                       (get-in @state [:data costs/settings-url :tasks]))]
@@ -654,6 +683,9 @@
    :set-in-ui         (fn [args] (swap! state assoc-in (into [:ui] (butlast args)) (last args)))
    :api               api-action!
    :send-workout      send-workout!
+   :own-save          own-save!
+   :own-close         own-close!
+   :own-remove        own-remove!
    :sync              (fn [_] (start-sync!))
    :sync-coros        (fn [_] (start-sync! "/api/coros/sync"))
    :ai-setting        ai-setting!

@@ -28,6 +28,7 @@
     [:post "/api/plan/adjust"] [:post "/api/plan/proposals"]
     [:post "/api/plan/proposals/:id/items/:idx"] [:post "/api/plan/proposals/:id/accept-all"]
     [:post "/api/plan/workouts/:id/send/garmin"] [:post "/api/plan/workouts/:id/send/coros"]
+    [:post "/api/plan/workouts"] [:put "/api/plan/workouts/:id/own"] [:put "/api/activities/:id/plan"]
     [:patch "/api/plan/workouts/:id"] [:delete "/api/plan/workouts/:id"]
     [:put "/api/athlete"] [:delete "/api/athlete"] [:post "/api/athlete/chat"] [:post "/api/athlete/summary"]
     [:post "/api/athlete/restore"]

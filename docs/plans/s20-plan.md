@@ -117,4 +117,4 @@ animations of S18 (S19).
 - Checked in Chromium on made-up data after the fixes: a sync while saving, tiles that fail once and for good, playing after saving, the
   same shape twice, no codec.
 
-**Where it stopped (2026-12-29):** the test from a clean checkout, then the user's approval of the merge. Phones and Safari are untested.
+**Done (2026-12-29):** the user approved the merge. Phones and Safari are untested.

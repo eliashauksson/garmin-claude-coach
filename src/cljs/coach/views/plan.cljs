@@ -6,6 +6,7 @@
             [coach.i18n :refer [t tk]]
             [coach.ui :as ui]
             [coach.views.calendar :as calendar]
+            [coach.views.own :as own]
             [coach.views.season :as season]
             [coach.views.structure :as st]))
 
@@ -52,12 +53,15 @@
 ;; ---------------------------------------------------------------------------
 ;; Planned sessions
 
-(defn- workout-row [{:keys [id date slot session_id title intensity status] :as w}]
-  [:div.plan-row {:replicant/key id :class [status (str "st-" (ui/session-status w))]}
+(defn- workout-row [{:keys [id date slot session_id intensity status own load_est] :as w}]
+  [:div.plan-row {:replicant/key id :class [status (if (and own (#{"planned" "done"} status) (not (:deviation w)))
+                                                       "st-extra" (str "st-" (ui/session-status w)))]}
    [:div.plan-when (short-date date) [:span.sub (str " " slot)]]
    [:div.plan-what
-    [:div (session-chip session_id) " " [:a.plain {:href (str "#/workouts/" id)} [:b title]]]
-    [:div.sub (str/join " · " (remove str/blank? [(amount w) intensity]))]
+    [:div (session-chip session_id) " "
+     [:a.plain {:href (str "#/workouts/" id)} [:b (if own (ui/workout-name w) (:title w))]]
+     (when own (list " " (ui/extra-tag)))]
+    [:div.sub (str/join " · " (remove str/blank? [(amount w) intensity (when own (str "≈ " load_est " TSS"))]))]
     (when-let [dev (:deviation w)] [:div.session-dev (t (ui/deviation-labels dev))])]
    (let [patch (fn [k label body] [:button.pill
                                    {:replicant/key k :on {:click [[:api "PATCH" (str "/api/plan/workouts/" id) body]]}}
@@ -83,7 +87,7 @@
   (let [brick?    (comp ui/planned-brick-run? :session_id)
         same-slot (first (filter #(and (= (:date %) (:date item)) (= (:slot %) (:slot item))
                                        (= (brick? %) (brick? item))
-                                       (nil? (:proposal_id %))) existing))]
+                                       (nil? (:proposal_id %)) (not (:own %))) existing))]
     (cond
       (nil? same-slot) [:span.pill (t "new")]
       (= (:session_id same-slot) (:session_id item)) [:span.pill (t "same as planned")]
@@ -232,23 +236,31 @@
 
 ;; ---------------------------------------------------------------------------
 
-(defn- week-card [{:keys [monday sunday week phase]} workouts proposal ui-state season?]
-  (let [mine     (filter #(<= (compare monday (:date %)) 0 (compare sunday (:date %))) workouts)
+(defn- week-card [{:keys [monday sunday week phase]} workouts extra proposal ui-state season?]
+  (let [in-week  (partial filter #(<= (compare monday (:date %)) 0 (compare sunday (:date %))))
+        mine     (in-week workouts)
+        extra    (in-week extra)
+        ;; an extra activity that was an own session has that one's row
+        rows     (sort-by first (concat (for [w mine] [[(:date w) (:slot w) 0 (:id w)] (workout-row w)])
+                                        (for [a (remove :workout_id extra)]
+                                          [[(:date a) "Z" 1 (:id a)] (own/extra-row a short-date)])))
         running? (= "running" (:status proposal))]
     (ui/card {}
              [:div.page-head
               [:div.title
                [:div.sub (str (short-date monday) " – " (short-date sunday))]
-               [:h2.week-title (if week (t "Week {0} · {1}" week (t phase)) (t phase))]]]
-             (if (seq mine)
-               [:div.plan-list (map workout-row mine)]
+               [:h2.week-title (if week (t "Week {0} · {1}" week (t phase)) (t phase))]
+               (own/time-line mine extra)]]
+             (if (seq rows)
+               [:div.plan-list (map second rows)]
                [:div.empty (t "Nothing planned yet.")])
              (if season?
                [:div.plan-footer
                 [:button.btn-ink {:disabled running?
                                   :on {:click [[:api "POST" "/api/plan/proposals" {:monday monday}]]}}
                  (cond (and running? (:delivery proposal)) (t "Waiting for batch…")
-                       running? (t "Planning…") (seq mine) (t "Re-plan week") :else (t "Propose week"))]]
+                       running? (t "Planning…")
+                       (some (complement :own) mine) (t "Re-plan week") :else (t "Propose week"))]]
                [:div.sub (t "Create the season plan first. The coach then plans the next two weeks for you.")])
              (when (and proposal (not (#{"closed" "withdrawn"} (:status proposal))))
                (proposal-panel proposal mine ui-state monday)))))
@@ -292,17 +304,18 @@
                      running? (t "Adjusting…") :else (t "Re-plan rest of week"))]]
              (when open? (proposal-panel adjust workouts ui-state (:monday adjust))))))
 
-(defn- week-view [{:keys [data errors] ui-state :ui} [plan-url signals-url adjust-url season-url & proposal-urls]]
+(defn- week-view [{:keys [data errors route] ui-state :ui} [plan-url signals-url adjust-url season-url & proposal-urls]]
   (let [p     (get data plan-url)
         props (map #(get data %) proposal-urls)]
     (list
      (when p [:div.sub {:replicant/key "season-line"} (season-line (:season p) (:race (get data season-url)))])
      (when-let [e (get errors plan-url)] [:div.error (t "Could not load: {0}" e)])
+     (when p (own/add-card ui-state (get-in route [:params :own])))
      (when p (coach-card (get data signals-url) (get data adjust-url) (:workouts p) ui-state))
      (when p
        (for [[wk prop] (map vector (:weeks p) props)]
          [:div {:replicant/key (:monday wk)}
-          (week-card wk (:workouts p) prop ui-state (some? (:plan (get data season-url))))])))))
+          (week-card wk (:workouts p) (:extra p) prop ui-state (some? (:plan (get data season-url))))])))))
 
 (defn- head
   "Title and view switch: in the same place on every view."
