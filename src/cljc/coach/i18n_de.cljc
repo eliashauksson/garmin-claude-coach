@@ -3282,6 +3282,8 @@
    "Highest point" "Höchster Punkt"
    "Top speed" "Höchsttempo"
    "Hide the first and last 200 m" "Die ersten und letzten 200 m verbergen"
+   "In the video, hide the areas around starts and finishes" "Im Video die Umgebung von Start und Ziel verbergen"
+   "Part of the map could not be loaded." "Ein Teil der Karte konnte nicht geladen werden."
    "Saving the video" "Video wird gespeichert"
    "Saving the video: {0}%. Keep this page open." "Video wird gespeichert: {0} %. Lass diese Seite offen."
    "Your video is ready." "Dein Video ist bereit."

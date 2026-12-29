@@ -782,3 +782,16 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - **Checks:** full tests, lint and a release build without warnings from a clean checkout, `main` with S18 and S28 included; the rules broken
     once each; the page in Chromium at desktop and phone size, in three languages.
   - Not checked: a real phone, Safari, Windows, the server; climbing and time against real rides.
+- S19 (an animation as a video): approved 2026-12-29. 749 tests. No new route, table or library.
+  - **Built:** "Save video" on the Animations page makes an upright MP4 (720 x 1280) of any of the five animations, in the browser, through `coach.video`.
+    The map of Place by place is darkened tile by tile instead of by CSS, so that page and film look the same. Plan: `docs/plans/s19-plan.md`.
+  - **Decided** (user): in Place by place the areas around starts and finishes stay empty by default, with a switch.
+  - **Changed from the plan:** the empty circles come from a fixed grid of 300 m (`coach.hidden`). Circles moved by chance would have pointed at a door
+    as soon as several starts from it lay on each other.
+  - **Measured:** a film of 17.7 s saved in 4.9 s in Chrome on the user's computer (6 MB); Place by place, 60 s of film, in 43 s in Chromium with software
+    graphics (46 MB).
+  - **Reviews:** the `reviewer` 5 findings, Codex 7, three of them the same; fixed, or written down as a limit. The most important: a map tile that failed once stopped the film, another
+    start city while saving let a film begin again by itself, and the guide promised too much about how well a home is hidden. The fixes were tested, not reviewed again.
+  - **Checks:** full tests, lint and a release build without warnings from a clean checkout; the rules of `coach.hidden` broken on purpose, each caught. All five
+    saved in Chromium on made-up data; cancelling, failing tiles, a browser without an encoder.
+  - **Not checked:** a phone, Safari and Firefox; a sync that ends while a film is saved; the German and French texts by a native speaker.
