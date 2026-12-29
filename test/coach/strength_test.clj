@@ -148,11 +148,23 @@
         "unchanged when kept")
     (is (= (:B good) (:B (strength/with-pinned before {:A [squat] :B (:B good)}))))))
 
-(deftest what-was-set-by-hand-is-remembered
-  (let [before (assoc-in good [:A 0 :set_at] "2027-01-11T08:00:00Z")]
-    (is (= "2027-01-11T08:00:00Z" (get-in (strength/with-details before good) [:A 0 :set_at])))
-    (is (nil? (get-in (strength/with-details before (assoc-in good [:A 0 :kg] 40)) [:A 0 :set_at]))
-        "another weight is Claude's proposal")))
+(deftest claude-answers-with-the-weights-of-today
+  (let [stored {:exercise "squat" :sets 3 :reps 10 :kg 50 :set_at "2027-01-11T08:00:00Z"}
+        calf   {:exercise "calf" :sets 3 :reps 10 :kg 16}
+        shown  {:A [(assoc stored :target {:sets 3 :reps 6 :kg 72.5}) (assoc calf :target {:sets 3 :reps 10 :kg 20})]
+                :B []}
+        answer (fn [e] (-> (strength/with-details shown {:A [] :B [e]} "later") :B first
+                           (select-keys [:kg :reps :set_at])))]
+    (testing "today's values repeated: the log goes on"
+      (is (= {:kg 50 :reps 10 :set_at "2027-01-11T08:00:00Z"}
+             (answer {:exercise "squat" :sets 2 :reps 10 :kg 72.5})
+             (answer {:exercise "squat" :sets 2 :reps 10 :kg nil}))
+          "the repetitions of a heavy exercise belong to the phase")
+      (is (= {:kg 16 :reps 10} (answer {:exercise "calf" :sets 3 :reps 10 :kg 20}))))
+    (testing "others count from now on"
+      (is (= {:kg 40 :reps 10 :set_at "later"} (answer {:exercise "squat" :sets 3 :reps 10 :kg 40})))
+      (is (= {:kg 20 :reps 15 :set_at "later"} (answer {:exercise "calf" :sets 3 :reps 15 :kg 20}))))
+    (is (= {:kg nil :reps 8} (answer {:exercise "row" :sets 3 :reps 8 :kg nil})) "a new exercise as it is")))
 
 (deftest every-exercise-is-complete
   (doseq [[id {:keys [move with]}] strength/exercises]

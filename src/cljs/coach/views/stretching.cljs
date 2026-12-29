@@ -7,7 +7,7 @@
             [coach.stretch-texts :as texts]
             [coach.stretching :as stretching]
             [coach.ui :as ui]
-            [coach.vendor :as vendor]
+            [coach.views.figure :as figure]
             [coach.views.wiki :as wiki]))
 
 (def url "/api/stretching")
@@ -21,64 +21,6 @@
     (str "#/stretching" (when (seq qs) (str "?" (str/join "&" qs))))))
 
 (defn- top [params] {:href (href params) :on {:click [[:scroll-top]]}})
-
-;; ---------------------------------------------------------------------------
-;; The figure (resources/public/figures)
-
-(defn- figures "A promise of the figure's module, with the stretches loaded into it." []
-  (.then (vendor/module "/figures/stretches.js") #(vendor/module "/figures/figure.js")))
-
-(defn- keep-side!
-  "In the guided mode the figure stays on the side being stretched, and in the held position as long as it's held."
-  [^js f ^js moves {:keys [id side hold?]}]
-  (let [^js move (aget moves id)
-        [b0 b1 b2 b3] (.-beat move)
-        round (+ b0 b1 b2 b3)
-        base  (* side round)
-        at    (mod (.-t f) round)]
-    (cond
-      (and hold? (or (< at b0) (> at (+ b0 b1 -0.3)))) (set! (.-t f) (+ base b0 0.05))
-      (not= side (mod (js/Math.floor (/ (.-t f) round)) 2)) (set! (.-t f) (+ base at)))))
-
-(defn- figure
-  "A stretch's canvas. :mistake shows that mistake; :still is a small picture for a list; :guide {:side :hold?} is the
-  guided mode's."
-  [{:keys [id mistake still guide label]}]
-  (let [want {:id id :mistake mistake}]
-    [:canvas (merge {:class (if still "fig-thumb" "fig-stage")
-                     :replicant/key (if still (str "fig" id) "fig")
-                     :replicant/on-render
-                     (fn [{:replicant/keys [node life-cycle]}]
-                       (let [^js node node
-                             ^js box  (or (.-coachFig node) (set! (.-coachFig node) #js {}))]
-                         (set! (.-guide box) (when guide (assoc guide :id id)))
-                         (case life-cycle
-                           :replicant.life-cycle/unmount
-                           (do (set! (.-gone box) true)
-                               (js/clearInterval (.-timer box))
-                               (some-> ^js (.-f box) .stop))
-
-                           :replicant.life-cycle/mount
-                           (do (set! (.-want box) want)
-                               (-> (figures)
-                                   (.then (fn [^js m]
-                                            (when-not (.-gone box)
-                                              (let [Fig (.-Figure m)
-                                                    now (.-want box)
-                                                    f   (new Fig node (:id now) (boolean still))]
-                                                (when (:mistake now) (.set f (:id now) (:mistake now)))
-                                                (set! (.-f box) f)
-                                                (when guide
-                                                  (set! (.-timer box)
-                                                        (js/setInterval #(some->> (.-guide box)
-                                                                                  (keep-side! f (.-MOVES m)))
-                                                                        60)))))))
-                                   (.catch (fn [_] nil)))) ; without the figure the notes still help
-
-                           (when (not= want (.-want box))
-                             (set! (.-want box) want)
-                             (some-> ^js (.-f box) (.set id mistake))))))}
-                    (if label {:role "img" :aria-label label} {:aria-hidden "true"}))]))
 
 ;; ---------------------------------------------------------------------------
 ;; Words
@@ -102,26 +44,17 @@
       (when url (list " " [:a {:href url :target "_blank" :rel "noopener"} (t "Source")]))])])
 
 (defn- notes
-  "How a stretch is done. `on-mistake` gives the click's action for a mistake the figure can show, or nil to stop."
+  "How a stretch is done, and when to stop. `shown` and `on-mistake` as in `figure/notes`."
   [id shown on-mistake]
-  (let [{:keys [how feel mistakes easier]} (texts/stretches id)]
-    (list
-     [:h2.section-title {:replicant/key "h1"} (t "How to do it")]
-     [:ol.stretch-how {:replicant/key "how"} (for [s how] [:li {:replicant/key s} (t s)])]
-     [:div.stretch-feel {:replicant/key "feel"} [:b (t "What you should feel")] [:div (t feel)]]
-     [:h2.section-title {:replicant/key "h2"} (t "Common mistakes")]
-     [:div.stretch-mistakes {:replicant/key "mistakes"}
-      (for [{:keys [what fix] mid :id} mistakes
-            :let [body (list [:b (t what)] [:span (t fix)])]]
-        (if mid
-          [:button {:replicant/key what :type "button" :aria-pressed (str (= mid shown))
-                    :on {:click [(on-mistake (when (not= mid shown) mid)) [:scroll-to "stretch-figure"]]}}
-           body [:span.link (if (= mid shown) (t "Show it done right") (t "Show it on the figure"))]]
-          [:div {:replicant/key what} body]))]
-     [:h2.section-title {:replicant/key "h3"} (t "Easier")]
-     [:p {:replicant/key "easier"} (t easier)]
-     [:p.sub {:replicant/key "stop"}
-      (t "A stretch pulls, it never hurts. Stop if you feel sharp pain, numbness or tingling, and leave out a spot that is injured.")])))
+  (list (figure/notes (texts/stretches id) shown on-mistake)
+        [:p.sub {:replicant/key "stop"}
+         (t "A stretch pulls, it never hurts. Stop if you feel sharp pain, numbness or tingling, and leave out a spot that is injured.")]))
+
+(defn- stage [id mistake & [opts]]
+  (figure/stage (merge {:move id :label (stretch-name id) :mistake mistake
+                        :mistake-label (some #(when (= mistake (:id %)) (t (:what %)))
+                                             (:mistakes (texts/stretches id)))}
+                       opts)))
 
 ;; ---------------------------------------------------------------------------
 ;; The routine in the plan
@@ -208,7 +141,7 @@
 (defn- thumb-row [id sub link & [button]]
   [:div.stretch-item {:replicant/key id}
    [:a (top link)
-    (figure {:id id :still true})
+    (figure/still id (stretch-name id))
     [:span [:b (stretch-name id)] [:span.sub sub]]]
    button])
 
@@ -224,7 +157,7 @@
               [:div.stretch-routines
                (for [id (distinct (concat offered (keys stretching/routines)))]
                  [:a.stretch-routine (assoc (top {:r id}) :replicant/key id)
-                  (figure {:id (:stretch (first (stretching/steps id prefs))) :still true})
+                  (let [s (or (:stretch (first (stretching/steps id prefs))) "cat_cow")] (figure/still s (stretch-name s)))
                   [:span [:b (routine-name id)]
                    [:span.sub (t (texts/times (:when (stretching/routines id)))) " · " (minutes-of id prefs) " min"]
                    (when (some #{id} offered) [:span.sub (t "Fits your sport")])]])])
@@ -286,21 +219,18 @@
                                   "+"]))])
      [:div.sub (t "Your changes hold for every {0} routine from now on." (routine-name routine))])))
 
-(defn- stretch-page [{:keys [prefs]} id {:keys [r w]} mistake]
+(defn- stretch-page [{:keys [prefs]} id {:keys [r w]} {:keys [mistake] :as fig}]
   (let [always? (some #{id} (:always prefs))]
     (list
      [:div.page-head
       [:div.title (if r (ui/back-link (href {:r r :w w}) (str "← " (routine-name r)))
                       (ui/back-link "#/stretching" (t "← Stretching")))
        [:h1 (stretch-name id)]]]
-     (ui/card {}
-              [:div {:id "stretch-figure"}
-               (figure {:id id :mistake (when (= id (:id mistake)) (:mistake mistake))
-                        :label (t "Moving figure: {0}" (stretch-name id))})]
-              [:div.sub.stretch-hint (t "Drag to turn the figure. Red shows where you should feel it.")])
-     (ui/card {:class "stretch-notes"}
-              (notes id (when (= id (:id mistake)) (:mistake mistake))
-                     (fn [m] [:set-ui :stretch-mistake {:id id :mistake m}])))
+     [:div {:id "stretch-figure"}
+      (stage id mistake (select-keys fig [:paused? :yaw]))
+      (figure/controls fig [:stretch-fig])
+      [:p.sub (t "Red shows where you should feel it.")]]
+     (notes id mistake (fn [m] [[:set-in-ui :stretch-fig :mistake m] [:scroll-to "stretch-figure"]]))
      [:button.btn-ghost {:type "button" :aria-pressed (str (boolean always?))
                          :on {:click [(save (stretching/toggle prefs :always id))]}}
       (cond always?                 (t "Always included. Tap to stop")
@@ -325,8 +255,7 @@
         (str/join " · " (remove nil? [(when (= 2 sides) (if (zero? side) (t "First side") (t "Other side")))
                                       (when (> sets 1) (t "Round {0} of {1}" (inc set) sets))]))]
        [:div {:id "stretch-figure"}
-        (figure {:id stretch :mistake mistake :guide {:side side :hold? (not (or ready? moving? mistake))}
-                 :label (t "Moving figure: {0}" (stretch-name stretch))})]
+        (stage stretch mistake {:paused? paused? :guide {:side side :hold? (not (or ready? moving?))}})]
        [:div.stretch-count {:class (when ready? "ready")} left]
        [:div.sub (cond paused? (t "Paused") ready? (t "Get into position")
                        moving? (t "Move slowly and breathe") :else (t "Hold and breathe"))]
@@ -334,7 +263,7 @@
         [:button.btn-ghost {:type "button" :disabled (zero? i) :on {:click [[:stretch-play :step -1]]}} (t "Back")]
         [:button.btn-ink {:type "button" :on {:click [[:stretch-play :pause]]}} (if paused? (t "Go on") (t "Pause"))]
         [:button.btn-ghost {:type "button" :on {:click [[:stretch-play :step 1]]}} (t "Next")]]
-       (ui/card {:class "stretch-notes"} (notes stretch mistake (fn [m] [:stretch-play :mistake m])))])))
+       [:div.stretch-notes (notes stretch mistake (fn [m] [[:stretch-play :mistake m] [:scroll-to "stretch-figure"]]))]])))
 
 (defn view [{:keys [data errors flash route] ui-state :ui}]
   (let [d (get data url)
@@ -346,6 +275,6 @@
      (when d
        (cond
          (:stretch-play ui-state)     (play-page (:stretch-play ui-state))
-         (texts/stretches s)          (stretch-page d s params (:stretch-mistake ui-state))
+         (texts/stretches s)          (stretch-page d s params (:stretch-fig ui-state))
          (stretching/routines r)      (routine-page d r planned)
          :else                        (overview d)))]))

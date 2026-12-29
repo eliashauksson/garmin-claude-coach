@@ -6,6 +6,7 @@
             [coach.motion-film :as motion-film]
             [coach.own :as own]
             [coach.route-page :as route-page]
+            [coach.strength-page :as strength-page]
             [coach.stretch-player :as stretch-player]
             [coach.ui :as ui]
             [coach.views.activity :as activity]
@@ -28,6 +29,7 @@
             [coach.views.season :as season]
             [coach.views.settings :as settings]
             [coach.views.status :as status]
+            [coach.views.strength :as strength]
             [coach.views.stretching :as stretching]
             [coach.views.today :as today]
             [coach.views.trends :as trends]
@@ -60,6 +62,7 @@
       "map"        {:page (if (= "routes" (second segs)) :routes :map) :params params}
       "peaks"      {:page :peaks :params params}
       "gear"       {:page :gear :params {}}
+      "strength"   {:page :strength :params params}
       "stretching" {:page :stretching :params params}
       "year"       {:page :year :params params}
       "looking-back" {:page :looking-back :params params}
@@ -98,6 +101,7 @@
     :routes     routes/urls
     :peaks      [peaks/url peaks/squares-url]
     :gear       [gear/url]
+    :strength   [strength/url]
     :stretching (stretching/urls route)
     :year       (year/urls route)
     :looking-back (looking-back/urls route)
@@ -782,6 +786,9 @@
    :scroll-top        (fn [_] (js/window.scrollTo 0 0))
    :back              back!
    :route             route-page/handle
+   :strength          strength-page/handle
+   :scroll-to-stage   (fn [_] (some-> (js/document.querySelector ".fig-stage")
+                                      (.scrollIntoView #js {:behavior "smooth" :block "center"})))
    :route-key         (on-enter (fn [_] (route-page/handle [:name-save])))
    :flyover           flyover-map/command!
    :film              motion-film/command!
@@ -864,7 +871,8 @@
                  (:activity :flyover :day :workout) :plan
                  :coach :today
                  :routes :map
-                 (:metrics :wiki :settings :athlete :peaks :gear :stretching :year :looking-back :animations) :more
+                 (:metrics :wiki :settings :athlete :peaks :gear :strength :stretching :year
+                  :looking-back :animations) :more
                  page)]
     [:div.shell
      [:nav.side {:aria-label (t "Main")}
@@ -900,6 +908,7 @@
         :wiki       (wiki/view s)
         :peaks      (peaks/view s)
         :gear       (gear/view s)
+        :strength   (strength/view s)
         :stretching (stretching/view s)
         :year       (year/view s)
         :looking-back (looking-back/view s)
@@ -914,7 +923,9 @@
   animation is of what was on the page."
   [s route]
   ;; an open gear dialog and a guided stretching routine, too, don't wait elsewhere
-  (cond-> (-> (assoc s :route route) (update :ui dissoc :flyover :film :gear :stretch-play :stretch-mistake))
+  (cond-> (-> (assoc s :route route) (update :ui dissoc :flyover :film :gear :stretch-play :stretch-fig)
+              ;; nor the mistake a figure shows, an old error or an exercise being edited
+              (update-in [:ui :strength] dissoc :fig :error :edit :adding))
     (and (= :map (:page route)) (not= :map (get-in s [:route :page])))
     (update :ui (fn [ui]
                   (-> (apply dissoc ui :heat-next (keys heatmap/defaults))
@@ -924,7 +935,8 @@
   (let [before (get-in @state [:route :page])
         route  (parse-route (.-hash js/location))]
     (swap! state enter-route route)
-    (when (and (= :routes (:page route)) (not= :routes before)) (route-page/enter!)))
+    (when (and (= :routes (:page route)) (not= :routes before)) (route-page/enter!))
+    (when (= :strength (:page route)) (strength-page/enter!)))
   (load-route!))
 
 (defn ^:dev/after-load reload! [] (render!))
@@ -941,6 +953,7 @@
                               (get-in @state [:route :params :vital]) (handle [:set-param :vital nil]))))
   (calendar/install! state fetch!)
   (route-page/install! state)
+  (strength-page/install! state {:refresh! refresh! :go! set-hash!})
   (stretch-player/install! state api!)
   (apply-theme!)
   (set! (.. js/document -documentElement -lang) @i18n/lang)
