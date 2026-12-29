@@ -304,16 +304,18 @@
 (defn- activities-card
   "The day's activities, then its planned sessions (with readiness
   suggestions on today's date)."
-  [acts planned check]
+  [acts planned check extra date]
   (ui/card {:flex "1 1 300px"}
            (ui/label-row {:icon :mountain :accent "--text" :tint "--surface-2" :soft? true :label (t "Activities")})
            (if (seq acts)
              (let [by-act (into {} (keep #(when (:activity_id %) [(:activity_id %) %])) planned)]
                (for [a acts]
                  [:div {:replicant/key (:id a)}
-                  (ui/activity-card a (:deviation (by-act (:id a))))]))
+                  (ui/activity-card a (:deviation (by-act (:id a))) {:extra (some #{(:id a)} extra)})]))
              [:div.empty (t "No activities this day.")])
-           (if check (workout/planned-today check) (planned-day planned))))
+           (if check (workout/planned-today check) (planned-day planned))
+           (when-not (neg? (compare date (ui/iso-today)))
+             [:div [:a.pill {:href (str "#/plan?own=" date)} (t "+ Add own session")]])))
 
 ;; ---------------------------------------------------------------------------
 
@@ -363,4 +365,4 @@
           [:div.row {:replicant/key "r4"}
            (when (ui/has? d :sleep) (sleep-nights-card (:nights d)))
            (when (ui/has? d :hrv) (hrv-nights-card w (:nights d)))
-           (activities-card (:activities d) (:planned d) (:readiness_check d))]))])))
+           (activities-card (:activities d) (:planned d) (:readiness_check d) (:extra d) date)]))])))

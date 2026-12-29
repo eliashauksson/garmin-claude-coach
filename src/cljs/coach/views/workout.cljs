@@ -4,6 +4,7 @@
   (:require [clojure.string :as str]
             [coach.i18n :refer [t]]
             [coach.ui :as ui]
+            [coach.views.own :as own]
             [coach.views.plan :as plan]
             [coach.views.structure :as st]))
 
@@ -112,6 +113,21 @@
         (device-row id "coros" (t "Coros (bike computer)") (:coros send) st)
         [:div.sub (t "It reaches the device at its next sync with Garmin Connect or the COROS app.")]])]))
 
+(defn- own-section
+  "An own session's page: its form, or what can be done with it."
+  [{:keys [id status] :as w} {:keys [open note] :as st}]
+  (ui/card {}
+           [:div.lab (t "Your own session")]
+           (if open
+             (own/form id w nil st)
+             (list
+              [:div (t "This session counts towards your weekly training load. The coach leaves it as you entered it and plans your other sessions around it.")]
+              (when note [:div.sub note])
+              (when (= "planned" status)
+                [:div.pills {:style {:margin-top "8px"}}
+                 [:button.pill {:on {:click [[:set-in-ui :own id {:open true}]]}} (t "Edit")]
+                 [:button.pill {:on {:click [[:own-remove id]]}} (t "Remove")]])))))
+
 (defn view [{:keys [data errors ui]} url]
   (let [w (get data url)]
     [:div {:style {:display "contents"}}
@@ -119,13 +135,15 @@
      (when-let [e (get errors url)] [:div.error (t "Could not load: {0}" e)])
      (when w
        (list
-        [:div.workout-head {:replicant/key "head" :class (str "st-" (ui/session-status w))}
-         [:div (plan/session-chip (:session_id w))]
-         [:h1 (:title w)]
+        [:div.workout-head {:replicant/key "head" :class [(str "st-" (ui/session-status w)) (when (:own w) "own")]}
+         [:div (plan/session-chip (:session_id w)) (when (:own w) (list " " (ui/extra-tag)))]
+         [:h1 (if (:own w) (ui/workout-name w) (:title w))]
          [:div.sub (str/join " · " (remove str/blank? [(ui/date-long (:date w)) (:slot w) (plan/amount w)]))]
-         (let [p (status-pill w) sp (send-panel w (get-in ui [:send (:id w)]))]
+         (let [p (status-pill w) sp (when-not (:own w) (send-panel w (get-in ui [:send (:id w)])))]
            (when (or p sp) [:div.pills {:style {:margin-top "8px"}} p sp]))]
-        [:div.row {:replicant/key "body"}
-         (into (ui/card {:flex "1 1 320px"}) (goal-section w))
-         (into (ui/card {:flex "2 1 420px"}) (or (structure-section w)
-                                                 [[:div.empty (t "No structure for this session.")]]))]))]))
+        (if (:own w)
+          [:div {:replicant/key "own"} (own-section w (get-in ui [:own (:id w)]))]
+          [:div.row {:replicant/key "body"}
+           (into (ui/card {:flex "1 1 320px"}) (goal-section w))
+           (into (ui/card {:flex "2 1 420px"}) (or (structure-section w)
+                                                   [[:div.empty (t "No structure for this session.")]]))])))]))

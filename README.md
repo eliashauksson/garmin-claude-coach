@@ -68,6 +68,11 @@ then how much time they have, with answers to tap (made-up data)">
   Workouts come with heart-rate, pace or power targets and a block structure.
 - **It adapts.** Poor sleep, a niggle, a missed session, *"sick since yesterday"*: the coach
   signals when the plan should change and proposes a re-plan. You accept or reject it.
+- **Add your own sessions.** Planning a ride with a friend? The coach plans around it
+  and never changes it. Planned and extra time appear separately. Both count toward
+  training load once completed. In weeks with coach sessions, sync automatically marks
+  unmatched activities as extra. Only adjustment suggestions require a Claude API key.
+  You accept or reject each suggestion.
 - **Guard rails in code.** Every week is checked against
   [training principles](training-principles.md): load and recovery, intensity distribution,
   hard-session spacing, long-run, long-ride and longest-swim limits, weekly ascent for mountain athletes and heavy leg days
@@ -152,6 +157,13 @@ recoveries, cool-down) with its targets, and four mornings with what the app sug
 - A **heatmap of every GPS activity**, filtered by time and sport, in five colour schemes.
 - **Real 3D terrain** you can tilt and fly through, on satellite, topo or street maps
   (OpenStreetMap, Esri, Tracestrack, OpenTopoMap, CyclOSM, swisstopo and more).
+- **Flyover** takes you along any GPS track over 3D satellite terrain. A 10 km run
+  takes about 18 seconds, a very long activity at most about 50 seconds.
+  Save a silent MP4 on your device. Your browser uploads no video and fetches
+  only satellite images from Esri and terrain from Mapterhorn for the area flown over.
+
+  <img src="docs/img/flyover.jpg" alt="Three moments of a flyover video of a mountain run: the climb, the highest point and the whole route (made-up data)">
+
 - Zoom all the way out and the map becomes a **globe floating in the real night sky**: stars,
   the Milky Way, the sun and the moon where they are right now.
 
@@ -184,6 +196,19 @@ recoveries, cool-down) with its targets, and four mornings with what the app sug
   uploaded nowhere.
 - Totals, peak fitness, best power, sleep and resting heart rate with their change from the same dates of the year
   before. It's on the More tab, and on Today in December and January.
+
+### 🎬 Your routes in motion
+
+<img src="docs/img/animations.jpg" alt="Four animations: every route in one circle, the routes as a stack by date, the year's distance as a line across the globe, and the routes of a place on the map (made-up data)">
+
+- **Five animations** of any time frame: this year, the last 12 months, everything or your own dates. They're under
+  More › Animations, and the year in review has all five for its year.
+- **Tangle** draws every route in one circle, **Month by month** gives each month its own small drawing, and
+  **Layers** stacks your routes by date.
+- **One way** lays all your kilometres end to end across the globe, from the large city nearest to most of your starts,
+  or one you pick. You see the countries and cities you'd have passed.
+- **Place by place** starts all routes of your most frequent place at once, on the map. The camera pulls back as they
+  grow, then flies to the next place.
 
 ### And also
 
@@ -242,11 +267,11 @@ The guide also covers more athletes on one server.
 | Goes out | Why |
 |---|---|
 | Garmin Connect / COROS | reading your data, and writing a workout only when you press *Send to device* |
-| Claude API | the coach: training summaries, what you write in a chat, your athlete document and plans; for a year's review, when you ask for one, the year's numbers and the names of the summits you reached. Once a day also a look at the list of Claude models and, when there is a new one or the API rejects one, a made-up test request: no personal data |
-| Map tile servers | the map area you look at |
+| Claude API | the coach: training summaries, what you write in a chat, your athlete document and plans, including names you give your own sessions; for a year's review, when you ask for one, the year's numbers and the names of the summits you reached. Once a day also a look at the list of Claude models and, when there is a new one or the API rejects one, a made-up test request: no personal data |
+| Map tile servers | the map area you look at or fly over, and the places of your routes in the animation Place by place (OpenStreetMap) |
 | GitHub, Overpass, Nominatim | the peak dataset blocks, summit names and place search |
 | GitHub, by the installed app only | whether there is a newer version |
-| Mapterhorn | the elevation tiles of downloaded peak squares, to put summits on the top of the terrain |
+| Mapterhorn | the elevation tiles of downloaded peak squares, to put summits on the top of the terrain, and terrain for the map area you look at in 3D or fly over |
 
 Your GPS tracks, health data and plans **never leave your machine** except as summaries sent to
 Claude. The app listens only on `127.0.0.1`.
@@ -255,7 +280,7 @@ Claude. The app listens only on `127.0.0.1`.
 
 [Clojure](https://clojure.org) 1.12 (reitit, ring, next.jdbc, malli) · [SQLite](https://sqlite.org) ·
 [ClojureScript](https://clojurescript.org) with shadow-cljs and [Replicant](https://github.com/cjohansen/replicant) ·
-[ECharts](https://echarts.apache.org) · [Leaflet](https://leafletjs.com) · [MapLibre GL](https://maplibre.org) ·
+[ECharts](https://echarts.apache.org) · [Leaflet](https://leafletjs.com) · [MapLibre GL](https://maplibre.org) · [Mediabunny](https://mediabunny.dev) ·
 [anthropic-java](https://github.com/anthropics/anthropic-sdk-java) · [garmin_mcp](https://github.com/Taxuspt/garmin_mcp) ·
 COROS's official MCP server · the Garmin FIT SDK
 

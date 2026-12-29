@@ -109,7 +109,7 @@
     (is (apply = (map (comp set keys :prompt) (vals main-sport/sports))))
     (is (apply = (for [[sport {:keys [texts]}] main-sport/sports
                        part (if (main-sport/combined? sport) (main-sport/parts sport) [sport])]
-                   (into #{:share :ads :run-limit}
+                   (into #{:share :ads :gap :run-limit}
                          (keys (if (= part sport) texts (main-sport/part-texts sport part))))))
         "in a sport made of several, about each part")
     (is (apply = #{:volume :volume-build :volume-full :rest-day :bad-sleep :missed}

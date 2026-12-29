@@ -83,17 +83,17 @@
   "Section of training-principles.md -> its page and the section's SHA-256, by
   awk '/^## /{on=($0==\"## CYCLING\")} on' training-principles.md | sha256sum"
   {"GENERAL" ["basics"
-    "9a9c54dc084f5ef8f73df53aa5c8a1caf78ead679c23cb406b2546b2ed889754"]
+    "d2fd20cb74c1a971d9643aeba8d134d663c245311dace9320fbe0bf2d69c18cd"]
    "RUNNING" ["running"
-    "51c4d0f8d3295abce2e2f65a7a48afe9b26997a2098870c5f871ce8182c30405"]
+    "f7ca1cc0a9c552c5da8136a5a3cadb8f8e8ed79e42aba7b9602f09d3ed2bf93c"]
    "CYCLING" ["cycling"
-    "f45574ca42e01316b7e82896713fc2f9e7c2f5fe18f28d3b394880be087e0254"]
+    "1688616b3c0c3ee6066a594bb6a2f548aa6265d60a69178169d260bdbd39e4b0"]
    "MOUNTAIN SPORTS" ["mountain"
-    "f84b73e0e40498aaa27f8b353d5345043c8ebaa3138eaf5db29c83e7af2effbf"]
+    "c0970f67e3bcb5e9c9e9f0e88f9dda6df0cf1b7a9cee4ff1ce9272c060342b4f"]
    "SWIMMING" ["swimming"
     "2b4b986500f76c8f67dd090f0a4f4d987b3e3e5ef97b799437da85f27c9ed5b8"]
    "TRIATHLON / DUATHLON" ["triathlon"
-    "410f5113426e2ee049641039f38fa4b5a4e9090f9670b201148c33753ae69d82"]})
+    "bc2b5e8b474a25b4308963cd1455a6d8d0fb9f88b8271e169d685e12bf0724ee"]})
 
 (deftest every-discipline-has-a-chapter
   (let [headings (for [title (keys (dissoc pages-of "GENERAL"))
@@ -261,6 +261,9 @@
   has. The words tell the rule from another item of the same source line."
   [["Fever/below-neck illness" #"fever.* stop training"]
    ["Pain (not soreness" #"pain.* stop .*professional"]
+   ["Heart: chest pain" #"chest pain.* stop at once"]
+   ["Eating too little for the training" #"eat too little.* see a doctor"]
+   ["Pain at one spot on a bone" #"stop running\. See a doctor"]
    ["Low energy intake is common" #"miss periods.* stop losing weight"]
    ["Palpitations, fainting, chest pain" #"palpitations.* stop"]
    ["Crash: head hit" #"concussion, stop"]
@@ -282,7 +285,7 @@
    ["Breathlessness, cough or pink sputum" #"stop, get out.* See a doctor first"]])
 
 (deftest safety-rules-are-there
-  (is (= 20 (count (distinct (map first safety-rules)))) "the plan names 20 lines")
+  (is (= 23 (count (distinct (map first safety-rules)))) "20 from S17's plan, 3 for every athlete")
   (let [lines (source-lines (slurp "training-principles.md"))]
     (doseq [[phrase words] safety-rules
             :let [[line :as found] (filter #(str/includes? % phrase) lines)
@@ -294,13 +297,16 @@
 (deftest training-page-has-the-apps-figures
   (let [text       (str/join "\n" (mapcat #(cons (:intro %) (map :text (:items %))) (:sections training/page)))
         long-limit (:long-limit (main-sport/of :running))
-        [_ road]   (re-find #"Long run ≤(\d+)% weekly running time" (principles-section "RUNNING"))
+        [_ road more] (re-find #"Long run ≤(\d+)% of the week's running time but ≤3 h; ≤(\d+)% once"
+                               (principles-section "RUNNING"))
         [_ rest-week] (re-find #"Recovery wk = (\d+–\d+)% volume" (principles-section "GENERAL"))
         [_ growth] (re-find #"Weekly increase ≤(\d+)%" (principles-section "GENERAL"))]
     (doseq [phrase [(str "blocks of " season-plan/block-weeks " weeks")
                     (str "The next " planner/horizon-weeks " weeks are always kept planned")
-                    (str "more than " (Math/round (double (long-limit 100 5))) "% of your endurance time")
-                    (str "within " road "% of the week's running time")
+                    (str "up to " road "% of the week's running time")
+                    (str "up to " (Math/round (double (long-limit 100 5))) "% of the week's running time")
+                    (str "at most " (long-limit 400 5) " minutes, or " more "% once")
+                    (str "or " (Math/round (/ (double (long-limit 1000 5)) 10)) "% once")
                     (str "recovery weeks have " rest-week "% of the usual volume")
                     (str "the load grows by at most " growth "%")]]
       (is (true? (str/includes? text phrase)) phrase))))

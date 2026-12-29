@@ -88,7 +88,55 @@
   [sport]
   (sort (:sessions (main-sport/of sport))))
 
-(defn- flag [w k] (get-in sessions [(:session_id w) k]))
+(def own-sports
+  "The sports of a session the athlete adds, by the name in its ID. :kind as in `sessions`, nil for a sport the coach
+  never plans: it counts in the load, in no week's time. MTN is a hike in a mountain athlete's plan (`own-id`)."
+  {"RUN"  {:kind :run}  "RIDE" {:kind :ride} "SWIM" {:kind :swim} "HIKE" {:kind :hike} "MTN" {:kind :mountain}
+   "GYM"  {:kind :strength} "SKI" {:kind nil} "OTHER" {:kind nil}})
+
+(def efforts
+  "How hard the athlete expects an own session to be: :if the intensity factor its load is estimated from (d)."
+  {"EASY" {:if 0.65} "MOD" {:if 0.78} "HARD" {:if 0.90}})
+
+(def own-sessions
+  "The athlete's own sessions, id -> flags as in `sessions`, plus :own?, :sport and :effort. Never offered to Claude.
+  A hard one counts as a hard session; gym work never does, as in `sessions`."
+  (into {} (for [[sport {:keys [kind]}] own-sports
+                 [effort _] efforts
+                 :let [endurance? (and kind (not= :strength kind))]]
+             [(str "OWN_" sport "_" effort)
+              (cond-> {:own? true :kind kind :sport sport :effort effort}
+                (and endurance? (= "EASY" effort)) (assoc :easy? true)
+                (and endurance? (= "HARD" effort)) (assoc :hard? true :z3? true))])))
+
+(defn own-id
+  "The session ID of an own session, or nil for an unknown sport or effort. A mountain athlete's hike is a mountain
+  session, as it counts in the week's time."
+  [main sport effort]
+  (let [id (str "OWN_" (if (and (= :mountain main) (= "HIKE" sport)) "MTN" sport) "_" effort)]
+    (when (own-sessions id) id)))
+
+(defn session
+  "The library entry of a planned workout, the coach's or the athlete's own, or nil."
+  [w]
+  (or (sessions (:session_id w)) (own-sessions (:session_id w))))
+
+(defn shown-id
+  "How a warning names planned workout `w`: the ID of the coach's session, the name or the sport of an own one."
+  [{:keys [title session_id] :as w}]
+  (if-let [{:keys [own? sport]} (session w)]
+    (cond (not own?) session_id (str/blank? title) sport :else (str "\"" title "\""))
+    session_id))
+
+(defn own? [w] (boolean (:own? (own-sessions (:session_id w)))))
+
+(defn own-load
+  "The estimated load (TSS) of an own session, from its minutes and effort: hours x IF^2 x 100."
+  [{:keys [duration_min] :as w}]
+  (when-let [f (get-in efforts [(:effort (session w)) :if])]
+    (* 100.0 (/ (or duration_min 0) 60.0) f f)))
+
+(defn- flag [w k] (get (session w) k))
 
 (defn kind [w] (flag w :kind))
 (defn hard? [w] (boolean (flag w :hard?)))
@@ -265,7 +313,7 @@
         :when (flag me :three-easy-after?)
         w  workouts :when (and (key-session? w) (<= 1 (season/days-between (:date me) (:date w)) 3))]
     (t "{0} on {1} falls in the 3 days after MTN_ME on {2}. Keep all 3 days easy (Mountain sports: Sessions)."
-       (:session_id w) (:date w) (:date me))))
+       (shown-id w) (:date w) (:date me))))
 
 (defn- compared-with
   "Which wording names the week that `prev` (see `check-week`) is of: the key of a main sport's :texts."
@@ -298,13 +346,23 @@
   [mins cap base]
   (and base (pos? base) (> (* 100 mins) (* (+ 100 cap) base)))) ; whole numbers: 1.15 x 100 < 115 in floats
 
-(defn- ads-gap
-  "The gap between the aerobic and the lactate threshold in %, as text, when it is too wide (ADS) for the Z3-Z5 work
-  that `ws` has, else nil. Only a tested aerobic threshold counts."
-  [ws {:keys [lt_hr easy_hr_max aet_tested]}]
-  (when (and aet_tested lt_hr easy_hr_max (some #(and (flag % :z3?) (not (flag % :test?))) ws))
+(def ^:private base-first-gap "Above this gap between the thresholds one hard session a week (training-principles: ADS)." 0.10)
+(def ^:private ads-gap "Above this gap no Z3-Z5 work, and still at most one other hard session (d)." 0.15)
+
+(defn- threshold-gap
+  "The gap between the aerobic and the lactate threshold when it limits hard sessions: {:pct \"13\" :ads? false}, with
+  :ads? when it rules them out. :pct is rounded up to a tenth, so a gap just over a limit never reads as the limit.
+  Only a tested aerobic threshold counts."
+  [{:keys [lt_hr easy_hr_max aet_tested]}]
+  (when (and aet_tested lt_hr easy_hr_max)
     (let [gap (/ (- lt_hr easy_hr_max) (double lt_hr))]
-      (when (> gap 0.10) (format "%.0f" (* 100 gap))))))
+      (when (> gap base-first-gap)
+        (let [tenths (long (Math/ceil (- (* 1000 gap) 1e-6)))] ; 0.13 x 1000 may be a hair over 130
+          {:pct  (str (quot tenths 10) (when (pos? (rem tenths 10)) (str "." (rem tenths 10))))
+           :ads? (> gap ads-gap)})))))
+
+(defn- z3-work? "Whether the session is Z3-Z5 work; tests aren't." [w]
+  (boolean (and (flag w :z3?) (not (flag w :test?)))))
 
 (defn- volume-warnings
   "The main sport's time (and climbing) against that of the week it is compared with (`prev`, see `check-week`), and its
@@ -331,18 +389,25 @@
        (t (:share texts) shared endurance (long most)))]))
 
 (defn- intensity-warnings
-  "The week's hard sessions against the limit, and Z3-Z5 work with ADS."
+  "The week's hard sessions against the limit, lower with a gap between the thresholds, and Z3-Z5 work with ADS."
   [workouts {:keys [sport settings]}]
   (let [{:keys [no-ads? texts]} (main-sport/of sport)
         {:keys [aet_tested quality_max]} settings
+        {:keys [pct ads?]} (when-not no-ads? (threshold-gap settings))
         hard  (filter hard? workouts)
-        q-max (if aet_tested (or quality_max 2) (min 1 (or quality_max 1)))]
-    [(when (> (count hard) q-max)
-       (if aet_tested
-         (t "{0} hard sessions; the limit is {1} a week (Intensity distribution)." (count hard) (long q-max))
-         (t (:untested texts) (count hard) (long q-max))))
-     (when-let [gap (and (not no-ads?) (ads-gap workouts settings))]
-       (t "AeT-LT gap is {0}% (ADS): no Z3-Z5 sessions, only strides, hill sprints and strength (ADS)." gap))]))
+        n     (count hard)
+        own   (or quality_max 2)
+        z3?   (and ads? (some z3-work? workouts))
+        ;; the ADS warning already rules out the Z3-Z5 sessions, so the lower limit is only named for the others
+        gap?  (and pct (or (not z3?) (> (count (remove z3-work? hard)) 1)))
+        q-max (if (and aet_tested (not gap?)) own (min 1 own))]
+    [(when (> n q-max)
+       (cond
+         (not aet_tested) (t (:untested texts) n (long q-max))
+         (< q-max own)    (t "{0} hard sessions; the limit is {1} a week with an AeT-LT gap of {2}% (ADS)." n (long q-max) pct)
+         :else            (t "{0} hard sessions; the limit is {1} a week (Intensity distribution)." n (long q-max))))
+     (when z3?
+       (t "AeT-LT gap is {0}% (ADS): no Z3-Z5 sessions, only strides, hill sprints and strength (ADS)." pct))]))
 
 ;; ---------------------------------------------------------------------------
 ;; A sport made of several (`main-sport/parts`): the week as a whole, and each part by itself
@@ -395,7 +460,7 @@
 
 (defn- combined-intensity-warnings
   "Hard sessions, a brick counted once: two a week over all sports or the athlete's own limit, one in a sport whose
-  aerobic threshold (swims: CSS) isn't tested. ADS is about one sport only."
+  aerobic threshold (swims: CSS) isn't tested or lies far below the lactate threshold. The gap is about one sport only."
   [workouts parts {:keys [settings]}]
   (let [slot   (together workouts)
         number (fn [ws] (let [hard (filter hard? ws)]
@@ -408,11 +473,14 @@
      (for [{:keys [texts ws settings]} parts
            :let [n (number ws)]
            :when (and (not (:aet_tested settings)) (> n 1))]
-       (t (:untested texts) n 1))
-     (for [{:keys [texts ws settings]} parts
-           :let [gap (ads-gap ws settings)]
-           :when gap]
-       (t (:ads texts) gap)))))
+       (t (:untested texts) n (long (min 1 q-max))))
+     (mapcat (fn [{:keys [texts ws settings]}]
+               (let [{:keys [pct ads?]} (threshold-gap settings)
+                     z3? (and ads? (some z3-work? ws))]
+                 [(when (and pct (> (number (if z3? (remove z3-work? ws) ws)) 1)) ; as in `intensity-warnings`
+                    (t (:gap texts) (number ws) (long (min 1 q-max)) pct))
+                  (when z3? (t (:ads texts) pct))]))
+             parts))))
 
 (defn lone-bricks
   "The brick runs among `workouts` without a ride in their slot."
@@ -501,4 +569,4 @@
                           hrs   (- (* 24 gap-d) (if (= "PM" (:slot gym)) 10 0))]
                     :when (and (not (identical? k gym)) (<= 0 hrs 47))]
                 (t "{0} on {1} is less than 48 h before {2} on {3} (Strength / ME)."
-                   (:session_id gym) (:date gym) (:session_id k) (:date k))))))))
+                   (shown-id gym) (:date gym) (shown-id k) (:date k))))))))
