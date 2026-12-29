@@ -10,7 +10,7 @@ resources/public/css/leaflet.css
 resources/public/fonts/
 resources/public/vendor/
 
-# Throwaway trials, browser runs and their scripts (development-workflow.md, section 11)
+# Throwaway trials, browser runs and their scripts
 out/
 
 # Claude Code personal settings and worktrees

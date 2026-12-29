@@ -1,6 +1,6 @@
 ---
 name: smoke-test
-description: Goes through the whole dashboard in the user's Chrome on made-up data and reports what is broken. Use when the user asks for a smoke test, to click through the app or website, or to check everything in the browser; before every release; in every buffer step; and, only its short page check, when a step or bounded change alters what the dashboard shows.
+description: Goes through the whole dashboard in the user's Chrome on made-up data and reports what is broken. Use when the user asks for a smoke test, to click through the app or website, or to check everything in the browser; before every release; in every buffer step; and, only its short page check, when a change alters what the dashboard shows.
 ---
 
 # Smoke test in Chrome
@@ -11,7 +11,7 @@ errors, broken maps, layout. It changes no code.
 | When | What | Time |
 |---|---|---|
 | Before a release, in a buffer step, when the user asks | Everything below | about 15 minutes |
-| A step or bounded change alters what the dashboard shows (check 1 of the skill `step`) | The short page check | about 3 minutes |
+| A change alters what the dashboard shows | The short page check | about 3 minutes |
 | Other work | Nothing | |
 
 **Only made-up data, never the user's own app or server.** `serve.sh` starts the app without logins, sync, Claude or downloads, on a copy that each start
@@ -63,7 +63,7 @@ Don't click "Disconnect Coros" or "Restore" (their dialogs block Chrome), "Send 
 
 ## End
 
-- Check each finding in the code before reporting it, and look it up in `STATUS.md` (Known limits, Open questions): is it new?
+- Check each finding in the code before reporting it, and look it up in `docs/known-limits.md` and `docs/open-questions.md`: is it new?
 - Search the logs of both apps for exceptions.
 - Set the language back to English and the theme to "Like the system", close the tabs you opened, and stop the two apps you started, by their process ids.
 - Report the findings, worst first: what the user sees, where, and the cause. Then say what was not checked. Don't fix anything without asking.

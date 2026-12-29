@@ -104,8 +104,8 @@ The namespaces and the data flow are described in [architecture.md](architecture
 code in [conventions.md](conventions.md). The first specification is [coach-dashboard-spec.md](../coach-dashboard-spec.md).
 
 ## How it is developed
-In small steps with Claude Code. Each is planned and approved first, built by one subagent, reviewed by another and by OpenAI's
-Codex, and merged only after approval. The reasons are in [development-workflow.md](../development-workflow.md), the rules in
+In small steps with Claude Code. Each is planned and approved first, built with its tests, reviewed by OpenAI's Codex and by a
+subagent that sees only the plan and the change, and merged only after approval. The rules are in
 [CLAUDE.md](../CLAUDE.md) and `.claude/skills/`. Where things stand is in [STATUS.md](../STATUS.md), the
 decisions are in [PLAN.md](../PLAN.md).
 

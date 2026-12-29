@@ -51,9 +51,9 @@ check_document() { # check_document <path>
     # Rules for models, and code. ADAPT: the project's other files that are not for Codex.
     case $1 in
         CLAUDE.md | .claude/* | tools/codex-writer.md | training-principles.md | cycle-science.md | src/* | resources/*) die "$1 is not for Codex to write" ;;
-        # Claude writes these: records, plans, rules and the workflow's own file.
-        STATUS.md | HISTORY.md | PLAN.md | IMPLEMENTATION.md | development-workflow.md | docs/conventions.md | \
-            docs/img/README.md | docs/plans/* | docs/models/*) die "$1 is not for Codex to write" ;;
+        # Claude writes these: records, plans and rules.
+        STATUS.md | HISTORY.md | PLAN.md | IMPLEMENTATION.md | docs/conventions.md | docs/known-limits.md | \
+            docs/open-questions.md | docs/step-notes.md | docs/out-folder.md | docs/img/README.md | docs/plans/* | docs/models/*) die "$1 is not for Codex to write" ;;
     esac
     [ ! -e "$1" ] || [ -f "$1" ] || die "$1 is not a file"
     printf '%s\0' "$1" | git check-ignore --no-index -z --stdin >/dev/null || ignored=$?

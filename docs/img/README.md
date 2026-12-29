@@ -4,7 +4,7 @@ All pictures here appear in `README.md`. `docs/user-guide.html` also uses `year.
 **Never use real athlete data.**
 Extend the made-up data to show each new visible feature. If the README shows that view, retake it with the feature
 visible. Otherwise add a picture with alt text to the README and list it below. Retake any other picture whose contents
-change. Finish in the same step before reviews.
+change. Finish in the same step, before its merge.
 
 - **Size:** 1600 × 1000; `phone.png` is 780 × 1688 (a 390 × 844 phone at twice the density). PNG with a reduced palette
   for pages, JPEG for maps and dark gradients. Aim for under 200 KB.
