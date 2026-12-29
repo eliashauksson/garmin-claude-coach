@@ -174,8 +174,10 @@
        :slowest (when speeds (apply min speeds)) :fastest (when speeds (apply max speeds))})))
 
 (defn same?
-  "Whether two sessions of one sport are the same one: fast laps equally long, in metres or in seconds, and at most
-  one more or less of them."
+  "Whether two sessions of one sport are the same one: fast laps equally long, and at most one more or less of them.
+  Compared in seconds when both are told in seconds, or one has no even metres; 5 × 3 km isn't 5 × 2 km, though both
+  may take 6 minutes."
   [a b]
-  (boolean (and (<= (abs (- (:n a) (:n b))) 1)
-                (some (fn [k] (let [[x y] (map (comp k :lengths) [a b])] (and x y (near? x y alike)))) [:m :sec]))))
+  (let [k     (if (or (= :sec (:by a) (:by b)) (not-every? (comp :m :lengths) [a b])) :sec :m)
+        [x y] (map (comp k :lengths) [a b])]
+    (boolean (and x y (near? x y alike) (<= (abs (- (:n a) (:n b))) 1)))))

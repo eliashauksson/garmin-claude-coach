@@ -289,6 +289,7 @@
       activity_id INTEGER PRIMARY KEY,
       laps        TEXT NOT NULL,
       raw         TEXT NOT NULL,
+      asked       INTEGER NOT NULL DEFAULT 1, -- 0: from COROS, and Garmin, which has the ride too, is still to be asked
       fetched_at  TEXT NOT NULL)"
    ;; summary: JSON list of exercises, \"[]\" for an activity checked and without any
    "CREATE TABLE IF NOT EXISTS exercise_sets (
@@ -694,9 +695,11 @@
 (defn upsert-exercise-sets! [ds rows]
   (upsert! ds "exercise_sets" "activity_id" [:activity_id :summary :raw :fetched_at] rows))
 
-(defn save-laps! "`laps` as read by coach.laps, `raw` as the source sent them." [ds activity-id {:keys [laps raw]}]
-  (upsert! ds "activity_laps" "activity_id" [:activity_id :laps :raw :fetched_at]
-           [{:activity_id activity-id :laps (json/write-str laps) :raw raw}]))
+(defn save-laps! 
+  "`laps` as read by coach.laps, `raw` as the source sent them; `asked` 0 when Garmin is still to be asked."
+  [ds activity-id {:keys [laps raw asked] :or {asked 1}}]
+  (upsert! ds "activity_laps" "activity_id" [:activity_id :laps :raw :asked :fetched_at]
+           [{:activity_id activity-id :laps (json/write-str laps) :raw raw :asked asked}]))
 
 (defn upsert-cycle-days! [ds rows]
   (upsert! ds "cycle_days" "date" [:date :cycle_day :phase :period :predicted :raw :fetched_at] rows))
@@ -714,6 +717,9 @@
   "The laps stored for an activity (coach.laps), nil when they weren't asked for yet."
   [ds activity-id]
   (read-json (:laps (first (query ds ["SELECT laps FROM activity_laps WHERE activity_id = ?" activity-id])))))
+
+(defn laps-asked! "Garmin was asked for the laps, and the stored ones stay." [ds activity-id]
+  (jdbc/execute! ds ["UPDATE activity_laps SET asked = 1 WHERE activity_id = ?" activity-id]))
 
 (defn get-state [ds k]
   (:value (first (query ds ["SELECT value FROM sync_state WHERE key = ?" (name k)]))))

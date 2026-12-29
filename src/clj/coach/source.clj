@@ -44,7 +44,7 @@
     [{:id :date …}], enough to tell which ones are new.")
   (fetch-full-activity [this summary]
     "One activity in full: {:activity row (coach.db columns, with :raw)
-    :stream columnar stream or nil, :laps (coach.laps)}."))
+    :stream columnar stream or nil, :laps {:laps :raw} as from fetch-laps}."))
 
 (defprotocol HealthSource
   "Metrics only some watches and athletes have (read-only). A source without them just doesn't implement this."

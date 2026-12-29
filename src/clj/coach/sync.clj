@@ -12,6 +12,7 @@
             [coach.analysis :as analysis]
             [coach.cycle-data :as cycle-data]
             [coach.db :as db]
+            [coach.laps :as laps]
             [coach.season :as season]
             [coach.source :as source]
             [coach.sport :as sport]
@@ -306,13 +307,18 @@
   (when (satisfies? source/LapSource src)
     (let [todo (->> (db/query ds ["SELECT a.id, a.sport, a.start_time_gmt FROM activities a
                                    LEFT JOIN activity_laps l ON l.activity_id = a.id
-                                   WHERE l.activity_id IS NULL AND a.id < ?
+                                   WHERE (l.activity_id IS NULL OR l.asked = 0) AND a.id < ?
                                    ORDER BY a.start_time_local DESC" sources/local-id-base])
                     (filter #(#{"run" "bike" "swim"} (sport/family (:sport %))))
                     (take laps-per-sync))]
       (try
         (vec (keep (fn [{:keys [id] :as activity}]
-                     (overview-step! (str "laps " id) #(do (db/save-laps! ds id (source/fetch-laps src activity)) id)))
+                     (overview-step! (str "laps " id)
+                                     #(let [found (source/fetch-laps src activity)]
+                                        (if (and (laps/automatic? (:laps found)) (db/load-laps ds id))
+                                          (db/laps-asked! ds id) ; COROS's say more
+                                          (db/save-laps! ds id found))
+                                        id)))
                    todo))
         (catch Exception e (println "  laps stopped:" (ex-message e)) [])))))
 

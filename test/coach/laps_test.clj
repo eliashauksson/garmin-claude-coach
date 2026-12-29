@@ -127,14 +127,17 @@
       (is (not (laps/automatic? (concat (kms 300 302) [(lap 400 200 "rest") (lap 1000 250)])))))))
 
 (deftest the-same-session
-  (let [s (fn [n m & [sec]] {:n n :lengths (cond-> {} m (assoc :m m) sec (assoc :sec sec))})]
+  (let [s (fn [n m & [sec]] {:n n :by (cond m :m sec :sec) :lengths (cond-> {} m (assoc :m m) sec (assoc :sec sec))})]
     (is (laps/same? (s 5 1000) (s 6 1000)))
     (is (not (laps/same? (s 5 1000) (s 7 1000))))
     (is (laps/same? (s 5 1000) (s 5 1080)) "8 % itself still counts")
     (is (laps/same? (s 5 1080) (s 5 1000)))
     (is (not (laps/same? (s 5 1000) (s 5 1090))))
     (is (not (laps/same? (s 5 180) (s 5 nil 180))) "metres aren't seconds")
-    (is (not (laps/same? (s 5 nil) (s 5 nil))) "two pyramids"))
+    (is (not (laps/same? (s 5 nil) (s 5 nil))) "two pyramids")
+    (is (not (laps/same? (s 5 3000 360) (s 5 2000 360))) "as long in minutes, but not in metres")
+    (is (laps/same? (assoc (s 5 1000 240) :by :sec) (assoc (s 5 880 240) :by :sec)) "4 minutes, one day slower")
+    (is (laps/same? (s 5 1000 240) (s 5 nil 240)) "one of them without even metres"))
   (testing "GPS and times vary: the same kilometres whichever was steadier on the day"
     (let [day  (fn [ms secs] (laps/session (cons (lap 2000 700)
                                                   (mapcat (fn [m sec] [(lap m sec) (lap 400 180)]) ms secs))))

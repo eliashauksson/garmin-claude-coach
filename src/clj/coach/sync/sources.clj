@@ -65,11 +65,16 @@
                           source (str source-id) activity-id (if merged? 1 0)]))
 
 (defn- merge-laps!
-  "The laps of a ride that Garmin has too, when it has none of its own but automatic ones. `shift`: seconds from the
-  start of the recording that is kept to the start of this one."
+  "The laps of a ride that Garmin has too, when it has none of its own but automatic ones. If it wasn't asked yet, that
+  is left to `sync-laps!`. `shift`: seconds from the start of the recording that is kept to the start of this one."
   [ds id read shift]
   (when (and (:laps read) (not (laps/automatic? (:laps read))) (laps/automatic? (db/load-laps ds id)))
-    (db/save-laps! ds id (update read :laps (partial mapv (fn [l] (update l :start #(max 0 (+ % shift)))))))))
+    (db/save-laps! ds id {:raw   (:raw read)
+                          :asked (if (db/load-laps ds id) 1 0)
+                          :laps  (vec (for [{:keys [start sec span] :as l} (:laps read)
+                                            :let [from (+ start shift)]]
+                                        (cond-> (assoc l :start (max 0 from))
+                                          (neg? from) (assoc :span (max 0 (+ (or span sec) from))))))})))
 
 (defn store-source-activity!
   "Stores one activity from source `source` (its own id `source-id`):
