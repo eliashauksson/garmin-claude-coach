@@ -135,6 +135,34 @@
       (is (< (points) (- before 10)))
       (is (= [3] (map :count (of-kind "climb" (:places (looking-back/places ds))))) "all three count"))))
 
+(defn- up-from
+  "The road to a pass at 4 km, 8 % all the way, joined at `m` from a flat side road."
+  [m]
+  (let [h #(+ 500 (* 0.08 %))] [[m -600 (h m)] [m 0 (h m)] [4000 0 (h 4000)] [4500 0 (- (h 4000) 60)]]))
+
+(defn- climbs-after
+  "[count, points] of each climb after runs up from these places, one a day."
+  [ds starts]
+  (doseq [[i m] (map-indexed vector starts)]
+    (save! ds (inc i) (format "2026-01-%02d" (inc i)) (up-from m) {:speed 3 :noise 2})
+    (looking-back/update! ds))
+  (db/query ds ["SELECT p.id, p.name, p.points, count(e.activity_id) AS n FROM places p
+                 LEFT JOIN place_efforts e ON e.place_id = p.id WHERE p.kind = 'climb' GROUP BY p.id ORDER BY p.id"]))
+
+(deftest one-climb-is-listed-once
+  (testing "a longer way up, cut to what others did, is the climb that is known"
+    ;; 3.6 km shares 3 km with the third run, and that is nearly the 2.7 km of the first two
+    (is (= [4] (map :n (climbs-after (temp-ds) [1300 1300 1000 400])))))
+  (testing "a climb of 3.6 km and one of 2.8 km: the last run cuts the longer to 3 km, and one of them goes"
+    (let [ds (temp-ds) both (climbs-after ds [400 400 1200 1200])]
+      (is (= [2 4] (map :n both)) "two different ones so far")
+      (testing "all five went up the shorter one"
+        (is (= [[(:id (second both)) 5]] (map (juxt :id :n) (climbs-after ds [400 400 1200 1200 1000])))))))
+  (testing "the one the athlete named stays, with all the times"
+    (let [ds (temp-ds) [longer] (climbs-after ds [400 400 1200 1200])]
+      (looking-back/change-place! ds (:id longer) {:name "Home pass"})
+      (is (= [["Home pass" 5]] (map (juxt :name :n) (climbs-after ds [400 400 1200 1200 1000])))))))
+
 (deftest a-lift-up-a-known-climb-is-no-time-on-it
   (let [ds (temp-ds)]
     (hill-runs ds)

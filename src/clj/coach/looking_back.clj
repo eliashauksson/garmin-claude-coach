@@ -124,7 +124,7 @@
 
 (defn- retrim!
   "A recording that shares most of a known climb but joins or leaves it elsewhere: cuts the climb to what they share
-  and times everyone again."
+  and times everyone again. Returns its id when it did."
   [ds line-for {:keys [id line full_points family]} other]
   (when-let [stretch (repeats/shared line other)]
     (let [[i j :as cut] (repeats/trimmed line [stretch])]
@@ -135,24 +135,56 @@
           (jdbc/execute! ds ["UPDATE places SET map_version = NULL, points = ?, south = ?, north = ?, west = ?,
                               east = ?, data = ? WHERE id = ?"
                              (count (:lat climb)) s n w e (pack-line climb) id])
-          (time-climb! ds line-for id climb (lines-near ds family [s n w e])))))))
+          (time-climb! ds line-for id climb (lines-near ds family [s n w e]))
+          id)))))
+
+(defn- known-climb?
+  "Whether a place already is this climb, or nearly."
+  [ds family climb]
+  (some #(repeats/covers? (:line %) climb) (places-near ds "climb" family (repeats/box climb))))
+
+(defn- drop-twins!
+  "After cutting a climb: when another one is now nearly the same, one of them goes. What the athlete named or hid
+  stays, else the shorter one. More recordings go up all of the shorter one, so its way and times are kept."
+  [ds family place-id]
+  (let [near  (places-near ds "climb" family
+                           (box-of (first (db/query ds ["SELECT * FROM places WHERE id = ?" place-id]))))
+        me    (first (filter #(= place-id (:id %)) near))
+        mine? #(boolean (or (:name %) (pos? (:hidden %))))
+        twins (filter #(and (not= place-id (:id %)) (repeats/covers? (:line %) (:line me))) near)
+        [stays & others] (sort-by (juxt (complement mine?) :points :id) (cons me twins))
+        goes  (remove mine? others)
+        best  (first goes)]
+    (when (and best (< (:points best) (:points stays)))
+      (jdbc/execute! ds ["DELETE FROM place_efforts WHERE place_id = ?" (:id stays)])
+      (jdbc/execute! ds ["UPDATE place_efforts SET place_id = ? WHERE place_id = ?" (:id stays) (:id best)])
+      (jdbc/execute! ds ["UPDATE places SET (points, full_points, south, north, west, east, data, map_version) =
+                            (SELECT points, full_points, south, north, west, east, data, NULL FROM places WHERE id = ?)
+                          WHERE id = ?" (:id best) (:id stays)]))
+    (doseq [{:keys [id]} goes
+            table ["place_efforts WHERE place_id" "places WHERE id"]]
+      (jdbc/execute! ds [(str "DELETE FROM " table " = ?") id]))))
 
 (defn- match-climbs! [ds line-for id family line]
-  (let [known (places-near ds "climb" family (repeats/box line))]
-    (doseq [{climb :line place-id :id :as place} known]
-      (if-let [ps (seq (climbed climb line))]
-        (run! #(save-effort! ds place-id id line % true) ps)
-        (retrim! ds line-for place line))))
+  (let [known (places-near ds "climb" family (repeats/box line))
+        cut   (keep (fn [{climb :line place-id :id :as place}]
+                      (if-let [ps (seq (climbed climb line))]
+                        (run! #(save-effort! ds place-id id line % true) ps)
+                        (retrim! ds line-for place line)))
+                    known)]
+    (run! #(drop-twins! ds family %) (vec cut)))
   (doseq [stretch (repeats/climbs line)
           :let [climb (repeats/part line stretch)
                 box   (repeats/box climb)]
-          :when (not-any? #(repeats/covers? (:line %) climb) (places-near ds "climb" family box))
+          :when (not (known-climb? ds family climb))
           :let [others (remove #{id} (lines-near ds family box))
                 shares (into {} (keep (fn [o] (some->> (repeats/shared climb (line-for o)) (vector o)))) others)]
           ;; up it again in the same outing needs no other recording
           :when (or (seq shares) (>= (count (climbed climb line)) 2))
-          :let [cut  (if (seq shares) (repeats/part climb (repeats/trimmed climb (vals shares))) climb)
-                done (filterv #(seq (climbed cut (line-for %))) others)]
+          :let [cut  (if (seq shares) (repeats/part climb (repeats/trimmed climb (vals shares))) climb)]
+          ;; a longer way up is often cut to a climb that is known
+          :when (not (known-climb? ds family cut))
+          :let [done (filterv #(seq (climbed cut (line-for %))) others)]
           ;; twice in one recording is a climb done again too
           :when (>= (+ (count done) (count (climbed cut line))) 2)]
     (let [place-id (insert-place! ds {:kind "climb" :family family :line cut :full (count (:lat climb))})]
