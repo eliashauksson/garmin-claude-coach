@@ -35,9 +35,9 @@ Choosing exercises:
 - What the athlete wants counts more than your preference; where it works against the goal, do it and say so.
 
 Numbers:
-- `reps`: seconds for exercises with `seconds`, per side with `per_side`. For exercises with `heavy` write 10, as the app
-  sets them by phase; not with the equipment `none`, where they grow like the others. In a change, repeat those in
-  `program` otherwise.
+- `reps`: seconds for exercises with `seconds`, per side with `per_side`. For exercises with `heavy` write 10, as the
+  app sets them by phase; but with the equipment `none` they grow like the others. For those, a change repeats the
+  repetitions in `program`.
 - `kg`: of one dumbbell with `each_dumbbell`, else the total. Only from what the athlete has lifted; otherwise 0, and
   the athlete finds the weight in the first session. Never estimate it from body weight or sex. In a change, repeat the
   weight in `program`.
@@ -88,7 +88,8 @@ Texts, to the athlete (\"you\"), in plain words:
   today's."
   [ds {:keys [overview equipment note change?]} today]
   (let [sport (athlete/sport)
-        acts  (analysis/activities ds {:from (season/add-days today -84) :to today})
+        from  (season/add-days today -84)
+        acts  (analysis/activities ds {:from from :to today})
         done  (data/exercises ds acts)
         {:keys [weeks goal_date goal_name phases]} (if change? (:program overview) (:proposal overview))]
     (cond-> {:today today :sport (name sport) :weeks weeks :phases phases :equipment equipment
@@ -97,7 +98,10 @@ Texts, to the athlete (\"you\"), in plain words:
              :suggested (update-vals (sports/suggestion sport equipment) #(mapv :exercise %))
              :exercises (offered-list)
              :strength_sessions_last_12_weeks
-             (vec (for [a acts :when (done (:id a))] {:date (:date a) :exercises (done (:id a))}))
+             (->> (for [a acts :when (done (:id a))] {:date (:date a) :exercises (done (:id a))})
+                  (concat (data/unrecorded ds acts from))
+                  (sort-by :date)
+                  vec)
              :pain_last_4_weeks
              (vec (for [a acts :when (and (pos? (or (:pain a) 0))
                                           (<= (compare (season/add-days today -28) (:date a)) 0))]

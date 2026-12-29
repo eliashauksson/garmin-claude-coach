@@ -28,8 +28,8 @@
 (defn begin
   "A session of `entries`, each with its :target; one that rests isn't in it. With `after?` every set is filled in as
   planned."
-  [{:keys [id date session entries equipment after?]}]
-  (goto {:id id :date date :session session :equipment equipment :after? (boolean after?)
+  [{:keys [id date session program entries equipment after?]}]
+  (goto {:id id :date date :session session :program program :equipment equipment :after? (boolean after?)
          :items (vec (for [{:keys [target] :as e} entries :when (not (:rest e))
                            :let [plan (select-keys target [:sets :reps :kg])]]
                        (assoc (select-keys e [:exercise :name :last]) :entry (dissoc e :target :last) :plan plan
@@ -38,8 +38,8 @@
 
 (defn reopen
   "A stored log, to be corrected."
-  [{:keys [id date session exercises]} equipment]
-  (goto {:id id :date date :session session :equipment equipment :after? true :again? true
+  [{:keys [id date session exercises program_id]} equipment]
+  (goto {:id id :date date :session session :program program_id :equipment equipment :after? true :again? true
          :items (mapv #(update % :sets vec) exercises)} 0))
 
 (defn set-aside
@@ -90,6 +90,24 @@
   (update-in s [:items i] (fn [{:keys [plan sets] :as it}]
                             (assoc it :sets (conj sets (select-keys (or (peek sets) plan) [:reps :kg]))))))
 
+(defn left-after
+  "How many more were possible after the last set of exercise `i`; the same tapped again takes it back."
+  [s i n]
+  (let [j (dec (count (get-in s [:items i :sets])))]
+    (cond-> s (>= j 0) (update-in [:items i :sets j :left] #(when (not= n %) n)))))
+
+(defn on-day
+  "The session filled in afterwards, moved to `date`, when the program asked for `entries`. Sets the athlete has changed
+  stay; the others are filled in as planned then."
+  [s date entries]
+  (let [new   (:items (begin (assoc s :entries entries :after? true)))
+        plain (fn [{:keys [plan]}] (vec (repeat (:sets plan) (select-keys plan [:reps :kg]))))
+        mine  (filterv #(not= (:sets %) (plain %)) (:items s))
+        same  (fn [items it] (some #(when (strength/same-exercise? it %) %) items))]
+    (assoc s :date date
+           :items (into (mapv #(if-let [m (same mine %)] (assoc % :sets (:sets m)) %) new)
+                        (remove #(same new %) mine)))))
+
 (defn- clean-set [{:keys [reps kg left]}]
   (let [reps (number reps) kg (number kg)]
     (when (and reps (pos? reps))
@@ -99,10 +117,11 @@
 
 (defn payload
   "What the server stores; without an exercise when nothing was done."
-  [{:keys [date session items]}]
-  {:date date :session session
-   :exercises (vec (for [it items :let [sets (done it)] :when (seq sets)]
-                     (assoc (select-keys it [:exercise :name :plan]) :sets sets)))})
+  [{:keys [date session program items]}]
+  (cond-> {:date date :session session
+           :exercises (vec (for [it items :let [sets (done it)] :when (seq sets)]
+                             (assoc (select-keys it [:exercise :name :plan]) :sets sets)))}
+    program (assoc :program_id program)))
 
 (defn problem
   "Why the server wouldn't take the session as typed, or nil. `last-day`: the latest day allowed."

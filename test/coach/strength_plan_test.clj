@@ -96,6 +96,27 @@
         (is (thrown? Exception (strength-plan/ask! ds {:change? true :note " "} today)))
         (is (thrown? Exception (strength-plan/ask! (temp-ds) {:change? true :note "x"} today)))))))
 
+(deftest claude-knows-sessions-without-a-watch
+  (let [ds (temp-ds) today (season/today) seen (atom nil)]
+    (with-claude (fn [opts] (reset! seen opts) answer)
+      (fn []
+        (data/save-log! ds "log-00001" {:date (season/add-days today -40) :session nil
+                                        :exercises [{:exercise "squat" :plan {:sets 1 :reps 5 :kg 45}
+                                                     :sets [{:reps 5 :kg 45}]}]} today)
+        (ask! ds {:equipment "gym"})
+        (is (str/includes? (second (first (:messages @seen))) "\"max_kg\":45"))))))
+
+(deftest a-new-program-for-other-equipment
+  (let [ds (temp-ds) today (season/today)]
+    (with-claude (constantly (assoc answer :equipment "none" :A [(e "airsquat")] :B [(e "bridge")]))
+      (fn []
+        (data/accept! ds (data/add-proposal! ds {:status "proposed" :equipment "gym"
+                                                 :sessions {:A [{:exercise "squat" :sets 3 :reps 10 :kg 40 :pin true}
+                                                                {:exercise "plank" :sets 2 :reps 30 :pin true}]
+                                                            :B [{:exercise "calf" :sets 3 :reps 10}]}}) today)
+        (is (= ["airsquat" "plank"] (ids (:A (:sessions (ask! ds {:equipment "none"})))))
+            "always in stays, but not a barbell without one")))))
+
 (deftest a-failure-is-said
   (let [ds (temp-ds)]
     (with-claude (fn [_] (throw (ex-info "out of credits" {})))

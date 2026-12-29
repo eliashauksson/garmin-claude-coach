@@ -136,7 +136,7 @@
           [:div {:replicant/key "strength"}
            (ui/card {:tint "purple"}
                     [:p [:b (t "Session {0} of your strength program" l)]]
-                    [:div [:a.btn-ink.inline {:href "#/strength"} (t "Open the session")]])])
+                    [:div [:a.btn-ink.inline {:href (str "#/strength?session=" l)} (t "Open the session")]])])
         (if (:own w)
           [:div {:replicant/key "own"} (own-section w (get-in ui [:own (:id w)]))]
           [:div.row {:replicant/key "body"}

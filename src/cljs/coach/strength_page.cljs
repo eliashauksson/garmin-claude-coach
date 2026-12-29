@@ -22,21 +22,27 @@
   ((:go! @app) (str "#/strength" (when view (str "?view=" view))))
   (js/window.scrollTo 0 0))
 
+(defonce ^:private stores? (atom true))
+
 (defn- stored [k]
   (try (some-> (.getItem js/localStorage k) reader/read-string) (catch :default _ nil)))
 
 (defn- store! [k v]
   ;; a full or forbidden storage only costs the reload
   (try (if (seq v) (.setItem js/localStorage k (pr-str v)) (.removeItem js/localStorage k))
-       (catch :default _ nil)))
+       (reset! stores? true)
+       (catch :default _ (reset! stores? false))))
 
 (defn- live! "Changes the open session, and keeps it." [f & args]
   (set-now! update :live #(apply f % args))
   (store! live-key (:live (now))))
 
-(defn- outbox! [f & args]
-  (set-now! update :outbox #(apply f % args))
-  (store! outbox-key (:outbox (now))))
+(defn- outbox!
+  "Changes the logs on their way. Another tab may have put one there, so what counts is what the browser holds."
+  [f & args]
+  (let [waiting (apply f (if @stores? (stored outbox-key) (:outbox (now))) args)]
+    (set-now! assoc :outbox waiting)
+    (store! outbox-key waiting)))
 
 (defn- new-id []
   (if (.-randomUUID js/crypto) (.randomUUID js/crypto) ; missing where the app isn't opened over https
@@ -153,7 +159,9 @@
 
 (defn- begin! [letter after?]
   (let [{:keys [program today]} (data)]
-    (live! (constantly (assoc (session/begin {:id (new-id) :date (ui/iso-today) :session (name letter) :after? after?
+    (live! (constantly (assoc (session/begin {:id (new-id) :date (ui/iso-today) :session (name letter)
+                                              :program (:id program)
+                                              :after? after?
                                               :entries (get today letter) :equipment (:equipment program)})
                               :ctx (context))))
     (go! (if after? "after" "gym"))))
@@ -171,6 +179,22 @@
           (live! :behind)
           (go! "saved")
           (flush!)))))
+
+(defn- on-day!
+  "Another day for a session written down afterwards, with what the program asked for on that day. Without a connection
+  only the day changes."
+  [date]
+  (live! assoc :date date)
+  (set-now! dissoc :error)
+  (let [{:keys [id again? session]} (:live (now))]
+    (when-not (or again? (str/blank? date))
+      (-> (js/fetch (str url "/day/" date))
+          (.then #(if (.-ok %) (.json %) (throw (js/Error. "no plan"))))
+          (.then (fn [plan]
+                   (let [entries (get (js->clj plan :keywordize-keys true) (keyword session))]
+                     (when (and (seq entries) (= [id date] ((juxt :id :date) (:live (now)))))
+                       (live! session/on-day date entries)))))
+          (.catch (fn [_] nil))))))
 
 (defn- correct! "Opens a log again; a session still open waits behind it." [log]
   (live! session/set-aside (session/reopen log (get-in (data) [:program :equipment])))
@@ -196,10 +220,10 @@
     :begin    (apply begin! args)
     :live     (apply live! ({:nudge session/nudge :left session/how-many-left :take-back session/take-back
                              :goto session/goto :longer session/longer :go-on session/go-on
-                             :write session/write :add-set session/add-set} (first args))
+                             :left-after session/left-after :write session/write :add-set session/add-set} (first args))
                      (rest args))
     :set-done (live! session/set-done (js/Date.now))
-    :day      (live! assoc :date (first args))
+    :day      (on-day! (first args))
     :finish   (finish!)
     :throw-away (when (js/confirm (t "Throw away what you wrote down for this session?"))
                   (live! :behind) (set-now! dissoc :error) (go! nil))
@@ -211,7 +235,7 @@
     :send-again (do (outbox! update (first args) dissoc :error) (flush!))
     :drop-waiting (when (js/confirm (t "Delete this log?")) (outbox! dissoc (first args)))))
 
-(defn enter! "The page was opened." [] (flush!))
+(defn enter! "The page was opened." [] (outbox! identity) (flush!))
 
 (defn install!
   "`handlers`: :refresh! loads the page's data again, :go! opens a hash."

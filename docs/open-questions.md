@@ -109,3 +109,7 @@ Findings outside a step's scope, ideas a review left, measurements for later. Mo
   part of it, so the first point can get lost (found before v1.31.0, not new). Let taps through?
 - Laps: an activity whose laps Garmin answers with "not found" is asked for again at every sync, one of its 40 places (seen once on the server with v1.31.0).
   Remember that answer?
+- S31: in the weeks before a goal both strength sessions are planned as `GYM_MAINT`, which the check "less than 48 h before a key session" doesn't
+  look at, though a squat may be in it (the reviewer). Only the prompt keeps that distance. Check it for programs too?
+- S31: the storage of the open session and of waiting logs (`strength-page`) has no automatic test, as the project has none for the browser code. It
+  was tried in Chromium: two tabs, a lost connection, a refused log, a correction beside an open session.

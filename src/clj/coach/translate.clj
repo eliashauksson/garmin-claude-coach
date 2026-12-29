@@ -83,7 +83,8 @@
                  (mapcat #(conj (json/read-str (:paragraphs %)) (:next_year %))
                          (db/query ds ["SELECT paragraphs, next_year FROM year_reviews
                                         WHERE paragraphs IS NOT NULL ORDER BY year"]))
-                 ;; the strength program and the open proposal (coach.strength-plan); the app's own reasons are translated
+                 ;; the strength program and the open proposal (coach.strength-plan);
+                 ;; the app's own reasons are translated already
                  (mapcat #(cons (:reply %) (for [[_ entries] (json/read-str (:sessions %) :key-fn keyword), e entries
                                                          :when (not (i18n-de/de (:why e)))]
                                              (:why e)))

@@ -106,7 +106,8 @@
         (is (= [3 13 nil :up] (next-time swing 6 (log 3 12 nil [12 nil] [12 nil] [12 nil]))))
         (is (= [3 12 18.5 :up] (next-time swing 6 (log 3 12 nil [12 16 nil] [12 16 nil] [12 16 nil])))
             "weight counts once there was some")
-        (is (= 16 (:kg (strength/target (assoc swing :kg 16) {:equipment "none" :logs []}))) "with a weight of their own")))))
+        (is (= 16 (:kg (strength/target (assoc swing :kg 16) {:equipment "none" :logs []})))
+            "with a weight of their own")))))
 
 (deftest legs-rest-before-the-goal
   (are [exercise days rests?] (= rests? (strength/rests? {:exercise exercise} "gym" days))
@@ -151,6 +152,7 @@
   (let [before (assoc-in good [:A 1 :pin] true)
         pinned (get-in before [:A 1])]
     (is (= [squat pinned] (:A (strength/with-pinned before {:A [squat] :B (:B good)} "gym"))) "put back when left out")
+    (is (= [squat] (:A (strength/with-pinned before {:A [squat] :B (:B good)} "none"))) "but not without a barbell")
     (is (= [pinned] (:A (strength/with-pinned before {:A [{:exercise "rdl" :sets 1 :reps 6 :kg 20}] :B (:B good)}
                                                    "gym")))
         "unchanged when kept")
@@ -161,7 +163,8 @@
         calf   {:exercise "calf" :sets 3 :reps 10 :kg 16}
         shown  {:A [(assoc stored :target {:sets 3 :reps 6 :kg 72.5}) (assoc calf :target {:sets 3 :reps 10 :kg 20})]
                 :B []}
-        answer (fn [e & [equipment]] (-> (strength/with-details shown {:A [] :B [e]} (or equipment "gym") "later") :B first
+        answer (fn [e & [equipment]] (-> (strength/with-details shown {:A [] :B [e]} (or equipment "gym") "later")
+                                         :B first
                            (select-keys [:kg :reps :set_at])))]
     (testing "today's values repeated: the log goes on"
       (is (= {:kg 50 :reps 10 :set_at "2027-01-11T08:00:00Z"}

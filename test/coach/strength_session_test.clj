@@ -93,3 +93,24 @@
     (is (every? problem [(with [{:reps "10" :kg "725"}]) (with [{:reps "10" :kg "60 kg"}]) (with [{:reps "361"}])
                          (with [{:reps "8.5"}]) (with [{:reps "ten"}]) (with [{:reps ""}]) (with [])
                          (with [{:reps 10}] "2026-12-30") (with [{:reps 10}] "") ]))))
+
+(deftest another-day-afterwards
+  (let [entry (fn [id reps kg] {:exercise id :target {:sets 2 :reps reps :kg kg}})
+        s     (-> (session/begin {:id "one" :date "2026-12-29" :session "A" :program 7 :equipment "gym" :after? true
+                                  :entries [(entry "squat" 6 60) (entry "plank" 40 nil) (entry "row" 8 30)]})
+                  (session/write 1 0 :reps "35") (session/write 2 0 :reps "7"))
+        moved (session/on-day s "2026-12-01" [(entry "calf" 10 14) (entry "squat" 10 50) (entry "plank" 30 nil)])]
+    (is (= ["2026-12-01" "one" 7] ((juxt :date :id :program) moved)))
+    (is (= ["calf" "squat" "plank" "row"] (map :exercise (:items moved))) "what that day had, and what was typed")
+    (is (= [[10 50] [10 50]] (map (juxt :reps :kg) (:sets (nth (:items moved) 1)))) "as planned then")
+    (is (= ["35" 40] (map :reps (:sets (nth (:items moved) 2)))) "typed sets stay")
+    (is (= {:sets 2 :reps 30 :kg nil} (:plan (nth (:items moved) 2))) "against that day's plan")
+    (is (= 7 (:program_id (session/payload moved))))))
+
+(deftest how-many-more-afterwards
+  (let [s (-> (session/begin {:id "one" :date "2026-12-29" :session "A" :equipment "gym" :after? true
+                              :entries [{:exercise "squat" :target {:sets 2 :reps 6 :kg 60}}]})
+              (session/left-after 0 1))
+        lefts #(map :left (get-in (session/payload %) [:exercises 0 :sets]))]
+    (is (= [nil 1] (lefts s)) "it is about the last set")
+    (is (= [nil nil] (lefts (session/left-after s 0 1))) "tapped again")))

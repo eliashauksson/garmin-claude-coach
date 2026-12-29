@@ -7,7 +7,8 @@
             [coach.season :as season]
             [coach.strength :as strength]
             [coach.strength-data :as data]
-            [coach.strength-sports :as sports]))
+            [coach.strength-sports :as sports]
+            [next.jdbc :as jdbc]))
 
 (def ^:private today "A Wednesday; its week begins on 2026-03-02." "2026-03-04")
 
@@ -223,6 +224,56 @@
         (data/save-log! ds "log-00001" (log today "A" (did "squat" 10 60 3)) today)
         (is (= {b "B" c "A"} (data/planned-letters ds today)))
         (is (= [nil "B"] (map :strength_session (data/with-letters ds (map #(plan/workout ds %) [run b]) today))))))))
+
+(deftest a-session-fits-the-day-it-is-planned-for
+  (with-athlete {}
+    (fn [ds]
+      ;; only A loads the legs
+      (started ds {:A [squat] :B [{:exercise "pullup" :sets 3 :reps 5} plank]})
+      (let [upper (gym! ds "2026-03-06" "GYM_UPPER") lower (gym! ds "2026-03-09" "GYM_LOWER") free
+            (gym! ds "2026-03-13" "GYM_MAINT")]
+        (is (= {upper "B" lower "A" free "B"} (data/planned-letters ds today)) "no heavy legs on an upper-body day")
+        (is (= :B (:next (data/overview ds today))) "the page begins with the one planned next")))))
+
+(deftest a-session-only-the-watch-recorded
+  (with-athlete {}
+    (fn [ds]
+      (started ds {:A [squat] :B [squat plank]})
+      (data/save-log! ds "log-00001" (log "2026-03-02" "A" (did "squat" 10 60 3)) today)
+      (let [done (gym! ds "2026-03-03") later (gym! ds "2026-03-06")]
+        (is (= "B" ((data/planned-letters ds today) later)) "A is logged")
+        (plan/update-workout! ds done {:status "done"})
+        (is (= "A" ((data/planned-letters ds today) later)) "B was done on Tuesday")
+        (data/save-log! ds "log-00002" (log "2026-03-03" "B" (did "squat" 10 60 3)) today)
+        (is (= "A" ((data/planned-letters ds today) later)) "logged later it counts once")))))
+
+(deftest a-log-belongs-to-the-program-it-was-begun-with
+  (with-athlete {}
+    (fn [ds]
+      (let [old (started ds {:A [squat] :B [plank]})
+            _   (started ds {:A [plank] :B [squat]})]
+        (data/save-log! ds "log-00001" (assoc (log today "A" (did "squat" 10 60 3)) :program_id old) today)
+        (is (= old (:program_id (first (data/logs ds)))) "sent after another program was accepted")
+        (is (= :A (:next (data/overview ds today))) "the new one still begins with A")
+        (jdbc/execute! ds ["UPDATE strength_programs SET created_at = '2026-03-01T08:00:00Z'"])
+        (gym! ds "2026-03-03")
+        (data/save-log! ds "log-00003" (assoc (log "2026-03-03" "B" (did "squat" 10 60 3)) :program_id old) today)
+        (is (= :A (:next (data/overview ds today))) "a planned day ticked off by it isn't the new one's either")
+        (data/save-log! ds "log-00002" (assoc (log today "A" (did "plank" 30 nil 2)) :program_id 999) today)
+        (is (= :B (:next (data/overview ds today))) "an unknown one is the running one")))))
+
+(deftest what-an-earlier-day-asked-for
+  (with-athlete {:date "2026-07-18"}
+    (fn [ds]
+      (started ds {:A [squat plank] :B [plank]})
+      (data/save-log! ds "log-00001" (log "2026-03-04" "A" (did "squat" 10 60 3)) "2026-07-10")
+      (let [on #(mapv (juxt :exercise (comp (juxt :reps :kg) :target) (comp boolean :rest))
+                      (:A (data/day-sessions ds %)))]
+        (is (= [["squat" [10 60] false] ["plank" [30 nil] false]] (on "2026-03-04")) "before that day's own log")
+        (is (= ["squat" [10 62.5] false] (first (on "2026-03-11"))) "still learning, one step up")
+        ;; week 6 of 20 has 6 repetitions: 60 × 42 / 38 = 66.3
+        (is (= ["squat" [6 65] false] (first (on "2026-04-08"))) "the heavy weeks"))
+      (is (thrown? Exception (data/day-sessions ds "yesterday"))))))
 
 (defn- recorded! [ds id at sport]
   (db/upsert-activities! ds [{:id id :date today :start_time_local (str today " " at) :sport sport :name "Gym"

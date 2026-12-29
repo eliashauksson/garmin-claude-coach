@@ -1028,7 +1028,7 @@ For the Strength page (S31, 2026-12-29). We read abstracts or summaries only.
   (8 studies in young men) [8]. [B]
 - **Choosing the weight:** Going by repetitions left works about as well as using percentages of a tested maximum [9]. [B]
 
-The Strength page explains that trials test whole programs. How much each exercise contributes remains unknown.
+Trials test whole programs. How much each exercise contributes remains unknown.
 
 1. Llanos-Lagos C et al. (2024). https://doi.org/10.1007/s40279-023-01978-y
 2. Hip and core training in new runners, randomised trial (2024). https://pubmed.ncbi.nlm.nih.gov/38724071/
