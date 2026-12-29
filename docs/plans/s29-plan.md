@@ -1,4 +1,4 @@
-**Draft, not approved.**
+**Approved by the user 2026-12-29.**
 
 # S29 plan: Laps from the watch
 
