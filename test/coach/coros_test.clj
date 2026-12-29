@@ -8,6 +8,7 @@
             [coach.gear-data :as gear-data]
             [coach.mcp :as mcp]
             [coach.source :as source]
+            [coach.sync :as sync]
             [coach.sync.sources :as sources]
             [next.jdbc :as jdbc])
   (:import (java.time Instant)))
@@ -169,6 +170,8 @@
     (.deleteOnExit f)
     (doto (db/datasource (str f)) db/migrate!)))
 
+(def pressed-laps [{:start 0 :sec 300.0 :m 1000.0} {:start 300 :sec 700.0 :m 3000.0}])
+
 (defn- fake-source [summaries fetched fail-on]
   (reify source/ActivitySource
     (list-activities [_ _ _] summaries)
@@ -178,7 +181,8 @@
       (let [time (or time "10:00:00")]
         {:activity {:id id :date date :start_time_local (str date "T" time) :start_time_gmt (str date "T" time)
                     :sport "road_biking" :name "Ride" :moving_s 3600.0 :duration_s 3700.0 :raw {:source "coros"}}
-         :stream   {:t [0 1 2] :hr [120 121 122]}}))))
+         :stream   {:t [0 1 2] :hr [120 121 122]}
+         :laps     {:laps pressed-laps :raw [{"total_distance" 1000.0}]}}))))
 
 (defn- ids [ds] (map :id (db/query ds ["SELECT id FROM activities ORDER BY id"])))
 
@@ -201,6 +205,7 @@
       (is (= [id1 id2] (ids ds)))
       (is (= [120 121 122] (:hr (db/load-stream ds id2))))
       (is (some? (first (db/query ds ["SELECT * FROM activity_metrics WHERE activity_id = ?" id2]))))
+      (is (= pressed-laps (db/load-laps ds id2)))
       (is (some? (db/get-state ds :coros_synced_through))))
     (testing "rides already stored aren't fetched again"
       (reset! fetched [])
@@ -256,6 +261,46 @@
                              ds "coros" :coros_synced_through "2025-01-01")
       (is (sources/garmin-duplicate? ds garmin-copy))
       (is (not (sources/garmin-duplicate? ds (assoc garmin-copy :start_time_gmt "2025-03-05T16:00:00")))))))
+
+(deftest laps-of-a-ride-on-both
+  (let [asked (atom 0)
+        sync! (fn [garmins-laps stream & [{:keys [time answer]}]]
+                (let [ds (temp-ds) gid (:id garmin-copy)]
+                  (db/upsert-activities! ds [garmin-copy])
+                  (db/save-stream! ds gid stream nil)
+                  (when garmins-laps (db/save-laps! ds gid {:laps garmins-laps :raw {}}))
+                  (sources/activities-only! (fake-source [{:id big :date "2025-03-05" :time (or time "10:10:30")}]
+                                                         (atom []) nil)
+                                            ds "coros" :coros_synced_through "2025-01-01")
+                  (when answer
+                    (dotimes [_ 2]
+                      (sync/sync-laps! (reify source/LapSource
+                                         (fetch-laps [_ _] (swap! asked inc) {:laps answer :raw {}})) ds)))
+                  (db/load-laps ds gid)))
+
+        ;; the ride began at 10:09:09 on Garmin and at 10:10:30 on COROS
+        shifted (mapv #(update % :start + 81) pressed-laps)]
+    (testing "Garmin has none of its own: COROS's, counted from the start of the recording that is kept"
+      (is (= shifted (sync! nil {:t [0 1]})))
+      (is (= shifted (sync! [] {:t [0 1]})))
+      (is (= shifted (sync! [{:start 0 :sec 9.0 :m 5000.0} {:start 9 :sec 9.0 :m 5000.0}] {:t [0 1]})) "automatic ones")
+      (is (= pressed-laps (sync! nil nil)) "COROS's recording is the one kept"))
+    (testing "automatic ones aren't worth it"
+      (with-redefs [pressed-laps [{:start 0 :sec 300.0 :m 5000.0} {:start 300 :sec 301.0 :m 5000.0}]]
+        (is (nil? (sync! nil {:t [0 1]})))))
+    (testing "Garmin's own stay"
+      (let [own [{:start 0 :sec 60.0 :m 500.0} {:start 60 :sec 600.0 :m 4000.0}]]
+        (is (= own (sync! own {:t [0 1]})))
+        (testing "also when Garmin is asked only afterwards, once"
+          (is (= own (sync! nil {:t [0 1]} {:answer own})))
+          (is (= 1 @asked)))))
+    (testing "Garmin, asked afterwards, has only automatic ones: COROS's stay, and it isn't asked again"
+      (reset! asked 0)
+      (is (= shifted (sync! nil {:t [0 1]} {:answer []})))
+      (is (= 1 @asked)))
+    (testing "COROS began 9 s before Garmin's recording: that much of the first lap isn't on it"
+      (is (= [{:start 0 :sec 300.0 :span 291.0 :m 1000.0} {:start 291 :sec 700.0 :m 3000.0}]
+             (sync! nil {:t [0 1]} {:time "10:09:00"}))))))
 
 (deftest relinking-keeps-the-athletes-choice-of-gear
   (let [ds   (temp-ds)

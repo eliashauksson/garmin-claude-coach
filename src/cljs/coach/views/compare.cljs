@@ -114,6 +114,52 @@
                       (difference hr usual_hr bpm (< hr usual_hr) (t "{0} higher" by) (t "{0} lower" by)))))]]]
           [:div.sub (t "{0} of a similar length and climbing in the 12 months before." count)])))
 
+(defn- session-name
+  "6 × 1 km, 5 × 3 min, 8 × 400 m."
+  [{:keys [n by size]}]
+  (str n " × " (cond (= "sec" (some-> by name)) (if (zero? (mod (js/Math.round (/ size 5)) 12))
+                                                  (str (js/Math.round (/ size 60)) " min")
+                                                  (ui/hms (* 5 (js/Math.round (/ size 5)))))
+                     (>= size 995)              (str (/ (js/Math.round (/ size 10)) 100) " km")
+                     :else                      (let [step (if (< size 100) 5 10)] ; a pool's 25 m
+                                                  (str (* step (js/Math.round (/ size step))) " m")))))
+
+(defn- fast-speed "The speed over all the fast laps of a session, in m/s; nil without distances." [{:keys [m sec]}]
+  (when m (/ m sec)))
+
+(defn- gap-text "What lies between two speeds in m/s, in the family's words: 7 s /km, 1.2 km/h." [family v u]
+  (let [unit (if (= "swim" family) 100 1000)]
+    (if (= "bike" family)
+      (str (ui/fixed (js/Math.abs (* 3.6 (- v u))) 1) " km/h")
+      (str (parts/span (- (/ unit v) (/ unit u))) (if (= "swim" family) " /100 m" " /km")))))
+
+(defn- against-text
+  "How much faster `v` is than `usual`, both m/s, in the family's words; nil when they look the same."
+  [family v usual]
+  (when-not (= (parts/speed-text family v) (parts/speed-text family usual))
+    (let [by (gap-text family v usual)]
+      (if (> v usual) (t "{0} faster" by) (t "{0} slower" by)))))
+
+(defn- sessions-card [[this before :as sessions] family]
+  (let [[v u] (map fast-speed [this before])]
+    (card (t "The same session before") "same-session"
+          [:div [:b (session-name this)]
+           (when (and v u)
+             (str ": " (if-let [d (against-text family v u)]
+                         (t "fast laps {0} than last time." d)
+                         (t "fast laps as quick as last time."))))]
+          [:div.table-wrap
+           [:table.plain-rows
+            [:thead [:tr [:th ""] [:th ""] [:th.r (if (= "bike" family) (t "Speed") (t "Pace"))] [:th.r "bpm"]]]
+            [:tbody
+             (for [[i {:keys [id date hr] :as s}] (map-indexed vector sessions)]
+               [:tr {:replicant/key id}
+                [:td (if (zero? i) [:b (t "This one")] [:a.plain {:href (str "#/activities/" id)} (ui/date-long date)])]
+                [:td (session-name s)]
+                [:td.r [:b (some->> (fast-speed s) (parts/speed-text family))]]
+                [:td.r (some-> hr js/Math.round)]])]]]
+          [:div.sub (t "Averages over the fast laps.")])))
+
 (defn- year-card [{:keys [year this before week]} family]
   (let [km?   (pos? (:km this))
         value (if km? :km #(/ (:sec %) 3600))
@@ -143,6 +189,7 @@
      [:div.row
       (when (seq (:standing d)) (standing-card (:standing d) family))
       (for [p (take 2 (:places d))] (place-card p (:id a)))
+      (when (seq (:sessions d)) (sessions-card (:sessions d) family))
       (when (:similar d) (similar-card (:similar d) family))
       (year-card (:year d) family)]
      (when-let [more (seq (drop 2 (:places d)))]
@@ -153,23 +200,24 @@
                                  (rank-text rank (count efforts)))]))])]))
 
 ;; ---------------------------------------------------------------------------
-;; Splits and climbs. The chosen row is kept in [:ui :splits] and shows in the charts and on the map
+;; Splits, climbs and laps. The chosen row is kept in [:ui :splits] and shows in the charts and on the map
 
-(defn- rows-of [d tab] (if (= "climbs" tab) (:climbs d) (:splits d)))
+(defn- rows-of [d tab] (get d (keyword tab)))
 
 (defn- choice
   "The tab and row chosen on this activity's page."
   [d activity-id {:keys [id tab row]}]
   (let [mine? (= id activity-id)
-        tab   (if (or (empty? (:splits d)) (and mine? (= "climbs" tab) (seq (:climbs d)))) "climbs" "splits")]
+        there (filter #(seq (rows-of d %)) ["splits" "laps" "climbs"])
+        tab   (or (when mine? (some #{tab} there)) (when (:session d) (some #{"laps"} there)) (first there))]
     {:tab tab :row (when (and mine? row (< row (count (rows-of d tab)))) row)}))
 
 (defn chosen
-  "The chosen split or climb as [start end] in seconds of the recording, nil without one."
+  "The chosen split, climb or lap as [start end] in seconds of the recording, nil without one."
   [d activity-id ui-splits]
   (let [{:keys [tab row]} (choice d activity-id ui-splits)]
-    (when-let [{:keys [start sec]} (when row (nth (rows-of d tab) row))]
-      [start (+ start sec)])))
+    (when-let [{:keys [start sec span]} (when row (nth (rows-of d tab) row))]
+      [start (+ start (or span sec))])))
 
 (defn- split-label [{:keys [from to]} split-m last?]
   (cond (not= 1000 split-m)                 (str (/ from 1000) "–" (ui/fixed (/ to 1000) (if last? 1 0)))
@@ -190,52 +238,71 @@
               :else
               (t "The second half was {0} slower than the first." (parts/span gap)))))))
 
+(defn- evenness
+  "How even the fast laps of an interval session were, nil without one."
+  [{:keys [slowest fastest n] :as session} family]
+  (when-let [v (when session (fast-speed session))]
+    (str (t "{0} fast laps, {1} on average." n (parts/speed-text family v)) " "
+         (t "{0} between the fastest and the slowest." (gap-text family fastest slowest)))))
+
+(defn- lap-kind [kind fast]
+  (cond fast (t "fast") (= "warmup" kind) (t "warm-up") (= "cooldown" kind) (t "cool-down") (= "rest" kind) (t "easy")))
+
 (defn splits-card
-  "The kilometres (5 km on a ride) and the climbs of the activity `a`; tapping a line marks it."
+  "The kilometres (5 km on a ride), the climbs and the watch's laps of the activity `a`; tapping a line marks it."
   [d a ui-splits]
   (let [family  (name (:id (ui/family (:sport a))))
         id      (:id a)
         {:keys [tab row]} (choice d id ui-splits)
         climbs? (= "climbs" tab)
+        laps?   (= "laps" tab)
         rows    (vec (rows-of d tab))
-        speed   (fn [{:keys [from to sec]}] (if (pos? sec) (/ (- to from) sec) 0))
-        speeds  (map speed rows)
+        speed   (fn [{:keys [from to sec m]}] (if (pos? sec) (/ (if laps? (or m 0) (- to from)) sec) 0))
+        speeds  (filter pos? (map speed rows))
         top     (apply max 0 speeds)
         low     (* 0.6 (apply min top speeds))
         pick    (fn [i] [[:set-ui :splits {:id id :tab tab :row (when (not= i row) i)}]])
-        heads   [(cond climbs? (t "Climb") (= 1000 (:split_m d)) "km" :else "km")
-                 (when climbs? (t "Distance")) "" (if (= "bike" family) (t "Speed") (t "Pace"))
-                 (if climbs? (t "Time") (t "Up / down")) (if climbs? "m/h" "bpm")]]
+        tabs    (for [[k label] [["splits" (if (= 1000 (:split_m d)) (tk "Every km") (tk "Every 5 km"))]
+                                 ["laps" (tk "Laps")] ["climbs" (tk "Climbs")]]
+                      :when (seq (rows-of d k))]
+                  [k label])
+        heads   [(cond climbs? (t "Climb") laps? (t "Lap") :else "km")
+                 (when (or climbs? laps?) (t "Distance")) "" (if (= "bike" family) (t "Speed") (t "Pace"))
+                 (if (or climbs? laps?) (t "Time") (t "Up / down")) (if climbs? "m/h" "bpm")]]
     (when (seq rows)
       [:div {:replicant/key "splits"}
        (ui/card {}
-                [:div.lab.card-title (if climbs? (t "Climbs") (t "Splits")) (ui/info "splits") [:span.sp]
-                 (when (and (seq (:splits d)) (seq (:climbs d)))
-                   (ui/seg tab [["splits" (if (= 1000 (:split_m d)) (tk "Every km") (tk "Every 5 km"))]
-                                ["climbs" (tk "Climbs")]]
-                           [:choose-splits id] {:soft? true}))]
-                (when-let [h (when-not climbs? (halves d family))] [:div [:b h]])
+                [:div.lab.card-title (cond climbs? (t "Climbs") laps? (t "Laps") :else (t "Splits"))
+                 (ui/info (if laps? "laps" "splits")) [:span.sp]
+                 (when (next tabs) (ui/seg tab tabs [:choose-splits id] {:soft? true}))]
+                (when-let [h (cond laps? (evenness (:session d) family) (not climbs?) (halves d family))] [:div [:b h]])
                 [:div.sub (t "Tap a line to see it in the charts and on the map.")]
                 [:div.table-wrap.splits
                  [:table.plain-rows
                   [:thead [:tr (for [[i h] (map-indexed vector heads) :when h]
-                                 [:th {:replicant/key i :class (remove nil? [(when (> i 2) "r")
-                                                                                (when (= 4 i) "narrow-hide")
-                                                                             (when (= 2 i) "bar-col")])} h])]]
+                                 [:th {:replicant/key i
+                                       :class (remove nil? [(when (> i 2) "r") (when (= 2 i) "bar-col")
+                                                            ;; no room on a phone: the bars of laps, or the climbing
+                                                            (when (= (if laps? 2 4) i) "narrow-hide")])}
+                                  h])]]
                   [:tbody
-                   (for [[i {:keys [from to sec hr up down place] :as r}] (map-indexed vector rows)]
+                   (for [[i {:keys [from to sec hr up down place m kind fast] :as r}] (map-indexed vector rows)]
                      [:tr.click {:replicant/key i :class (when (= i row) "on") :tabindex 0
                                  :on {:click (pick i) :keydown [[:on-enter-key (first (pick i))]]}}
-                      [:td [:b (cond (not climbs?) (split-label r (:split_m d) (= i (dec (count rows))))
+                      [:td [:b (cond laps? (str (inc i) (some->> (lap-kind kind fast) (str " · ")))
+                                     (not climbs?) (split-label r (:split_m d) (= i (dec (count rows))))
                                      (parts/named? place) (parts/place-name place)
                                      :else         (t "at km {0}" (ui/fixed (/ from 1000) 1)))]]
                       (when climbs? [:td (str (ui/km (- to from)) " km")])
-                      [:td.bar-col [:div.cmp-bar {:class family
-                                                  :style {:width (str (max 4 (* 100 (/ (- (speed r) low)
-                                                                                        (max 1e-9 (- top low)))))
-                                                                      "%")}}]]
-                      [:td.r [:b (first (str/split (parts/speed-text family (speed r)) #" "))]]
-                      [:td.r.narrow-hide (if climbs?
+                      (when laps?
+                        [:td (when m
+                               (if (= "swim" family) (str (js/Math.round m) " m") (str (ui/km m) " km")))])
+                      [:td.bar-col {:class (when laps? "narrow-hide")}
+                       [:div.cmp-bar {:class (if (and laps? (:session d) (not fast)) "" family)
+                                      :style {:width (str (max 4 (* 100 (/ (- (speed r) low) (max 1e-9 (- top low)))))
+                                                          "%")}}]]
+                      [:td.r [:b (when (pos? (speed r)) (first (str/split (parts/speed-text family (speed r)) #" ")))]]
+                      [:td.r {:class (when-not laps? "narrow-hide")} (if (or climbs? laps?)
                                            (ui/hms sec)
                                            (when up (str "+" (js/Math.round up) " / −" (js/Math.round down) " m")))]
                       [:td.r (if climbs? (ui/thousands (/ up sec (/ 1 3600))) (some-> hr js/Math.round))]])]]])])))

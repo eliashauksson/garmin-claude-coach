@@ -3,7 +3,8 @@
   inside it (`best`), the records and how they improved (`history`), its place on its day (`standing`), and similar
   activities (`similar`).
 
-  Times are by the clock, stops included: nobody gets a record by pausing the watch. Stretches a runner or a rider
+  Times are by the clock, stops included: nobody gets a record by pausing the watch. Only the
+  longest time leaves them out, as the list of activities does. Stretches a runner or a rider
   can't have done (GPS jumps, lifts) never count."
   (:require [coach.repeats :as repeats]
             [coach.sport :as sport]))
@@ -174,17 +175,20 @@
                  (and hr (pos? sec)) (assoc :hr (/ (- (at-hr (inc k)) (at-hr k)) sec)))))))))
 
 ;; ---------------------------------------------------------------------------
-;; Records. An activity is {:id :date :sport :distance_m :duration_s :elev_gain_m :efforts :power}, :efforts from `best`
-;; and :power {"300" watts}
+;; Records. An activity is {:id :date :sport :distance_m :moving_s :duration_s :elev_gain_m :efforts :power},
+;; :efforts from `best` and :power {"300" watts}
 
 (defn lower-is-better? [{:keys [metres climb]}] (boolean (or metres climb)))
+
+(defn- moving-secs "Without breaks, as the list of activities shows it." [{:keys [moving_s duration_s]}]
+  (or moving_s duration_s))
 
 (defn value
   "What an activity reached for a record of its family (`kinds`), nil for nothing."
   [{:keys [id field watts]} {:keys [sport efforts power] :as activity}]
   (cond
     watts (when (sport/unassisted-ride? sport) (get power (str watts)))
-    field (let [v (get activity field)]
+    field (let [v (if (= :duration_s field) (moving-secs activity) (get activity field))]
             (when (and v (pos? v) (not (re-find #"^e_" (str sport)))
                        (or (= :duration_s field) (not (indoors? sport))))
               v))
@@ -247,7 +251,7 @@
 
 (defn- median [xs] (let [s (vec (sort xs))] (when (seq s) (nth s (quot (count s) 2)))))
 (defn- climb-per-km [{:keys [elev_gain_m distance_m]}] (/ (or elev_gain_m 0) (/ distance_m 1000.0)))
-(defn- pace [{:keys [moving_s duration_s distance_m]}] (/ (or moving_s duration_s) (/ distance_m 1000.0)))
+(defn- pace [{:keys [distance_m] :as activity}] (/ (moving-secs activity) (/ distance_m 1000.0)))
 
 (defn similar
   "The activity against those like it in the 12 months before (`since` … its day): the same family, a length within
@@ -256,7 +260,7 @@
   (pace × (heart rate − resting)), nil without heart rates."
   [activity activities since resting]
   (let [comparable? (fn [a] (and (repeats/family (:sport a)) (:distance_m a) (> (:distance_m a) 500)
-                                 (or (:moving_s a) (:duration_s a))))]
+                                 (moving-secs a)))]
     (when (comparable? activity)
       (let [g    (climb-per-km activity)
             like (filterv (fn [a]

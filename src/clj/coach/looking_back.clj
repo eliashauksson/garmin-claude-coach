@@ -12,6 +12,7 @@
             [coach.db :as db]
             [coach.efforts :as efforts]
             [coach.i18n :as i18n]
+            [coach.laps :as laps]
             [coach.map-names :as map-names]
             [coach.naming :as naming]
             [coach.repeats :as repeats]
@@ -123,7 +124,7 @@
 
 (defn- retrim!
   "A recording that shares most of a known climb but joins or leaves it elsewhere: cuts the climb to what they share
-  and times everyone again."
+  and times everyone again. Returns its id when it did."
   [ds line-for {:keys [id line full_points family]} other]
   (when-let [stretch (repeats/shared line other)]
     (let [[i j :as cut] (repeats/trimmed line [stretch])]
@@ -134,24 +135,60 @@
           (jdbc/execute! ds ["UPDATE places SET map_version = NULL, points = ?, south = ?, north = ?, west = ?,
                               east = ?, data = ? WHERE id = ?"
                              (count (:lat climb)) s n w e (pack-line climb) id])
-          (time-climb! ds line-for id climb (lines-near ds family [s n w e])))))))
+          (time-climb! ds line-for id climb (lines-near ds family [s n w e]))
+          id)))))
+
+(defn- known-climb?
+  "Whether a place already is this climb, or nearly."
+  [ds family climb]
+  (some #(repeats/covers? (:line %) climb) (places-near ds "climb" family (repeats/box climb))))
+
+(defn- twins-of [climb others]
+  (filter #(and (not= (:id climb) (:id %)) (repeats/covers? (:line %) (:line climb))) others))
+
+(defn- drop-twins!
+  "After cutting a climb: when another one is now nearly the same, one of them goes. One with a name never does; one
+  the athlete can see stays rather than a hidden one, then the shorter one. More recordings go up all of the shorter
+  one, so its way and times are kept."
+  [ds family place-id]
+  (when-let [row (first (db/query ds ["SELECT * FROM places WHERE id = ?" place-id]))] ; not gone as a twin itself
+    (let [me    (with-line row)
+          twins (twins-of me (places-near ds "climb" family (box-of row)))
+          rank  #(cond (pos? (:hidden %)) 2 (:name %) 0 :else 1)
+          [stays & others] (sort-by (juxt rank :points :id) (cons me twins))
+          goes  (remove :name others)
+          best  (first (sort-by :points goes))]
+      (when (and best (< (:points best) (:points stays)))
+        (jdbc/execute! ds ["DELETE FROM place_efforts WHERE place_id = ?" (:id stays)])
+        (jdbc/execute! ds ["UPDATE place_efforts SET place_id = ? WHERE place_id = ?" (:id stays) (:id best)])
+        (jdbc/execute! ds ["UPDATE places SET (points, full_points, south, north, west, east, data, map_version) =
+                              (SELECT points, full_points, south, north, west, east, data, NULL
+                               FROM places WHERE id = ?)
+                            WHERE id = ?" (:id best) (:id stays)]))
+      (doseq [{:keys [id]} goes
+              table ["place_efforts WHERE place_id" "places WHERE id"]]
+        (jdbc/execute! ds [(str "DELETE FROM " table " = ?") id])))))
 
 (defn- match-climbs! [ds line-for id family line]
-  (let [known (places-near ds "climb" family (repeats/box line))]
-    (doseq [{climb :line place-id :id :as place} known]
-      (if-let [ps (seq (climbed climb line))]
-        (run! #(save-effort! ds place-id id line % true) ps)
-        (retrim! ds line-for place line))))
+  (let [known (places-near ds "climb" family (repeats/box line))
+        cut   (keep (fn [{climb :line place-id :id :as place}]
+                      (if-let [ps (seq (climbed climb line))]
+                        (run! #(save-effort! ds place-id id line % true) ps)
+                        (retrim! ds line-for place line)))
+                    known)]
+    (run! #(drop-twins! ds family %) (vec cut)))
   (doseq [stretch (repeats/climbs line)
           :let [climb (repeats/part line stretch)
                 box   (repeats/box climb)]
-          :when (not-any? #(repeats/covers? (:line %) climb) (places-near ds "climb" family box))
+          :when (not (known-climb? ds family climb))
           :let [others (remove #{id} (lines-near ds family box))
                 shares (into {} (keep (fn [o] (some->> (repeats/shared climb (line-for o)) (vector o)))) others)]
           ;; up it again in the same outing needs no other recording
           :when (or (seq shares) (>= (count (climbed climb line)) 2))
-          :let [cut  (if (seq shares) (repeats/part climb (repeats/trimmed climb (vals shares))) climb)
-                done (filterv #(seq (climbed cut (line-for %))) others)]
+          :let [cut  (if (seq shares) (repeats/part climb (repeats/trimmed climb (vals shares))) climb)]
+          ;; a longer way up is often cut to a climb that is known
+          :when (not (known-climb? ds family cut))
+          :let [done (filterv #(seq (climbed cut (line-for %))) others)]
           ;; twice in one recording is a climb done again too
           :when (>= (+ (count done) (count (climbed cut line))) 2)]
     (let [place-id (insert-place! ds {:kind "climb" :family family :line cut :full (count (:lat climb))})]
@@ -227,6 +264,11 @@
   [ds]
   (when (not= (str repeats/version) (db/get-state ds :repeats_version))
     (jdbc/with-transaction [tx ds]
+      ;; a hidden copy of a climb still in the list would hide that one too, as it would count as known
+      (doseq [{:keys [id family] :as p} (db/query tx ["SELECT * FROM places
+                                                       WHERE kind = 'climb' AND hidden = 1 AND name IS NULL"])
+              :when (some (comp zero? :hidden) (twins-of (with-line p) (places-near tx "climb" family (box-of p))))]
+        (jdbc/execute! tx ["DELETE FROM places WHERE id = ?" id]))
       (doseq [sql ["DELETE FROM place_efforts" "DELETE FROM activity_lines"
                    "DELETE FROM places WHERE name IS NULL AND hidden = 0"]]
         (jdbc/execute! tx [sql])))
@@ -578,9 +620,30 @@
 
 (defn- split-length [sport] (case (sport/family sport) "bike" 5000 ("run" "hike" "ski") 1000 nil))
 
+(def ^:private sessions-shown 5)
+
+(defn- same-sessions
+  "The last times the athlete did the interval session of activity `a`, that one first; nil when it was the first,
+  or without distances, as for strength exercises."
+  [ds {:keys [id sport]} family session]
+  (when-not (or (nil? (:by session)) (nil? (:m session)) (str/starts-with? (str sport) "e_"))
+    (let [stored (into {} (map (juxt :activity_id :laps))
+                       (db/query ds ["SELECT activity_id, laps FROM activity_laps WHERE laps <> '[]'"]))
+          before (->> (take-while #(not= id (:id %)) family)
+                      reverse
+                      (remove #(str/starts-with? (str (:sport %)) "e_"))
+                      (keep (fn [a] (when-let [s (some-> (stored (:id a)) db/read-json laps/session)]
+                                      (when (and (:m s) (laps/same? session s))
+                                        ;; told as this one is: 5 × 1 km, not 5 × 4 min
+                                        (merge (brief a) s (when-let [size (get (:lengths s) (:by session))]
+                                                             {:by (:by session) :size size}))))))
+                      (take (dec sessions-shown)))]
+      (when (seq before) (into [session] before)))))
+
 (defn compared
   "How an activity compares with the others: what it was best at on its day, its rank on its climbs and routes, similar
-  ones, the year so far; and its splits and climbs. Nil when there is no such activity."
+  ones, the year so far, the same interval session before; and its splits, climbs and laps. Nil when there is
+  no such activity."
   [ds id]
   (let [all (all-activities ds)]
     (when-let [{:keys [date sport] :as a} (first (filter #(= id (:id %)) all))]
@@ -593,7 +656,9 @@
             ds-m    (mapv (:dist stream []) timed)
             dist-at (fn [sec] (when (> (count timed) 1) (first (repeats/at-distances ts ds-m [sec]))))
             since   (str (.minusYears (java.time.LocalDate/parse date) 1))
-            similar (efforts/similar a family since (resting-hr ds date))]
+            similar (efforts/similar a family since (resting-hr ds date))
+            laps    (let [ls (db/load-laps ds id)] (when-not (laps/automatic? ls) ls))
+            session (laps/session laps)]
         {:updating (updating?)
          :standing (mapv (fn [s] (update s :beaten #(some-> % :activity brief)))
                          (efforts/standing (first (filter #(= id (:id %)) family)) family (left-out ds)))
@@ -602,4 +667,7 @@
          :year     (year-so-far a all)
          :split_m  (split-length sport)
          :splits   (some->> (split-length sport) (efforts/splits stream))
-         :climbs   (when line (climbs-of line dist-at places))}))))
+         :climbs   (when line (climbs-of line dist-at places))
+         :laps     (laps/marked laps)
+         :session  session
+         :sessions (same-sessions ds a family (merge (brief a) session))}))))

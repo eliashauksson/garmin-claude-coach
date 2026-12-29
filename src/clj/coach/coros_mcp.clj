@@ -12,6 +12,7 @@
             [coach.coros-auth :as coros-auth]
             [coach.fit :as fit]
             [coach.i18n :refer [t]]
+            [coach.laps :as laps]
             [coach.mcp :as mcp]
             [coach.source :as source])
   (:import (java.net URI)
@@ -250,7 +251,8 @@
                                      {:kind :coros :answer (str answer)})))
           msgs   (fit/decode (download url))]
       {:activity (activity-row summary msgs)
-       :stream   (fit/records->stream (get msgs "record") {:zero-means-none zero-means-none})})))
+       :stream   (fit/records->stream (get msgs "record") {:zero-means-none zero-means-none})
+       :laps     {:laps (laps/from-fit msgs) :raw (vec (get msgs "lap"))}})))
 
 (defn connect!
   "A connected MCP client with the stored login (no source around it)."

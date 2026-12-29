@@ -10,6 +10,7 @@
   gets the per-second data if it has none."
   (:require [coach.analysis :as analysis]
             [coach.db :as db]
+            [coach.laps :as laps]
             [coach.season :as season]
             [coach.source :as source]
             [next.jdbc])
@@ -50,6 +51,10 @@
                               start_time_gmt start_time_gmt same-ride-s
                               start_time_gmt start_time_local same-ride-s])))))
 
+(defn- seconds-between "From the start of the stored activity `id` to that of `activity`, nil without both." [ds id activity]
+  (:s (first (db/query ds ["SELECT strftime('%s', ?) - strftime('%s', start_time_gmt) AS s FROM activities WHERE id = ?"
+                           (:start_time_gmt activity) id]))))
+
 (defn samples [ds id]
   (or (:samples (first (db/query ds ["SELECT samples FROM activity_streams WHERE activity_id = ?" id]))) 0))
 
@@ -59,27 +64,41 @@
                              merged = excluded.merged"
                           source (str source-id) activity-id (if merged? 1 0)]))
 
+(defn- merge-laps!
+  "The laps of a ride that Garmin has too, when it has none of its own but automatic ones. If it wasn't asked yet, that
+  is left to `sync-laps!`. `shift`: seconds from the start of the recording that is kept to the start of this one."
+  [ds id read shift]
+  (when (and (:laps read) (not (laps/automatic? (:laps read))) (laps/automatic? (db/load-laps ds id)))
+    (db/save-laps! ds id {:raw   (:raw read)
+                          :asked (if (db/load-laps ds id) 1 0)
+                          :laps  (vec (for [{:keys [start sec span] :as l} (:laps read)
+                                            :let [from (+ start shift)]]
+                                        (cond-> (assoc l :start (max 0 from))
+                                          (neg? from) (assoc :span (max 0 (+ (or span sec) from))))))})))
+
 (defn store-source-activity!
   "Stores one activity from source `source` (its own id `source-id`):
   merged into the same ride from Garmin, else as an activity of its own.
   Returns the stored activity's id."
-  [ds source source-id {:keys [activity stream]}]
+  [ds source source-id {:keys [activity stream laps]}]
   (if-let [gid (same-ride ds activity true)]
-    (do (when (and stream (zero? (samples ds gid)))
-          (db/save-stream! ds gid stream nil))
-        (link! ds source source-id gid true)
-        gid)
+    (let [ours? (and stream (zero? (samples ds gid)))]
+      (when ours? (db/save-stream! ds gid stream nil))
+      (merge-laps! ds gid laps (if ours? 0 (or (seconds-between ds gid activity) 0)))
+      (link! ds source source-id gid true)
+      gid)
     (let [id (local-id (:start_time_gmt activity))]
       (db/upsert-activities! ds [(-> activity
                                      (assoc :id id)
                                      (update :raw assoc :source source :source_id (str source-id)))])
       (db/save-stream! ds id stream (when-not stream "no per-second data"))
+      (when laps (db/save-laps! ds id laps))
       (link! ds source source-id id false)
       id)))
 
 (defn drop-activity! [ds id]
   (doseq [t ["activity_streams" "activity_metrics" "activity_gear" "activity_things" "activity_lines"
-             "place_efforts" "record_exclusions"]]
+             "activity_laps" "place_efforts" "record_exclusions"]]
     (next.jdbc/execute! ds [(str "DELETE FROM " t " WHERE activity_id = ?") id]))
   ;; a climb or route keeps a piece of a recording: it goes with the last activity on it, unless the athlete named
   ;; or hid it
