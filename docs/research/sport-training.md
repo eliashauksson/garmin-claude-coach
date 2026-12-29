@@ -1010,22 +1010,25 @@ For recreational runners. What holds for the 5K stands in the chapter above, and
 
 ## Strength programs for all sports
 
-For the Strength page (S31, 2026-12-29). The sources were read as abstracts or summaries, not in full.
+For the Strength page (S31, 2026-12-29). We read abstracts or summaries only.
 
-- **Running:** loads of at least 80% of the maximum improved economy a little, lighter ones not clearly [1]. Hip and trunk
-  training: about a third fewer leg injuries in 325 new runners [2]. Stronger calves: 4% less energy in a small trial with
-  isometric work [3]. [B]
-- **Cycling:** 17 studies with 262 cyclists: better time trials and efficiency, low certainty; about 4 leg exercises with 3
-  to 4 sets, twice a week [4]. Trials used half squat, one-leg press, hip flexion and toe raise [5]. Hinge, row and trunk
-  are coaching practice. [B, C]
-- **Swimming:** strength plus swimming beat swimming alone, no method clearly best, mostly young competitors [6]. [B]
-- **Mountains:** strength plus endurance improved marching with a pack in soldiers (see Mountain sports). The choice of
-  exercises is coaching practice. [C]
-- **Triathlon:** 26 weeks, first 8 to 12 repetitions, then 1 to 6: better bike and run economy in 25 athletes [7]. [B]
-- **The same exercises for a season:** changing them often or at random may slow progress; small, planned variation can
-  help (8 studies, young men) [8]. [B]
-- **Weight by repetitions left** works about as well as percentages of a tested maximum [9]. [B]
-- Trials test whole programs. What each exercise adds is not known, and the page says so.
+- **Running:** Economy improved slightly at loads of at least 80% of the maximum. Lighter loads showed no clear benefit
+  [1]. Among 325 new runners, those who trained hips and trunk had about a third fewer leg injuries [2]. In a small
+  trial, isometric training made the calves stronger, and running took 4% less energy [3]. [B]
+- **Cycling:** Across 17 studies (262 cyclists), time trials and efficiency improved, with low certainty. Training involved
+  about 4 leg exercises for 3 to 4 sets twice a week [4]. Trials used the half squat, one-leg press, hip flexion and toe
+  raise [5]. Hinge, row and trunk work come from coaching practice. [B, C]
+- **Swimming:** The studies mostly involved young competitors. Strength plus swimming beat swimming alone.
+  No method clearly outperformed the others [6]. [B]
+- **Mountains:** Soldiers marched better with a pack after combined strength and endurance training (see Mountain sports).
+  Coaching practice guides exercise selection. [C]
+- **Triathlon:** Bike and run economy improved in 25 athletes over 26 weeks. They started with 8 to 12 repetitions and
+  moved to 1 to 6 [7]. [B]
+- **The same exercises for a season:** Frequent or random changes may slow progress. Small, planned changes can help
+  (8 studies in young men) [8]. [B]
+- **Choosing the weight:** Going by repetitions left works about as well as using percentages of a tested maximum [9]. [B]
+
+The Strength page explains that trials test whole programs. How much each exercise contributes remains unknown.
 
 1. Llanos-Lagos C et al. (2024). https://doi.org/10.1007/s40279-023-01978-y
 2. Hip and core training in new runners, randomised trial (2024). https://pubmed.ncbi.nlm.nih.gov/38724071/
