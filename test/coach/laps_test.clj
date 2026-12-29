@@ -14,7 +14,8 @@
                  {:laps [{:start_time_gmt "2030-05-01T08:00:00.0" :duration_seconds 600.0 :distance_meters 2000.0
                           :avg_hr_bpm 130.0 :elevation_gain_meters 10.0 :intensity_type "WARMUP" :workout_step_index 0}
                          {:start_time_gmt "2030-05-01T08:10:00.0" :duration_seconds 240.0
-                          :elapsed_duration_seconds 245.0 :distance_meters 1000.0 :avg_hr_bpm 165.0 :avg_power_watts 300.0 :elevation_gain_meters 0.0
+                          :elapsed_duration_seconds 245.0 :distance_meters 1000.0 :avg_hr_bpm 165.0
+                           :avg_power_watts 300.0 :elevation_gain_meters 0.0
                           :intensity_type "INTERVAL" :workout_step_index 1}]}
                  "2030-05-01 08:00:00")))
     (is (= laps (laps/from-fit
@@ -55,6 +56,17 @@
     (let [s (laps/session [(lap 200 40 "work") (lap 100 60 "rest") (lap 800 170 "work") (lap 100 60 "rest")
                            (lap 400 80 "work")])]
       (is (= [3 nil] ((juxt :n :by) s))))))
+
+(deftest the-fast-laps-are-marked
+  ;; starts in whole seconds, as Garmin gives them, up to half a second before the lap before has ended
+  (let [timed (fn [laps] (map (fn [l at] (assoc l :start (Math/round (double at)) :span (:sec l)))
+                              laps (reductions + 0 (map :sec laps))))
+        laps  (timed (mapcat (fn [_] [(lap 1000 240.4 "work" 1) (lap 400 180.4 "rest" 2)]) (range 4)))
+        cut   (timed (mapcat (fn [_] [(lap 1000 240 "work" 1) (lap 1000 244 "work" 1) (lap 400 200 "rest" 2)])
+                             (range 3)))]
+    (is (= [true nil true nil true nil true nil] (map :fast (laps/marked laps))))
+    (is (= [true true nil true true nil true true nil] (map :fast (laps/marked cut))))
+    (is (every? (comp nil? :fast) (laps/marked (timed [(lap 1000 300) (lap 1000 301)]))))))
 
 (deftest no-interval-session
   (let [kms (fn [& secs] (map #(lap 1000 %) secs))]

@@ -23,10 +23,10 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   write-only server (`garmin-mcp/write-tools`, refused while a sync runs), COROS via `coros-mcp/call-write`; remembers what was sent so resending replaces it
 - device-workout: pure, a planned session's blocks as a Garmin workout / COROS course, and `sendable`
 - source: `DataSource` protocol (read-only), `HealthSource` (sleep breathing history, weigh-ins, acclimation, strength sets),
-  `ActivitySource` for activity-only sources · garmin-mcp: DataSource over a local garmin_mcp server · mcp: minimal MCP client (stdio, Streamable HTTP)
+  `LapSource` (the laps of one activity), `ActivitySource` for activity-only sources · garmin-mcp: DataSource over a local garmin_mcp server · mcp: minimal MCP client (stdio, Streamable HTTP)
 - coros-mcp: ActivitySource over COROS's official remote MCP server (rides from FIT files) · coros-auth: Coros OAuth (PKCE, token in ~/.config/coach/coros.json) · fit: FIT file decoding (Garmin FIT SDK)
 - sync: incremental + backfill from a DataSource into the DB (upserts; tables `weigh_ins`, `acclimation`, `exercise_sets`: 20
-  strength activities a round, "[]" = checked, none) · sync.sources: rides from activity-only sources (`activities-only!`, `coros!`), merged with the same ride on Garmin
+  strength activities a round, "[]" = checked, none; `activity_laps`: 40 a sync, last of all, newest first; COROS laps come with the FIT file) · sync.sources: rides from activity-only sources (`activities-only!`, `coros!`), merged with the same ride on Garmin
 - db: SQLite schema/queries; raw source JSON kept on every row
 - metrics: pure TSS/NP/IF/CTL/ATL/TSB, power curve/eFTP/cycling VO2 max etc. · analysis: glue between db and metrics, API queries, eFTP stored as bike FTP (source "estimate")
 - overview: everything behind the dashboard start page (/api/overview)
@@ -163,7 +163,8 @@ later step could break are in [conventions.md](conventions.md); the decisions an
     Claude the names of the summits reached, when the athlete asks for a year's review; tracks never leave the machine
 - repeats: pure, a recording as a line (a point every 20 m), the climbs on it, where another recording follows a known climb or route
 - efforts: pure, splits, best efforts, records and how they improved, similar activities, times at the same heart rate
-- looking-back: DB glue for both. `update!` looks at every recording once per `repeats/version`, and again when its sport is corrected (after each sync, in the background,
+- laps: pure, a watch's laps in one shape (Garmin, FIT), the fast ones of an interval session, whether two sessions are the same one
+- looking-back: DB glue for all three. `update!` looks at every recording once per `repeats/version`, and again when its sport is corrected (after each sync, in the background,
   `api.jobs/looking-back-soon!`); then `name-places!`. Tables: `places` (climbs and routes; `name` is the athlete's, `map_name` the
   map's as JSON), the times each was done, the best efforts and the records left out: see "looking back" in `db/ddl`. All but the
   athlete's names, hidden places and left-out records can be worked out again
@@ -197,7 +198,7 @@ later step could break are in [conventions.md](conventions.md); the decisions an
 - cljc flyover: pure, the flight as a function of the film's time: `route` prepares the GPS stream (ends hidden, resampled, a smoothed camera
   path, its highlights), `clear-view` keeps mountains out of the camera's sight, `at` says for a second where the camera is, how far the
   athlete has come and which labels show
-- views/compare: "How it compares" and the splits on an activity's page. views/looking-back (`#/looking-back?tab=activities|repeats|records|years`,
+- views/compare: "How it compares", the splits and the laps on an activity's page. views/looking-back (`#/looking-back?tab=activities|repeats|records|years`,
   `&place=<id>` a climb or route): the tabs are in views/looking_back/, with parts for what they share (`place-name`)
 - cljc years: pure, this year against earlier ones
 - video: any drawing that depends on the time saved as an MP4, frame by frame (`record!`: WebCodecs and mediabunny, in

@@ -117,6 +117,16 @@
                 (when-not (automatic? laps) (pressed laps)))]
     (when (>= (count found) fewest) found)))
 
+(defn marked
+  "The laps with :fast on those that `fast` finds, or pieces of them."
+  [laps]
+  (let [spans (map (juxt :start #(+ (:start %) (:span % (:sec %)))) (fast laps))]
+    (mapv (fn [{:keys [start sec span] :as l}]
+            ;; by its middle: starts are rounded to seconds
+            (let [middle (+ start (/ (or span sec) 2))]
+              (cond-> l (some (fn [[a b]] (< a middle b)) spans) (assoc :fast true))))
+          laps)))
+
 (defn session
   "The interval session in `laps`: {:n :by :size :m :sec :hr :power :spread}, how many fast laps, equally long by :m
   or :sec and how long, their metres and seconds in all, their average heart rate and watts, and the seconds per km

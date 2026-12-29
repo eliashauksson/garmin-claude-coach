@@ -12,6 +12,7 @@
             [coach.db :as db]
             [coach.efforts :as efforts]
             [coach.i18n :as i18n]
+            [coach.laps :as laps]
             [coach.map-names :as map-names]
             [coach.naming :as naming]
             [coach.repeats :as repeats]
@@ -578,9 +579,27 @@
 
 (defn- split-length [sport] (case (sport/family sport) "bike" 5000 ("run" "hike" "ski") 1000 nil))
 
+(def ^:private sessions-shown 5)
+
+(defn- same-sessions
+  "The last times the athlete did the interval session of activity `a`, that one first; nil when it was the first,
+  or without distances, as for strength exercises."
+  [ds {:keys [id sport]} family session]
+  (when-not (or (nil? (:by session)) (zero? (:m session)) (str/starts-with? (str sport) "e_"))
+    (let [stored (into {} (map (juxt :activity_id :laps))
+                       (db/query ds ["SELECT activity_id, laps FROM activity_laps WHERE laps <> '[]'"]))
+          before (->> (take-while #(not= id (:id %)) family)
+                      reverse
+                      (remove #(str/starts-with? (str (:sport %)) "e_"))
+                      (keep (fn [a] (when-let [s (some-> (stored (:id a)) db/read-json laps/session)]
+                                      (when (laps/same? session s) (merge (brief a) s)))))
+                      (take (dec sessions-shown)))]
+      (when (seq before) (into [session] before)))))
+
 (defn compared
   "How an activity compares with the others: what it was best at on its day, its rank on its climbs and routes, similar
-  ones, the year so far; and its splits and climbs. Nil when there is no such activity."
+  ones, the year so far, the same interval session before; and its splits, climbs and laps. Nil when there is
+  no such activity."
   [ds id]
   (let [all (all-activities ds)]
     (when-let [{:keys [date sport] :as a} (first (filter #(= id (:id %)) all))]
@@ -593,7 +612,9 @@
             ds-m    (mapv (:dist stream []) timed)
             dist-at (fn [sec] (when (> (count timed) 1) (first (repeats/at-distances ts ds-m [sec]))))
             since   (str (.minusYears (java.time.LocalDate/parse date) 1))
-            similar (efforts/similar a family since (resting-hr ds date))]
+            similar (efforts/similar a family since (resting-hr ds date))
+            laps    (let [ls (db/load-laps ds id)] (when-not (laps/automatic? ls) ls))
+            session (laps/session laps)]
         {:updating (updating?)
          :standing (mapv (fn [s] (update s :beaten #(some-> % :activity brief)))
                          (efforts/standing (first (filter #(= id (:id %)) family)) family (left-out ds)))
@@ -602,4 +623,7 @@
          :year     (year-so-far a all)
          :split_m  (split-length sport)
          :splits   (some->> (split-length sport) (efforts/splits stream))
-         :climbs   (when line (climbs-of line dist-at places))}))))
+         :climbs   (when line (climbs-of line dist-at places))
+         :laps     (laps/marked laps)
+         :session  session
+         :sessions (same-sessions ds a family (merge (brief a) session))}))))

@@ -89,6 +89,8 @@ namespace works is in [architecture.md](architecture.md).
   Today and "Latest activities" in Trends. If a mountain activity lacks
   measured ascent, use the matched session’s planned ascent. Without either, `plan-rules/week-before-ascent` returns
   nil, skipping that week’s ascent comparison.
+- Laps are stored as the watch recorded them (`coach.laps`, `activity_laps`); which were fast is worked out when shown, so the rule can
+  change without loading again. An empty list means "asked, none". Laps from a workout go by the watch's own words, others by their pace.
 - Change how activities are scored (a sport rule, a formula) → raise `analysis/scoring-rules`: every database then scores
   all its activities once more, or old and new ones would follow different rules.
 

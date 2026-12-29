@@ -287,6 +287,37 @@
         (is (near? (:km b) (+ 4 6) 0.01))))
     (is (nil? (looking-back/compared ds 999)))))
 
+(deftest the-same-interval-session-before
+  (let [ds      (temp-ds)
+        session (fn [n sec] (cons {:start 0 :sec 600.0 :m 2000.0 :kind "warmup"}
+                                  (mapcat (fn [i] [{:start (+ 600 (* 400 i)) :sec (double sec) :m 1000.0 :kind "work"}
+                                                   {:start (+ 600 sec (* 400 i)) :sec 100.0 :m 200.0 :kind "rest"}])
+                                          (range n))))
+        run!*   (fn [id date laps & [m]]
+                  (save! ds id date [[0 0 400] [9000 0 400]] {:speed 3} m)
+                  (db/save-laps! ds id laps))]
+    (doseq [i (range 1 7)] (run!* i (str "2026-01-0" i) (session 5 (- 250 i))))
+    (run!* 7 "2026-02-01" (session 8 240))
+    (run!* 8 "2026-02-02" (session 5 200) {:sport "cycling"})
+    (run!* 9 "2026-02-03" [{:start 0 :sec 300.0 :m 1000.0} {:start 300 :sec 301.0 :m 1000.0}
+                          {:start 601 :sec 90.0 :m 300.0}])
+    (run!* 10 "2026-02-04" (session 6 240))
+    (run!* 11 "2026-02-05" (session 5 230))
+    (let [r (looking-back/compared ds 10)]
+      (testing "itself and the last four of five or six, no later one, no ride, no eight"
+        (is (= [10 6 5 4 3] (map :id (:sessions r))))
+        (is (= [[6 1440.0] [5 1220.0]] (map (juxt :n :sec) (take 2 (:sessions r))))))
+      (is (= 13 (count (:laps r))))
+      (is (= 6 (count (filter :fast (:laps r))))))
+    (testing "exercises by time, without a distance"
+      (doseq [[id date] [[20 "2026-03-01"] [21 "2026-03-02"]]]
+        (run!* id date (mapv #(dissoc % :m) (session 5 200)) {:sport "strength_training"}))
+      (is (nil? (:sessions (looking-back/compared ds 21)))))
+    (testing "the first of its kind has nothing to compare, automatic laps aren't shown"
+      (is (nil? (:sessions (looking-back/compared ds 7))))
+      (is (= 5 (:n (:session (looking-back/compared ds 8)))))
+      (is (= [] (:laps (looking-back/compared ds 9)))))))
+
 (deftest power-records-come-from-the-power-curve
   (let [ds (temp-ds)]
     (doseq [[id date watts] [[1 "2026-01-10" 250] [2 "2026-02-10" 270]]]
@@ -354,7 +385,7 @@
     (db/migrate! ds)
     (save! ds 1 "2026-01-10" there-and-over {:speed 3})
     ;; as before this step: none of its tables and columns
-    (doseq [t ["activity_lines" "places" "place_efforts" "record_exclusions"]]
+    (doseq [t ["activity_lines" "places" "place_efforts" "record_exclusions" "activity_laps"]]
       (jdbc/execute! ds [(str "DROP TABLE " t)]))
     (doseq [c ["efforts" "efforts_checked" "efforts_sport"]]
       (jdbc/execute! ds [(str "ALTER TABLE activity_metrics DROP COLUMN " c)]))
@@ -362,4 +393,5 @@
           before (rows)]
       (db/migrate! ds)
       (is (= before (rows)))
-      (is (= 1 (looking-back/update! ds))))))
+      (is (= 1 (looking-back/update! ds)))
+      (is (= [] (:laps (looking-back/compared ds 1)))))))

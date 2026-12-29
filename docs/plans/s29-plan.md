@@ -71,3 +71,12 @@ reported as counts. If the watch names its laps otherwise than expected, I come 
 ## Out of scope
 
 - Planned against actual by lap, laps as input for the coach, editing laps, pool lengths one by one. Rides on climbs: S28 compares those.
+
+## Execute notes
+
+- Built: loading, table, `coach.laps`, the laps and "The same session before" on the activity page, texts in three languages, two wiki entries,
+  README, user guide, architecture, conventions. All tests pass (705), each new rule was seen failing with its rule broken.
+- **The page was built before the trial on real laps,** other than planned: the login on the user's computer had run out, so the trial waits for a new
+  one. Only made-up laps have been read so far. If the watch names its laps otherwise, `coach.laps` changes, not what is stored.
+- Sessions without distances (strength exercises by time) have no "same session before".
+- **Where it stopped:** next the trial (about 40 activities, counts only), then the user's look on their own data, new pictures, the two reviews.
