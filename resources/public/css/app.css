@@ -1659,3 +1659,18 @@ nav.seg a.on { background: var(--ink); color: var(--on-ink); }
   .eat-meal h3:has(.eat-swap) { position: relative; padding-right: 124px; }
   .eat-swap { position: absolute; top: -2px; right: 0; }
 }
+/* fuel and drink (coach.views.fuel) */
+.fuel-card h2 { margin: 2px 0 6px; font-size: 19px; }
+.fuel-card h2 .sub { font-size: 13px; font-weight: 500; }
+.fuel-card p { margin: 6px 0; max-width: 70ch; }
+.fuel-part { padding: 12px 0; border-top: 1px solid var(--line); }
+.fuel-part h3 { margin: 0 0 6px; font-size: 14px; }
+.fuel-part h4 { margin: 10px 0 2px; font-size: 14px; }
+.fuel-weather { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 6px 0 12px; }
+.fuel-pack { max-width: 460px; }
+.fuel-pack li span b { font-weight: 600; }
+.fuel-dropped, .fuel-own { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.fuel-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 10px 0; }
+.fuel-field { display: flex; flex-direction: column; gap: 4px; }
+.fuel-field input { width: 100%; box-sizing: border-box; }
+.fuel-eaten { display: flex; flex-direction: column; gap: 10px; }

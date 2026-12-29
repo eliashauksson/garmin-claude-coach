@@ -107,7 +107,7 @@
    :buckwheat     {:label (tk "Buckwheat") :has #{:starch}}
    :millet        {:label (tk "Millet") :has #{:starch}}})
 
-(defn- ruled-out
+(defn ruled-out
   "The tags of `foods` this athlete leaves out."
   [{:keys [way avoid]}]
   (into (:out (coach.eating/way way) #{}) (keep avoidable) avoid))
@@ -123,7 +123,7 @@
 (defn- pick [athlete & prefs] (first (allowed athlete prefs)))
 
 (def ^:private plants? #{"mostly-plants" "vegetarian" "vegan"})
-(defn- keto? [athlete] (= "keto" (:way athlete)))
+(defn keto? [athlete] (= "keto" (:way athlete)))
 
 ;; ---------------------------------------------------------------------------
 ;; How much on a day
@@ -133,6 +133,8 @@
   an hour, 6-10 for one to three hours and 8-12 beyond four; the limits between are the app's choice, checked against
   the energy of such a day (docs/plans/s33-plan.md)."
   {:light [3 5] :eve [5 6] :medium [5 7] :long [6 8] :long-hard [8 10] :very-long [8 10] :extreme [8 12]
+   ;; the two days before a race of more than 90 minutes (docs/plans/s34-plan.md)
+   :race [8 10]
    ;; the way "lower carb", on days that are neither hard nor long
    :light-low [3 4] :medium-low [4 5]})
 
@@ -158,19 +160,21 @@
 
 (defn need
   "How much a day asks for: {:level 0-3 :eve? :band}. `sessions`: [{:kind :min :hard}] of the day; `tomorrow`: those of
-  the next day. A day with little training before a very long one is an eve."
+  the next day. A day with little training before a very long one is an eve. With the athlete's `:loading?` (one of the
+  two days before a long race) the stores are filled, whatever the training."
   [sessions tomorrow athlete]
   (let [l     (level* sessions)
         m     (counted-min sessions)
         hard? (hard-day? sessions)
         eve?  (and (< l 2) (= 3 (level* tomorrow)))
-        low?  (and (= "lower-carb" (:way athlete)) (not eve?) (not hard?))]
-    {:level l :eve? eve?
-     :band  (bands (case (int l)
+        low?  (and (= "lower-carb" (:way athlete)) (not eve?) (not hard?))
+        load? (boolean (and (:loading? athlete) (not (keto? athlete))))]
+    {:level l :eve? (and eve? (not load?)) :load? load?
+     :band  (bands (if load? :race (case (int l)
                      0 (cond eve? :eve low? :light-low :else :light)
                      1 (if low? :medium-low :medium)
                      2 (if (and hard? (> m 180)) :long-hard :long)
-                     3 (if (> m 360) :extreme :very-long)))}))
+                     3 (if (> m 360) :extreme :very-long))))}))
 
 (defn- during-band
   "g carbohydrate per hour in a session of `kind` that is part of `m` minutes in a row, nil when water is enough. The
@@ -217,7 +221,7 @@
 ;; ---------------------------------------------------------------------------
 ;; Meals
 
-(defn- round-to [step x] (* step (Math/round (/ (double x) step))))
+(defn round-to [step x] (* step (Math/round (/ (double x) step))))
 (defn- r5 [x] (round-to 5 x))
 (defn- r10 [x] (round-to 10 x))
 
@@ -381,7 +385,7 @@
   {:breakfast (tk "Breakfast") :lunch (tk "Lunch") :snack (tk "Snack") :dinner (tk "Dinner")
    :after (tk "Soon after training") :during (tk "During")})
 
-(defn- text [s & args] (cond-> {:text s} args (assoc :args (vec args))))
+(defn text [s & args] (cond-> {:text s} args (assoc :args (vec args))))
 
 (def ^:private during-foods
   "What such an amount per hour can be, by its highest value; 50 without gluten too."
@@ -436,7 +440,7 @@
                       (not k?) (assoc :carb (carb-level id all kg)))))
         snack   (cond-> (row :snack) big? (assoc :name (meal-names :after)))
         in-it   (fn [s] {:id "during" :name (meal-names :during)
-                         :session (cond-> (select-keys s [:title :kind :min])
+                         :session (cond-> (select-keys s [:title :kind :min :id])
                                     (and amounts? (:per_hour s) (not k?)) (assoc :per_hour (:per_hour s)))
                          :lines (during-lines athlete amounts? s)})
         [am pm] (map (fn [these?] (map in-it (filter these? (during trained)))) [(complement pm?) pm?])]
@@ -453,6 +457,10 @@
 (def later-titles "The same for a day that isn't today."
   {0 (tk "A normal day of eating") 1 (tk "Eat a bit more") 2 (tk "Eat more") 3 (tk "Eat a lot more")})
 (def ^:private later-eve-title (tk "Eat a bit more, for the day after"))
+
+(def ^:private load-title (tk "Eat a lot more, for your race"))
+(def ^:private load-meaning
+  (tk "Fill your stores for the race: rice, pasta, white bread and juice in many small meals, with little fibre and fat. Stop where it is still comfortable."))
 
 (def ^:private meanings
   {0 (tk "About a quarter of your plate is pasta, rice, potatoes or bread.")
@@ -473,14 +481,14 @@
   "The suggestion for one day. `sessions` and `tomorrow`: [{:kind :min :hard :title :block :slot}]. `athlete`: {:way
   :avoid :kg :amounts?}; amounts only with a weight. The g are left out, not nil, when there are none to show."
   [sessions tomorrow {:keys [kg amounts?] :as athlete}]
-  (let [{:keys [level eve? band] :as n} (need sessions tomorrow athlete)
+  (let [{:keys [level eve? load? band] :as n} (need sessions tomorrow athlete)
         grams? (boolean (and kg amounts?))
         k?     (keto? athlete)
-        shown  (if eve? (max 1 level) level)]
+        shown  (cond load? 3 eve? (max 1 level) :else level)]
     (cond-> {:level shown :eve eve?
-             :title    (if eve? eve-title (titles level))
-             :later_title (if eve? later-eve-title (later-titles level))
-             :meaning  (cond k? (keto-meanings shown) eve? eve-meaning :else (meanings level))
+             :title    (cond load? load-title eve? eve-title :else (titles level))
+             :later_title (cond load? load-title eve? later-eve-title :else (later-titles level))
+             :meaning  (cond k? (keto-meanings shown) load? load-meaning eve? eve-meaning :else (meanings level))
              :minutes  (total-min sessions) :tomorrow_min (total-min tomorrow)
              :sessions (mapv #(select-keys % [:title :kind :min :id]) sessions)
              :plate    (if k? [0.34 0.26 0.4] (plates shown))
@@ -592,13 +600,32 @@
 ;; ---------------------------------------------------------------------------
 ;; What the athlete's file says
 
+(def fuel-kinds "What an own fuel can be." ["drink" "gel" "chews" "bar" "fruit" "bread" "salty" "other"])
+(def fuel-times ["before" "during" "after"])
+(def fuel-sports ["run" "ride" "swim" "mountain"])
+(def fuel-ids "The app's own suggestions (`coach.fuel/suggestions`) the file can say the athlete doesn't want."
+  ["sports-drink" "gel" "chews" "bar" "banana" "bread-jam" "rice-cakes" "dried-fruit" "potatoes"])
+
+(defn- safe-fuel
+  "An own fuel of the summary, made safe, nil without a name. :g is nil when nobody gave it."
+  [{:keys [carbs_g] :as fuel}]
+  (when-not (str/blank? (:name fuel))
+    {:name   (str/trim (:name fuel))
+     :times  (set (filter (set fuel-times) (:when fuel)))
+     :kind   (or ((set fuel-kinds) (:kind fuel)) "other")
+     :sports (set (filter (set fuel-sports) (:sports fuel)))
+     :g      (when (and (number? carbs_g) (<= 0 carbs_g 200)) carbs_g)
+     :contains (vec (filter avoidable (:contains fuel)))}))
+
 (defn from-summary
-  "The `eating` of the athlete summary, made safe: {:way :avoid :other :supplements :words-only :pending :known?}.
+  "The `eating` of the athlete summary, made safe: {:way :avoid :other :supplements :words-only :pending :known? :fuels
+  :fuel-avoid}.
   Everything, with nothing avoided, for one without it; an unknown way or food is dropped. While it is `pending` (Claude
   hasn't read the athlete's current file), nobody knows of a new illness or allergy: then `:words-only` holds too."
-  [{:keys [avoid other supplements words_only pending] :as eating}]
+  [{:keys [avoid other supplements words_only pending fuels fuel_avoid] :as eating}]
   (let [known (way (:way eating))]
     {:way (:id known "everything") :known? (boolean known)
      :avoid (vec (filter avoidable (distinct avoid)))
+     :fuels (vec (keep safe-fuel fuels)) :fuel-avoid (vec (filter (set fuel-ids) fuel_avoid))
      :other (vec (remove str/blank? other)) :supplements (vec (remove str/blank? supplements))
      :pending (true? pending) :words-only (boolean (or (true? words_only) (true? pending)))}))

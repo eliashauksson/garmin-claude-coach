@@ -4,6 +4,7 @@
   (:require [clojure.string :as str]
             [coach.i18n :refer [t]]
             [coach.ui :as ui]
+            [coach.views.fuel :as fuel]
             [coach.views.own :as own]
             [coach.views.plan :as plan]
             [coach.views.structure :as st]))
@@ -136,4 +137,5 @@
           [:div.row {:replicant/key "body"}
            (into (ui/card {:flex "1 1 320px"}) (goal-section w))
            (into (ui/card {:flex "2 1 420px"}) (or (structure-section w)
-                                                   [[:div.empty (t "No structure for this session.")]]))])))]))
+                                                   [[:div.empty (t "No structure for this session.")]]))])
+        (fuel/card (:plan (get data (fuel/url (:id w)))) nil)))]))

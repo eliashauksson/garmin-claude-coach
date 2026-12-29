@@ -13,6 +13,7 @@
             [coach.cycle-data :as cycle-data]
             [coach.db :as db]
             [coach.debrief :as debrief]
+            [coach.fuel :as fuel]
             [coach.main-sport :as main-sport]
             [coach.plan :as plan]
             [coach.plan-rules :as rules]
@@ -269,6 +270,8 @@ or repeat them; plan around them. Extra training that was recorded is done and c
                                 (when-let [r (analysis/effective-rpe a)] {:rpe (Math/round (double r))})
                                 (when (pos? (or (:pain a) 0)) {:pain true :pain_location (:pain_location a)})
                                 (when (:note a) {:note (:note a)})
+                                ;; what they ate during a long one, and how the stomach was
+                                (when (:stomach a) {:stomach (:stomach a) :ate (fuel/spoken (:fuel_items a))})
                                 ;; Garmin's training effect, only where the watch measured it
                                 (into {} (remove (comp nil? val))
                                       {:aerobic_te (r1 (:aerobic_te a)) :anaerobic_te (r1 (:anaerobic_te a))

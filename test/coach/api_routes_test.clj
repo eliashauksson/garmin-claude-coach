@@ -46,7 +46,7 @@
     [:post "/api/gear"] [:put "/api/gear/:id"] [:delete "/api/gear/:id"] [:post "/api/gear/:id/parts"]
     [:put "/api/gear-parts/:id"] [:delete "/api/gear-parts/:id"] [:post "/api/gear-parts/:id/check"]
     [:post "/api/gear-parts/:id/replace"] [:put "/api/activities/:id/gear"]
-    [:put "/api/eating"] [:put "/api/profile"] [:delete "/api/cycle"] [:put "/api/cycle/log/:date"]
+    [:put "/api/eating"] [:put "/api/fuel"] [:put "/api/profile"] [:delete "/api/cycle"] [:put "/api/cycle/log/:date"]
     [:post "/api/claude/check"] [:post "/api/claude/test"]
     [:put "/api/map-keys"] [:put "/api/lang"] [:put "/api/layout"] [:post "/api/history"] [:post "/api/sync"]
     [:post "/api/backup"] [:post "/api/backup/restore"] [:post "/api/backup/restore-upload"]})

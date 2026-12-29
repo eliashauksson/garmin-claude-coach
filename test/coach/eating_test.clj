@@ -314,7 +314,7 @@
 
 (deftest what-the-file-says
   (is (= {:way "everything" :known? false :avoid [] :other [] :supplements [] :words-only false :pending false}
-         (eating/from-summary nil))
+         (dissoc (eating/from-summary nil) :fuels :fuel-avoid))
       "no document")
   (testing "while Claude hasn't read the current file: what was known, and no amounts"
     (is (= [["nuts"] true true] ((juxt :avoid :words-only :pending)
@@ -323,8 +323,18 @@
     (is (= [false "everything" ["nuts"]] ((juxt :known? :way :avoid) (eating/from-summary {:way "" :avoid ["nuts"]})))))
   (is (= {:way "vegan" :known? true :avoid ["soy"] :other ["celery"] :supplements ["B12"] :words-only true
           :pending false}
-         (eating/from-summary {:way "vegan" :avoid ["soy" "soy" "air"] :other ["celery" ""] :supplements ["B12"]
-                               :words_only true})))
+         (dissoc (eating/from-summary {:way "vegan" :avoid ["soy" "soy" "air"] :other ["celery" ""]
+                                       :supplements ["B12"] :words_only true})
+                 :fuels :fuel-avoid)))
+  (testing "what they like in long sessions; an amount nobody gave is unknown, not 0 g"
+    (is (= [{:name "Bar" :times #{"during"} :kind "bar" :sports #{"ride"} :g nil :contains ["nuts"]}
+            {:name "Tea" :times #{} :kind "other" :sports #{} :g 0 :contains []}]
+           (:fuels (eating/from-summary
+                    {:fuels [{:name " Bar" :when ["during" "never"] :kind "bar" :sports ["ride" "golf"] :carbs_g -1
+                              :contains ["nuts" "air"]}
+                             {:name "Tea" :kind "potion" :carbs_g 0} {:name " " :kind "gel" :carbs_g 25}]}))))
+    (is (= ["gel"] (:fuel-avoid (eating/from-summary {:fuel_avoid ["gel" "cola"]}))))
+    (is (= [[] []] ((juxt :fuels :fuel-avoid) (eating/from-summary {:way "vegan"}))) "an overview from before"))
   (is (= "everything" (:way (eating/from-summary {:way "" :avoid nil})))))
 
 (deftest nothing-pushes-to-eat-less

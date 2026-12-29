@@ -111,7 +111,8 @@
 
 (deftest how-the-athlete-eats
   (eats {:way "vegan" :avoid ["soy"] :other ["celery"] :supplements ["B12"]}
-    (is (= {:known true :label "Vegan" :avoid ["Soy"] :other ["celery"] :taken ["B12"]} (dissoc (data/how) :note)))
+    (is (= {:known true :label "Vegan" :avoid ["Soy"] :other ["celery"] :taken ["B12"] :fuels []}
+           (dissoc (data/how) :note)))
     (testing "the Athlete page gets it, also while the suggestions are off"
       (let [ds  (temp-ds)
             get (some (fn [[path handlers]] (when (= "" path) (:get handlers))) (rest (api/athlete-routes ds)))]

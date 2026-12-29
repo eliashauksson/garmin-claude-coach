@@ -556,6 +556,10 @@
    ["season_plans" "delivery" "TEXT"]
    ;; "How did it go?" dismissed without an answer (not asked again)
    ["activity_feedback" "skipped" "INTEGER NOT NULL DEFAULT 0"]
+   ;; what the athlete ate and drank during a long session (JSON ids of coach.fuel) and how the stomach was:
+   ;; good | so-so | bad
+   ["activity_feedback" "fuel_items" "TEXT"]
+   ["activity_feedback" "stomach" "TEXT"]
    ;; our own Garmin-style training load (coach.epoc), for rides Garmin never saw
    ["activity_metrics" "load_est" "REAL"]
    ["activity_metrics" "load_method" "TEXT"]
