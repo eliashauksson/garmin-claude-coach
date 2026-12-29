@@ -69,24 +69,30 @@
       (let [town (fn [& towns]
                    (:name (first (:places (places (map #(from-to [47.0 8.0] [47.1 8.1] {:town %}) towns))))))]
         (is (= ["B" "A" nil] [(town "A" "B" nil "B" nil nil) (town "A" "B") (town nil)]))))
-    (testing "50 km around the start with the most others make a place; a degree of latitude is 111.2 km"
+    (testing "a place is where most of its activities began, not the first"
+      (is (= [47.05 8.0] (:start (first (:places (places (map #(from-to [% 8.0] [47.1 8.1]) [47.0 47.05 47.05]))))))))
+    (testing "10 km around the start with the most others make a place; a degree of latitude is 111.2 km"
       (let [sizes (fn [& lats] (map :sessions (:places (places (map #(from-to [% 8.0] [(+ % 0.01) 8.0]) lats)))))]
-        (is (= [3] (sizes 47.0 47.0 47.44)) "49 km")
-        (is (= [2 1] (sizes 47.0 47.0 47.46)) "51 km")
+        (is (= [3] (sizes 47.0 47.0 47.08)) "8.9 km")
+        (is (= [2 1] (sizes 47.0 47.0 47.1)) "11.1 km")
         (is (= [3 2 1] (sizes 10.0 20.0 20.0 30.0 30.0 30.0)) "the place with the most first, each start in one")
-        (is (= [3 1] (sizes 47.0 47.4 47.8 48.2)) "around 47.4, not from one start to the next")))
+        (is (= [3 1] (sizes 47.0 47.08 47.16 47.24)) "around 47.08, not from one start to the next")))
     (let [box (fn [& acts] (mapv #(/ (Math/round (* 1000 %)) 1000.0) (get-in (places acts) [:places 0 :box])))
           east (fn [deg] (from-to [0.0 8.0] [0.0 (+ 8.0 deg)]))]
-      (testing "the picture of one route has it whole, whatever its form"
-        (is (= [47.0 8.0 47.3 8.2]
-               (box (act "2026-01-01" {:segments [[[47.1 8.0] [47.3 8.1] [47.0 8.2] [47.1 8.0]]]})))))
-      (testing "of two routes 0.15 · 1/2 of their 42 points, 3, go at each edge: here every 0.005° and every 0.01°"
-        (is (= [47.01 8.0 47.17 8.085] (box (from-to [47.0 8.0] [47.1 8.1]) (from-to [47.0 8.0] [47.2 8.0])))))
+      (testing "the picture of one route has it whole"
+        (is (= [0.0 8.0 0.04 8.04]
+               (box (act "2026-01-01" {:segments [[[0.0 8.0] [0.0 8.04] [0.04 8.04]]]})))))
+      (testing "of two routes 0.2 · 1/2 of their 42 points, 4, go at each edge: here every 0.0025° and every 0.005°"
+        (is (= [47.005 8.0 47.08 8.04] (box (from-to [47.0 8.0] [47.05 8.05]) (from-to [47.0 8.0] [47.1 8.0])))))
       (testing "one long ride beside many short ones leaves the picture"
-        ;; 0.15 · 19/20 of the 420 points are 59. East of 8.1 are 18 of the ride's, at 8.1 one of its and 19 others,
-        ;; at 8.095 19: 57. The 60th is at 8.09
-        (is (= 8.09 (peek (apply box (east 1.0) (repeat 19 (east 0.1))))))
-        (is (= 9.0 (peek (box (east 1.0)))) "alone it would be seen whole"))
+        ;; 0.2 · 19/20 of the 420 points are 79. East of 8.1 are 18 of the ride's, at 8.1 one of its and 19 others,
+        ;; at 8.095 and 8.09 19 each: 76. The 80th is at 8.085
+        (is (= 8.085 (peek (apply box (east 1.0) (repeat 19 (east 0.1)))))))
+      (testing "never more than 15 km, 0.135° of the equator, around the start or beside it when the way ends there"
+        (is (= [8.0 8.135] ((juxt second peek) (box (east 1.0)))))
+        (is (= [8.433 8.567] ((juxt second peek)
+                              (box (act "2026-01-01" {:segments [[[0.0 8.5] [0.0 8.0] [0.0 9.0]]]})))))
+        (is (= [60.0 8.0 60.1 8.27] (box (from-to [60.0 8.0] [60.1 9.0]))) "at 60° north a degree is half as wide"))
       (testing "where the points of the track lie does not count, only its way"
         (is (= (box (east 0.1) (east 0.1))
                (box (east 0.1)

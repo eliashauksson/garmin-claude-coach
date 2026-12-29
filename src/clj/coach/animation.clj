@@ -67,8 +67,10 @@
 ;; ---------------------------------------------------------------------------
 ;; Place by place
 
+(def ^:private place-km "Starts within this distance of the one with the most around it are one place." 10.0)
+
 (defn- areas
-  "The indices of the `starts` ([lat lon] each) in groups, the largest first: the starts within `track/area-km` of the
+  "The indices of the `starts` ([lat lon] each) in groups, the largest first: the starts within `place-km` of the
   one with the most that near, then the same with what is left. Starts in one cell of 0.01° (1 km) are looked at as
   one, as every cell is compared with every other."
   [starts]
@@ -80,13 +82,14 @@
       groups
       (let [cells (sort-by first cells)
             at    (comp starts first)
-            near  (fn [cell] (filterv #(<= (track/metres-between (at cell) (at %)) (* 1000 track/area-km)) cells))
+            near  (fn [cell] (filterv #(<= (track/metres-between (at cell) (at %)) (* 1000 place-km)) cells))
             size  (fn [cells] (reduce + (map count cells)))
             best  (reduce (fn [best area] (if (> (size area) (size best)) area best)) (map near cells))]
         (recur (remove (set best) cells) (conj groups (vec (sort (apply concat best)))))))))
 
 (def ^:private off-view
-  "The share of a place's ways that may lie beyond each edge of its picture, when it has many." 0.15)
+  "The share of a place's ways that may lie beyond each edge of its picture, when it has many." 0.2)
+(def ^:private picture-km "No picture of a place shows more than this from edge to edge." 15.0)
 
 (defn- spread
   "21 points of a route (segments of [lat lon]) at even distances along its way, the first and the last among them."
@@ -106,23 +109,40 @@
 (defn- box
   "The part of the map to show for `routes` (segments each): [south west north east]. It is where most of the way of the
   routes lies, each counted the same: a few long rides would make the many usual ones tiny. The fewer routes, the less
-  is left out; one alone is seen whole."
+  is left out, and one alone would be seen whole."
   [routes]
-  (if-not (next routes)
-    (let [pts (apply concat (first routes))]
-      (vec (for [order [min max] k [first second]] (apply order (map k pts)))))
-    (let [pts  (mapcat spread routes)
-          skip (long (* off-view (- 1 (/ 1.0 (count routes))) (count pts)))
-          side (fn [k order] (nth (sort order (map k pts)) skip))]
-      [(side first <) (side second <) (side first >) (side second >)])))
+  (let [pts  (mapcat spread routes)
+        skip (long (* off-view (- 1 (/ 1.0 (count routes))) (count pts)))
+        side (fn [k order] (nth (sort order (map k pts)) skip))]
+    [(side first <) (side second <) (side first >) (side second >)]))
+
+(defn- closer
+  "The part of `box` that is at most `picture-km` high and wide, with `start` as near to its middle as `box` allows."
+  [[south west north east] [lat lon]]
+  (let [cut (fn [low high middle degree-km]
+              (let [size (/ picture-km degree-km)]
+                (if (<= (- high low) size)
+                  [low high]
+                  (let [low (max low (min (- high size) (- middle (/ size 2))))] [low (+ low size)]))))
+        degree-km (/ (track/metres-between [0.0 0.0] [1.0 0.0]) 1000)
+        [south north] (cut south north lat degree-km)
+        [west east]   (cut west east lon (* degree-km (Math/cos (Math/toRadians lat))))]
+    [south west north east]))
+
+(defn- busiest "The start most activities have, to 1 km; the first such on a tie."
+  [starts]
+  (let [cell (fn [[lat lon]] [(Math/round (* 100.0 lat)) (Math/round (* 100.0 lon))])
+        n    (frequencies (map cell starts))]
+    (first (sort-by (comp - n cell) starts))))
 
 (defn- place [acts]
-  (let [[south west north east :as view] (box (map :segments acts))
+  (let [start (busiest (map (comp ffirst :segments) acts))
+        [south west north east :as view] (closer (box (map :segments acts)) start)
         ;; finer than a pixel of a phone is nothing one could see
         tolerance (/ (track/metres-between [south west] [north east]) 500)
         total     (fn [k by] (reduce + 0.0 (map #(/ (or (k %) 0) by) acts)))]
     (without-nils
-     {:start (ffirst (:segments (first acts))) :box view :sessions (count acts)
+     {:start start :box view :sessions (count acts)
       ;; the town most of them began in, the first such on a tie
       :name (let [towns (keep :town acts) n (frequencies towns)] (first (sort-by (comp - n) (distinct towns))))
       :km (total :distance_m 1000.0) :hours (total :duration_s 3600.0) :climb_m (total :climb_m 1)

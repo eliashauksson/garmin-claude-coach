@@ -164,7 +164,7 @@ with the other four animations"): the place with the most activities first, all 
 all are drawn it goes on to the place with the second most, until every place was shown. The dark map was Claude's
 recommendation, easily taken out again.
 
-- **Places** (`coach.animation/places`): starts within 50 km (`track/area-km`) of the one with the most that near, then the
+- **Places** (`coach.animation/places`): starts within 10 km (`place-km`; 50 until the user's second look) of the one with the most that near, then the
   same with the rest. Starts are first put into cells of 1 km, as each is compared with every other. A place is called after
   the town most of its activities began in (Garmin's `locationName`), and has no name where Garmin sent none. That field was
   not checked on real data.
@@ -203,9 +203,11 @@ recommendation, easily taken out again.
   - One way draws a real map on the globe (`motion_globe.cljs`): Natural Earth's countries with their names instead of the
     dots, from a file of ours, so it needs no map service. The camera comes down from the whole globe to the start, follows
     the line, which names large cities it passes, and rises until the line is seen whole (`motion/globe-size`).
-  - Place by place frames where most of the way lies: 15 % of it, every route counted the same, may lie beyond each edge,
-    less with few routes. On made-up data that is about four times nearer at home. Beyond the picture a ride goes ten times
-    as fast.
+  - Place by place frames where most of the way lies: 20 % of it, every route counted the same, may lie beyond each edge,
+    less with few routes. Beyond the picture a ride goes ten times as fast.
+  - Second look ("its still zoomed out to much. Lets split regions"): places are 10 km around instead of 50, and no picture
+    shows more than 15 km from edge to edge. That makes more places: about 24 fit into the 90 s, the others come in the
+    ending.
 
 **Where it stopped (2026-12-29):** the user has films of both changes for a look. Still to do: his changes; README, user
 guide and their picture; the final review (his computer with Codex, or `/code-review high` here: his choice); the test from a
