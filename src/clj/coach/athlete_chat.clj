@@ -7,6 +7,7 @@
             [coach.athlete :as athlete]
             [coach.claude :as claude]
             [coach.context :as context]
+            [coach.eating :as eating]
             [coach.i18n :as i18n]
             [coach.main-sport :as main-sport]
             [coach.translate :as translate]))
@@ -35,7 +36,7 @@ Output fields:
   file (new file or full rewrite) use a single edit with `old_text` \"\".
 - `summary`: when you propose edits, the overview of the whole athlete file as it will be after
   the edits (rules below); when you are asked for the overview, the overview of the file as it
-  is; otherwise leave every field empty (\"\", [] and `ongoing` false; `sport` is then not used).
+  is; otherwise leave every field empty (\"\", [] and false; `sport` is then not used).
 
 The overview is a small card on the Plan page, read at a glance. Keep only what matters most,
 in short fragments, never sentences:
@@ -87,11 +88,28 @@ in short fragments, never sentences:
   swim speed (CSS) from the athlete's own test, else 0. `long_course`: 1 when the goal race is a triathlon over the
   half or full distance (70.3, Ironman) or a duathlon that takes more than about 4 hours, else 0.
 - `focus`: the single most important point for the plan, at most about 8 words.
+- `eating`: how the athlete eats, as the file says it. Never guess it from the sport, the name or the weight.
+  `way`: \"everything\", \"mostly-plants\" (little meat), \"fish\" (fish but no meat), \"vegetarian\", \"vegan\",
+  \"lower-carb\", \"keto\", or \"\" when the file says nothing about it.
+  `avoid`: what they leave out or don't tolerate, from the list; \"milk\" is a milk allergy, \"lactose\" only lactose.
+  `other`: anything else they can't or won't eat (e.g. an allergy that the list doesn't have), a word or two each.
+  `supplements`: what they take, a word or two each.
+  `words_only`: true when the file gives an age under 18, a pregnancy or breastfeeding, an eating disorder now or in the
+  past, diabetes or a kidney disease; then the app names no amounts of food. Else false.
 ")
 
 (def setting-keys
   ["easy_hr_max" "steady_hr" "aet_tested" "lt_hr" "hrv_low" "rhr_high" "quality_max" "run_increase_pct"
    "long_run_max_min" "ride_easy_hr_max" "ride_steady_hr" "ride_lt_hr" "ride_aet_tested" "css_tested" "long_course"])
+
+(def eating-schema
+  {"type" "object" "additionalProperties" false
+   "required" ["way" "avoid" "other" "supplements" "words_only"]
+   "properties" {"way"         {"type" "string" "enum" (conj (mapv :id eating/ways) "")}
+                 "avoid"       {"type" "array" "items" {"type" "string" "enum" (vec (sort (keys eating/avoidable)))}}
+                 "other"       {"type" "array" "items" {"type" "string"}}
+                 "supplements" {"type" "array" "items" {"type" "string"}}
+                 "words_only"  {"type" "boolean"}}})
 
 (def schema
   {"type" "object"
@@ -105,7 +123,7 @@ in short fragments, never sentences:
                         "properties" {"old_text" {"type" "string"} "new_text" {"type" "string"}}}}
     "summary" {"type" "object" "additionalProperties" false
                "required" ["race" "race_date" "ongoing" "race_detail" "race_goal" "race_legs" "sport" "athlete" "stats"
-                           "focus" "settings"]
+                           "focus" "settings" "eating"]
                "properties" {"race" {"type" "string"}
                              "race_date" {"type" "string"}
                              "ongoing" {"type" "boolean"}
@@ -121,6 +139,7 @@ in short fragments, never sentences:
                                                "properties" {"label" {"type" "string"}
                                                              "value" {"type" "string"}}}}
                              "focus" {"type" "string"}
+                             "eating" eating-schema
                              "settings" {"type" "object" "additionalProperties" false
                                          "required" (vec setting-keys)
                                          "properties" (into {} (for [k setting-keys] [k {"type" "integer"}]))}}}}})
@@ -173,7 +192,7 @@ in short fragments, never sentences:
 
 (def summary-request
   "Write the overview of the current athlete.md (rules above) in `summary`, filling in every
-field the file gives (race, date, ongoing, goal, sport, athlete, stats, settings, focus). You are asked for the
+field the file gives (race, date, ongoing, goal, sport, athlete, stats, settings, focus, eating). You are asked for the
 overview, so `summary` must not be left empty even though nothing is edited: `reply` can be
 empty and `edits` must be [].")
 
@@ -187,7 +206,7 @@ empty and `edits` must be [].")
                           :messages [[:user summary-request]]
                           :schema schema
                           :task :athlete_summary})]
-    (athlete/save-summary-only! (tidy (:summary response)))
+    (athlete/save-summary-only! (tidy (:summary response)) doc)
     (claude/translate-soon! (translate/overview-texts (tidy (:summary response))))
     {:summary (tidy (:summary response)) :usage usage}))
 
@@ -198,8 +217,9 @@ empty and `edits` must be [].")
 
 (defn ensure-summary!
   "Starts a background summary when the file has none. Returns the job state
-  for the current text: {:summarising bool :summary_error msg-or-nil}."
-  []
+  for the current text: {:summarising bool :summary_error msg-or-nil}. `also`: a key the overview must have too, for a
+  part of the app that not every athlete uses."
+  [& [also]]
   (let [doc  (athlete/content)
         hash (athlete/sha doc)
         ;; also an overview from before the race legs, the sport or whether the AeT is tested were part of it,
@@ -209,7 +229,8 @@ empty and `edits` must be [].")
                         (not (and (contains? s :race_legs) (contains? s :sport)
                                   (contains? (:settings s) :aet_tested)
                                   (or (contains? s :ongoing) (:date (athlete/race)))
-                                  (athlete/sport-choice-current?)))))
+                                  (athlete/sport-choice-current?)
+                                  (or (nil? also) (contains? s also))))))
         [old _] (swap-vals! summary-job
                             #(if (and need (not (:running %)) (not= hash (get-in % [:failed :hash])))
                                (assoc % :running true)

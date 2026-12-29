@@ -66,6 +66,11 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   1, 2 and 1/2), `gear-for` (the default of an activity's day), `things-for` (the other things it counts for) · gear-data: its DB glue. Tables `gear`, `gear_parts` (a replacement ends a row and
   starts the next), `activity_gear` (stored per activity, so another default never changes old ones), `activity_things` (any number of other things
   per activity; `used` 0 is a "no" that stays); `assign-new!` runs after each sync
+- eating (cljc): what and how much to eat on a day (S33, pure): `ways` of eating, `foods` with values of the Swiss Food Composition Database and tags
+  of what they contain, `need` (level and band of carbohydrate from the day's sessions and the next day's), `during`, `meals` (ideas to swap, a carbohydrate label, placed around the training by its `:slot`), `nutrients`,
+  `supplements`, `from-summary` (makes the athlete overview's `eating` safe). No calorie target, on purpose. Evidence: [research/eating.md](research/eating.md)
+  · eating-data: its DB glue: the switches (state keys `eating`, `eating_grams`, both per athlete), `page` (`GET/PUT /api/eating`), `today-card`
+  (in the overview), `how` (the way of eating for the Athlete page, `:eats` of `GET /api/athlete`) and `for-chat` (what Ask the coach gets, only while it is on)
 - main-sport: pure, `sports` defines running, cycling, mountain, swimming, triathlon and duathlon plans. `combined` builds
   the last two entries from cycling and running (`:parts`), adding swimming for triathlon. Each entry sets the available sessions,
   Claude's instructions (`fill`), field names, limits and texts. Only `:mountain` sets `:climbing?` to plan and check
@@ -243,6 +248,7 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   map's layers are made from its `tiers`
 - views/gear: the Gear page (`#/gear`, under More) with its dialogs (`[:ui :gear]`), `today-card` when something is due, and `chooser`, the bike or
   shoes of an activity, inside `views/feedback`
+- views/eating: the Eating page (`#/eating`, under More), `today-card`, `settings-card` and `way-card` (on the Athlete page)
 - views/peaks: the Peaks page (`#/peaks`, under More): stats, the download map (`square_map.cljs`: 1° squares, search), bagged peaks; the Map tab
   draws peaks like komoot: rounded triangles with a white outline (grey, bagged crimson), under the activity pins
 - cljc sport: pure, the sport family of a Garmin type key (`family`), the rides that count for power (`unassisted-ride?`,
