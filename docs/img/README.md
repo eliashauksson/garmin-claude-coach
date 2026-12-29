@@ -1,6 +1,6 @@
 # Pictures
 
-All pictures here appear in `README.md`. `docs/user-guide.html` also uses `year.jpg`. The repository is public.
+All pictures here appear in `README.md`. `docs/user-guide.html` also uses `year.jpg` and `animations.jpg`. The repository is public.
 **Never use real athlete data.**
 Extend the made-up data to show each new visible feature. If the README shows that view, retake it with the feature
 visible. Otherwise add a picture with alt text to the README and list it below. Retake any other picture whose contents
@@ -40,4 +40,5 @@ change. Finish in the same step, before its merge.
 | `peaks.png`, `map-3d.jpg`, `globe.jpg` | the Peaks page, the 3D map and the globe | 2026-12-24 |
 | `gear.png` | Gear: two bikes, trail shoes and touring skis with their parts and jobs | 2026-12-29 |
 | `flyover.jpg` | three moments of a flyover in portrait: the climb, the highest point, the whole route | S20 |
+| `animations.jpg` | four animations of a year at phone size, side by side: Tangle, Layers, One way, Place by place | S18 |
 | `year.jpg` | four cards of the year in review at phone size, side by side: totals, tracks, fitness, summary | S8 |

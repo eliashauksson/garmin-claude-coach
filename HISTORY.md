@@ -745,3 +745,15 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
     each caught except one that is guarded twice. The page in Chromium in three languages, also at a phone's width.
   - **Not checked:** a real sync with Garmin or COROS; Firefox and Safari; the last fixes to the dialogs after `main` was merged in, beyond adding,
     ranges and choosing; the German and French texts by a native speaker.
+- S18 (animations of a time frame): approved 2026-12-29. 653 tests. New routes `/api/animation` and `/api/animation/places`; new page Animations under More.
+  - **Built:** five animations of any time frame, on the page and as cards of the year in review: Tangle, Month by month, Layers, One way (all
+    kilometres across a globe with real countries) and Place by place (the routes of each place at once, on the map). Plan: `docs/plans/s18-plan.md`.
+  - **Decided** (user): all of them, for a time frame the athlete picks; saving as a video is the next step (S19). After looks on the user's own data: a real
+    globe for One way; no frame around the map, flights between places, places of 5 km around, and all routes always in the picture.
+  - **Found:** OpenStreetMap's tile policy forbids loading an animation's map ahead, so the page asks only for the next second.
+  - **Measured:** frames of 17 ms in the median in Chromium, with 2,473 routes at once 100 ms for the slowest twentieth.
+  - **Reviews:** Codex 10 findings and the `reviewer`'s; fixed with tests where the code is shared with the server, except places across the 180th
+    meridian (known limits). The fixes were tested, not reviewed again.
+  - **Checks:** full tests, lint and a release build without warnings from a clean checkout, `main` with S24 and S30 included; the rules broken on
+    purpose, each caught. No route leaves the picture in any frame on made-up data, nor on the user's own before the last fixes.
+  - **Not checked:** a phone and Safari; a real sync while an animation runs; the German and French texts by a native speaker.
