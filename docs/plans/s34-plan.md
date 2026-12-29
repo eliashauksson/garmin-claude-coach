@@ -1,8 +1,6 @@
-**Draft, not approved.**
-
 # S34 plan: Fuel and drink for long sessions and races
 
-Planned by: Opus 5.6, 2026-12-29. Second of three eating steps (S33 daily suggestions, merged; S35 recipes).
+Planned by: Opus 5.6, 2026-12-29. Approved by the user: 2026-12-29. Second of three eating steps (S33 daily suggestions, merged; S35 recipes).
 
 ## Goal
 For a long session or the goal race the athlete sees what to eat and drink before, each hour and afterwards, and what to pack.
