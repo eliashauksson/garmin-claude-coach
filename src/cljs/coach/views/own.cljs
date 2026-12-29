@@ -37,7 +37,7 @@
       [:label (t "Half of the day") (select (:slot shown) (put :slot) [["AM" (t "Morning")] ["PM" (t "Afternoon")]])]
       (input :duration_min (t "Minutes") {:type "number" :min 1 :max 1440 :inputmode "numeric"})
       [:label (t "Effort") (select (:effort shown) (put :effort) (for [[e label] efforts] [e (t label)]))]
-      (input :title (t "Name (optional)") {:type "text" :maxlength 80 :class "wide"})
+      (input :title (t "Name (optional)") {:type "text" :maxlength 80})
       (input :distance_km (t "Distance in km (optional)") {:type "number" :min 0 :step 0.1 :inputmode "decimal"})
       (input :ascent_m (t "Ascent in m (optional)") {:type "number" :min 0 :step 10 :inputmode "numeric"})]
      (when error [:div.error error])
