@@ -4,6 +4,7 @@
   (:require [coach.cities :as cities]
             [coach.i18n :refer [t tk]]
             [coach.motion-canvas :as motion-canvas]
+            [coach.motion-map :as motion-map]
             [coach.ui :as ui]))
 
 (def ^:private periods
@@ -33,8 +34,16 @@
              "all"  {:from nil}
              "own"  {:from (or (not-empty (:from params)) january) :to (or (not-empty (:to params)) today)}))))
 
-(defn url [from to] (str "/api/animation?to=" to (when from (str "&from=" from))))
-(defn urls [route] (let [{:keys [from to]} (time-frame route)] [(url from to)]))
+(defn- query [from to] (str "?to=" to (when from (str "&from=" from))))
+(defn url [from to] (str "/api/animation" (query from to)))
+(defn places-url "Place by place has its own answer: only there are the routes where they were." [from to]
+  (str "/api/animation/places" (query from to)))
+
+(defn- kind-of [route] (choice (get-in route [:params :a]) (map :id motion-canvas/kinds)))
+(defn- address [route]
+  (let [{:keys [from to]} (time-frame route)]
+    ((if (= "places" (kind-of route)) places-url url) from to)))
+(defn urls [route] [(address route)])
 
 (defn- date-field [label k value]
   [:label.date-field {:replicant/key k} label
@@ -48,13 +57,13 @@
 
 (defn view [{:keys [route data errors ui]}]
   (let [{:keys [period from to]} (time-frame route)
-        address (url from to)
-        answer  (get data address)
-        error   (get errors address)
-        kind    (choice (get-in route [:params :a]) (map :id motion-canvas/kinds))
+        answer  (get data (address route))
+        error   (get errors (address route))
+        kind    (kind-of route)
         start   (or (:animation-start ui) (:start answer))
         run     (or (:animation-run ui) 0)
-        still?  (.-matches (js/window.matchMedia "(prefers-reduced-motion: reduce)"))]
+        routes  (if (= "places" kind) (mapcat :routes (:places answer)) (filter :shape (:activities answer)))
+        drawn   (set (map (comp keyword :family) routes))]
     [:div {:style {:display "contents"}}
      (ui/back-link)
      [:div.page-head [:div.title [:h1 (t "Animations") " " (ui/info "animations")]
@@ -69,18 +78,19 @@
      (cond
        error  [:div.error {:replicant/key "error"} (t "Could not load: {0}" error)]
        (nil? answer) [:div.sub {:replicant/key "loading"} (t "Loading…")]
-       (nil? (:start answer)) (ui/card {} [:div (t "No GPS tracks in this time frame.")])
+       (empty? routes) (ui/card {} [:div (t "No GPS tracks in this time frame.")])
        :else
        [:div.motion-page {:replicant/key "stage"}
         [:div.motion-stage
          [:div.motion-title [:b (motion-canvas/label kind (:unit answer))]
           [:span (str (ui/date-short (:from answer)) " – " (ui/date-short (:to answer)))]]
-         (motion-canvas/view {:kind kind :answer answer :start start :run run})]
+         (if (= "places" kind)
+           (motion-map/view {:answer answer :run run})
+           (motion-canvas/view {:kind kind :answer answer :start start :run run}))]
         [:div.motion-side
          [:p (t (:text (some #(when (= kind (:id %)) %) motion-canvas/kinds)))]
-         (ui/legend (for [{:keys [id label color]} ui/families
-                          :when (some #(and (:shape %) (= id (keyword (:family %)))) (:activities answer))]
+         (ui/legend (for [{:keys [id label color]} ui/families :when (drawn id)]
                       {:label (t label) :color color}))
          (when (= "way" kind) (start-field start))
-         (when-not still?
+         (when-not (motion-canvas/still?)
            [:button.btn-ink {:type "button" :on {:click [[:set-ui :animation-run (inc run)]]}} (t "Play again")])]])]))

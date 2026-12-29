@@ -40,6 +40,7 @@ later step could break are in [conventions.md](conventions.md); the decisions an
 - animation: pure, what the animations of a time frame are drawn from: `groups` (weeks, months or years, at most 24), the
   city One way begins in, and `answer`: the activities with their totals and shapes, never a coordinate or name of a place
   passed (`:start` is only the nearest listed city) · animation-data: its DB glue, answers `/api/animation?from=&to=`
+  and, with the real routes of each place, `/api/animation/places` (`places`, for the one animation on a map)
 - readiness: pure morning readiness check · adapt: signals that the plan should adapt. Sleep breathing rate and SpO2 are judged
   against the athlete's own 60 days (`analysis/wellness-with-limits`, limits in metrics.clj)
 - **Data the device never measured is hidden**: `analysis/available` (any value in the last 180 days) is sent as `:has` with
@@ -160,19 +161,21 @@ later step could break are in [conventions.md](conventions.md); the decisions an
 - heat: the Map tab's heatmap (canvas; grounds: OSM dark/light, Esri satellite, Tracestrack Topo (athlete's key in config.edn `:tracestrack-key`, Settings → Maps, `/api/map-keys`), OpenTopoMap, CyclOSM, swisstopo, Humanitarian: `extra-grounds`; their tile servers see the viewed area) and activity pins (start points merged by `track/cluster`, a click opens a popup
   linking to the activity), 2D on Leaflet, 3D terrain on MapLibre GL 6 (not bundled: resources/public/vendor/maplibre/, copied by `npm install`, loaded on first 3D use)
 - views/: today (start page; its cards in views/dashboard/), animations (`#/animations?a=<animation>&p=year|12m|all|own&from=&to=`, under More: the time frame, the
-  four animations, One way's start city), trends (long-term sections, jump bar), plan (`?view=week|calendar|season`),
+  five animations, One way's start city), trends (long-term sections, jump bar), plan (`?view=week|calendar|season`),
   calendar (the Plan page's calendar view), heatmap (Map tab), more (the More tab's list), athlete, settings, costs,
   metrics (explains every metric: search and layout, the entries are in coach.wiki), wiki (`#/wiki?p=<page>&s=<section>`: the
   start page, "How a training is built" with its drawings, the training principles), day, activity, feedback, load, season, status (error banner), workout (a planned
   session's card), structure (block profile/list, planned vs actual bits), year (the year in review `#/year?y=…&c=<card>`:
   full-screen story, `cards` is its list, a card that needs more than the year's answer has its own URL in `urls`, `:info`
   is the metrics entry its "?" opens; also its row on Today in December and January; the cards are in views/year/: activities,
-  fitness, recovery, coach, motion (the four animations of the year), review (Claude's review), summary (the year as one picture: draws coach.year-picture's layout on a canvas, keeps its PNG
+  fitness, recovery, coach, motion (the five animations of the year), review (Claude's review), summary (the year as one picture: draws coach.year-picture's layout on a canvas, keeps its PNG
   ready, saves and shares it), and common for what they share)
 - year-tracks: draws the year's GPS tracks on a canvas, without a map (`draw!` takes any 2D context and rectangle: the
   tracks card and the summary's picture)
-- motion-canvas: draws the four animations (Tangle, Month by month, Layers, One way) on a canvas and plays them; finished
+- motion-canvas: draws four of the animations (Tangle, Month by month, Layers, One way) on a canvas and plays all five; finished
   lines are baked onto canvases of their own, so a frame costs only the new ones. With reduced motion only the end shows
+- motion-map: the fifth, Place by place: two canvases over a round Leaflet map (OpenStreetMap tiles) that flies from place
+  to place
 - cljc motion: pure, the animations' timing: what is drawn after some seconds, how bright a line is, the counters
 - cljc cities: pure, 238 cities with their names in three languages, and the great-circle maths One way needs. The globe's
   land is resources/public/land.json (`dev/land_data.mjs`)

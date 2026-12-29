@@ -81,7 +81,15 @@
                                 :duration_s 1800 :raw {}}])
     (is (= ["2020-03-01" "2020-12-31"] ((juxt :from :to) (second (get-json app "/api/animation" "to=2020-12-31"))))
         "without a first date it begins with the first activity")
-    (is (= (season/today) (:to (second (get-json app "/api/animation" "to=9999-12-31")))) "nothing after today")))
+    (is (= (season/today) (:to (second (get-json app "/api/animation" "to=9999-12-31")))) "nothing after today")
+    (testing "the routes on the map: the same time frames, coordinates only here"
+      (is (= [200 {}] (get-json app "/api/animation/places")) "an activity, but no track")
+      (is (= [400 {:error "The first date is after the last."}]
+             (get-json app "/api/animation/places" "from=2021-01-01&to=2020-12-31")))
+      (db/upsert-metrics! ds [{:activity_id 1 :track ["_p~iF~ps|U_ulLnnqC"]}])
+      (is (= ["2020-03-01" [[38.5 -120.2]]]
+             ((juxt :from #(map :start (:places %))) (second (get-json app "/api/animation/places"))))
+          "Google's own example of an encoded line"))))
 
 (defn- send-json [app method uri body]
   (let [r (app {:request-method method :uri uri

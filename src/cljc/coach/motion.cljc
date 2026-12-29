@@ -53,3 +53,51 @@
   [km target-km around-km]
   (cond (> km (/ around-km 2))               {:around (/ (Math/round (double (* 10 (/ km around-km)))) 10.0)}
         (<= (abs (- km target-km)) (* 0.1 km)) {:city true}))
+
+;; ---------------------------------------------------------------------------
+;; Place by place: the places one after another, then all together
+
+(def ^:private first-place-s "Seconds in which the routes of the place with the most activities are drawn." 7.0)
+(def ^:private least-place-s "And at least, however few a place has." 1.4)
+(def ^:private pause-s "A finished place stays a moment, then makes way." 0.6)
+(def ^:private flight-s "Seconds of the way to the next place, on a map that shows both." 1.2)
+(def ^:private fade-s 0.25)
+(def ^:private places-max-s "The places that don't fit into this come only in the ending, all at once." 60.0)
+(def ^:private overview-s "Seconds of the ending: the map with all places." 4.0)
+
+(defn timetable
+  "When each place has its turn, from their numbers of activities (the most first): `:slots` {:begin :draw} in seconds,
+  `:ending`, when the map with all places begins (nil with a single one), and `:total`."
+  [counts]
+  (let [draws (map (fn [n] (max least-place-s (* first-place-s (Math/sqrt (/ n (double (first counts))))))) counts)
+        slots (->> (map (fn [begin draw] {:begin begin :draw draw})
+                        (reductions + 0.0 (map #(+ % pause-s flight-s) draws))
+                        draws)
+                   (take-while #(<= (+ (:begin %) (:draw %)) places-max-s))
+                   vec)
+        done  (let [{:keys [begin draw]} (peek slots)] (+ begin draw))]
+    (if (next counts)
+      {:slots slots :ending (+ done pause-s) :total (+ done pause-s overview-s)}
+      {:slots slots :ending nil :total done})))
+
+(defn at-place
+  "What shows after `t` seconds of a `timetable`: `:place` (its index) and `:part`, how much of its time is over, then
+  `:flight`, how much of the way to the next, or `:ending`, all from 0 to 1. `:veil` is how strong the picture is while
+  one makes way for another."
+  [{:keys [slots ending total]} t]
+  (if (and ending (>= t ending))
+    {:ending (if (>= t total) 1.0 (clamp (/ (- t ending) (- total ending)))) :veil (clamp (/ (- t ending) fade-s))}
+    (let [i (dec (count (take-while #(<= (:begin %) t) slots)))
+          {:keys [begin draw]} (slots i)
+          gone (- t begin draw)
+          veil (fn [since left] (min (clamp (/ since fade-s)) (clamp (/ left fade-s))))]
+      (if (and (>= gone pause-s) ending)
+        {:place i :flight (clamp (/ (- gone pause-s) flight-s))
+         :veil (veil (- gone pause-s) (- (+ pause-s flight-s) gone))}
+        {:place i :part (clamp (/ (- t begin) draw)) :veil (veil (- t begin) (if ending (- pause-s gone) fade-s))}))))
+
+(defn way-at
+  "The way every route of a place has covered at `part` of its time, when the longest is `longest`. All go at the same
+  pace, and it rises, or the short ones would be over at once beside a long ride."
+  [part longest]
+  (* longest part part))

@@ -158,6 +158,27 @@ has no `:src`, so the count of 59 stays. No other existing test changes.
 - Sound, a choice of sports or colours, player cards with levels, photo backgrounds, the Map tab, the summary's
   picture.
 
+## Addition: Place by place
+Asked for by the user on 2026-12-29, with a reel as the idea ("Don't copy it exactly. Keep the same visual style as you had
+with the other four animations"): the place with the most activities first, all its routes starting at the same moment; once
+all are drawn it goes on to the place with the second most, until every place was shown. The dark map was Claude's
+recommendation, easily taken out again.
+
+- **Places** (`coach.animation/places`): starts within 50 km (`track/area-km`) of the one with the most that near, then the
+  same with the rest. Starts are first put into cells of 1 km, as each is compared with every other. A place is called after
+  the town most of its activities began in (Garmin's `locationName`), and has no name where Garmin sent none. That field was
+  not checked on real data.
+- **Its own answer,** `/api/animation/places?from=&to=`, the only one with coordinates, fetched only for this animation and
+  the year's story. Lines are thinned to a 500th of the place's picture.
+- **Timing** (`coach.motion/timetable`): 7 s for the first place, less for the others by the root of their number, at least
+  1.4 s; then 0.6 s pause and 1.2 s flight. Places that don't fit into 60 s come only in the ending: 4 s with all connected.
+- **Pace** (`way-at`): all routes go equally fast, and faster and faster, or short runs would be over at once beside a ride.
+  A ride that has left the picture isn't waited for. The picture may leave out one route in 20 on each side.
+- **From the reel:** the round map, the flight along a line and the connected places at the end. Not taken: the ring of
+  months, the colours, the portrait, the table.
+- **Measured on made-up data:** a year (203 routes, 13 places) 0.10 s and 41 kB, 51 s long, no slow frame; twelve years in one
+  place (2,473 routes at once) 0.37 s and 489 kB, a frame 17 ms in the median, 67 ms for the slowest twentieth.
+
 ## Execute notes
 - `motion/sampled` became `track/evenly`, which `shape` uses too. `motion/running` adds the totals up once, so that no
   frame goes through all activities.
@@ -172,27 +193,6 @@ has no `:src`, so the count of 59 stays. No other existing test changes.
   year 0.18 to 0.28 s, one week 0.01 s. Frames in Chromium at 390 x 844: median 17 ms for all four, at most 50 ms.
 - Each new rule was broken once in memory; the tests caught all of them. The full suite passed (553 tests).
 
-**Where it stopped (2026-12-29):** the user has the pictures and a film for a look. Still to do: his changes; README, user
+**Where it stopped (2026-12-29):** the user has a film of all five for a look. Still to do: his changes; README, user
 guide and their picture; the final review (his computer with Codex, or `/code-review high` here: his choice); the test from a
 clean checkout; his approval of the merge.
-
-## Addition: Place by place (draft, not approved)
-The user asked for a fifth animation on 2026-12-29, as seen in a video: a map of the place with the most activities, all
-its routes starting at the same moment; once all are drawn it jumps to the place with the second most, until every place
-was shown. No code before he approves it. Proposed for this step, on the app's dark map.
-
-- **Places:** `track/busiest-area` again and again on what is left (starts within 50 km). It compares every start with every
-  other, so starts are first counted in cells of about 1 km. Pure, `coach.animation/places`; all routes in exactly one place.
-- **Its own answer,** `/api/animation/places?from=&to=`: for each place the number of activities, the totals and the encoded
-  lines, thinned. Like `/api/heatmap` it holds real coordinates and goes only to the athlete's own browser. It is fetched
-  only for this animation, so the other four stay without coordinates.
-- **Timing** (`coach.motion`): in a place all routes run at one pace, so a short one ends first. The longest takes the
-  place's time: 6 s for the first, less for places with few activities, at least 1.2 s. The whole stays under 60 s: beyond
-  that the smallest places share one last picture. The end zooms out to all places.
-- **Map:** Leaflet with the Map tab's dark ground and its credit, not movable, one canvas above it. The next place's tiles
-  are loaded while the one before is drawn. The view fits the middle 90 % of a place's routes, so one long ride doesn't
-  shrink all the others.
-- **Without tiles** (offline) the routes run on the dark stage.
-- **Tests:** every route in one place and the places in falling order; two starts 49 km apart together, 51 km apart not; the
-  time of a place by hand; all routes begin at 0; a short route is done at its share of the longest; the answer's limits.
-- **Privacy:** the tile servers see the areas shown, as on the Map tab; the README's table already says so.

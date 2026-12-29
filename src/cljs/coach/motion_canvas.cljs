@@ -17,7 +17,9 @@
   [{:id "tangle" :label (tk "Tangle") :text (tk "Every route in one circle, whatever its length. Routes you repeat turn into bold bands.")}
    {:id "months" :label (tk "Month by month") :text (tk "A small drawing for each part of the time. At the end they become one.")}
    {:id "layers" :label (tk "Layers") :text (tk "Your routes as a turning stack, the first at the bottom. Gaps are days without a route.")}
-   {:id "way" :label (tk "One way") :text (tk "All your kilometres laid end to end across the globe, with a pin for each activity.")}])
+   {:id "way" :label (tk "One way") :text (tk "All your kilometres laid end to end across the globe, with a pin for each activity.")}
+   {:id "places" :label (tk "Place by place")
+    :text (tk "On the map, all routes of a place start at once. Your most frequent place comes first, then the next, and in the end you see them all.")}])
 
 (defn label
   "The name of the animation `id`; the one of small drawings is called after what each of them holds."
@@ -388,42 +390,51 @@
 ;; ---------------------------------------------------------------------------
 ;; Playing
 
-(defn- write!
-  "The counters, straight into their elements: through the app's state every frame would render the page."
-  [^js scene at]
-  (let [{:keys [activities]} (.-answer scene)
-        {:keys [now sessions km hours climb_m]} (motion/so-far activities (.-sums scene) at)
-        put! (fn [k text]
-               (when-let [node (.querySelector (.-box scene) (str "[data-count=" k "]"))]
-                 (when-not (= text (.-textContent node)) (set! (.-textContent node) text))))]
-    (put! "now" (cond now (str (ui/date-short (:date now)) (when (:km now) (str " · " (.toFixed (:km now) 1) " km")))
-                      (.-journey scene) (or (journey-end (.-journey scene)) "")
-                      :else ""))
-    (put! "km" (ui/thousands km))
-    (put! "sessions" (ui/thousands sessions))
-    (put! "hours" (str (ui/thousands hours) " h"))
-    (put! "climb" (str (ui/thousands climb_m) " m"))))
+(defn put!
+  "Writes the counters in `box`, {name text}, straight into their elements: through the app's state every frame would
+  render the page."
+  [^js box texts]
+  (doseq [[k text] texts]
+    (when-let [node (.querySelector box (str "[data-count=" (name k) "]"))]
+      (when-not (= text (.-textContent node)) (set! (.-textContent node) text)))))
+
+(defn totals "The counters' texts for these totals." [{:keys [km sessions hours climb_m]}]
+  {:km (ui/thousands km) :sessions (ui/thousands sessions) :hours (str (ui/thousands hours) " h")
+   :climb (str (ui/thousands climb_m) " m")})
 
 (defn- frame! [^js scene]
   (let [^js ctx (.-ctx scene)
         s       (.-s scene)
-        state   (motion/state s (.-n scene))]
+        acts    (:activities (.-answer scene))
+        {:keys [at] :as state} (motion/state s (.-n scene))
+        {:keys [now] :as sums} (motion/so-far acts (.-sums scene) at)]
     (.clearRect ctx 0 0 (.-w scene) (.-h scene))
     ((draws (.-kind scene)) scene state s)
-    (write! scene (:at state))))
+    (put! (.-box scene)
+          (assoc (totals sums)
+                 :now (cond now (str (ui/date-short (:date now))
+                                     (when (:km now) (str " · " (.toFixed (:km now) 1) " km")))
+                            (.-journey scene) (or (journey-end (.-journey scene)) "")
+                            :else "")))))
+
+(defn sized-canvas!
+  "Makes the pixels of the canvas `node` fit its size on the page and gives its context, which counts in CSS pixels."
+  [^js node w h ratio]
+  (set! (.-width node) (js/Math.round (* w ratio)))
+  (set! (.-height node) (js/Math.round (* h ratio)))
+  (doto (.getContext node "2d")
+    (.scale ratio ratio)
+    (js/Object.assign #js {:lineJoin "round" :lineCap "round"})))
+
+(defn pixel-ratio [] (min 2 (or js/window.devicePixelRatio 1)))
 
 (defn- fit!
   "Gives the scene the canvas's size; the finished lines are drawn anew."
   [^js scene]
   (let [^js node (.-node scene)
-        w (.-clientWidth node) h (.-clientHeight node) ratio (min 2 (or js/window.devicePixelRatio 1))]
-    (set! (.-width node) (js/Math.round (* w ratio)))
-    (set! (.-height node) (js/Math.round (* h ratio)))
-    (let [ctx (.getContext node "2d")]
-      (.scale ctx ratio ratio)
-      (set! (.-lineJoin ctx) "round")
-      (set! (.-lineCap ctx) "round")
-      (js/Object.assign scene #js {:ctx ctx :w w :h h :ratio ratio :baked 0 :lines nil :grid nil}))))
+        w (.-clientWidth node) h (.-clientHeight node) ratio (pixel-ratio)]
+    (js/Object.assign scene #js {:ctx (sized-canvas! node w h ratio) :w w :h h :ratio ratio
+                                 :baked 0 :lines nil :grid nil})))
 
 (defn- ready? [^js scene] (and (> (.-w scene) 60) (> (.-h scene) 60)))
 
@@ -434,31 +445,33 @@
                (when-not (.-stopped scene)
                  (let [dt (if-let [before (.-before scene)] (min 0.1 (/ (- now before) 1000)) 0)]
                    (set! (.-before scene) now)
-                   (set! (.-s scene) (min motion/total-s (+ (.-s scene) dt)))
-                   (when (ready? scene) (frame! scene))
-                   (when (< (.-s scene) motion/total-s) (js/requestAnimationFrame step)))))]
+                   (set! (.-s scene) (min (.-total scene) (+ (.-s scene) dt)))
+                   (when (ready? scene) ((.-frame scene) scene))
+                   (when (< (.-s scene) (.-total scene)) (js/requestAnimationFrame step)))))]
     (js/requestAnimationFrame step)))
 
 (defn- stop! [^js node]
   (when-let [^js scene (.-__scene node)]
     (set! (.-stopped scene) true)))
 
-(defn- start!
-  "A new scene on the canvas `node`, in place of the one before."
+(defn colours "The sport families' colours where `node` is." [node]
+  (binding [c/*tokens* node] (into {} (map (juxt :id #(c/css-var (:color %)))) ui/families)))
+
+(defn still? "Does the athlete want no movement?" []
+  (.-matches (js/window.matchMedia "(prefers-reduced-motion: reduce)")))
+
+(defn- scene!
+  "One of this namespace's animations on the canvas `node`."
   [^js node {:keys [kind answer start]}]
-  (let [acts    (:activities answer)
-        colours (binding [c/*tokens* node] (into {} (map (juxt :id #(c/css-var (:color %)))) ui/families))
-        sums    (motion/running acts)
-        lines   (routes acts colours)
-        still?  (.-matches (js/window.matchMedia "(prefers-reduced-motion: reduce)"))
-        scene   #js {:node node :box (.closest node ".motion") :kind kind :answer answer :sums sums :n (count acts)
-                     :routes lines :stack (into-array (track/evenly lines motion/max-layers)) :colours colours
-                     :faint (binding [c/*tokens* node] (c/css-var "--text-3"))
-                     :globe (binding [c/*tokens* node] (c/css-var "--tint-blue"))
-                     :s (if still? motion/total-s 0)}]
-    (stop! node)
-    (set! (.-__scene node) scene)
-    (fit! scene)
+  (let [acts  (:activities answer)
+        sums  (motion/running acts)
+        cols  (colours node)
+        lines (routes acts cols)
+        scene #js {:node node :kind kind :answer answer :sums sums :n (count acts) :total motion/total-s
+                   :frame frame! :fit fit!
+                   :routes lines :stack (into-array (track/evenly lines motion/max-layers)) :colours cols
+                   :faint (binding [c/*tokens* node] (c/css-var "--text-3"))
+                   :globe (binding [c/*tokens* node] (c/css-var "--tint-blue"))}]
     (when (= "way" kind)
       (set! (.-journey scene) (journey (cities/city start) acts sums))
       (.then @land (fn [dots]
@@ -466,11 +479,23 @@
                      ;; without this a drawing that has already ended would stay without it
                      (when (and (>= (.-s scene) motion/total-s) (not (.-stopped scene)) (ready? scene))
                        (frame! scene)))))
+    scene))
+
+(defn- start!
+  "A new scene on `node`, in place of the one before."
+  [^js node make opts]
+  (stop! node)
+  (let [^js scene (make node opts)]
+    (js/Object.assign scene #js {:box (.closest node ".motion") :s (if (still?) (.-total scene) 0)})
+    (set! (.-__scene node) scene)
+    ((.-fit scene) scene)
     (play! scene)))
 
-(defn- on-render
-  "Starts the animation when what it shows, or `run`, is another; the app renders the page more often than that."
-  [{:keys [kind answer start run] :as opts}]
+(defn on-render
+  "Starts the animation when what it shows, or `:run`, is another; the app renders the page more often than that.
+  `make` [node opts] gives its scene: a JS object with `node`, its running time `total`, `frame`, which draws the moment
+  `s`, and `fit`, which takes the node's size over as `w` and `h`."
+  [make {:keys [kind answer start run] :as opts}]
   (fn [{:replicant/keys [life-cycle] :as hook}]
     (let [^js node (:replicant/node hook)
           what     [kind start run @i18n/lang]]
@@ -482,14 +507,28 @@
         (not (and (= what (.-__what node)) (identical? answer (.-__answer node))))
         (do (set! (.-__what node) what)
             (set! (.-__answer node) answer)
-            (start! node opts)
+            (start! node make opts)
             (when-not (.-__ro node)
               (c/observe-resize! node (fn []
                                         (let [^js scene (.-__scene node)]
                                           (when-not (and (= (.-w scene) (.-clientWidth node))
                                                          (= (.-h scene) (.-clientHeight node)))
-                                            (fit! scene)
-                                            (when (ready? scene) (frame! scene))))))))))))
+                                            ((.-fit scene) scene)
+                                            (when (ready? scene) ((.-frame scene) scene))))))))))))
+
+(defn counters
+  "The place of the counters under a drawing (`put!` fills them)."
+  [climb?]
+  (list
+   [:div.motion-now {:data-count "now"}]
+   [:div.motion-km [:span {:data-count "km"}] [:small "km"]]
+   [:div.motion-totals
+    (for [[k text] (cond-> [["sessions" (t "Activities")] ["hours" (t "Time")]]
+                     climb? (conj ["climb" (t "Elevation gain")]))]
+      [:div {:replicant/key k} [:div.story-label text] [:b {:data-count k}]])]))
+
+(defn spoken "What a screen reader says instead of the drawing." [name km sessions]
+  (str/join ", " [name (str (ui/thousands km) " km") (t "{0} activities" (ui/thousands sessions))]))
 
 (defn view
   "The animation `:kind` of an `/api/animation` answer with its counters; it plays when it appears, and again when
@@ -498,16 +537,11 @@
   (let [acts  (:activities answer)
         sums  (peek (motion/running acts))
         drawn (count (filter :shape acts))]
-    [:div.motion {:role "img"
-                  :aria-label (str/join ", " [(label kind (:unit answer)) (str (ui/thousands (:km sums)) " km")
-                                              (t "{0} activities" (ui/thousands (count acts)))])}
-     [:canvas {:replicant/on-render (on-render {:kind kind :answer answer :start (or start (:start answer)) :run run})}]
-     [:div.motion-now {:data-count "now"}]
-     [:div.motion-km [:span {:data-count "km"}] [:small "km"]]
-     [:div.motion-totals
-      (for [[k text] (cond-> [["sessions" (t "Activities")] ["hours" (t "Time")]]
-                       (pos? (:climb_m sums)) (conj ["climb" (t "Elevation gain")]))]
-        [:div {:replicant/key k} [:div.story-label text] [:b {:data-count k}]])]
+    [:div.motion {:replicant/key kind :role "img"
+                  :aria-label (spoken (label kind (:unit answer)) (:km sums) (count acts))}
+     [:canvas {:replicant/on-render (on-render scene! {:kind kind :answer answer :start (or start (:start answer))
+                                                       :run run})}]
+     (counters (pos? (:climb_m sums)))
      (when (and (= "layers" kind) (> drawn motion/max-layers))
        [:p.story-hint {:replicant/key "hint"}
         (t "{0} of {1} routes are drawn, evenly chosen. The numbers count all."

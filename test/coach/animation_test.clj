@@ -47,6 +47,43 @@
                                          (:activities (animation/answer "2026-01-01" "2026-12-31" (acts n))))))]
       (is (= [120 40] [(widest 600) (widest 601)])))))
 
+(defn- from-to "An activity from one [lat lon] to another." [a b & [m]]
+  (act "2026-01-01" (merge {:segments [[a b]]} m)))
+
+(deftest places-test
+  (let [places (fn [acts] (animation/places "2026-01-01" "2026-12-31" acts))]
+    (testing "without a track there is no place"
+      (is (= {} (places []) (places [(act "2026-01-01")]))))
+    (testing "the whole answer of one place, by hand"
+      (is (= {:from "2026-01-01" :to "2026-12-31" :without 1
+              :places [{:start [47.0 8.0] :box [47.0 8.0 47.2 8.1] :sessions 2 :km 15.0 :hours 1.5 :climb_m 100.0
+                        :routes [{:family "run" :lines [(track/encode [[47.0 8.0] [47.1 8.1]])]}
+                                 {:family "bike" :lines [(track/encode [[47.0 8.0] [47.2 8.0]])]}]}]}
+             (places [(act "2026-01-03")
+                      (act "2026-01-02" {:segments [[[47.0 8.0] [47.2 8.0]]] :family "bike" :distance_m 5000
+                                         :duration_s 1800 :climb_m nil})
+                      (from-to [47.0 8.0] [47.1 8.1])]))))
+    (testing "a place is called after the town most of its activities began in"
+      (let [town (fn [& towns]
+                   (:name (first (:places (places (map #(from-to [47.0 8.0] [47.1 8.1] {:town %}) towns))))))]
+        (is (= ["B" "A" nil] [(town "A" "B" nil "B" nil nil) (town "A" "B") (town nil)]))))
+    (testing "50 km around the start with the most others make a place; a degree of latitude is 111.2 km"
+      (let [sizes (fn [& lats] (map :sessions (:places (places (map #(from-to [% 8.0] [(+ % 0.01) 8.0]) lats)))))]
+        (is (= [3] (sizes 47.0 47.0 47.44)) "49 km")
+        (is (= [2 1] (sizes 47.0 47.0 47.46)) "51 km")
+        (is (= [3 2 1] (sizes 10.0 20.0 20.0 30.0 30.0 30.0)) "the place with the most first, each start in one")
+        (is (= [3 1] (sizes 47.0 47.4 47.8 48.2)) "around 47.4, not from one start to the next")))
+    (testing "one route in 20 may leave the picture on each side, one in 19 may not"
+      (let [north (fn [n] (get-in (places (conj (repeat (dec n) (from-to [47.0 8.0] [47.1 8.1]))
+                                                (from-to [47.0 8.0] [48.0 8.1])))
+                                  [:places 0 :box 2]))]
+        (is (= [48.0 47.1] [(north 19) (north 20)]))))
+    (testing "points nearer than a 500th of the picture's diagonal go"
+      (let [line (mapv #(vector (+ 47 (/ % 10000.0)) 8.0) (range 1010))] ; 11.22 km, a point every 11.12 m
+        ;; 11.22 km / 500 = 22.4 m: every third point (33.4 m), 0 to 1008, and the last
+        (is (= 338 (count (track/decode (get-in (places [(act "2026-01-01" {:segments [line]})])
+                                                [:places 0 :routes 0 :lines 0])))))))))
+
 (deftest animation-data-test
   (let [ds     (doto (db/datasource (str (doto (java.io.File/createTempFile "coach-animation" ".db") .deleteOnExit)))
                  db/migrate!)
@@ -54,7 +91,7 @@
         square [[60.0 150.0] [60.01 150.0] [60.01 150.02] [60.0 150.02] [60.0 150.0]]
         rows   (map-indexed (fn [i date]
                               {:id (inc i) :date date :start_time_local (str date "T07:00:00") :sport "running"
-                               :duration_s 1234 :distance_m 5432.1 :elev_gain_m 33.3 :raw {}})
+                               :duration_s 1234 :distance_m 5432.1 :elev_gain_m 33.3 :raw {:locationName "Somewhere"}})
                             ["2025-12-30" "2026-01-02" "2026-01-05" "2026-01-06"])]
     (is (= {} (animation-data/animation ds nil "2026-01-31")) "nothing recorded yet")
     (db/upsert-activities! ds rows)
@@ -65,6 +102,12 @@
                             ;; the corners of a square whose half diagonal is 100: 100/√2 = 70.7
                             :shape [-71 -71, -71 71, 71 71, 71 -71, -71 -71]}]}
              (animation-data/animation ds "2026-01-01" "2026-01-02"))))
+    (testing "the same activities where they were, for the map"
+      (is (= {:from "2026-01-01" :to "2026-01-06" :without 2
+              :places [{:start [60.0 150.0] :name "Somewhere" :box [60.0 150.0 60.01 150.02]
+                        :sessions 1 :km 5.4321 :hours (/ 1234 3600.0)
+                        :climb_m 33.3 :routes [{:family "run" :lines [(track/encode square)]}]}]}
+             (animation-data/places ds "2026-01-01" "2026-01-06"))))
     (testing "without a first date it begins with the first activity"
       (is (= ["2025-12-30" 4] ((juxt :from (comp count :activities)) (animation-data/animation ds nil "2026-01-31")))))
     (is (= "2025-01-01" (:from (animation-data/animation ds "0202-01-01" "2026-01-31")))

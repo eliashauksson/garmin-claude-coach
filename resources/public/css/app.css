@@ -1242,3 +1242,14 @@ a.story-row:hover { background: var(--row-hover); color: var(--text); }
 .motion-title span { color: var(--text-2); }
 .motion-side { flex: 1 1 260px; max-width: 420px; display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
 .motion-side p { margin: 0; }
+/* Place by place: a round map like the circles of the others, dark and pale behind the routes */
+.motion-map { position: relative; flex: 1 1 0px; min-height: 0; }
+.motion-map-node { position: absolute; inset: 0; }
+.motion-ground { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); isolation: isolate; overflow: hidden; border-radius: 50%; background: var(--tint-blue); }
+.motion-ground > * { position: absolute; inset: 0; }
+.motion-ground canvas { width: 100%; height: 100%; }
+.motion-ground .map { width: auto; height: auto; min-height: 0; border-radius: 0; opacity: .6; z-index: 0; }
+.motion-ground .map.leaflet-container { background: transparent; }
+.motion-ground .map .map-tiles { filter: invert(1) hue-rotate(180deg) grayscale(.8) brightness(.8) contrast(1.05); }
+.motion-credit { position: absolute; right: 0; bottom: 0; z-index: 1; font-size: 11px; color: var(--text-3); }
+.motion-credit a { color: inherit; }
