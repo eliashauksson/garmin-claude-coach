@@ -14,6 +14,7 @@
             [coach.views.dashboard.week :as week]
             [coach.views.debrief :as debrief]
             [coach.views.feedback :as feedback]
+            [coach.views.gear :as gear]
             [coach.views.load :as load]
             [coach.views.season :as season]
             [coach.views.status :as status]
@@ -24,12 +25,12 @@
 (defn urls
   "The overview, the training load's (the week card needs its daily TSS), the
   activities waiting for \"How did it go?\", today's readiness check, this
-  week's plan, the coach's newest note, then the open card's history."
+  week's plan, the coach's newest note, the gear, then the open card's history."
   [route]
   (let [vital (get-in route [:params :vital])
         trend (detail/url vital (detail/range-of route))]
     (cond-> [url (first (load/urls route)) feedback/due-url week/readiness-url (week/plan-url)
-             debrief/latest-url]
+             debrief/latest-url gear/url]
       trend (conj trend))))
 
 ;; Garmin's enums as shown (ui/enum); listed so each has a translation.
@@ -132,7 +133,7 @@
     [:div.skel {:style {:flex "1 1 360px" :height "300px"}}]]])
 
 (defn view [{:keys [data errors sync route] ui-state :ui :as s}]
-  (let [[ov-url load-url due-url check-url plan-url note-url] (urls route)
+  (let [[ov-url load-url due-url check-url plan-url note-url gear-url] (urls route)
         d     (get data ov-url)
         plan  (get data plan-url)
         today (or (:date d) (ui/iso-today))]
@@ -160,7 +161,8 @@
            (morning/readiness-card (:readiness d) d))
          (morning/vitals-grid d)]
         (debrief/today-card (get data note-url))
-        (feedback/due-card ui-state (get data due-url))
+        (feedback/due-card ui-state (get data due-url) (get data gear-url))
+        (gear/today-card (get data gear-url) ui-state)
         (when plan (week/week-card plan d (get data load-url) today))
         (week/last-activity-card d)))
      (when-let [v (get-in route [:params :vital])] (detail/modal s v))]))

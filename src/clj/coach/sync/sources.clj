@@ -78,14 +78,14 @@
       id)))
 
 (defn drop-activity! [ds id]
-  (doseq [t ["activity_streams" "activity_metrics"]]
+  (doseq [t ["activity_streams" "activity_metrics" "activity_gear" "activity_things"]]
     (next.jdbc/execute! ds [(str "DELETE FROM " t " WHERE activity_id = ?") id]))
   (next.jdbc/execute! ds ["DELETE FROM activities WHERE id = ?" id]))
 
 (defn relink-stored!
   "Activities stored under their source's own id (before local-id-base, too
   big for the browser) are stored again through store-source-activity!,
-  without fetching anything. Feedback moves along. Returns the new ids."
+  without fetching anything. Feedback and gear move along. Returns the new ids."
   [ds]
   (let [rows (db/query ds ["SELECT * FROM activities WHERE id > ?" js-max-int])]
     (vec
@@ -100,6 +100,15 @@
          (next.jdbc/execute! ds
                              ["UPDATE OR IGNORE activity_feedback SET activity_id = ? WHERE activity_id = ?" new old])
          (next.jdbc/execute! ds ["DELETE FROM activity_feedback WHERE activity_id = ?" old])
+         ;; if the new one has gear already: the athlete's choice wins over a default, a "no" over a thing counted
+         (next.jdbc/execute! ds ["INSERT INTO activity_gear (activity_id, gear_id, by_hand)
+                                  SELECT ?, gear_id, by_hand FROM activity_gear WHERE activity_id = ?
+                                  ON CONFLICT(activity_id) DO UPDATE SET gear_id = excluded.gear_id, by_hand = 1
+                                    WHERE excluded.by_hand = 1 AND activity_gear.by_hand = 0" new old])
+         (next.jdbc/execute! ds ["INSERT INTO activity_things (activity_id, gear_id, used)
+                                  SELECT ?, gear_id, used FROM activity_things WHERE activity_id = ?
+                                  ON CONFLICT(activity_id, gear_id) DO UPDATE SET used = min(used, excluded.used)"
+                                 new old])
          ;; and their word on which planned session it was
          (next.jdbc/execute! ds ["UPDATE OR IGNORE activity_plan SET activity_id = ? WHERE activity_id = ?" new old])
          (next.jdbc/execute! ds ["DELETE FROM activity_plan WHERE activity_id = ?" old])

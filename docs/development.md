@@ -100,6 +100,10 @@ until the next app update, a newer model's cost is an estimate from the price of
 with one in it), also for the spending limits. Costs already logged stay as they are. An answer that was cut off is logged as
 failed, with its cost. The state is in `claude-models.edn` in the app folder.
 
+**Claude Max credit.** The API tells neither the plan nor the credit left, so the main athlete switches it on (`claude-credit.edn` in the
+app folder). While all athletes together spent less than $90 in the last 31 days, tasks without a choice of their own use the better
+models of `ai-settings/credit-defaults`. 31 days because the billing day isn't known and no billing month is longer.
+
 The namespaces and the data flow are described in [architecture.md](architecture.md), the rules of the
 code in [conventions.md](conventions.md). The first specification is [coach-dashboard-spec.md](../coach-dashboard-spec.md).
 

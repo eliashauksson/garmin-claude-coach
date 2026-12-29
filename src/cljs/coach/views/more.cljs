@@ -24,6 +24,8 @@
           :sub (t "Your goal race, availability and history for the coach")})
     (row {:href "#/peaks" :icon :mountain :accent "--green" :tint "--tint-green" :title (t "Peaks")
           :sub (t "The summits you have reached")})
+    (row {:href "#/gear" :icon :wrench :accent "--amber" :tint "--tint-amber" :title (t "Gear")
+          :sub (t "Use of your bikes, shoes, other gear and their parts")})
     (row {:href "#/year" :icon :nav-calendar :accent "--pink" :tint "--chip-ski-bg" :title (t "Year in review")
           :sub (t "Your hours, sports, biggest days and streaks, card by card")})
     (row {:href "#/animations" :icon :play :accent "--amber" :tint "--tint-amber" :title (t "Animations")
