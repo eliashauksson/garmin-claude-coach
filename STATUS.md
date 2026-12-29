@@ -4,14 +4,14 @@ Read this first after a break. Rewritten at the end of every step, and kept to a
 
 ## Where it stands
 
-The app is at v1.30.0, released and on the server since 2026-12-29. All steps up to S17, the wiki, are in v1.29.0. New in v1.30.0: the older training rules researched again, with new limits for the threshold gap and the long run; own sessions in the plan (S25); flyover videos of an activity (S20); animations of any time frame (S18); looking back at past activities, with repeated climbs and routes, records and a search (S28); a route builder for road, gravel, hiking and trail running (S26); wear of bikes, shoes and other gear (S24); better Claude models while the credit of a Max plan lasts (S30). Merged since, not released: an animation saved as a video (S19), and laps from the watch, with the same interval session before (S29), and sending a planned route to Garmin or COROS (S27).
+The app is at v1.31.0, released and on the server since 2026-12-29. All steps up to S17, the wiki, are in v1.29.0. New in v1.30.0: the older training rules researched again, with new limits for the threshold gap and the long run; own sessions in the plan (S25); flyover videos of an activity (S20); animations of any time frame (S18); looking back at past activities, with repeated climbs and routes, records and a search (S28); a route builder for road, gravel, hiking and trail running (S26); wear of bikes, shoes and other gear (S24); better Claude models while the credit of a Max plan lasts (S30). New in v1.31.0, the same day: an animation saved as a video (S19), laps from the watch, with the same interval session before (S29), and sending a planned route to Garmin or COROS (S27).
 
 M1, the year in review (S1 to S8), is built and released. Its checks on the phone are open, so `m1` is not tagged yet. S9 to S17 came after it without a milestone of their own: training rules and plans for every main sport, the first interview, triathlon, the wiki. The next milestone is not drafted.
 
 ## Next action
 
-1. The checks below, on the server's v1.30.0. Then the user approves, and `m1` is tagged.
-2. v1.30.0 is released and on the server (2026-12-29). Releases and server updates are asked for separately.
+1. The checks below, on the server's v1.31.0. Then the user approves, and `m1` is tagged.
+2. v1.31.0 is released and on the server (2026-12-29). Releases and server updates are asked for separately.
 3. All sports chosen 2026-12-23 have plans. Once a real sample exists, split multisport watch recordings in a small separate step.
    Sending swims to Garmin is a small step of its own, after a session was sent once to a real account.
 4. Draft the next milestone with the user (documents only, approved like a plan).
@@ -20,7 +20,7 @@ M1, the year in review (S1 to S8), is built and released. Its checks on the phon
 
 Installation on Linux and Windows ARM computers remains untested. The GitHub workflow runs on neither ARM platform.
 
-v1.30.0: the full smoke test ran in Chromium, not in Chrome (the user's choice). Not tried: a way or loop along real roads, the memory of the server while the route engine runs (about 1.3 GB is available, the engine needs about 320 MB).
+v1.30.0 and v1.31.0: the smoke test ran in Chromium, not in Chrome (the user's choice); for v1.31.0 every page and the new features, not every button again. Not tried: a way or loop along real roads, the memory of the server while the route engine runs (about 1.3 GB is available, the engine needs about 320 MB).
 
 The user, on the phone (one sitting):
 

@@ -828,3 +828,8 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
     line was thinned; a route could go to another device than the one shown; COROS counted an unclear answer as sent. The last fixes were tested, not reviewed again.
   - **Checks:** full tests, lint and a build without warnings from a clean checkout; the rules broken on purpose, each caught; the page in Chromium with stand-ins.
   - **Not checked:** COROS for real, sending the same route again for real, a real phone, Safari. The README's picture doesn't show the new button yet.
+- v1.31.0 (S19, S27, S29, the Garmin login fix, two fixes of S28): released 2026-12-29 from 8f0129a and put on the server the same day, after a backup for each athlete.
+  It answered with the new version after 14 s, 21 of 21 addresses per athlete answer, the installed file has the published checksum, and no activity, workout or feedback was lost. The new look through old
+  activities took about 3 minutes, and the first laps (about 40 per athlete) came with the first sync. GitHub's run passed at the first try, as did a trial run without publishing.
+  - **Before it:** the smoke test in Chromium (all pages and the new features; the other buttons were tried on v1.30.0 the same day) and the update from v1.30.0 on a copy of the made-up data: 278 of 279 answers the
+    same, 1 other file path. The three findings of v1.30.0 are fixed. Two small new ones are in the open questions.
