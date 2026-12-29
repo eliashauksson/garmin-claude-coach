@@ -1,0 +1,219 @@
+(ns coach.views.eating
+  "The Eating page (More): how much and what to eat on each of the next days, by the training and the way of eating
+  (coach.eating, worked out on the server), the nutrients to look after and supplements. Also its card on Today and its
+  switches for Settings."
+  (:require [clojure.string :as str]
+            [coach.i18n :refer [t]]
+            [coach.ui :as ui]))
+
+(def url "/api/eating")
+
+(defn- line [{:keys [text args]}] (apply t text args))
+(defn- time-of [minutes] (ui/hm (* 60 minutes)))
+(defn- g-range [[low high]] (str (ui/thousands low) "–" (ui/thousands high) " g"))
+
+(defn- why
+  "The reason for a day's suggestion: its training, and tomorrow's when that is what counts. `today?`: it is about today."
+  [{:keys [minutes tomorrow_min eve]} today?]
+  (str/join " " (remove nil? [(cond (pos? minutes) (t "Training: {0}." (time-of minutes))
+                                    today?         (t "No training today.")
+                                    :else          (t "No training."))
+                              (when eve (t "The day after: {0}." (time-of tomorrow_min)))])))
+
+(defn- level-bars "Four bars, as many filled as the day asks for." [level]
+  [:span.eat-level {:aria-hidden "true"}
+   (for [i (range 4)]
+     [:i {:replicant/key i :class (when (<= i level) "on") :style {:height (str (+ 6 (* 4 i)) "px")}}])])
+
+;; ---------------------------------------------------------------------------
+;; The plate
+
+(defn- point [r turn]
+  (let [a (- (* 2 js/Math.PI turn) (/ js/Math.PI 2))]
+    [(+ 160 (* r (js/Math.cos a))) (+ 160 (* r (js/Math.sin a)))]))
+
+(defn- plate
+  "The plate of the day: the shares of starchy food (keto: fat), protein, and vegetables with fruit."
+  [[starch protein _] keto?]
+  (let [seg   (fn [from to class]
+                (let [[x1 y1] (point 134 from) [x2 y2] (point 134 to)]
+                  [:path {:class class :d (str/join " " ["M160 160L" x1 y1 "A134 134 0" (if (> (- to from) 0.5) 1 0)
+                                                         1 x2 y2 "Z"])}]))
+        words (fn [at lines]
+                (let [[x y] (point 82 at)]
+                  (for [[i s] (map-indexed vector lines)]
+                    [:text {:replicant/key s :x x :y (+ y 5 (* 18 (- i (/ (dec (count lines)) 2))))} s])))
+        both  (+ starch protein)]
+    [:svg.eat-plate {:viewBox "0 0 320 320" :role "img"
+                     :aria-label (t "Your plate: {0}% {1}, {2}% protein, the rest vegetables and fruit"
+                                    (js/Math.round (* 100 starch)) (if keto? (t "fatty food") (t "starchy food"))
+                                    (js/Math.round (* 100 protein)))}
+     [:circle.dish {:cx 160 :cy 160 :r 152}]
+     (seg 0 starch "starch")
+     (seg starch both "protein")
+     (seg both 0.99999 "veg")
+     (words (/ starch 2) (if keto? [(t "Oil, nuts,") (t "avocado")] [(t "Pasta, rice,") (t "potato, bread")]))
+     (words (+ starch (/ protein 2)) [(t "Protein")])
+     (words (/ (inc both) 2) [(t "Vegetables,") (t "fruit")])]))
+
+;; ---------------------------------------------------------------------------
+;; A day
+
+(defn- amount-of [{:keys [amount unit]}]
+  (when amount
+    (case unit
+      "slices" (if (= 1 amount) (t "1 slice") (t "{0} slices" amount))
+      "pieces" (str amount)
+      (str amount " " unit))))
+
+(defn- food-row [{:keys [label alt] :as item}]
+  [:li {:replicant/key label}
+   [:span (t label)
+    (when alt
+      [:span.sub (str (t "or {0}" (t (:label alt))) (when-let [a (amount-of alt)] (str ", " a)))])]
+   (when-let [a (amount-of item)] [:b a])])
+
+(defn- meal [i {:keys [name items lines session]}]
+  [:div.eat-meal {:replicant/key i :class (when lines "during")}
+   [:h3 (t name)
+    (when session [:span.sub (str (or (:title session) (t "Training")) " · " (time-of (:min session)))])]
+   (if lines
+     [:ul.eat-lines (for [[j l] (map-indexed vector lines)] [:li {:replicant/key j} (line l)])]
+     [:ul.eat-foods (map food-row items)])])
+
+(defn- figures [{:keys [carbs protein]} {:keys [weight]}]
+  (when (or carbs protein)
+    (list
+     [:div.eat-figures {:replicant/key "f"}
+      (when carbs [:div [:div.stat-value (g-range carbs)] [:div.sub (t "carbohydrate in the whole day")]])
+      (when protein [:div [:div.stat-value (t "about {0} g" protein)]
+                       [:div.sub (t "protein, spread over four meals")]])]
+     [:div.sub {:replicant/key "w"}
+      (t "Worked out for {0} kg. A starting point, not a limit: if you're hungry, eat more." (ui/fixed (:kg weight) 0))])))
+
+(defn- day-button [i chosen {:keys [date level title minutes]}]
+  (let [d (ui/parse-date date)]
+    [:button.eat-day {:replicant/key date :class (when (= i chosen) "on") :aria-pressed (= i chosen) :title (t title)
+                      :on {:click [[:set-ui :eating-day i]]}}
+     [:b (if (zero? i) (t "Today") (ui/weekdays (.getDay d)))]
+     (level-bars level)
+     [:span.sub (if (pos? minutes) (time-of minutes) (t "Rest"))]]))
+
+(defn- day-cards [{:keys [days way] :as d} chosen]
+  (let [day   (get days chosen)
+        keto? (= "keto" (:id way))]
+    (list
+     [:div.eat-week {:replicant/key "week" :role "group" :aria-label (t "The next seven days")}
+      (map-indexed (fn [i x] (day-button i chosen x)) days)]
+     [:div.row {:replicant/key "day"}
+      (ui/card {:flex "1 1 320px" :class "eat-today"}
+               [:h2 (t (:title day))]
+               [:p.sub (why day (zero? chosen))]
+               [:p (t (:meaning day))]
+               (plate (:plate day) keto?)
+               (figures day d))
+      (ui/card {:flex "2 1 420px" :class "eat-meals"}
+               [:div.lab (t "What that can look like")]
+               (map-indexed meal (:meals day))
+               [:p.sub (t "Examples, not a menu: swap freely for what you like.")])])))
+
+;; ---------------------------------------------------------------------------
+;; How you eat, nutrients, supplements
+
+(defn- way-card [{:keys [way avoid other taken words_only weight grams]}]
+  (ui/card {:class "eat-way"}
+           (ui/label-row {:icon :heart :accent "--blue" :tint "--tint-blue" :soft? true :label (t "How you eat")
+                          :right [:a.link {:href "#/athlete"} (t "Change")]})
+           [:div.pills [:span.pill.current (t (:label way))]
+            (for [a avoid] [:span.pill {:replicant/key a} (t "without {0}" (t a))])]
+           [:p (if (:known way)
+                 (t (:note way))
+                 (t "The coach doesn't know yet how you eat, so this is for someone who eats everything. Tell it under Athlete, with Edit with Claude: for example that you eat vegetarian, what you don't tolerate and which supplements you take."))]
+           (when (seq other)
+             [:p (t "You also leave out: {0}. The examples don't take that into account, so check them yourself." (str/join ", " other))])
+           (when (seq taken) [:p (t "You take: {0}." (str/join ", " taken))])
+           (when (or (seq avoid) (seq other)) [:p.sub (t "With an allergy, always check the label.")])
+           (cond
+             words_only [:p.notice (t "From what is in your athlete information, amounts should come from a doctor or a dietitian, so the coach names none.")]
+             (and grams (nil? weight)) [:p.sub (t "Without your weight there are no amounts. The coach takes it from Garmin.")])))
+
+(defn- nutrient-card [nutrients]
+  (ui/card {:class "eat-nutrients"}
+           [:div.lab (t "Nutrients to look after")]
+           [:p.sub (t "These are the ones that are easier to miss with the way you eat. The rest usually comes by itself when you eat enough.")]
+           [:div.eat-grid
+            (for [{:keys [name foods notes]} nutrients]
+              [:div {:replicant/key name}
+               [:h3 (t name)]
+               (when (seq foods) [:p (str/join ", " (map t foods))])
+               (for [n notes] [:p.sub {:replicant/key n} (t n)])])]))
+
+(defn- supplement-card [groups words-only?]
+  (ui/card {:class "eat-supplements"}
+           [:div.lab (t "Supplements")]
+           [:p.sub (if words-only?
+                     (t "Ask your doctor or pharmacist before you take any.")
+                     (t "Most athletes need none of these when they eat enough. Ask a doctor or pharmacist if you take medicine. If you are tested for doping, choose products that were checked for it."))]
+           (for [{:keys [name items]} groups]
+             [:div {:replicant/key name}
+              [:h3 (t name)]
+              (for [{:keys [name tag] :as item} items]
+                [:details {:replicant/key name}
+                 [:summary [:span (t name)] [:span.pill (t tag)]]
+                 [:p (line item)]])])))
+
+;; ---------------------------------------------------------------------------
+
+(defn- put [body] [[:api "PUT" url body]])
+
+(defn- off-card []
+  (ui/card {}
+           [:p (t "The coach can tell you each day how much and what to eat for your training: a normal day, a bit more or a lot more, with example meals, what to eat during long sessions, the nutrients to look after and supplements.")]
+           [:p (t "It fits how you eat, for example vegetarian, vegan or keto. You don't log anything, and there is no calorie target.")]
+           [:button.btn-ink {:on {:click (put {:on true})}} (t "Turn on eating suggestions")]))
+
+(defn view [{:keys [data errors] ui-state :ui}]
+  (let [{:keys [days nutrients supplements] :as d} (get data url)
+        chosen (min (or (:eating-day ui-state) 0) (max 0 (dec (count days))))]
+    [:div.eating {:style {:display "contents"}}
+     [:div.page-head [:div.title [:h1 (t "Eating")]]]
+     (when-let [e (get errors url)] [:div.error (t "Could not load: {0}" e)])
+     (when d
+       (if-not (:on d)
+         (off-card)
+         (list
+          (day-cards d chosen)
+          (way-card d)
+          (nutrient-card nutrients)
+          (supplement-card supplements (:words_only d))
+          [:p.sub {:replicant/key "foot"}
+           (t "General advice from sports nutrition research, not medical advice. Food values: Swiss Food Composition Database.")])))]))
+
+(defn today-card
+  "Today's suggestion in short, from the overview's :eating; nil while the suggestions are off."
+  [{:keys [title meaning level carbs] :as day}]
+  (when day
+    [:section.card.eat-card {:replicant/key "eating"}
+     (ui/label-row {:icon :fork :accent "--green" :tint "--tint-green" :soft? true :label (t "Eating")
+                    :right [:a.link {:href "#/eating"} (t "Show meals")]})
+     [:h2 (level-bars level) (t title)]
+     [:p.sub (str (why day true) (when carbs (str " " (t "Carbohydrate: {0}." (g-range carbs)))))]
+     [:p (t meaning)]]))
+
+(defn settings-card "The two switches." [{:keys [on grams] :as d}]
+  (when d
+    (let [switch (fn [k value]
+                   [:div.choice
+                    (for [[v label] [[true (t "On")] [false (t "Off")]]]
+                      [:button {:replicant/key (str v) :class (when (= v value) "on") :aria-pressed (= v value)
+                                :on {:click (put {k v})}}
+                       label])])]
+      (ui/card {:flex "1 1 320px"}
+               [:div.lab (t "Eating suggestions")]
+               (switch :on on)
+               [:div.sub (t "How much and what to eat, by your training and the way you eat, on Today and on the Eating page. Fixed rules on this computer; when it is on, the coach (Claude) sees the suggestion in the chat.")]
+               (when on
+                 (list
+                  [:div.lab {:replicant/key "l" :style {:margin-top "14px"}} (t "Amounts in grams")]
+                  [:div {:replicant/key "g"} (switch :grams grams)]
+                  [:div.sub {:replicant/key "s"} (t "Without them you see the kinds of food and how the plate is shared out.")]))))))

@@ -13,6 +13,7 @@
             [coach.views.dashboard.morning :as morning]
             [coach.views.dashboard.week :as week]
             [coach.views.debrief :as debrief]
+            [coach.views.eating :as eating]
             [coach.views.feedback :as feedback]
             [coach.views.gear :as gear]
             [coach.views.load :as load]
@@ -153,6 +154,7 @@
        (list
         (when (or (:score (:readiness d)) (ui/has? d :readiness)) (takeaway d))
         (week/today-card (get data check-url) plan today)
+        (eating/today-card (:eating d))
         (when (:block_ending plan) (season/today-card))
         (year/today-card today)
         (when-let [c (:cycle d)] (cycle/card c today))

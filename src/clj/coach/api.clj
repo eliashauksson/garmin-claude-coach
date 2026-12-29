@@ -23,6 +23,7 @@
             [coach.cycle-data :as cycle-data]
             [coach.db :as db]
             [coach.debrief :as debrief]
+            [coach.eating-data :as eating-data]
             [coach.gear-data :as gear-data]
             [coach.i18n :as i18n]
             [coach.interview :as interview]
@@ -392,7 +393,8 @@
                                   job  (when (claude/api-key?) (athlete-chat/ensure-summary!))]
                               (ok (cond-> (update (overview/overview ds date) :recent with-training-time)
                                     (:summarising job) (assoc :summarising true)
-                                    (cycle-data/tracking? ds) (assoc :cycle (cycle-data/overview ds date)))))))}]
+                                    (cycle-data/tracking? ds) (assoc :cycle (cycle-data/overview ds date))
+                                    (eating-data/on? ds) (assoc :eating (eating-data/today-card ds date)))))))}]
    ;; the year in review
    ["/year/:year"  {:get (guarded
                           (fn [{:keys [path-params]}]
@@ -639,6 +641,16 @@
                                                 (let [{:keys [gear_id used]} (body req)]
                                                   (gear-data/choose! ds (by-id req) gear_id used))))}]]))
 
+(defn- eating-routes
+  "The eating suggestions and their two switches."
+  [ds]
+  ["/eating" {:get (fn [_]
+                     ;; an overview from before it said how the athlete eats is rewritten once they switch this on
+                     (let [job (when (and (eating-data/on? ds) (claude/api-key?)) (athlete-chat/ensure-summary! :eating))]
+                       (ok-tr ds (cond-> (eating-data/page ds (season/today))
+                             (:summarising job) (assoc :summarising true)))))
+              :put (guarded (fn [req] (ok (eating-data/save-settings! ds (body req)))))}])
+
 (defn- cycle-routes
   "Sex and cycle tracking (Settings): the choices, the phases per day, the athlete's own log."
   [ds]
@@ -814,6 +826,7 @@
     (planned-route-routes ds)
     (looking-back-routes ds)
     (gear-routes ds)
+    (eating-routes ds)
     (cycle-routes ds)
     (trend-routes ds)
     (claude-routes ds)

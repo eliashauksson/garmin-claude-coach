@@ -5,6 +5,7 @@
   (:require [coach.i18n :as i18n :refer [t tk]]
             [coach.ui :as ui]
             [coach.views.costs :as costs]
+            [coach.views.eating :as eating]
             [coach.views.status :as status]))
 
 (def tabs [["general" (tk "General")] ["claude" (tk "Claude & API costs")]])
@@ -27,9 +28,9 @@
   "What the page loads; `sync` says if an extra athlete is looking (they don't load the costs or the key)."
   [route sync]
   (cond
-    (false? (:admin sync)) [status/backup-url app-url map-keys-url profile-url]
+    (false? (:admin sync)) [status/backup-url app-url map-keys-url profile-url eating/url]
     (= "claude" (tab route)) [(costs/url route) costs/settings-url]
-    :else [status/backup-url key-url app-url map-keys-url profile-url]))
+    :else [status/backup-url key-url app-url map-keys-url profile-url eating/url]))
 
 (defn- choice
   "A row of buttons; the current one is highlighted."
@@ -419,7 +420,8 @@
         [:div.row {:replicant/key "rc"} (coros-card sync (get-in s [:ui :coros]))
          (maps-card (get data map-keys-url) (get-in s [:ui :map-key]))]
         [:div.row {:replicant/key "r1"} (language-card admin) (appearance-card theme-choice)]
-        [:div.row {:replicant/key "rp"} (profile-card (get data profile-url))]
+        [:div.row {:replicant/key "rp"} (profile-card (get data profile-url))
+         (eating/settings-card (get data eating/url))]
         [:div.row {:replicant/key "r2"} (app-card (get data app-url) (:ui s))
          (when admin (data-card (get data app-url) (get-in s [:ui :data-dir])))]
         [:div.row {:replicant/key "r3"} (backup-card (get data status/backup-url) (get-in s [:ui :restore]))]))]))

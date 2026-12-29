@@ -1,0 +1,123 @@
+(ns coach.eating-data
+  "The DB glue of coach.eating: the training of the next days, the weight, what the athlete's file says about eating,
+  and the two switches. Off until the athlete switches it on; until then nothing about eating is shown, or sent
+  to Claude in the chat."
+  (:require [coach.analysis :as analysis]
+            [coach.athlete :as athlete]
+            [coach.db :as db]
+            [coach.eating :as eating]
+            [coach.own :as own]
+            [coach.plan :as plan]
+            [coach.plan-rules :as rules]
+            [coach.season :as season]
+            [coach.sport :as sport]))
+
+(defn on? [ds] (= "true" (db/get-state ds :eating)))
+(defn- grams? "Amounts are shown unless the athlete switched them off."
+  [ds]
+  (not= "false" (db/get-state ds :eating_grams)))
+
+(defn settings [ds] {:on (on? ds) :grams (grams? ds)})
+
+(defn save-settings!
+  "Saves the switches that are given, :on and :grams. Returns both."
+  [ds {:keys [on grams]}]
+  (when (some? on) (db/set-state! ds :eating (true? on)))
+  (when (some? grams) (db/set-state! ds :eating_grams (true? grams)))
+  (settings ds))
+
+(def ^:private family-kinds
+  {"run" :run "bike" :ride "swim" :swim "hike" :hike "ski" :ski "strength" :strength "other" :other})
+
+(defn- planned-session [together w]
+  {:id    (:id w)
+   :title (:title w)
+   :kind  (or (rules/kind w) (family-kinds (own/family (:session_id w))) :other)
+   :min   (or (:duration_min w) 0)
+   :hard  (rules/hard? w)
+   :block (together w)})
+
+(defn- no-training? "Activities that need no food."
+  [a]
+  (boolean (re-find #"yoga|stretch|breath|meditat" (str (:sport a)))))
+
+(defn day-sessions
+  "The sessions of one day as `eating/day` takes them. What was recorded counts with its real time, whether it was
+  planned or not; what is still planned with its planned time; skipped and missed sessions don't count."
+  [main workouts activities]
+  (let [active   (filter #(#{"planned" "done"} (:status %)) workouts)
+        together (rules/together active)
+        by-act   (into {} (keep #(when (:activity_id %) [(:activity_id %) %])) active)]
+    (vec (concat
+          (for [a (sort-by :start_time_local activities) :when (not (no-training? a))
+                :let [w (by-act (:id a))]]
+            (assoc (if w (planned-session together w)
+                       {:title (:name a) :kind (family-kinds (sport/family (:sport a))) :hard false :block nil})
+                   :min (Math/round (/ (double (analysis/training-secs main a)) 60.0))
+                   :recorded true))
+          (map #(planned-session together %) (remove :activity_id active))))))
+
+(defn who
+  "The athlete as coach.eating takes them: what the file says, the weight and whether to show amounts. With
+  `:words-only` there are none."
+  [ds today]
+  (let [says (eating/from-summary (athlete/eating))]
+    (assoc says
+           :kg       (:kg (analysis/current-weight ds today))
+           :amounts? (and (grams? ds) (not (:words-only says))))))
+
+(def days-ahead "The page shows today and the days after it, this many in all." 7)
+
+(defn- days
+  "The suggestions from `today` for `n` days."
+  [ds today n athlete]
+  (let [last-day (season/add-days today n)      ; one more: a day looks at the next one
+        by-date  (group-by :date (plan/workouts ds today last-day today))
+        recorded (group-by :date (analysis/activities ds {:from today :to today}))
+        main     (athlete/sport)
+        dates    (map #(season/add-days today %) (range (inc n)))
+        sessions (mapv #(day-sessions main (by-date %) (recorded %)) dates)]
+    (mapv (fn [date here tomorrow] (assoc (eating/day here tomorrow athlete) :date date))
+          (take n dates) sessions (rest sessions))))
+
+(defn page
+  "What the Eating page shows. Only the switches while it is off."
+  [ds today]
+  (if-not (on? ds)
+    (settings ds)
+    (let [athlete (who ds today)
+          {:keys [id label note]} (eating/way (:way athlete))]
+      (merge (settings ds)
+             {:way         {:id id :label label :note note :known (:known? athlete)}
+              :avoid       (mapv eating/avoid-labels (:avoid athlete))
+              :other       (:other athlete)
+              :taken       (:supplements athlete)
+              :words_only  (:words-only athlete)
+              :weight      (when (:amounts? athlete) (analysis/current-weight ds today))
+              :days        (days ds today days-ahead athlete)
+              :nutrients   (eating/nutrients athlete)
+              :supplements (eating/supplements athlete)}))))
+
+(defn today-card
+  "The card on Today: today's title, why and what it means. Nil while it is off."
+  [ds today]
+  (when (on? ds)
+    (-> (first (days ds today 1 (who ds today)))
+        (select-keys [:date :title :meaning :level :eve :minutes :tomorrow_min :carbs]))))
+
+(defn for-chat
+  "What Claude gets in the chat, so that it names what the page shows: today and the next two days, in English. Nil
+  while it is off."
+  [ds today]
+  (when (on? ds)
+    (let [athlete (who ds today)]
+      {:way_of_eating (:way athlete)
+       :avoids        (into (:avoid athlete) (:other athlete))
+       :supplements_taken (:supplements athlete)
+       :words_only    (:words-only athlete)
+       :days (mapv (fn [d]
+                     {:date (:date d) :suggestion (:title d) :meaning (:meaning d)
+                      :carbohydrate_g (:carbs d) :protein_g (:protein d)
+                      :during (vec (for [m (:meals d) :let [g (:per_hour (:session m))] :when g]
+                                     {:session (:title (:session m)) :carbohydrate_g_per_hour g}))})
+                   (days ds today 3 athlete))})))

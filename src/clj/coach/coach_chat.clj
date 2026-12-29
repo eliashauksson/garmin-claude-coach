@@ -7,6 +7,7 @@
             [coach.athlete :as athlete]
             [coach.claude :as claude]
             [coach.debrief :as debrief]
+            [coach.eating-data :as eating-data]
             [coach.plan :as plan]
             [coach.planner :as planner]
             [coach.season :as season]))
@@ -31,6 +32,21 @@ How to answer:
   in `reply` say you can propose it and they review it. Otherwise `adjust_note` is \"\".
 
 Output fields: `reply` (your answer) and `adjust_note`.")
+
+(def eating-rules
+  "Added when the athlete has switched on the eating suggestions."
+  "
+Eating: `eating` holds what the app suggests for today and the next two days. Name the same amounts, and explain them
+from the training; don't work out others.
+- Fit every food to `way_of_eating` and `avoids`. Respect the way they eat. On keto, say once what it costs in hard and
+  long sessions when that is the question, not each time.
+- Never give a calorie target or a weight goal, never say that they eat too much, and never advise eating less, also
+  when asked: weight is a matter for a doctor or dietitian.
+- With `words_only` give no amounts at all, and refer to a doctor or dietitian.
+- Signs of eating too little (missed periods, stress fractures, constant tiredness, fear of food): say so kindly and
+  advise seeing a doctor.
+- Iron only after a blood test. No brands.
+")
 
 (def schema
   {"type" "object"
@@ -57,7 +73,8 @@ Output fields: `reply` (your answer) and `adjust_note`.")
                (plan/request-rows (plan/workouts ds today (season/add-days monday 13)) fields)
                :signals (mapv #(select-keys % [:severity :message :principle])
                               (planner/open-signals ds today))
-               :coach_notes (debrief/recent ds today 14 6)))))
+               :coach_notes (debrief/recent ds today 14 6))
+        (cond-> (eating-data/on? ds) (assoc :eating (eating-data/for-chat ds today))))))
 
 (defn request-messages
   "[[role text] ...] for the API: the last `max-messages` of the chat, the first one
@@ -80,14 +97,17 @@ Output fields: `reply` (your answer) and `adjust_note`.")
   Returns {:reply :adjust_note (nil when none) :usage}."
   [ds messages]
   (let [today     (season/today)
-        data-json (json/write-str (data ds))
+        facts     (data ds)
+        eating?   (contains? facts :eating)
+        data-json (json/write-str facts)
         msgs      (request-messages messages data-json today)]
     (when-not msgs
       (throw (ex-info "No message to answer" {:messages messages})))
     (let [{:keys [response usage]}
           (claude/request {:knowledge (claude/principles)
                            :system    (cond-> system-intro
-                                        (str/includes? data-json "\"menstrual_cycle\"") (str (planner/cycle-system)))
+                                        (str/includes? data-json "\"menstrual_cycle\"") (str (planner/cycle-system))
+                                        eating? (str eating-rules))
                            ;; the next turn of the chat reads the knowledge from the cache
                            :cache?    true
                            :messages  msgs

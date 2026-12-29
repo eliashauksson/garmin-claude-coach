@@ -284,6 +284,7 @@
    :chat       [[:path {:d "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"}]]
    :history    [[:path {:d "M3 12a9 9 0 1 0 3-6.7L3 8"}] [:path {:d "M3 3v5h5M12 7v5l3 2"}]]
    :wrench     [[:path {:d "M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9l-3.8 3.8z"}]]
+   :fork       [[:path {:d "M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21v-7M17 14c-2 0-3-2-3-5s1-6 3-6v11z"}]]
    :mountain   [[:path {:d "m8 3 4 8 5-5 5 15H2L8 3z"}]]
    ;; the route builder
    :gravel-bike [[:circle {:cx 5.5 :cy 15.5 :r 3.5}] [:circle {:cx 18.5 :cy 15.5 :r 3.5}]

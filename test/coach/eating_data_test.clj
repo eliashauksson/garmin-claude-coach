@@ -1,0 +1,132 @@
+(ns coach.eating-data-test
+  "coach.eating-data on a database with hand-written days, and what reaches the page, Today and Claude."
+  (:require [clojure.data.json :as json]
+            [clojure.string :as str]
+            [clojure.test :refer [deftest is testing]]
+            [coach.athlete :as athlete]
+            [coach.athlete-chat :as athlete-chat]
+            [coach.claude :as claude]
+            [coach.coach-chat :as coach-chat]
+            [coach.db :as db]
+            [coach.eating :as eating]
+            [coach.eating-data :as data]
+            [coach.planner :as planner]
+            [coach.season :as season]
+            [next.jdbc :as jdbc]))
+
+(def today "2027-05-05")                          ; a Wednesday
+(defn- day [n] (season/add-days today n))
+
+(defn- temp-ds []
+  (let [f (java.io.File/createTempFile "coach-eating" ".db")]
+    (.deleteOnExit f)
+    (doto (db/datasource (.getPath f)) db/migrate!)))
+
+(defn- plan! [ds n session-id minutes & [status]]
+  (jdbc/execute! ds ["INSERT INTO planned_workouts (date, slot, session_id, title, duration_min, status, created_at,
+                      updated_at) VALUES (?, 'am', ?, ?, ?, ?, '', '')"
+                     (day n) session-id session-id minutes (or status "planned")]))
+
+(defn- activity [id sport minutes]
+  {:id id :date today :start_time_local (str today "T08:00:00") :sport sport :name sport
+   :distance_m 10000.0 :moving_s (* 60 minutes) :duration_s (* 60 minutes) :raw {}})
+
+(defn- weigh! [ds kg] (db/set-state! ds :weight_kg kg))
+(defn- on! [ds] (data/save-settings! ds {:on true}))
+
+(defmacro ^:private eats [eating & body]
+  `(with-redefs [athlete/eating (constantly ~eating) athlete/sport (constantly :running)] ~@body))
+
+(defn- minutes [ds] (map :minutes (:days (data/page ds today))))
+
+(deftest off-until-switched-on
+  (let [ds (temp-ds)]
+    (plan! ds 0 "EASY" 60)
+    (eats nil
+      (is (= {:on false :grams true} (data/page ds today)) "only the switches")
+      (is (= [nil nil] [(data/today-card ds today) (data/for-chat ds today)]))
+      (is (= {:on true :grams true} (on! ds)))
+      (is (= 7 (count (:days (data/page ds today)))))
+      (is (= "Eat a bit more today" (:title (data/today-card ds today))))
+      (is (= {:on true :grams false} (data/save-settings! ds {:grams false})) "one switch leaves the other")
+      (is (= {:on false :grams false} (data/save-settings! ds {:on false}))))))
+
+(deftest the-training-of-the-days
+  (let [ds (temp-ds)]
+    (on! ds)
+    (plan! ds 0 "EASY" 60)
+    (plan! ds 1 "LONG" 100 "skipped")
+    (plan! ds 2 "THR" 55)
+    (plan! ds 2 "OWN_GYM_EASY" 40)
+    (plan! ds 3 "LONG" 100 "cancelled")
+    (plan! ds 7 "RIDE_LONG" 300)
+    (eats nil
+      (is (= [60 0 95 0 0 0 0] (minutes ds)) "skipped and cancelled ones don't count, own ones do")
+      (is (= "Eat a bit more, for tomorrow" (:title (last (:days (data/page ds today)))))
+          "the last day knows the one after it")
+      (testing "what was recorded counts with its real time, once"
+        (db/upsert-activities! ds [(activity 1 "running" 95)])
+        (is (= 95 (first (minutes ds)))))
+      (testing "and so does what wasn't planned, but not yoga"
+        (db/upsert-activities! ds [(activity 2 "cycling" 40) (activity 3 "yoga" 50)])
+        (is (= 135 (first (minutes ds))))))))
+
+(deftest without-a-plan
+  (let [ds (temp-ds)]
+    (on! ds)
+    (db/upsert-activities! ds [(activity 1 "cycling" 130)])
+    (eats nil (is (= [130 0 0 0 0 0 0] (minutes ds))))))
+
+(deftest when-amounts-are-shown
+  (let [ds    (temp-ds)
+        carbs (fn [] (:carbs (first (:days (data/page ds today)))))]
+    (on! ds)
+    (eats {:way "vegan" :avoid ["soy"]}
+      (is (nil? (carbs)) "no weight")
+      (weigh! ds 60)
+      (is (= [180 300] (carbs)) "3 and 5 g for 60 kg")
+      (is (= {:kg 60.0} (:weight (data/page ds today))))
+      (data/save-settings! ds {:grams false})
+      (is (nil? (carbs)) "switched off")
+      (data/save-settings! ds {:grams true}))
+    (eats {:way "vegan" :words_only true}
+      (let [page (data/page ds today)]
+        (is (= [nil nil true] [(carbs) (:weight page) (:words_only page)]))
+        (is (not (str/includes? (json/write-str (:days page)) "amount")))))))
+
+(deftest claude-in-the-chat
+  (let [ds   (temp-ds)
+        seen (atom nil)
+        ask  (fn []
+               (with-redefs [planner/context (fn [& _] {:readiness 1}) claude/principles (constantly "P")
+                             season/today (constantly today)
+                             claude/request (fn [opts] (reset! seen opts) {:response {:reply "Hi" :adjust_note ""}})]
+                 (coach-chat/chat ds [{:role "user" :text "What should I eat?"}])
+                 @seen))]
+    (plan! ds 0 "RIDE_LONG_RP" 240)
+    (weigh! ds 70)
+    (eats {:way "vegan"}
+      (testing "off: nothing about it in the request"
+        (let [{:keys [system messages]} (ask)]
+          (is (= coach-chat/system-intro system))
+          (is (not (re-find #"eating|vegan" (second (first messages)))))))
+      (on! ds)
+      (testing "on: the numbers of the page, and the safety rules"
+        (let [{:keys [system messages]} (ask)
+              shown (first (:days (data/page ds today)))
+              facts (second (re-find #"(?s)\n(\{.*\})\n" (second (first messages))))
+              sent  (:eating (json/read-str facts :key-fn keyword))]
+          (is (str/includes? system "Never give a calorie target"))
+          (is (= "vegan" (:way_of_eating sent)))
+          (is (= [(:carbs shown) (:protein shown)] ((juxt :carbohydrate_g :protein_g) (first (:days sent)))))
+          (is (= [[60 90]] (map :carbohydrate_g_per_hour (:during (first (:days sent)))))))))))
+
+(deftest the-overview-names-how-the-athlete-eats
+  (let [summary (get-in athlete-chat/schema ["properties" "summary"])
+        shape   (get-in summary ["properties" "eating"])]
+    (is (some #{"eating"} (summary "required")))
+    (is (= (set (keys (shape "properties"))) (set (shape "required"))))
+    (is (= (set (keys eating/avoid-labels)) (set (get-in shape ["properties" "avoid" "items" "enum"]))))
+    (is (= (into #{""} (map :id) eating/ways) (set (get-in shape ["properties" "way" "enum"]))))
+    (doseq [id (concat (map :id eating/ways) (shape "required"))]
+      (is (str/includes? athlete-chat/system-intro id) (str "the rules name " id)))))

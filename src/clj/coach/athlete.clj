@@ -164,6 +164,12 @@
   []
   (into {} (filter #(and (number? (val %)) (pos? (val %)))) (:settings (summary))))
 
+(defn eating
+  "How the athlete eats, from the summary: {:way :avoid :other :supplements :words_only}, nil when the summary is from
+  before the app asked for it. `coach.eating/from-summary` makes it safe to use."
+  []
+  (:eating (summary)))
+
 (defn clock->s
   "\"7:00:00\" / \"3:30\" (h:mm) -> seconds; nil for anything else."
   [s]
