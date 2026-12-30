@@ -65,3 +65,15 @@ Nobody has cooked the recipes. Claude writes them from common dishes; the user i
 ## Out of scope
 
 Shopping list (unless chosen), own recipes, pictures, snacks, logging, prices, import from websites.
+
+## Execute notes
+
+- Built 2026-12-30. The page picks and weighs the recipes itself (`coach.recipes` is `.cljc`): the server sends each meal's `:target` and `:recipes` (people,
+  marks, way of eating, what is avoided). So a favourite or another number of people shows at once, and the answer stays small.
+- The recipes switch is in `PUT /api/eating` with the other two; `PUT /api/recipes` saves people and marks.
+- A side also brings protein when a recipe can't hold enough (quark, tofu or pea protein); soy and coconut yoghurt get pea protein stirred in.
+- Measured over about 28,000 portions (test `a-recipe-brings-what-the-meal-asks-for`): carbohydrate within 10%, or 10 g of a small meal, in over 98%, never
+  more than 25 g off; protein at most 10 g short, up to 20 g more; no plate above 900 g. The plan had asked for 10% in every case.
+- While Claude hasn't read the athlete's current file there are no recipes, as nobody knows of a new allergy.
+- All food values were compared with the database's Excel file (7.1). Pea protein powder isn't in it: 78 g protein per 100 g, as in S33.
+- **Where it stopped:** built, waiting for the user's look. Then documents, both reviews, the merge.
