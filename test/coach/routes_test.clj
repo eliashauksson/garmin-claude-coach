@@ -387,8 +387,12 @@
         (been! ds 3 "road_biking" [[46.05 7.0] [46.1 7.0]])
         (is (zero? (new-of (assoc draft :explore true)))))
       (testing "nor one that has become virtual since"
-        (jdbc/execute! ds ["UPDATE activities SET sport = 'virtual_ride' WHERE id = 3"])
+        (jdbc/execute! ds ["UPDATE activities SET sport = 'virtual_run' WHERE id = 3"]) ; as many letters
         (is (< 0.49 (new-of (assoc draft :explore true)))))
+      (testing "scoring an activity again changes no track"
+        (let [before (explored/version ds)]
+          (jdbc/execute! ds ["UPDATE activity_metrics SET computed_at = 'y'"])
+          (is (= before (explored/version ds)))))
       (testing "two questions at once read the tracks once"
         (reset! @#'explored/tracks {})
         (let [n (atom 0) segments track/decode]
@@ -421,6 +425,14 @@
       (been! ds 2 "running" [[46.05 7.0] [46.09 7.0]])
       (is (= before (saved-as wish)) "also after a sync has brought new tracks")
       (is (not= before (shown wish)) "which another look takes into account")
+      (testing "a sync while the engine still works"
+        (let [during (assoc wish :points [[7.0 46.0] [7.0 46.102]])
+              before (with-redefs [routing/answer (fn [& xs]
+                                                    (when-not (first (db/query ds ["SELECT id FROM activities WHERE id=9"]))
+                                                      (been! ds 9 "running" [[46.092 7.0] [46.1 7.0]]))
+                                                    (apply aside xs))]
+                       (shown during))]
+          (is (= before (saved-as during)))))
       (testing "the part along paths before a straight line too"
         (let [mixed (assoc wish :points [[7.0 46.0] [7.0 46.101] [7.0 46.12 true]]) before (shown mixed)]
           (been! ds 3 "running" [[46.03 7.0] [46.04 7.0]])
@@ -476,12 +488,11 @@
   (jdbc/execute! (peaks/shared) ["INSERT INTO peaks (id, lat, lon, ele, prominence, name) VALUES (?, ?, ?, ?, ?, ?)"
                                  id lat lon ele (or prominence 100) (str "P" id)]))
 
-(defn- area! "The summits of a square are here, with their names." []
+(defn- area! "The summits of a square are here." []
   (let [square (summits/square-key 46.0 7.0)]
     (jdbc/execute! (peaks/shared) ["INSERT INTO dataset_blocks (block, rows, fetched_at) VALUES (?, 1, 'x')"
                                    (summits/square-block square)])
-    (doseq [tile (summits/tiles-of-square square)]
-      (jdbc/execute! (peaks/shared) ["INSERT INTO peak_tiles (tile, peaks, fetched_at) VALUES (?, 1, 'x')" tile]))))
+    (jdbc/execute! (peaks/shared) ["INSERT INTO peak_squares (square, added_at) VALUES (?, 'x')" square])))
 
 (defn- names [figures] (map :name (:peaks figures)))
 
@@ -491,6 +502,9 @@
     (is (= {:loop nil :no_peaks true} (ask {})) "nothing downloaded here")
     (area!)
     (is (= {:loop nil :no_peaks true} (ask {:start [6.9 46.0]})) "nor in the next square, though its block is here")
+    (peaks/request-world!)
+    (is (= {:loop nil} (ask {:start [6.9 46.0]})) "unless the whole world was asked for")
+    (peaks/stop-world!)
     (is (= {:loop nil} (ask {})) "no summit here")
     ;; three to the north on a triangle of some 16 km, one in the south, one too far, one too low to be shown
     (doseq [[id lon lat p] [[1 7.0 46.05] [2 7.04 46.05] [3 7.03 46.02] [4 7.0 45.96] [5 7.0 46.2] [6 7.02 46.05 5]]]
@@ -552,6 +566,16 @@
         (let [{:keys [figures]} (ask)]
           (is (= ["P1"] (names figures)))
           (is (< (abs (- 8000 (:distance figures))) 100)))))
+    (testing "of seven in a row those that fit, though each longer trip was tried first"
+      ;; ways twice as long as the straight lines: over the first four 12.4 km, over five 12.8, and 12.5 are allowed
+      (jdbc/execute! (peaks/shared) ["DELETE FROM peaks"])
+      (doseq [i (range 7)] (peak! (inc i) 7.0 (+ 46.0 (/ (+ 2800 (* i 100)) 111195.0)) 500))
+      (with-redefs [routing/answer (longer-by 2.0)]
+        (let [{:keys [figures]} (ask)]
+          (is (seq (names figures)))
+          (is (<= (:distance figures) 12500))))
+      (jdbc/execute! (peaks/shared) ["DELETE FROM peaks WHERE id > 2"])
+      (jdbc/execute! (peaks/shared) ["UPDATE peaks SET lat = CASE id WHEN 1 THEN 46.02518 ELSE 46.02968 END"]))
     (testing "each can be reached, but no way leads over both: one of them is left out"
       (with-redefs [routing/answer (fn [p s ps]
                                      (when (every? (set ps) [[7.0 46.02518] [7.0 46.02968]])
@@ -594,6 +618,8 @@
                                        (straight p s ps))]
           (is (= "P3" (:name (:peak (add {}))))))
         (jdbc/execute! (peaks/shared) ["DELETE FROM peaks WHERE id >= 10"])))
+    (testing "it stops when it takes too long"
+      (with-redefs [routes/peak-wait-ms -1] (is (= {:peak nil} (add {})))))
     (testing "beside a straight line too, the way up and on follows paths"
       (is (= [[7.0 46.0] [7.01 46.07] [7.0 46.1]] (:points (add {:points [[7.0 46.0] [7.0 46.1 true]]}))))
       (is (= [[7.0 46.0] [7.01 46.07] [7.0 46.1] [7.0 46.12 true]]

@@ -94,8 +94,10 @@ Routes over several days, "tiles" or squares to collect, other athletes' heatmap
 - Final review (Codex and a second reader, on 3588e88): 14 findings, all looked at. Fixed, each with a test: "Prefer new ones" did nothing on a suggested loop;
   a drawn route could be saved with another line than the shown one after a sync; "Add the nearest peak" beside a straight line gave a summit without a way;
   a loop over peaks gave up after one that was too long; "Only new ones" counted old ones too; roads ridden twice in one activity, and the share of new ways
-  by points instead of metres; peaks of a square not loaded yet; a fifth summit never tried; loops of one direction compared by climbing instead of
+  by points instead of metres; peaks of a square nobody asked for; a fifth summit never tried; loops of one direction compared by climbing instead of
   climbing per kilometre. Left: how long loops over thousands of summits take (known limits).
 - "Done when", honestly: the 12 loops of the trial were 86 % new on average with the zigzag lines. Three suggestions within 20 s held at the usual start (4 to 10 s per
   direction, two at a time), not for every length: a 40 km gravel loop from a start
   with very many tracks took 27 to 50 s for all eight directions, the first ones earlier.
+- The reviewer then saw these fixes and found four things in them, all corrected with tests: summits whose names are still coming, or of the downloaded world, count
+  as here; a sync while the way is looked for; tracks looked through again only when a track or a sport has changed; loops over peaks get longer step by step.

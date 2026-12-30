@@ -1188,9 +1188,12 @@
          (visible-peaks ds opts))))
 
 (defn known-at?
-  "Whether the summits around a place are here, with their names."
+  "Whether the summits around a place are here, as on the Peaks page: its square or the world was asked for, and its
+  block is loaded. Names may still be on their way."
   [lat lon]
-  (square-ready? (summits/square-key lat lon) (loaded-blocks) (fetched-tiles)))
+  (let [k (summits/square-key lat lon)]
+    (boolean (and (contains? (loaded-blocks) (summits/square-block k))
+                  (or (world-requested?) (some #(= k (:square %)) (requested-squares)))))))
 
 (defn in-box
   "The summits in a box, with both places of a moved one (coach.summits/detect): :id :name :near_name :ele :prominence

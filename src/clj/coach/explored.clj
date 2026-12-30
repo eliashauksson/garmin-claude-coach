@@ -146,10 +146,10 @@
   "Whose tracks these are and which: another value once there are other ones, or an activity has become a virtual one."
   [ds]
   [(context/athlete)
-   (first (db/query ds ["SELECT count(*) AS n, max(m.activity_id) AS last, sum(length(m.track)) AS size,
-                                max(m.computed_at) AS computed, sum(length(a.sport)) AS sports
-                         FROM activity_metrics m JOIN activities a ON a.id = m.activity_id
-                         WHERE m.track IS NOT NULL"]))])
+   (hash (mapv (juxt :id :size :sport)
+               (db/query ds ["SELECT m.activity_id AS id, length(m.track) AS size, a.sport
+                              FROM activity_metrics m JOIN activities a ON a.id = m.activity_id
+                              WHERE m.track IS NOT NULL ORDER BY m.activity_id"])))])
 
 (defn- box-of [line]
   [(reduce min (map first line)) (reduce min (map second line))

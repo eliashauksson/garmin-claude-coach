@@ -160,19 +160,22 @@
     (routing/answer profile setting stops)))
 
 (defn- path-through
-  "The way along paths through the stops, for a loop as it was shown. `:as-shown?` in the settings, for saving: any way."
-  [ds {:keys [explore as-shown?] :as settings} stops]
+  "The way along paths through the stops, for a loop as it was shown. `:as-shown?` in the settings, for saving: any way.
+  `:to-show?` keeps one to new places for that."
+  [ds {:keys [explore as-shown? to-show?] :as settings} stops]
   (let [k (question settings stops (when explore (explored/version ds)))]
     (or (was-shown loops settings stops)
         (when as-shown? (was-shown drawn settings stops))
-        (@found k)
-        (let [line (route/line (ask-engine ds k))]
+        (let [known (@found k)
+              line  (or known (route/line (ask-engine ds k)))]
           (when (< (count line) 2) (wrong (i18n/t "No route through here for your sport. Move the point or undo the last change.")))
-          (swap! found #(assoc (if (or (>= (count %) most-found)
-                                       (> (+ (count line) (points-in (vals %))) most-points))
-                                 {}
-                                 %)
-                               k line))
+          (when-not known
+            (swap! found #(assoc (if (or (>= (count %) most-found)
+                                         (> (+ (count line) (points-in (vals %))) most-points))
+                                   {}
+                                   %)
+                                 k line)))
+          (when (and explore to-show?) (keep-shown! drawn settings stops line))
           line))))
 
 (def ^:private terrain-wait-ms 10000)
@@ -251,11 +254,7 @@
         stops (draft/stops d)]
     (if-let [need (roads-missing stops)]
       {:need (routing/offer need)}
-      (let [[line figures] (line-through ds d stops)]
-        (when (:explore d)
-          (doseq [{:keys [straight points]} (route/stretches stops) :when (not straight)]
-            (keep-shown! drawn d points (path-through ds d points))))
-        (shown ds d line figures)))))
+      (let [[line figures] (line-through ds (assoc d :to-show? true) stops)] (shown ds d line figures)))))
 
 (def ^:private tries "How often a loop's circle is made larger or smaller to reach the length." 3)
 
@@ -424,8 +423,9 @@
               done #(suggestion ds settings (or best (when short (longer ds settings short wanted goal))))]
           (cond
             (and need (not best)) {:need (routing/offer need)}
+            ;; nothing fits: a little longer trips, step by step, which costs the engine nothing
             (and (nil? tour) (not best) (<= n peak-tries) (< limit most))
-            (recur (inc n) most most out before best short)
+            (recur n (min most (* longest-share limit)) most out before best short)
             (or need (nil? tour) (= tour before)) (done)
             :else
             (let [l (over-peaks ds settings tour wanted goal)]
