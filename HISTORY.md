@@ -869,4 +869,6 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
     beside an open session, two tabs without a connection, a full browser storage, two logs sent at the same time. The last fixes were tested, not reviewed again.
   - **Checks:** full tests, lint and a build without warnings from a clean checkout; the rules broken on purpose, each caught; the page in Chromium in three languages and at a
     phone's width.
-  - **Not checked:** a real program from Claude, a real phone, Safari, the German and French texts by a native speaker. The storage in the browser has no automatic test.
+  - **Tried for real** (by Claude on the user's computer, at the user's request): one program for a made-up runner with a tight calf, in 20 seconds for $0.06:
+    usable, within the 45 minutes asked for, with less calf work.
+  - **Not checked:** a real change of a program by Claude, a real phone, Safari, the German and French texts by a native speaker. The storage in the browser has no automatic test.
