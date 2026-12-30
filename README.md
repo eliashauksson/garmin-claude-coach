@@ -268,8 +268,8 @@ recoveries, cool-down) with its targets, and four mornings with what the app sug
   suggestion without Claude. Nothing counts until you accept.
 - **Make it yours.** Add, swap or remove exercises, set weights or mark exercises as always in. You can also tell Claude
   what to change in your own words.
-- **Explore 25 exercises.** Turn each moving figure to see how to move. Read what to do, what to feel and which mistakes
-  are common. Tap a mistake to see it.
+- **Explore 25 exercises.** Turn each moving figure to see how to move, with the main muscles in red and the helping ones
+  in orange. Read what to do, what to feel and which mistakes are common. Tap a mistake to see it.
 - **Log on your phone** after each set with a rest timer or all at once afterwards. For offline logging, open the page
   before losing your connection. The app uses your log to calculate your next weight and show your progress.
 - **Short of time?** The short version keeps the first two exercises with all their sets. What you leave out keeps its
@@ -284,7 +284,7 @@ recoveries, cool-down) with its targets, and four mornings with what the app sug
 
 - **Short routines in your week.** With each weekly plan, the coach suggests about four: three in the evening
   (about 15 minutes) and one in the morning (about 7), or two to three in weeks with two strength sessions. You accept, move or skip each one.
-- **Every stretch is shown** by a moving figure you can turn, with how to do it, what you should feel, common
+- **Every stretch is shown** by a moving figure you can turn, with what it stretches in colour, how to do it, what you should feel, common
   mistakes and an easier version. A guided mode counts the seconds and sounds when you change sides, so you needn't
   watch the phone. Choose 5 to 20 seconds to change, or a short version with one round.
 - **Made for your sport**, and yours to change: add or remove stretches, always include one, or mark where you feel
