@@ -28,6 +28,12 @@
       (is (near? 5000 60 (total [track [(at 1000 0) (at 5000 0)]]))))
     (testing "a road 100 m beside it is another one"
       (is (near? 6000 1 (total [track [(at 0 100) (at 3000 100)]]))))
+    (testing "in the north too, after a track at the equator: at 60° a degree of longitude is half as wide"
+      (let [north    (fn [x y] [(/ x 55597.5) (+ 60 (/ y 111195.0))])
+            count-of #(count (explored/pieces-of (into [[(at 0 0) (at 900 0)]] %)))
+            beside   (fn [x] [[(north 0 0) (north 0 900)] [(north x 0) (north x 900)]])]
+        (is (= 2 (count-of (beside 30))) "30 m beside it: the same road")
+        (is (= 3 (count-of (beside 60))) "60 m: another one")))
     (is (empty? (explored/pieces-of [])))))
 
 (defn- crossings "How often the line changes the side of the x axis." [line]

@@ -313,6 +313,7 @@
           (is (true? (:explore (second (send :get (str "/saved/" id)))))))))))
 
 (deftest a-loop-to-new-places
+  (reset! avoided [])
   (with-redefs [routing/answer noting-lines]
     (let [ds (temp-db) send (app ds)
           ask  #(second (send :post "/loop" (merge draft {:start [7.0 46.0] :km 40 :direction 0 :purpose "new"})))
@@ -321,6 +322,15 @@
       (is (true? (:explore l)) "dragging one of its points looks for new ways too")
       (is (< 0.9 (get-in l [:figures :new]) 1.0) "a square beside the track, which leaves from its corner")
       (is (= 400 (first (send :post "/loop" (merge draft {:start [7.0 46.0] :km 40 :direction 0 :purpose "x"})))))
+      (testing "an ordinary loop shows the size, so that one try that avoids known ways is enough"
+        (is (= [true false] (map nil? @avoided))))
+      (testing "the known ways are looked through once for all questions"
+        (let [n (atom 0) pieces explored/pieces-of]
+          (with-redefs [explored/pieces-of (fn [tracks] (swap! n inc) (pieces tracks))]
+            (been! ds 3 "running" [[46.5 7.5] [46.51 7.5]])
+            (doseq [direction [90 180]]
+              (send :post "/loop" (merge draft {:start [7.0 46.0] :km 40 :direction direction :purpose "new"})))
+            (is (= 1 @n)))))
       (testing "saved after a sync has brought new tracks, it is still the way that was shown"
         (reset! avoided [])
         (been! ds 2 "running" [[46.0 7.0] [46.0 7.3]])
