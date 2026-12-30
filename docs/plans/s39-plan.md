@@ -80,7 +80,7 @@ Routes over several days, "tiles" or squares to collect, other athletes' heatmap
 - Peaks: over a town in the hills 15 km gave 3 and 4 peaks, 25 km 7, a 50 km gravel loop up to 17; all directions together in 1 to 6 s. Where the only
   summits are so near that the loop would be too short, it is led around on one side (the first real try gave nothing there).
 - New column `routes.explore`: a saved route keeps its switch, or dragging a point after opening it would change the whole way.
-- Added on the athlete's wish while S39 waited for the look: three levels of climbing. "Avoid climbs" and "Normal" are as before, "Seek climbs" makes a
+- Added on the athlete's wish while S39 waited for the look: three levels of climbing. "Normal" is as before. "Avoid climbs" is stricter (loops climb 18 to 24 % less than "Normal" on average, before 1 to 15 %; 90 km of road 470 m instead of 1,460, for 16 % more distance). "Seek climbs" makes a
   level metre feel five times as long as one at 8 % (on foot 15 %) or steeper, up or down. Between fixed points that gave 1.8 to 14 times the climbing for
   0 to 24 % more distance; loops of the same length climb about twice as much (gravel 40 km: 1,630 m instead of 860 m at the most). Suggested loops are
   sorted by climbing per kilometre when it is sought or avoided. The column `routes.flat` holds the level, so no migration: 1 was "avoid" already.

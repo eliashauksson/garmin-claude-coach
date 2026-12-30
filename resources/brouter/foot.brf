@@ -25,8 +25,8 @@ assign scale
     switch running switch direct 1.0 switch balanced 1.57 2.43
                    switch direct 1.0 switch balanced 1.47 2.46
 
-assign uphillcost multiply scale switch flat 14 switch hilly 0 4
-assign uphillcutoff switch hilly 0 1.5
+assign uphillcost multiply scale switch flat 60 switch hilly 0 4
+assign uphillcutoff switch or hilly flat 0 1.5
 assign downhillcost 0
 assign downhillcutoff switch hilly 0 1.5
 

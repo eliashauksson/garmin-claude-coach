@@ -27,8 +27,8 @@ assign scale
     switch is_gravel switch direct 1.06 switch balanced 1.9 2.81
                      switch direct 1.0 1.18
 
-assign uphillcost multiply scale switch flat 24 switch hilly 0 6
-assign uphillcutoff switch hilly 0 1.5
+assign uphillcost multiply scale switch flat 80 switch hilly 0 6
+assign uphillcutoff switch or hilly flat 0 1.5
 assign downhillcost 0
 assign downhillcutoff switch hilly 0 1.5
 
