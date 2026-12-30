@@ -155,7 +155,9 @@
                :title (t "Metrics") :sub (t "What each number means and where it comes from")})
     (more/row {:href (href (:id training/page)) :icon :nav-plan :accent "--blue" :tint "--tint-blue"
                :click [[:scroll-top]] :title (t (:title training/page))
-               :sub (t "From the goal to the session of the day, with an example")})]
+               :sub (t "From the goal to the session of the day, with an example")})
+    (more/row {:href "#/recipes" :icon :fork :accent "--green" :tint "--tint-green" :click [[:scroll-top]]
+               :title (t "Recipes") :sub (t "All of them, with your favourites and those that aren't for you")})]
    [:section.card
     [:h2.section-title (t "Training principles")]
     [:p.sub (t "The rules behind your plans, a page for each sport.")]

@@ -12,6 +12,7 @@
             [coach.eating :as eating]
             [coach.eating-data :as data]
             [coach.planner :as planner]
+            [coach.recipes :as recipes]
             [coach.season :as season]
             [next.jdbc :as jdbc]))
 
@@ -44,13 +45,14 @@
   (let [ds (temp-ds)]
     (plan! ds 0 "EASY" 60)
     (eats nil
-      (is (= {:on false :grams true} (data/page ds today)) "only the switches")
+      (is (= {:on false :grams true :recipes_on true} (data/page ds today)) "only the switches")
       (is (= [nil nil] [(data/today-card ds today) (data/for-chat ds today)]))
-      (is (= {:on true :grams true} (on! ds)))
+      (is (= {:on true :grams true :recipes_on true} (on! ds)))
       (is (= 7 (count (:days (data/page ds today)))))
       (is (= "Eat a bit more today" (:title (data/today-card ds today))))
-      (is (= {:on true :grams false} (data/save-settings! ds {:grams false})) "one switch leaves the other")
-      (is (= {:on false :grams false} (data/save-settings! ds {:on false}))))))
+      (is (= {:on true :grams false :recipes_on true} (data/save-settings! ds {:grams false}))
+          "one switch leaves the other")
+      (is (= {:on false :grams false :recipes_on true} (data/save-settings! ds {:on false}))))))
 
 (deftest the-training-of-the-days
   (let [ds (temp-ds)]
@@ -192,3 +194,57 @@
         (is (= meals (order 0)) (str "recorded at" clock)))
       (is (= (repeat 6 1) (map (fn [[a b]] (- b a)) (partition 2 1 (map :turn (:days (data/page ds today))))))
           "each day starts with the next idea"))))
+
+(deftest recipes-for-this-athlete
+  (let [ds      (temp-ds)
+        of      #(:recipes (data/page ds today))
+        targets #(keep :target (mapcat :meals (:days (data/page ds today))))
+        none    {:people 1 :marks []}]
+    (eats {:way "vegetarian" :avoid ["nuts"]}
+      (is (nil? (of)) "nothing while the suggestions are off")
+      (on! ds)
+      (weigh! ds 70)
+      (is (= (assoc none :way "vegetarian" :avoid ["nuts"]) (of)))
+      (is (= 28 (count (targets))) "four meals on seven days")
+      (testing "people and marks are kept"
+        (is (= {:people 3 :marks []} (data/save-recipe-settings! ds {:people 3})))
+        (data/save-recipe-settings! ds {:id "tortilla" :mark "favourite"})
+        (is (= {:people 3 :marks [["tofu-rice" "hidden"] ["tortilla" "favourite"]]}
+               (data/save-recipe-settings! ds {:id "tofu-rice" :mark "hidden"})
+               (select-keys (of) [:people :marks])))
+        (is (= [["tortilla" "favourite"]] (:marks (data/save-recipe-settings! ds {:id "tofu-rice" :mark nil})))))
+      (testing "nothing else is"
+        (doseq [wrong [{:people 0} {:people 7} {:people "2"} {:id "nope" :mark "hidden"} {:id "tortilla" :mark "x"}]]
+          (is (thrown? Exception (data/save-recipe-settings! ds wrong)) (pr-str wrong)))
+        (is (= {:people 3 :marks [["tortilla" "favourite"]]} (data/recipe-settings ds))))
+      (is (= none (data/recipe-settings (temp-ds))) "another athlete has their own")
+      (testing "without amounts there is nothing to weigh for"
+        (data/save-settings! ds {:grams false})
+        (is (some? (of)))
+        (is (empty? (targets)))
+        (data/save-settings! ds {:grams true}))
+      (is (false? (:recipes_on (data/save-settings! ds {:recipes_on false}))))
+      (is (nil? (of)) "nothing without the switch")
+      (data/save-settings! ds {:recipes_on true}))
+    (eats {:way "vegetarian" :words_only true}
+      (is (some? (of)))
+      (is (empty? (targets)) "amounts are for a doctor to say"))
+    (eats {:way "vegetarian" :pending true}
+      (is (nil? (of)) "nobody knows of a new allergy"))))
+
+(deftest recipes-over-http
+  (let [ds  (temp-ds)
+        put (some (fn [[path handlers]] (when (= "/recipes" path) (:put handlers))) (#'api/eating-routes ds))
+        ask #(put {:body (java.io.ByteArrayInputStream. (.getBytes (json/write-str %)))})]
+    (is (= {:people 2 :marks [["bircher" "hidden"]]}
+           (do (ask {:people 2}) (ask {:id "bircher" :mark "hidden"}) (data/recipe-settings ds))))
+    (is (<= 400 (:status (ask {:people 9}))))
+    (testing "half a request changes nothing"
+      (is (<= 400 (:status (ask {:people 6 :id "no-such-recipe" :mark "hidden"}))))
+      (is (= 2 (:people (data/recipe-settings ds)))))
+    (testing "taps at the same time"
+      (let [all (map :id recipes/recipes)]
+        (run! deref (mapv #(future (data/save-recipe-settings! ds {:id % :mark "favourite"})) all))
+        (is (= (set all) (set (map first (:marks (data/recipe-settings ds))))))
+        (run! #(data/save-recipe-settings! ds {:id % :mark nil}) (remove #{"bircher"} all))))
+    (is (= [] (do (ask {:id "bircher" :mark nil}) (:marks (data/recipe-settings ds)))))))

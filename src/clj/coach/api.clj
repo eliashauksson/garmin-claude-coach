@@ -699,16 +699,17 @@
                             :delete (changes #(strength-data/delete-log! ds (get-in % [:path-params :id])))}]]))
 
 (defn- eating-routes
-  "The eating suggestions and their two switches."
+  "The eating suggestions, their switches, and what the athlete says about recipes."
   [ds]
-  ["/eating" {:get (fn [_]
-                     ;; an overview from before it said how the athlete eats is rewritten once they switch this on
-                     (let [job (when (and (eating-data/on? ds) (claude/api-key?))
-                                 (athlete-chat/ensure-summary! :eating))]
-                       (ok-tr ds (cond-> (eating-data/page ds (season/today))
-                                   (eating-data/on? ds) (assoc :fuel (fuel-data/page ds (season/today)))
-                                   (:summarising job) (assoc :summarising true)))))
-              :put (guarded (fn [req] (ok (eating-data/save-settings! ds (body req)))))}])
+  [["/eating" {:get (fn [_]
+                      ;; an overview from before it said how the athlete eats is rewritten once they switch this on
+                      (let [job (when (and (eating-data/on? ds) (claude/api-key?))
+                                  (athlete-chat/ensure-summary! :eating))]
+                        (ok-tr ds (cond-> (eating-data/page ds (season/today))
+                                    (eating-data/on? ds) (assoc :fuel (fuel-data/page ds (season/today)))
+                                    (:summarising job) (assoc :summarising true)))))
+               :put (guarded (fn [req] (ok (eating-data/save-settings! ds (body req)))))}]
+   ["/recipes" {:put (guarded (fn [req] (ok (eating-data/save-recipe-settings! ds (body req)))))}]])
 
 (defn- fuel-routes
   "The fuel and drink plan of one planned session, and what the athlete tells about their own fuelling."

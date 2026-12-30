@@ -1,7 +1,7 @@
 (ns coach.eating-data
   "The DB glue of coach.eating: the training of the next days, the weight, what the athlete's file says about eating,
-  and the two switches. Off until the athlete switches it on: until then there are no suggestions, and the chat gets
-  none. How they eat stands on the Athlete page either way."
+  the switches, and what the athlete says about the recipes (coach.recipes). Off until the athlete switches it
+  on: until then there are no suggestions, and the chat gets none. How they eat stands on the Athlete page either way."
   (:require [clojure.data.json :as json]
             [coach.analysis :as analysis]
             [coach.athlete :as athlete]
@@ -11,6 +11,7 @@
             [coach.own :as own]
             [coach.plan :as plan]
             [coach.plan-rules :as rules]
+            [coach.recipes :as recipes]
             [coach.season :as season]
             [coach.sport :as sport]))
 
@@ -19,13 +20,44 @@
   [ds]
   (not= "false" (db/get-state ds :eating_grams)))
 
-(defn settings [ds] {:on (on? ds) :grams (grams? ds)})
+(defn- recipes? "Recipes are shown unless the athlete switched them off."
+  [ds]
+  (not= "false" (db/get-state ds :eating_recipes)))
+
+(defn settings [ds] {:on (on? ds) :grams (grams? ds) :recipes_on (recipes? ds)})
+
+(defn- marks "{recipe id \"favourite\"|\"hidden\"} of this athlete." [ds] (or (db/state-json ds :recipe_marks) {}))
+
+(defn recipe-settings
+  "What the athlete says about recipes: {:people :marks}. The marks are pairs, as an id can't be a key in JSON here."
+  [ds]
+  {:people (or (parse-long (or (db/get-state ds :recipe_people) "")) 1)
+   :marks  (vec (sort (map (fn [[id mark]] [(name id) mark]) (marks ds))))})
+
+(defonce ^:private marks-lock (Object.))
+
+(defn save-recipe-settings!
+  "Saves for how many people the athlete cooks (`people`, 1 to 6), or their `mark` for the recipe `id`: \"favourite\",
+  \"hidden\" or nil for none."
+  [ds {:keys [people id mark]}]
+  ;; all of it is checked before any of it is saved
+  (when-not (or (nil? people) (and (int? people) (<= 1 people 6))) (throw (ex-info "people: 1 to 6" {})))
+  (when-not (or (nil? id) (and (recipes/recipe id) (contains? #{"favourite" "hidden" nil} mark)))
+    (throw (ex-info "unknown recipe or mark" {})))
+  (when people (db/set-state! ds :recipe_people people))
+  (when id
+    (locking marks-lock ; two taps in a row, neither may undo the other
+      (db/set-state! ds :recipe_marks
+                     (json/write-str (let [all (update-keys (marks ds) name)]
+                                       (if mark (assoc all id mark) (dissoc all id)))))))
+  (recipe-settings ds))
 
 (defn save-settings!
-  "Saves the switches that are given, :on and :grams. Returns both."
-  [ds {:keys [on grams]}]
+  "Saves the switches that are given, :on, :grams and :recipes_on. Returns all."
+  [ds {:keys [on grams recipes_on]}]
   (when (some? on) (db/set-state! ds :eating (true? on)))
   (when (some? grams) (db/set-state! ds :eating_grams (true? grams)))
+  (when (some? recipes_on) (db/set-state! ds :eating_recipes (true? recipes_on)))
   (settings ds))
 
 (def ^:private family-kinds
@@ -166,7 +198,9 @@
      :fuels (mapv :name fuels)}))
 
 (defn page
-  "What the Eating page shows. Only the switches while it is off."
+  "What the Eating page shows. Only the switches while it is off. The page picks and weighs the recipes itself
+  (coach.recipes); it gets what that takes, :recipes, unless they are switched off or the athlete's file is unread, when
+  nobody knows of a new allergy."
   [ds today]
   (if-not (on? ds)
     (settings ds)
@@ -174,6 +208,8 @@
           {:keys [known avoid other]} (how)
           sessions (sessions-from ds today (inc days-ahead))]
       (merge (settings ds)
+             (when (and (recipes? ds) (not (:pending athlete)))
+               {:recipes (merge (recipe-settings ds) (select-keys athlete [:way :avoid]))})
              {:way         {:id (:way athlete) :known known}
               :avoid       avoid
               :other       other
