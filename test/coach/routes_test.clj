@@ -7,6 +7,7 @@
             [coach.context :as context]
             [coach.db :as db]
             [coach.explored :as explored]
+            [coach.hill-loops :as hill-loops]
             [coach.peaks :as peaks]
             [coach.route :as route]
             [coach.routes :as routes]
@@ -168,15 +169,18 @@
               share (fn [l] (/ (:twice l) (:distance (:figures l))))]
           (with-redefs [routing/answer spur route/cut-spurs identity]
             (is (< 0.15 (share (ask {:km 42})) 0.25))
-            (is (nil? (ask {:km 42 :climbs 2})))))))
+            (is (nil? (ask {:km 42 :climbs 2}))))))
       (testing "the ordinary loop where the real ways to it climb less"
-        (let [hilly (fn [p s points]
-                      (cond-> (straight p s points)
-                        (every? #(<= (beside %) 1000) points) ; through the valley, up and down by 100 m at each point
-                        (update-in ["features" 0 "geometry" "coordinates"]
-                                   (fn [ps] (map-indexed (fn [i [x y z]] [x y (if (odd? i) (+ z 100) z)]) ps)))))]
-          (with-redefs [routing/answer hilly]
-            (is (some #(> (beside %) 2000) (:points (ask {:km 44})))))))
+        (let [proposed [[7.06 46.005] [7.29 46.0] [7.06 45.995]] ; 22 km out and back
+              trip     (assoc draft :closed true :points (cons [7.0 46.0] proposed))
+              hilly    (fn [p s [_ b :as points]] ; the proposed one climbs 100 m
+                         (cond-> (straight p s points)
+                           (= b (first proposed))
+                           (update-in ["features" 0 "geometry" "coordinates" 2] assoc 2 600.0)))]
+          (with-redefs [hill-loops/choose (constantly [proposed]) routing/answer hilly]
+            (is (= [96 0] ; 100 m, less what the smoothing of heights takes
+                   (for [way [(second (send :post "/find" trip)) (ask {:km 44})]]
+                     (Math/round (double (get-in way [:figures :up]))))))))))
     (testing "without the terrain, the ordinary loop"
       (with-redefs [peaks/heights (fn [_] (throw (ex-info "offline" {})))]
         (let [ordinary (:points (ask {:climbs 0 :pref 0}))]
