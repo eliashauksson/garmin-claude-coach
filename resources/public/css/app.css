@@ -1774,3 +1774,46 @@ button.fig-mistake:hover { border-color: var(--text-2); }
 .fuel-part > .choice, .fuel-part > .pill { margin-top: 8px; }
 .fuel-lab { margin-top: 10px; }
 .fuel-input { width: 100%; box-sizing: border-box; padding: 9px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text); font: inherit; font-size: 16px; }
+
+/* Stretching: routines, stretches, guided mode */
+.chip.stretch { background: var(--chip-swim-bg); color: var(--chip-swim-fg); }
+.stretching { display: flex; flex-direction: column; gap: 16px; max-width: 760px; }
+.stretching p { margin: 0; line-height: 1.5; }
+.stretching #stretch-figure { scroll-margin-top: 12px; }
+.stretching #stretch-figure > .sub { margin-top: 8px; }
+.stretching .card { gap: 12px; }
+.stretch-routines { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.stretch-routine, .stretch-item > a { display: flex; align-items: center; gap: 12px; min-width: 0; color: var(--text); text-decoration: none; }
+.stretch-routine { padding: 6px 12px 6px 6px; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.stretch-routine:hover { border-color: var(--text-2); }
+.stretch-routine .sub, .stretch-item .sub { display: block; font-weight: 400; }
+.stretch-item { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--line); padding: 4px 0; }
+.stretch-item:first-child { border-top: 0; }
+.stretch-item > a { flex: 1; }
+.stretch-x { flex: none; width: 44px; height: 44px; border: 0; background: none; font: inherit; font-size: 18px; color: var(--text-3); cursor: pointer; }
+.stretch-x:hover { color: var(--text); }
+.stretch-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.stretch-chips button.pill { min-height: 40px; font-size: 14px; }
+.stretch-chips button.pill[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
+.stretch-evidence { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; line-height: 1.5; }
+.stretch-start { min-height: 48px; font-size: 16px; }
+.stretch-reason { color: var(--text-2); }
+.stretch-line { display: flex; align-items: center; gap: 8px; color: var(--text); text-decoration: none; font-size: 14px; }
+.stretch-line svg { flex: none; color: var(--fam-swim); }
+.stretch-line.done { opacity: .65; }
+.stretch-line.cal-item { font-size: 12px; align-items: flex-start; gap: 4px; }
+.stretch-proposal { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; }
+.stretch-proposal h3 { margin: 0; font-size: 16px; }
+.stretch-play { display: flex; flex-direction: column; gap: 8px; align-items: center; text-align: center; }
+.stretch-play h1 { margin: 0; font-size: 24px; }
+.stretch-play > [id], .stretch-notes { width: 100%; text-align: left; }
+.stretch-notes { display: flex; flex-direction: column; gap: 12px; margin-top: 10px; }
+.stretch-bar { width: 100%; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.stretch-bar i { display: block; height: 100%; background: var(--fam-swim); }
+.stretch-top { display: flex; justify-content: space-between; width: 100%; }
+.stretch-top button { min-height: 44px; font-size: 15px; }
+.stretch-count { font-size: 56px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.stretch-count.ready { color: var(--text-3); }
+.stretch-buttons { display: flex; gap: 10px; }
+.stretch-buttons button { min-height: 48px; min-width: 92px; font-size: 15px; }
+.stretch-done { align-items: center; text-align: center; padding: 48px 20px; }

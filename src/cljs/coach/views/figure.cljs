@@ -4,13 +4,30 @@
   (:require [coach.i18n :refer [t]]
             [coach.vendor :as vendor]))
 
-(def ^:private moves "The files that add moves, after the figure itself." ["/figures/strength.js"])
+(def ^:private moves "The files that add moves, after the figure itself."
+  ["/figures/strength.js" "/figures/stretches.js"])
 
-(defn- figure-class
-  "A promise of the Figure class, with all moves known."
+(defn- figures
+  "A promise of the figure's module, with all moves known."
   []
   (-> (vendor/module "/figures/figure.js")
-      (.then (fn [^js m] (.then (js/Promise.all (into-array (map vendor/module moves))) (fn [_] (.-Figure m)))))))
+      (.then (fn [^js m] (.then (js/Promise.all (into-array (map vendor/module moves))) (fn [_] m))))))
+
+(defn- keep-side!
+  "For a guided routine, the figure stays on the side being stretched, and in the held position while it's held."
+  [^js fig ^js moves {:keys [move mistake] {:keys [side hold?]} :guide}]
+  (let [^js m  (aget moves move)
+        [b0 b1 b2 b3] (.-beat m)
+        round  (+ b0 b1 b2 b3)
+        base   (* side round)
+        at     (mod (.-t fig) round)
+        to     (cond
+                 (and hold? (not mistake) (or (< at b0) (> at (+ b0 b1 -0.3)))) (+ base b0 0.05)
+                 (not= side (mod (js/Math.floor (/ (.-t fig) round)) 2))        (+ base at))]
+    (when to
+      (set! (.-t fig) to)
+      ;; one that stands still (paused, or less motion wished for) doesn't draw by itself
+      (when-not (.-playing fig) (.draw fig)))))
 
 (defn- show! [^js fig {:keys [move mistake paused? yaw]} before]
   (when (not= paused? (:paused? before)) (set! (.-playing fig) (not paused?)))
@@ -25,12 +42,15 @@
       :replicant.life-cycle/mount
       (let [box (atom {:opts opts})]
         (remember box)
-        (-> (figure-class)
-            (.then (fn [^js Figure]
+        (-> (figures)
+            (.then (fn [^js m]
                      (when-not (:gone? @box)
-                       (let [fig (new Figure node (:move (:opts @box)) (boolean still?))]
+                       (let [Figure (.-Figure m)
+                             fig (new Figure node (:move (:opts @box)) (boolean still?))]
                          (swap! box assoc :fig fig)
-                         (show! fig (:opts @box) {:move move})))))
+                         (show! fig (:opts @box) {:move move})
+                         (when (:guide opts)
+                           (swap! box assoc :timer (js/setInterval #(keep-side! fig (.-MOVES m) (:opts @box)) 60)))))))
             ;; without a connection: the words are there
             (.catch (fn [_]))))
 
@@ -43,12 +63,13 @@
       :replicant.life-cycle/unmount
       (when memory
         (swap! memory assoc :gone? true)
+        (js/clearInterval (:timer @memory))
         (some-> ^js (:fig @memory) .stop)))))
 
-(defn- canvas [{:keys [label move mistake paused? yaw] :as opts}]
+(defn- canvas [{:keys [label move mistake paused? yaw guide] :as opts}]
   [:canvas {:replicant/key "canvas" :role "img" :aria-label label
             ;; what changes must be in the attributes, or the hook isn't called
-            :data-show (str move "/" mistake "/" paused? "/" yaw)
+            :data-show (str move "/" mistake "/" paused? "/" yaw "/" guide)
             :replicant/on-render (hook opts)}])
 
 (defn still
@@ -58,7 +79,8 @@
 
 (defn stage
   "The figure, moving. `opts`: :move, :mistake (the id of the one shown, or nil), :mistake-label, :paused?, :yaw (turned
-  to that side, nil for the usual one), :height in px, :label for those who can't see it."
+  to that side, nil for the usual one), :guide {:side 0 or 1, :hold?} for a guided
+  routine, :height in px, :label for those who can't see it."
   [{:keys [mistake mistake-label height label] :as opts}]
   [:div.fig-stage {:style {:height (str (or height 290) "px")}}
    (canvas (assoc opts :label (t "Moving figure: {0}" label)))

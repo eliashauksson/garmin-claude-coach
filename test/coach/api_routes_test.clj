@@ -50,6 +50,7 @@
     [:post "/api/strength/programs/:id/accept"] [:post "/api/strength/programs/:id/weeks"]
     [:put "/api/strength/logs/:id"] [:delete "/api/strength/logs/:id"]
     [:put "/api/eating"] [:put "/api/fuel"] [:put "/api/profile"] [:delete "/api/cycle"] [:put "/api/cycle/log/:date"]
+    [:put "/api/stretching"]
     [:post "/api/claude/check"] [:post "/api/claude/test"]
     [:put "/api/map-keys"] [:put "/api/lang"] [:put "/api/layout"] [:post "/api/history"] [:post "/api/sync"]
     [:post "/api/backup"] [:post "/api/backup/restore"] [:post "/api/backup/restore-upload"]})
