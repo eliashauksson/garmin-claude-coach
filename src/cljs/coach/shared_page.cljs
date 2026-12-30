@@ -39,6 +39,10 @@
     (.addControl m (new (.-NavigationControl ml) #js {:showCompass false}) "top-right")
     (.on m "error" (fn [^js e] (js/console.warn (some-> (.-error e) .-message))))
     (.on m "style.load" #(route-style/draw-line! m line))
+    ;; the sketch below stays in sight until the map has the line too
+    (.on m "sourcedata" (fn [^js e] (when (and (= "route" (.-sourceId e)) (.-isSourceLoaded e) (.-tile e))
+                                      (.once m "render" #(.add (.-classList node) "drawn")))))
+    (.once m "load" #(.add (.-classList node) "drawn"))
     (when (> (route/metres start end) 50) ; a round trip has one pin
       (pin! ml m "E" "end" end))
     (pin! ml m "S" "start" start)))
