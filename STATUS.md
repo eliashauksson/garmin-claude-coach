@@ -72,6 +72,8 @@ Claude, after the release:
   the change back to the token-saving models at $90. Seen only in tests, on made-up data and in one paid trial.
 - S33: a real overview that says how the athlete eats, and a real answer about food in the chat; the page with a real athlete's data, in Safari and
   on a phone.
+- S34: a real talk about fuels and the overview Claude makes from it; the plans with a real athlete's data and before a real race; the pages in Safari
+  and on a phone. The README has no picture of them.
 - S36: the edit lists on a real phone and in Safari; the German and French texts by a native speaker. The README's pictures of Today
   (`today.png`, `phone.png`) lack the Edit button and `arrange.png` lacks Eating: retake them on the user's computer.
 - S10: a real plan for a 5K goal; tried once with a made-up runner only.

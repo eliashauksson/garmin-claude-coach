@@ -229,7 +229,8 @@
           (day-cards d chosen (:eating-swaps ui-state))
           (fuel/card (:next (:fuel d)) (t "Fuel and drink for your next long session"))
           (fuel/card (:race (:fuel d)) (t "Fuel and drink for your race"))
-          (fuel/habits-card (:fuel d) (:fuel-test ui-state))
+          ;; amounts are for a doctor then, so there is nothing to tell or to test
+          (when-not (:words_only d) (fuel/habits-card (:fuel d) (:grams d) (:fuel-test ui-state)))
           (nutrient-card nutrients)
           (supplement-card supplements (:words_only d))
           [:p.sub {:replicant/key "foot"}

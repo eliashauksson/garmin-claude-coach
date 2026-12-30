@@ -199,13 +199,15 @@
              (sweat-form form)
              [:button.pill {:on {:click [[:set-ui :fuel-test {}]]}} (t "Enter a sweat test")])))
 
-(defn habits-card "What the athlete tells about their own fuelling, on the Eating page." [fuel form]
+(defn habits-card
+  "What the athlete tells about their own fuelling, on the Eating page. `grams?`: they want to see amounts."
+  [fuel grams? form]
   (when fuel
     [:section.card.fuel-card {:replicant/key "fuel-habits"}
      (ui/label-row {:icon :fork :accent "--blue" :tint "--tint-blue" :soft? true :label (t "Your own fuelling")})
      [:p (t "In long sessions and races, what works is personal. Tell the coach what you like, and after each long session how it went.")]
      [:div (talk-button (t "Tell the coach what you like"))]
-     (usual-choice fuel)
+     (when grams? (usual-choice fuel))
      (sweat-tests fuel form)]))
 
 ;; ---------------------------------------------------------------------------

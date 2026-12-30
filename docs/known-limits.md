@@ -8,7 +8,7 @@ What is accepted as it is, each with its reason. Moved out of `STATUS.md` on 202
 - Swims count with their whole recorded time, so talking at the wall counts too unless the watch is paused. COROS includes pauses as well.
 - Wrist heart rate reads low in the water, so the load of swims comes out too low, lowering triathlon totals. Scoring by pace waits for more real swims.
 - Most evidence behind the swimming rules comes from young, trained swimmers (`docs/research/sport-training.md`).
-- The eating suggestions rest on studies read only as summaries, mostly with young, trained men; the limits between days are partly the app's own choice (`docs/research/eating.md`). Gluten-free and lactose-free foods take the values of their usual kind. Foods an athlete leaves out beyond the fixed list are shown on the page, not taken out of the meals.
+- The eating suggestions rest on studies read only as summaries, mostly with young, trained men; the limits between days are partly the app's own choice (`docs/research/eating.md`). Gluten-free and lactose-free foods take the values of their usual kind. The fuel and drink plans know the weather only as cool, mild or hot, guess the parts of a triathlon by fixed shares, and count typical packs (a gel 25 g, a bar 35 g) unless the athlete names their own. Foods an athlete leaves out beyond the fixed list are shown on the page, not taken out of the meals.
 - Swims can't be sent to a device: COROS takes no swim workouts, and Garmin needs the pool's length.
 - Recorded flat walks count as mountain time. Long breaks count unless the watch is paused. COROS includes pauses too.
   Recorded runs without measured or planned ascent count as flat. Mountaineering and trekking rules rely on coaching practice
