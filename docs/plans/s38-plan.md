@@ -82,5 +82,8 @@ server, planned first, comes after building.
 **Checked:** 824 tests; in Chromium on a made-up route: link, copy, GPX and Strava's page from the panel, the friend's page at 390 and 1280 px, light and dark, English and
 German. Four rules broken on purpose, each caught.
 
-**Stopped at:** waits for the user's look, and for the trial on their server: Funnel on 8443 beside the private dashboard, one link through WhatsApp, opened on a phone
+**Changed after a look at the user's server (2026-12-30):** the public port is 10000. 8443 is the private address of the first extra athlete (`installer/add-athlete.sh`),
+so Funnel there would have replaced or opened that dashboard. 10000 is the only other port Funnel has; some company or guest networks may block it.
+
+**Stopped at:** waits for the user's look, and for the trial on their server: Funnel on 10000 beside the private dashboard, one link through WhatsApp, opened on a phone
 without Tailscale. Then documents by Codex, the reviews, the merge.

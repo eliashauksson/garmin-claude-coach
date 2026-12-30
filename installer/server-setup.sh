@@ -35,7 +35,7 @@ NO_FIREWALL="${COACH_NO_FIREWALL:-}"
 PORT="${GARMIN_COACH_PORT:-8080}"
 SHARE="${COACH_SHARE:-}"
 SHARE_PORT=8079          # the pages of shared routes, a server of their own in the app
-SHARE_PUBLIC_PORT=8443   # where Tailscale Funnel passes them on; the dashboard has 443, private
+SHARE_PUBLIC_PORT=10000  # where Tailscale Funnel passes them on (443, 8443 or 10000): 443 and 8443 on are dashboards
 
 bold() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 note() { printf '   %s\n' "$*"; }

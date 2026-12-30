@@ -16,7 +16,7 @@
   (:import (java.net ServerSocket URI)
            (java.net.http HttpClient HttpRequest HttpResponse$BodyHandlers)))
 
-(def ^:private address "https://my-server.my-net.ts.net:8443")
+(def ^:private address "https://my-server.my-net.ts.net:10000")
 
 (defn- temp-dir []
   (.toFile (java.nio.file.Files/createTempDirectory

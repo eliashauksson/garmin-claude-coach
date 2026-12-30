@@ -555,25 +555,25 @@ In the route builder, **Share route › Create link** makes a page that friends 
 the map, the height profile and the GPX file. For that, one more address of your server has to be open to the internet,
 through [Tailscale Funnel](https://tailscale.com/docs/features/tailscale-funnel) (in every Tailscale plan, still a beta).
 
-**What becomes public:** only pages of routes you made a link for, on port 8443. They come from a small server of their
+**What becomes public:** only pages of routes you made a link for, on port 10000. They come from a small server of their
 own inside the app that knows nothing else; the dashboard stays on its private address. A link holds 128 random bits,
 so nobody finds one by trying. Everybody who has a link sees the route with its start, and your server's Tailscale name.
 
 **Switch it on.** Log in with `ssh coach-admin` and run, with your own address:
 ```sh
-tailscale funnel --bg --https=8443 8079      # opens a link the first time: allow Funnel there
-echo '{:url "https://coach.tail1234.ts.net:8443" :port 8079}' \
+tailscale funnel --bg --https=10000 8079      # opens a link the first time: allow Funnel there
+echo '{:url "https://coach.tail1234.ts.net:10000" :port 8079}' \
   > /home/coach/.local/share/garmin-coach/sharing.edn
 chown coach: /home/coach/.local/share/garmin-coach/sharing.edn
 systemctl --user -M coach@ restart garmin-coach
 ```
-Or run the setup script again with `--share`. `tailscale funnel status` must show **8443** as "Funnel on" and the
+Or run the setup script again with `--share`. `tailscale funnel status` must show **10000** as "Funnel on" and the
 dashboard's address as "tailnet only". It counts for all athletes on the server.
 
 **Stop one link:** open the route, then **Share route › Stop sharing**. Deleting the route ends its link too.
 Restoring a backup brings back the links it holds.
 
-**Switch it off for all:** `tailscale funnel --https=8443 off`, then delete `sharing.edn` and restart the app.
+**Switch it off for all:** `tailscale funnel --https=10000 off`, then delete `sharing.edn` and restart the app.
 
 ---
 

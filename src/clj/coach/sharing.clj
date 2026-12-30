@@ -4,7 +4,7 @@
 
   An install can only share where its owner opened a public address for it (docs/server.md, \"Shared routes\"). That
   address and the port of the pages are in sharing.edn in the app folder, for all athletes of the app:
-  {:url \"https://my-server.my-net.ts.net:8443\" :port 8079}."
+  {:url \"https://my-server.my-net.ts.net:10000\" :port 8079}."
   (:require [clojure.edn :as edn]
             [clojure.string :as str]
             [coach.db :as db]
