@@ -93,5 +93,7 @@ Measured on a line of 4 Mbit/s and 60 ms: map after 2.6 s, 6.0 s before.
 some 150 KB, 1200 × 1200, light; dark by a CSS filter). It lies exactly below the live map and stays until that is complete or touched. On 4 Mbit/s it is there after
 about 1 s, the live map after 3.4 s.
 
-**Stopped at:** waits for the user's look, and for the trial on their server: Funnel on 10000 beside the private dashboard, one link through WhatsApp, opened on a phone
-without Tailscale. Then documents by Codex, the reviews, the merge.
+**Seen by the user (2026-12-30):** the page on their server, first from their laptop, then on the phone on mobile data without Tailscale: "its rather quick". The trial runs
+as a service of its own there and has to go before the release (it holds the port).
+
+**Stopped at:** the two reviews and the texts by Codex. Open: whether WhatsApp shows the picture.
