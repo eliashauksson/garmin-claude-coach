@@ -83,3 +83,7 @@ Shopping list (unless chosen), own recipes, pictures, snacks, logging, prices, i
 - **Reviews (2026-12-30).** The reviewer's findings, all fixed: the two days before a race weren't in the measured portions, and a 90 kg athlete missed up to 47 g
   at breakfast (dates now fill the rest, and beans and lentils come last on those days); a search didn't find the banana that only comes on days with much training; berries had
   two values; with the amounts off nothing said that a day asks for a bigger portion; "Good for" and the minerals had weak tests (now from the database's file and EFSA's values).
+  Codex's ten, on the laptop: two the same; fixed: steps now name what really goes in ("[milk=milk|plant drink]", also "nuts", "cheese"), where they had said
+  "nuts or seeds" to someone without nuts; for several people the pan gets enough of the protein food, as the athlete's part by carbohydrate had left up to 15 g of
+  protein missing (now at most 8 g); marks saved at the same moment no longer undo each other, and a refused request saves nothing; "Good for" counts the portion shown;
+  pea protein is found by the search; millet and polenta porridge get less water. Left as they are: seven quick recipes have two steps, not three.

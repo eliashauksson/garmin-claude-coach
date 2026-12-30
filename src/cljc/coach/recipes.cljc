@@ -108,41 +108,41 @@
     :meals #{:breakfast} :minutes 10
     :starch :oats :protein :quark :fruit :banana
     :fixed [[:milk 200] [:berries 100] [:linseed 10]]
-    :steps [(tk "In the evening stir the oats and the linseed into the milk or plant drink. Leave them in the fridge.")
-            (tk "In the morning stir in the quark or yoghurt and put the fruit on top.")]}
+    :steps [(tk "In the evening stir the oats and the linseed into the [milk=milk|plant drink]. Leave them in the fridge.")
+            (tk "In the morning stir in the [quark=quark|yoghurt] and put the fruit on top.")]}
    {:id "apple-porridge" :name (tk "Warm porridge with apple and cinnamon")
     :meals #{:breakfast} :minutes 10
     :starch :oats :protein :quark
     :fixed [[:milk 250] [:apple 150] [:walnuts 15]] :season [:cinnamon]
-    :steps [(tk "Simmer the oats in the milk or plant drink for 5 minutes and stir often. Add water if it gets thick.")
+    :steps [(tk "Simmer the oats in the [milk=milk|plant drink] for 5 minutes and stir often. Add water if it gets thick.")
             (tk "Dice the apple and let it cook along for the last 2 minutes, with the cinnamon.")
-            (tk "Serve with the quark or yoghurt and the nuts or seeds.")]}
+            (tk "Serve with the [quark=quark|yoghurt] and the [walnuts=nuts|pumpkin seeds].")]}
    {:id "bircher" :name (tk "Bircher muesli")
     :meals #{:breakfast} :minutes 15
     :starch :oats :protein :quark
     :fixed [[:milk 100] [:apple 150] [:berries 100] [:walnuts 15]] :season [:lemon]
-    :steps [(tk "Soak the oats in the milk or plant drink for 10 minutes.")
-            (tk "Grate the apple, mix it with the lemon juice at once and stir it in with the quark or yoghurt.")
-            (tk "Put the berries and the nuts or seeds on top.")]}
+    :steps [(tk "Soak the oats in the [milk=milk|plant drink] for 10 minutes.")
+            (tk "Grate the apple, mix it with the lemon juice at once and stir it in with the [quark=quark|yoghurt].")
+            (tk "Put the berries and the [walnuts=nuts|pumpkin seeds] on top.")]}
    {:id "rice-pudding" :name (tk "Rice pudding with berries")
     :meals #{:breakfast} :minutes 35
     :starch :rice :protein :quark :fruit :banana
     :fixed [[:milk 300] [:berries 80]] :season [:cinnamon]
-    :steps [(tk "Bring the rice to the boil in the milk or plant drink and simmer it gently for about 25 minutes. Stir often and add water if it gets dry.")
-            (tk "Season with cinnamon. Serve with the fruit and the quark or yoghurt.")]}
+    :steps [(tk "Bring the rice to the boil in the [milk=milk|plant drink] and simmer it gently for about 25 minutes. Stir often and add water if it gets dry.")
+            (tk "Season with cinnamon. Serve with the fruit and the [quark=quark|yoghurt].")]}
    {:id "millet-porridge" :name (tk "Millet porridge with dates")
     :meals #{:breakfast} :minutes 25
     :starch :millet :protein :quark
     :fixed [[:milk 300] [:dates 20] [:pumpkin-seeds 10]] :season [:cinnamon]
-    :steps [(tk "Rinse the millet with hot water. Simmer it in the milk or plant drink and the same amount of water for 15 minutes.")
+    :steps [(tk "Rinse the millet with hot water. Simmer it in the [milk=milk|plant drink] for 15 minutes. Add water if it gets dry.")
             (tk "Cut up the dates, stir them in with the cinnamon and leave it for 5 minutes with the lid on.")
-            (tk "Serve with the quark or yoghurt and the pumpkin seeds.")]}
+            (tk "Serve with the [quark=quark|yoghurt] and the pumpkin seeds.")]}
    {:id "sweet-polenta" :name (tk "Sweet polenta with berries")
     :meals #{:breakfast} :minutes 15
     :starch :polenta :protein :quark :fruit :banana
     :fixed [[:milk 300] [:berries 100]] :season [:cinnamon]
-    :steps [(tk "Heat the milk or plant drink with the same amount of water. Stir in the polenta and let it swell on a low heat for as long as the packet says.")
-            (tk "Season with cinnamon. Serve with the fruit and the quark or yoghurt.")]}
+    :steps [(tk "Heat the [milk=milk|plant drink]. Stir in the polenta and let it swell on a low heat for as long as the packet says. Add water if it gets thick.")
+            (tk "Season with cinnamon. Serve with the fruit and the [quark=quark|yoghurt].")]}
    {:id "potatoes-eggs" :name (tk "Fried potatoes with egg and spinach")
     :meals #{:breakfast} :minutes 25
     :starch :potato :protein :eggs
@@ -168,7 +168,7 @@
     :meals #{:breakfast} :minutes 20
     :starch :buckwheat-flour :protein :eggs :fruit :banana
     :fixed [[:milk 200] [:berries 120] [:rapeseed-oil 10]]
-    :steps [(tk "Whisk the flour, eggs and milk or plant drink with a pinch of salt until smooth. Leave it for 5 minutes.")
+    :steps [(tk "Whisk the flour, eggs and [milk=milk|plant drink] with a pinch of salt until smooth. Leave it for 5 minutes.")
             (tk "Bake small pancakes in the oil, about 2 minutes on each side.")
             (tk "Serve with the fruit.")]}
    {:id "chickpea-toast" :name (tk "Chickpea and avocado toast")
@@ -191,7 +191,7 @@
     :steps [(tk "Cook the rice in salted water.")
             (tk "Dice the tofu and fry it in the oil until golden.")
             (tk "Add the broccoli in florets and the carrots in thin slices with a splash of water. Cook for 5 minutes with the lid on.")
-            (tk "Stir in the rice. Season with grated ginger and the soy sauce, or with salt if none is listed.")]}
+            (tk "Stir in the rice. Season with grated ginger and [soy-sauce=the soy sauce|salt].")]}
    {:id "chickpea-curry" :name (tk "Chickpea and spinach curry")
     :meals #{:lunch :dinner} :minutes 25
     :starch :rice :protein :chickpeas
@@ -207,12 +207,12 @@
             (tk "Add the tomatoes, the beans and the cumin, with chilli if you like it hot. Simmer for 15 minutes.")
             (tk "Stir the polenta into four times as much hot salted water and let it swell for as long as the packet says.")
             (tk "Scatter the pumpkin seeds on top.")]}
-   {:id "herb-quark" :name (tk "Potatoes with herb quark")
+   {:id "herb-quark" :name (tk "Potatoes with herb dip")
     :meals #{:lunch :dinner} :minutes 35
     :starch :potato :protein :quark
     :fixed [[:pepper 80] [:cucumber 60] [:linseed 10] [:rapeseed-oil 10]] :season [:herbs]
     :steps [(tk "Boil the potatoes in their skins for about 25 minutes.")
-            (tk "Stir the quark or yoghurt with the oil, the linseed, the herbs and a pinch of iodised salt.")
+            (tk "Stir the [quark=quark|yoghurt] with the oil, the linseed, the herbs and a pinch of iodised salt.")
             (tk "Serve with the pepper and the cucumber in strips.")]}
    {:id "salmon-potatoes" :name (tk "Salmon with potatoes and broccoli")
     :meals #{:lunch :dinner} :minutes 30
@@ -228,7 +228,7 @@
     :steps [(tk "Cook the rice in salted water.")
             (tk "Cut the chicken into strips and fry it in the oil until no piece is pink inside.")
             (tk "Grate the carrots and slice the cucumber.")
-            (tk "Put everything in a bowl. Season with lemon juice and the soy sauce, or with salt if none is listed.")]}
+            (tk "Put everything in a bowl. Season with lemon juice and [soy-sauce=the soy sauce|salt].")]}
    {:id "meat-sauce" :name (tk "Pasta with meat sauce")
     :meals #{:lunch :dinner} :minutes 35
     :starch :pasta :protein :mince
@@ -274,7 +274,7 @@
     :steps [(tk "Cook the rice in salted water.")
             (tk "Fry the beef in the hot oil for 2 minutes and take it out.")
             (tk "Cut the pepper, the carrots and the leek into thin strips and fry them for 5 minutes.")
-            (tk "Add the beef again. Season with grated ginger and the soy sauce, or with salt if none is listed.")]}
+            (tk "Add the beef again. Season with grated ginger and [soy-sauce=the soy sauce|salt].")]}
    {:id "lentil-dal" :name (tk "Red lentil dal with rice")
     :meals #{:lunch :dinner} :minutes 30
     :starch :rice :protein :red-lentils
@@ -311,14 +311,14 @@
     :protein :eggs
     :fixed [[:spinach 150] [:cheese 30] [:avocado 80] [:olive-oil 10]]
     :steps [(tk "Let the spinach wilt in the oil.")
-            (tk "Beat the eggs with iodised salt, pour them over, put the cheese or the olives on top and let it set with the lid on.")
+            (tk "Beat the eggs with iodised salt, pour them over, put the [cheese=cheese|olives] on top and let it set with the lid on.")
             (tk "Serve with the avocado.")]}
    {:id "keto-bowl" :name (tk "Bowl with chia and berries")
     :meals #{:breakfast} :minutes 5 :keto? true
     :protein :quark
     :fixed [[:berries 80] [:chia 15] [:walnuts 30]] :season [:cinnamon]
-    :steps [(tk "Stir the chia seeds into the quark or yoghurt and leave it for 5 minutes, or overnight in the fridge.")
-            (tk "Put the berries, the nuts or seeds and the cinnamon on top.")]}
+    :steps [(tk "Stir the chia seeds into the [quark=quark|yoghurt] and leave it for 5 minutes, or overnight in the fridge.")
+            (tk "Put the berries, the [walnuts=nuts|pumpkin seeds] and the cinnamon on top.")]}
    {:id "keto-smoked-salmon" :name (tk "Smoked salmon with avocado and cucumber")
     :meals #{:breakfast} :minutes 10 :keto? true
     :protein :smoked-salmon
@@ -358,7 +358,7 @@
     :fixed [[:courgette 200] [:spinach 100] [:cheese 30] [:olive-oil 10]] :season [:herbs :cumin]
     :steps [(tk "Brown the minced beef well in the oil with the cumin.")
             (tk "Add the courgette in dice for 6 minutes, then the spinach and the herbs until the spinach wilts.")
-            (tk "Season with iodised salt and put the cheese or the olives on top.")]}])
+            (tk "Season with iodised salt and put the [cheese=cheese|olives] on top.")]}])
 
 (def recipe "A recipe by its id." (into {} (map (juxt :id identity)) recipes))
 
@@ -409,6 +409,10 @@
 ;; ---------------------------------------------------------------------------
 ;; The list of them
 
+(def ^:private poor-in-protein
+  "These bowls get pea protein stirred in when it is missing."
+  #{:coconut-yog :soy-yoghurt})
+
 (defn- plain "Lower case and without accents, so that \"creme\" finds \"Crème\"." [s]
   (reduce (fn [s [from to]] (str/replace s from to)) (str/lower-case (or s ""))
           [[#"[àâä]" "a"] [#"[éèêë]" "e"] [#"[îï]" "i"] [#"[ôö]" "o"] [#"[ûùü]" "u"] ["ç" "c"] ["œ" "oe"]]))
@@ -420,7 +424,8 @@
   [athlete marks {:keys [q meal mark]} t]
   (let [asked (remove str/blank? (str/split (plain q) #"\s+"))
         text  (fn [{:keys [name starch protein fixed fruit season]}]
-                (let [all (remove nil? (concat [starch protein fruit] (map first fixed) season))]
+                (let [all (remove nil? (concat [starch protein fruit (when (poor-in-protein protein) :pea-protein)]
+                                             (map first fixed) season))]
                   (plain (str/join " " (map t (cons name (map (comp :label foods) all)))))))]
     (for [r recipes
           :let [r (some-> (fitted athlete r) (assoc :mark (get marks (:id r))))]
@@ -482,9 +487,6 @@
 
 (def ^:private protein-sides "What comes beside a recipe that can't hold enough protein, the first one the athlete eats."
   [:quark :quark-lf :tofu :pea-protein])
-(def ^:private poor-in-protein
-  "These bowls get pea protein stirred in when it is missing."
-  #{:coconut-yog :soy-yoghurt})
 
 (defn- starchy-side
   "What to eat beside it for `missing` g of carbohydrate, [[food g]]: the first that covers it, a second one for the
@@ -534,7 +536,9 @@
 
 (defn cook
   "What to weigh for `people` at the table, the athlete among them: {:items [[food g]] :side [[food g]] :share}. :side
-  is for the athlete alone, :share the part of the pan (0-1) that is theirs. Without a `target` (amounts are off, or for
+  is for the athlete alone, :share the part of the pan (0-1) that is theirs. The pan is mixed, so
+  with the athlete's part of the carbohydrate comes the same part of the protein: there is more of the protein food in
+  it when a usual mix would leave them short. Without a `target` (amounts are off, or for
   a doctor to say) the g are nil."
   [athlete meal r target people]
   (if-not target
@@ -546,10 +550,17 @@
           by     (into {} (:items own))
           by-2   (into {} others)
           order  (distinct (map first (concat (:items own) (when (pos? n) others))))
-          size   #(sum-of % (if (:starch r) 0 1))] ; by the carbohydrate, on keto by the protein
-      {:items (mapv (fn [food] [food (+ (by food 0) (* n (by-2 food 0)))]) order)
-       :side  (:side own)
-       :share (/ (size (:items own)) (+ (size (:items own)) (* n (size others))))})))
+          size   #(sum-of % (if (:starch r) 0 1)) ; by the carbohydrate, on keto by the protein
+          pan    (mapv (fn [food] [food (+ (by food 0) (* n (by-2 food 0)))]) order)
+          mine   (sum-of (:items own) 1)
+          share  #(/ (size (:items own)) (size %))
+          food   (if (by :pea-protein) :pea-protein (:protein r))
+          more   (fn [items] (mapv (fn [[f g]] [f (cond-> g (= f food) (+ (step-of f)))]) items))
+          items  (->> (iterate more pan)
+                      (take 200)
+                      (some #(when (or (zero? n) (<= (- mine 8) (* (share %) (sum-of % 1)))) %)))
+          items  (or items pan)]
+      {:items items :side (:side own) :share (share items)})))
 
 ;; ---------------------------------------------------------------------------
 ;; What it is good for
@@ -561,11 +572,10 @@
   [[(tk "Iron") 2 16] [(tk "Calcium") 3 950] [(tk "Vitamin B12") 4 4] [(tk "Zinc") 5 11.7] [(tk "Omega-3 fats") 6 1.3]])
 
 (defn good-for
-  "Up to three nutrients of which a usual portion brings at least 15% of a day. The ones that are easy to miss with this
-  way of eating (`eating/nutrients`) come first, then the one it brings the most of."
-  [athlete meal r]
-  (let [items (:items (portion athlete meal r (usual-for r)))
-        easy  (set (map :name (eating/nutrients athlete)))]
+  "Up to three nutrients of which `items`, the athlete's own portion, bring at least 15% of a day. The ones
+  that are easy to miss with this way of eating (`eating/nutrients`) come first, then the one it brings the most of."
+  [athlete items]
+  (let [easy  (set (map :name (eating/nutrients athlete)))]
     (->> (for [[label i day] reference] [label (/ (sum-of items i) (double day))])
          (filter #(>= (second %) 0.15))
          (sort-by (fn [[label part]] [(if (easy label) 0 1) (- part)]))
@@ -573,5 +583,13 @@
 
 (def pea-step (tk "Stir the pea protein powder into the yoghurt."))
 
-(defn steps "The steps of a `fitted` recipe, for the items that `cook` gave." [r items]
-  (cond-> (:steps r) (some (comp #{:pea-protein} first) items) (conj pea-step)))
+(defn steps
+  "The steps of a `fitted` recipe, for the items that `cook` gave. `tr` translates a text. \"[milk=milk|plant drink]\" in
+  one stands for the food that goes in: the first words when it is the food itself (or its lactose-free or gluten-free
+  kind), else the second ones, so that nobody reads of a food they leave out."
+  [r items tr]
+  (let [uses (set (concat (map first items) (:season r)))
+        uses (into uses (keep {:milk-lf :milk :quark-lf :quark :soy-sauce-gf :soy-sauce}) uses)]
+    (for [s (cond-> (:steps r) (uses :pea-protein) (conj pea-step))]
+      (str/replace (tr s) #"\[([a-z-]+)=([^|\]]*)\|([^\]]*)\]"
+                   (fn [[_ food itself other]] (if (uses (keyword food)) itself other))))))

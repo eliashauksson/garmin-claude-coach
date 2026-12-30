@@ -34,19 +34,22 @@
   {:people (or (parse-long (or (db/get-state ds :recipe_people) "")) 1)
    :marks  (vec (sort (map (fn [[id mark]] [(name id) mark]) (marks ds))))})
 
+(defonce ^:private marks-lock (Object.))
+
 (defn save-recipe-settings!
   "Saves for how many people the athlete cooks (`people`, 1 to 6), or their `mark` for the recipe `id`: \"favourite\",
   \"hidden\" or nil for none."
   [ds {:keys [people id mark]}]
-  (when (some? people)
-    (when-not (and (int? people) (<= 1 people 6)) (throw (ex-info "people: 1 to 6" {})))
-    (db/set-state! ds :recipe_people people))
-  (when (some? id)
-    (when-not (and (recipes/recipe id) (contains? #{"favourite" "hidden" nil} mark))
-      (throw (ex-info "unknown recipe or mark" {})))
-    (db/set-state! ds :recipe_marks
-                   (json/write-str (let [all (update-keys (marks ds) name)]
-                                     (if mark (assoc all id mark) (dissoc all id))))))
+  ;; all of it is checked before any of it is saved
+  (when-not (or (nil? people) (and (int? people) (<= 1 people 6))) (throw (ex-info "people: 1 to 6" {})))
+  (when-not (or (nil? id) (and (recipes/recipe id) (contains? #{"favourite" "hidden" nil} mark)))
+    (throw (ex-info "unknown recipe or mark" {})))
+  (when people (db/set-state! ds :recipe_people people))
+  (when id
+    (locking marks-lock ; two taps in a row, neither may undo the other
+      (db/set-state! ds :recipe_marks
+                     (json/write-str (let [all (update-keys (marks ds) name)]
+                                       (if mark (assoc all id mark) (dissoc all id)))))))
   (recipe-settings ds))
 
 (defn save-settings!

@@ -180,6 +180,9 @@
       (is (= (ids {:q "épinards"} "fr") (ids {:q "epinards"} "fr")) "accents don't matter")
       (is (= #{"overnight-oats" "rice-pudding" "sweet-polenta" "buckwheat-pancakes"} (ids {:q "banana"}))
           "a fruit that only comes on days with a lot of training")
+      (is (= #{"overnight-oats" "apple-porridge" "bircher" "rice-pudding" "millet-porridge" "sweet-polenta"
+               "herb-quark"}
+             (ids {:q "pea protein"} "en" {:way "vegan" :avoid ["soy"]})) "stirred into coconut yoghurt")
       (is (= #{} (ids {:q "pizza"})))
       (is (= (ids {}) (ids {:q "  " :meal nil :mark ""}))))
     (testing "nothing they leave out, even as a favourite"
@@ -199,7 +202,7 @@
     (is (== 1 (:share (cook 1))))
     (let [size #(nth (sums (:items (cook %))) (if (= "keto" way) 1 0))]
       (is (< (abs (- (:share (cook 4)) (/ (size 1) (size 4)))) 0.001) "the athlete's part of what gives the amount"))
-    (doseq [food (keys four)]
+    (doseq [food (keys four) :when (not (#{(:protein r) :pea-protein} food))]
       (is (= (* 3 (- (two food) (one food 0))) (- (four food) (one food 0))) "each of the others gets the same"))
     (is (= (:side (cook 1)) (:side (cook 4))) "the side is for the athlete alone")
     (is (< 0 (:share (cook 4)) (:share (cook 2)) 1)))
@@ -210,6 +213,24 @@
                             (merge-with - (pan 2) (pan 1))))]
       (is (= (of {:carbs 70 :protein 30}) (of {:carbs 130 :protein 50}))))))
 
+(deftest enough-protein-from-a-shared-pan
+  (let [cooked (for [kg [50 70 90] way ways [day [sessions tomorrow loading?]] days
+                     :let [me {:way way :avoid [] :kg kg :amounts? true :loading? loading?}]
+                     {:keys [id target]} (:meals (eating/day sessions tomorrow me))
+                     :when (#{"breakfast" "dinner"} id)
+                     r (recipes/for-meal id me {} 0) people [2 4 6]
+                     :let [{:keys [items side share]} (recipes/cook me id r target people)
+                           part #(+ (* share (nth (sums items) %)) (nth (sums side) %))
+                           own  (recipes/portion me id r target)
+                           alone (sums (concat (:items own) (:side own)))]]
+                 {:case [kg way day id (:id r) people] :pan items :target target
+                  :protein (- (part 1) (second alone)) :carbs (- (part 0) (first alone))})]
+    (is (< 3000 (count cooked)))
+    (is (= [] (take 3 (remove #(<= -8 (:protein %)) cooked)))
+        "at most 8 g of protein less than from their own plate")
+    (is (= [] (take 3 (remove #(or (nil? (:carbs (:target %))) (<= -1 (:carbs %) 1)) cooked)))
+        "and the same carbohydrate")))
+
 (deftest without-amounts
   (doseq [r (recipes/for-meal "dinner" {:way "everything" :avoid []} {} 0)
           :let [{:keys [items side share]} (recipes/cook {:way "everything" :avoid []} "dinner" r nil 4)]]
@@ -217,8 +238,12 @@
     (is (every? nil? (map second items)))
     (is (= [[] nil] [side share]))))
 
+(defn- usual-items [way id]
+  (let [me {:way way :avoid []} r (recipes/fitted me (recipes/recipe id))]
+    (:items (recipes/portion me "dinner" r (recipes/usual-for r)))))
+
 (deftest good-for
-  (let [of #(recipes/good-for {:way %1 :avoid []} "dinner" (recipes/fitted {:way %1 :avoid []} (recipes/recipe %2)))]
+  (let [of #(recipes/good-for {:way %1 :avoid []} (usual-items %1 %2))]
     ;; 100 g red lentils hold 5.6 mg of iron, a third of a day; a portion of cheese has 270 mg of calcium
     (is (some #{"Iron"} (of "vegan" "lentil-dal")))
     (is (some #{"Calcium"} (of "vegetarian" "alpine-macaroni")))
@@ -241,8 +266,11 @@
                       (filter #(<= 0.15 (val %)))
                       (sort-by (fn [[label p]] [(if (named label) 0 1) (- p)]))
                       (take 3) (map key))
-                 (recipes/good-for me meal r))
-              (str way " " (:id r))))))))
+                 (recipes/good-for me items))
+              (str way " " (:id r)))))))
+  (testing "what is on the plate counts: 30 g of oats bring 1 mg of iron, 90 g 3 mg"
+    (is (not-any? #{"Iron"} (recipes/good-for {:way "everything" :avoid []} [[:oats 30]])))
+    (is (some #{"Iron"} (recipes/good-for {:way "everything" :avoid []} [[:oats 90]])))))
 
 ;; ---------------------------------------------------------------------------
 ;; The words of the steps
@@ -279,21 +307,34 @@
 (defn- says? [text word]
   (boolean (re-find (re-pattern (str "(?iu)(?<![\\p{L}])(?:" (str/trim word) ")(?![\\p{L}])")) text)))
 
+(def stand-in-words
+  {:soy-drink ["plant drink" "Pflanzendrink" "boisson végétale"]
+   :oat-drink ["plant drink" "Pflanzendrink" "boisson végétale"]
+   :coconut-drink ["plant drink" "Pflanzendrink" "boisson végétale"] :soy-yoghurt ["yoghurt" "Joghurt" "yogourt"]
+   :coconut-yog ["yoghurt" "Joghurt" "yogourt"] :olives ["olives" "Oliven" "olives"]})
+
+(def same-word
+  {:oats-gf :oats :pasta-gf :pasta :bread-gf :bread :milk-lf :milk :quark-lf :quark :soy-sauce-gf :soy-sauce})
+
 (deftest steps-and-ingredients-agree
   (doseq [[i lang] (map-indexed vector ["en" "de" "fr"])
-          {:keys [id starch protein fixed season steps]} recipes/recipes
-          :let [text (-> (str/join " " (map #(i18n/translate lang % nil) steps))
+          way ways avoid avoided
+          {:keys [id starch protein fixed season] :as r} (recipes/listing {:way way :avoid avoid} {} {} identity)
+          :let [foods (remove nil? (concat [starch protein] (map first fixed)))
+                text (-> (str/join " " (recipes/steps r (map vector foods) #(i18n/translate lang % nil)))
                          ;; "lait de coco" is no milk, "pommes de terre" no apple, a risotto rice still rice
                          (str/replace #"pommes de terre" "patates") (str/replace #"lait de coco" "coco"))
-                uses (set (remove nil? (concat [starch protein] (map first fixed) season)))
-                word #(-> (get-in words [% i]) (str/replace "pommes de terre" "patates")
-                          (str/replace "lait de coco" "coco"))]]
-    (doseq [food uses] (is (says? text (word food)) (str lang " " id ": no step uses " food)))
+                uses (set (map #(same-word % %) (concat foods season)))
+                word #(-> (get-in (merge words stand-in-words) [% i]) (str/replace "pommes de terre" "patates")
+                          (str/replace "lait de coco" "coco"))
+                who  (str lang " " way " " avoid " " id)]]
+    (is (not (re-find #"[\[\]|=]" text)) who)
+    (doseq [food uses] (is (says? text (word food)) (str who ": no step uses " food)))
     (let [same (set (map word uses))]
-      (doseq [food (keys words) :when (and (not (uses food)) (not (same (word food))))
+      (doseq [food (keys (merge words stand-in-words)) :when (and (not (uses food)) (not (same (word food))))
               ;; "the beef" is also the minced one, "coconut milk" also says milk
               :when (not (or (and (= :beef food) (uses :mince)) (and (= :milk food) (uses :coconut-milk))))]
-        (is (not (says? text (word food))) (str lang " " id ": the steps use " food))))))
+        (is (not (says? text (word food))) (str who ": the steps use " food))))))
 
 (deftest every-text-is-translated
   (doseq [lang ["de" "fr"]

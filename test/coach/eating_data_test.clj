@@ -12,6 +12,7 @@
             [coach.eating :as eating]
             [coach.eating-data :as data]
             [coach.planner :as planner]
+            [coach.recipes :as recipes]
             [coach.season :as season]
             [next.jdbc :as jdbc]))
 
@@ -238,4 +239,12 @@
     (is (= {:people 2 :marks [["bircher" "hidden"]]}
            (do (ask {:people 2}) (ask {:id "bircher" :mark "hidden"}) (data/recipe-settings ds))))
     (is (<= 400 (:status (ask {:people 9}))))
+    (testing "half a request changes nothing"
+      (is (<= 400 (:status (ask {:people 6 :id "no-such-recipe" :mark "hidden"}))))
+      (is (= 2 (:people (data/recipe-settings ds)))))
+    (testing "taps at the same time"
+      (let [all (map :id recipes/recipes)]
+        (run! deref (mapv #(future (data/save-recipe-settings! ds {:id % :mark "favourite"})) all))
+        (is (= (set all) (set (map first (:marks (data/recipe-settings ds))))))
+        (run! #(data/save-recipe-settings! ds {:id % :mark nil}) (remove #{"bircher"} all))))
     (is (= [] (do (ask {:id "bircher" :mark nil}) (:marks (data/recipe-settings ds)))))))

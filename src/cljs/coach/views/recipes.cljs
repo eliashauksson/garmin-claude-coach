@@ -47,13 +47,14 @@
                  :on {:click [show [:api "PUT" url {:id id :mark (when-not on? mark)}]]}} label])
 
 (defn- body
-  "Ingredients and steps of a fitted recipe. `cooked`: what `recipes/cook` gave.
+  "Ingredients and steps of a fitted recipe. `cooked`: what `recipes/cook` gave; `portion`: the
+  athlete's own [[food g]].
   `day?`: weighed for the athlete's day. `more?`: a day that asks for a lot, said in words when there are no amounts."
-  [athlete meal r {:keys [items side share]} people day? more?]
+  [athlete r {:keys [items side share]} portion people day? more?]
   (list
    (when (and more? (not share))
      [:p.notice {:replicant/key "more"} (t "This day asks for a bigger portion than usual.")])
-   (when-let [good (seq (recipes/good-for athlete meal r))]
+   (when-let [good (seq (recipes/good-for athlete portion))]
      [:p.sub {:replicant/key "good"} (t "Good for: {0}." (str/join ", " (map t good)))])
    (when share [:div {:replicant/key "people"} (people-choice people)])
    [:ul.eat-foods {:replicant/key "items"} (map ingredient items)]
@@ -69,7 +70,7 @@
       (t "Your part of it is about {0}%, by your training. The others get a usual portion."
          (js/Math.round (* 100 share)))])
    [:ol.eat-steps {:replicant/key "steps"}
-    (for [s (recipes/steps r items)] [:li {:replicant/key s} (t s)])]
+    (for [s (recipes/steps r items t)] [:li {:replicant/key s} s])]
    (when share
      [:p.sub {:replicant/key "weighed"}
       (t "Pasta, rice and other grains are weighed dry, the rest raw. Drain what comes from a tin first; the tomatoes keep their juice.")])))
@@ -94,7 +95,8 @@
         [:details.eat-recipe {:replicant/key "recipe"}
          [:summary [:span.sub (t "Cook this")] " " [:b (t (:name r))]
           [:span.sub (str " · " (t "{0} min" (:minutes r)))]]
-         (body athlete id r (recipes/cook athlete id r target people) people true (<= 2 level))
+         (body athlete r (recipes/cook athlete id r target people)
+               (:items (recipes/portion athlete id r (or target (recipes/usual-for r)))) people true (<= 2 level))
          [:div.eat-recipe-buttons
           ;; a favourite moves to the front: the page stays on it
           (mark-button (:id r) "favourite" (= "favourite" (get marks (:id r))) (show i) (t "Favourite"))
@@ -129,7 +131,8 @@
                        (t (cond (not (:breakfast meals)) (tk "Lunch and dinner")
                                 (:dinner meals)          (tk "Any meal")
                                 :else                    (tk "Breakfast"))))]]
-      (body athlete meal r (recipes/cook athlete meal r (when grams? (recipes/usual-for r)) people) people false false)]
+      (body athlete r (recipes/cook athlete meal r (when grams? (recipes/usual-for r)) people)
+            (:items (recipes/portion athlete meal r (recipes/usual-for r))) people false false)]
      [:div.recipe-marks
       (mark-button id "favourite" (= "favourite" mark) nil (t "Favourite"))
       (mark-button id "hidden" (= "hidden" mark) nil (t "Not for me"))]]))
