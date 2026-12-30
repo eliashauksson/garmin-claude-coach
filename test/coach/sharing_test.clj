@@ -180,7 +180,7 @@
     (is (java.util.Arrays/equals raw ^bytes (:body r-as-is)) asset)))
 
 (deftest the-page-asks-early-for-files-that-exist
-  (let [html   (site/page "en" address "/r/x" {:name "A" :sport "gravel"
+  (let [html   (site/page "en" address "/r/x" {:name "A" :sport "gravel" :line line
                                                  :figures {:distance 1 :up 0 :down 0 :high 0 :ground [1 0 0 0]}})
         early  (map second (re-seq #"modulepreload\" href=\"/assets/([^\"]+)" html))
         script (slurp (io/resource "public/share/map.mjs"))]
@@ -220,3 +220,17 @@
           (is (= 404 (fetch "/api/overview")))
           (finally (site/stop!)))
         (is (thrown? java.net.ConnectException (fetch "/")))))))
+
+(defn- drawn [svg] (for [[_ way points] (re-seq #"way-(\d)\" points=\"([^\"]+)" svg)]
+                     [way (mapv #(mapv parse-double (str/split % #",")) (str/split points #" "))]))
+
+(deftest the-sketch-lies-as-the-map-draws-it
+  (testing "a square of the map near 46° north: 0.1° of longitude is as wide as 0.1° * cos(46°) of latitude is high"
+    (let [high (* 0.1 (Math/cos (Math/toRadians 46.0)))
+          svg  (site/sketch [[7.0 46.0 0 0] [7.1 46.0 0 0] [7.1 (+ 46.0 high) 0 1]])
+          [[a [p q]] [b [r s]]] (drawn svg)]
+      (is (= ["0" "1"] [a b]) "paved, then gravel")
+      (is (= q r) "without a gap")
+      (doseq [[[x y] [ex ey]] [[p [0 1000]] [q [1000 1000]] [s [1000 0]]]]
+        (is (< (abs (- x ex)) 2)) (is (< (abs (- y ey)) 2) "north is up"))))
+  (is (seq (drawn (site/sketch [[7.0 46.0 0 0] [7.0 46.0 0 0]]))) "a route that goes nowhere breaks nothing"))

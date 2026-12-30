@@ -25,7 +25,7 @@
     (.addLayer m (clj->js hills) (:id above))))
 
 (defn- draw-map! [^js ml line]
-  (let [node   (js/document.querySelector ".map")
+  (let [node   (js/document.querySelector ".canvas")
         bounds (reduce (fn [^js b [lon lat]] (.extend b #js [lon lat])) (new (.-LngLatBounds ml)) line)
         style  (route-style/style {:dark? (dark?)})
         ^js m  (new (.-Map ml) #js {:container node :style (clj->js (without-hills style))

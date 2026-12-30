@@ -19,7 +19,14 @@
 html, body { margin: 0; height: 100%; }
 body { background: var(--page); color: var(--text); font: 500 15px/1.5 var(--font); }
 main { display: grid; grid-template-columns: minmax(0, 1fr) 400px; height: 100dvh; }
-.map { min-height: 0; }
+.map { position: relative; min-height: 0; }
+.map .canvas { position: absolute; inset: 0; }
+/* the route until the map covers it: 40px around it, as the map leaves */
+.sketch { position: absolute; inset: 40px; width: calc(100% - 80px); height: calc(100% - 80px); overflow: visible; }
+.sketch polyline { fill: none; stroke: var(--paved); stroke-width: 5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.sketch .way-1 { stroke: var(--gravel); }
+.sketch .way-2 { stroke: var(--natural); }
+.sketch .way-3 { stroke: var(--straight); }
 .facts { display: flex; flex-direction: column; gap: 14px; padding: 28px 24px; overflow: auto; background: var(--surface); }
 .facts > * { margin: 0; flex: none; }
 .sport { color: var(--text-2); font-weight: 700; }

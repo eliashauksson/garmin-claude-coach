@@ -82,9 +82,30 @@
                           (Math/round (* 100.0 share)) "%</b></span>")))
          "</p>")))
 
+(defn- mercator
+  "Where the map draws a point, as a share of the world's width: x to the right, y down."
+  [[lon lat]]
+  [(/ (+ lon 180.0) 360.0)
+   (/ (- 1.0 (/ (Math/log (Math/tan (+ (/ Math/PI 4) (/ (Math/toRadians lat) 2)))) Math/PI)) 2.0)])
+
+(defn sketch
+  "The route as a drawing, at the place and in the colours the map will show it: the friend sees it at once, and the
+  map covers it when it has arrived."
+  [line]
+  (let [places    (map mercator line)
+        [x0 x1]   (apply (juxt min max) (map first places))
+        [y0 y1]   (apply (juxt min max) (map second places))
+        scale     (/ 1000.0 (max (- x1 x0) (- y1 y0) 1e-9))
+        number    #(route/fixed (* scale %) 1)
+        point     (fn [p] (let [[x y] (mercator p)] (str (number (- x x0)) "," (number (- y y0)))))]
+    (str "<svg class=\"sketch\" viewBox=\"0 0 " (number (- x1 x0)) " " (number (- y1 y0)) "\" aria-hidden=\"true\">"
+         (str/join (for [{:keys [ground points]} (route/pieces line)]
+                     (str "<polyline class=\"way-" ground "\" points=\"" (str/join " " (map point points)) "\"/>")))
+         "</svg>")))
+
 (defn page
   "The HTML of a shared route; `address` is its link."
-  [lang address path {:keys [name sport figures picture]}]
+  [lang address path {:keys [name sport figures picture line]}]
   (let [say   (fn [s & args] (i18n/translate lang s args))
         {:keys [distance up down high ground]} figures
         facts (say "{0} · {1} km · {2} m up" (say (sports sport)) (km distance) (Math/round (double up)))
@@ -106,7 +127,8 @@
                 "<script defer src=\"/assets/share.js\"></script>"
                 "<script type=\"module\" src=\"/assets/map.mjs\"></script>")
            (str "<main data-route=\"" path "/route.json\">"
-                "<div class=\"map\" role=\"region\" aria-label=\"" (esc (say (i18n/tk "Map"))) "\"></div>"
+                "<div class=\"map\" role=\"region\" aria-label=\"" (esc (say (i18n/tk "Map"))) "\">" (sketch line)
+                "<div class=\"canvas\"></div></div>"
                 "<section class=\"facts\"><p class=\"sport\">" (esc (say (sports sport))) "</p><h1>" (esc name) "</h1>"
                 "<div class=\"nums\">"
                 (fact (i18n/tk "Distance") (km distance) "km")

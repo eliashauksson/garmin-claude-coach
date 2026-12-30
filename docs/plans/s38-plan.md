@@ -85,5 +85,9 @@ German. Four rules broken on purpose, each caught.
 **Changed after a look at the user's server (2026-12-30):** the public port is 10000. 8443 is the private address of the first extra athlete (`installer/add-athlete.sh`),
 so Funnel there would have replaced or opened that dashboard. 10000 is the only other port Funnel has; some company or guest networks may block it.
 
+**Faster page (2026-12-30, the user found the first link slow):** the page's files went out unpacked (1.8 MB, now 0.5 MB gzipped), were asked for one after the other,
+and the map box stayed empty meanwhile. Now they are asked for at once, a sketch of the route stands there until the map covers it, and the hills' shading comes last.
+Measured on a line of 4 Mbit/s and 60 ms: map after 2.6 s, 6.0 s before.
+
 **Stopped at:** waits for the user's look, and for the trial on their server: Funnel on 10000 beside the private dashboard, one link through WhatsApp, opened on a phone
 without Tailscale. Then documents by Codex, the reviews, the merge.
