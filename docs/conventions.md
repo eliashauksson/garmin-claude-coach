@@ -146,6 +146,8 @@ Rules that exist more than once, with no test that holds all the copies together
 - Carbohydrate during a session: the "Fuel" lines of `training-principles.md` ↔ `eating/during-band` ↔ `docs/research/eating.md`, "During a session".
 - Fuel and drink: the drinking lines of `training-principles.md` (thirst, never so much that weight rises) ↔ `fuel/fluid`; the days before a race ↔ `eating/bands`, `:race`; both ↔
   `docs/research/eating.md`. The ids of `fuel/suggestions` ↔ `eating/fuel-ids` (held by `fuel-test`) and are stored: never rename one.
+- Recipes: their ids are stored with the athlete's marks: never rename one. A food in both `eating/foods` and `recipes/foods` has the same values; the reference
+  values of `recipes/good-for` ↔ `docs/research/eating.md`, "Recipes".
 - Optional data: the column in `analysis/available` ↔ the `ui/has?` checks of the views that show it.
 - Privacy: the README's table ↔ the list at the top of docs/development.md ↔ the privacy entries of peaks and routing in docs/architecture.md.
 - The strength program: phases and repetitions in `coach.strength` ↔ the strength rules in `training-principles.md` ↔ the words on the page

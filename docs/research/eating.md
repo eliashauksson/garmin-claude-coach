@@ -114,6 +114,20 @@ no calorie target and no weight goal, and never says "too much".
 Carbohydrate and protein per 100 g come from the Swiss Food Composition Database 7.1, Federal Food Safety and Veterinary
 Office (naehrwertdaten.ch). Gluten-free and lactose-free kinds take the values of their usual kind.
 
+## Recipes
+
+The 36 recipes are the app's own, put together from common dishes. Their values come from the same database; that of pea protein powder isn't
+in it and is a typical label's.
+
+- **Your portion** aims at the carbohydrate and protein of the meal on the Eating page. The food rich in carbohydrate and the one
+  rich in protein are weighed, the rest stays as it is, and what is still missing comes beside it, such as bread or a banana.
+- **A usual portion**, for the others at the table, has 75 g of carbohydrate and 28 g of protein. That is the app's own choice: a bit more
+  than a quarter of the carbohydrate an adult of 65 kg eats on a day with little sport (4 g per kg).
+- **"Good for"** names a nutrient when the portion shown brings at least 15% of an adult's day, by the reference values of the European
+  Food Safety Authority [39], the higher one of women and men: iron 16 mg, calcium 950 mg, vitamin B12 4 µg, zinc 11.7 mg (with 600 mg of phytate a day),
+  omega-3 (ALA) 1.3 g, which is 0.5% of 2300 kcal. The 15% is the app's own limit. How well the body takes up iron or zinc from
+  plants isn't counted.
+
 ## Sources
 
 1. [Carbohydrate bands, Nutrients 2019, table 2](https://pmc.ncbi.nlm.nih.gov/articles/PMC6950062/table/nutrients-11-03017-t002)
@@ -154,3 +168,4 @@ Office (naehrwertdaten.ch). Gluten-free and lactose-free kinds take the values o
 36. [Sweat rate, how to work it out](https://pmc.ncbi.nlm.nih.gov/articles/PMC5634236)
 37. [Low sodium from exercise, American Family Physician 2021](https://www.aafp.org/pubs/afp/issues/2021/0215/p252.html)
 38. [Nutrition in triathlon, review](https://pmc.ncbi.nlm.nih.gov/articles/PMC12157197)
+39. [Dietary reference values for nutrients, summary report, EFSA 2017](https://www.efsa.europa.eu/sites/default/files/2017_09_DRVs_summary_report.pdf)
