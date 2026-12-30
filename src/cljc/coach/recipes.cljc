@@ -554,8 +554,9 @@
 
 (def ^:private reference
   "The nutrients a recipe can be good for: their place in :per and what an adult needs in a day, by the reference values
-  of the European Food Safety Authority, the higher one of women and men (omega-3: 0.5% of 2300 kcal)."
-  [[(tk "Iron") 2 16] [(tk "Calcium") 3 950] [(tk "Vitamin B12") 4 4] [(tk "Zinc") 5 11] [(tk "Omega-3 fats") 6 1.3]])
+  of the European Food Safety Authority, the higher one of women and men (zinc: with
+  600 mg of phytate a day; omega-3: 0.5% of 2300 kcal). Sources: docs/research/eating.md, \"Recipes\"."
+  [[(tk "Iron") 2 16] [(tk "Calcium") 3 950] [(tk "Vitamin B12") 4 4] [(tk "Zinc") 5 11.7] [(tk "Omega-3 fats") 6 1.3]])
 
 (defn good-for
   "Up to three nutrients of which a usual portion brings at least 15% of a day. The ones that are easy to miss with this

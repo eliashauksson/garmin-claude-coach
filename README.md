@@ -311,6 +311,8 @@ recoveries, cool-down) with its targets, and four mornings with what the app sug
   for the race too, with the two days before. A triathlon gets one for each part.
 - **Tell the coach what you like** to eat and drink, in a short chat, and your plans are packed with that. After a long session,
   tap what you had and how your stomach was: what went well comes first next time, what went badly drops out.
+- **Recipes:** 36 simple ones, of which 8 (keto) to 28 (everything) fit how you eat. Under each meal, one is weighed for your day's training, for one to six people.
+  Mark it as a favourite or as not for you, or browse and search them all under **More › Wiki › Recipes**. You can switch them off.
 - A **sweat test** with your own scale makes the amount to drink fit you.
 - See the nutrients your way of eating makes easier to miss, the foods that bring them, and the few
   supplements that research supports for your training of the next seven days, each with its source.

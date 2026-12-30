@@ -39,7 +39,7 @@ least four recipes for each meal and each way of eating, also with one thing avo
 - **Foods:** raw and dry weights with carbohydrate, protein, iron, calcium and B12 from the Swiss Food Composition Database, beside `eating/foods`,
   with the same tags for what is avoided. Special kinds (gluten-free, lactose-free, plant drinks) stand in where that works in the pan.
 - **The target** of a meal is that of its example meals (`eating/day`), so that swapping one for the other changes nothing in the day.
-- **Nutrients** a recipe is good for: at least 15% of the Swiss reference value in one portion. The way of eating decides which are named first.
+- **Nutrients** a recipe is good for: at least 15% of the reference value (EFSA) in one portion. The way of eating decides which are named first.
 - **Keto** gets its own recipes without a starch. `words_only` and amounts off: ingredients without g, "a bigger portion today" in words.
 - **State keys,** per athlete: `eating_recipes` (the switch), `recipe_people`, `recipe_marks` (favourites, not for me). Route: `PUT /api/recipes`.
   No new table, no library, no request to Claude, nothing leaves the machine.
