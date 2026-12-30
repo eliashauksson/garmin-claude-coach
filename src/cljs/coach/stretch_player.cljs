@@ -41,6 +41,11 @@
           (some-> (stretching/cue before (now)) sound/play!))))
     (halt!))) ; the page was left
 
+(defn- count-from-now!
+  "After a tap the count goes on from now. Not when the tap ended the routine: the clock is gone then (halt!)."
+  []
+  (swap! clock #(some-> % (assoc :last (js/Date.now)))))
+
 (defn command!
   "[:start steps change-seconds routine workout-id], [:pause], [:step ±1], [:mistake id] or [:close]."
   [[op & args]]
@@ -53,8 +58,8 @@
                  (reset! clock {:last (js/Date.now) :timer (js/setInterval tick! 200) :let-go! (awake/keep!)})
                  (js/window.scrollTo 0 0))
       :pause   (do (change! #(update % :paused? not))
-                   (swap! clock assoc :last (js/Date.now)))
+                   (count-from-now!))
       :step    (do (change! #(stretching/go-to % (+ (:i %) (first args))))
-                   (swap! clock assoc :last (js/Date.now)))
+                   (count-from-now!))
       :mistake (change! #(assoc % :mistake (first args)))
       :close   (do (halt!) (swap! state update :ui dissoc :stretch-play)))))

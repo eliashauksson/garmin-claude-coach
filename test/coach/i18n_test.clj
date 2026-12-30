@@ -10,7 +10,7 @@
   (->> ["src/clj" "src/cljs" "src/cljc"]
        (mapcat #(file-seq (io/file %)))
        (filter #(re-find #"\.clj[sc]?$" (.getName %)))
-       (remove #(#{"i18n_de.cljc" "i18n_fr.cljc"} (.getName %)))))
+       (remove #(re-find #"^i18n_(de|fr)[_.]" (.getName %)))))
 
 (defn- unescape [s] (-> s (str/replace "\\\"" "\"") (str/replace "\\\\" "\\")))
 
@@ -39,6 +39,13 @@
   (testing "each translation keeps the English text's placeholders"
     (doseq [dict [de/de fr/fr]]
       (is (empty? (for [[en d] dict :when (not= (placeholders en) (placeholders d))] en))))))
+
+(deftest dictionaries-fit-into-the-jar
+  (doseq [[lang parts] {"German" de/parts "French" fr/parts}]
+    (testing "one map of about 4,500 texts can't be compiled for the jar (Method code too large)"
+      (is (every? #(< (count %) 3700) parts) (str lang ": split the largest part by area")))
+    (testing "no text is in two parts, where the later one would win unseen"
+      (is (empty? (for [[en n] (frequencies (mapcat keys parts)) :when (> n 1)] en)) lang))))
 
 (deftest date-patterns
   (is (= "1. Nov" (i18n/translate "de" "{0} {1}" [1 "Nov"])))

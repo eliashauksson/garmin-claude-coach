@@ -277,7 +277,8 @@ later step could break are in [conventions.md](conventions.md); the decisions an
 - cljc cities: pure, 238 cities with their names in three languages, and the great-circle maths One way needs.
 - motion-globe: the globe under One way: land, borders and countries' names from resources/public/world.json
   (`dev/world_data.mjs`), so without a map service. An outline that reaches the far side is moved out to the globe's rim
-- cljc i18n: `t`/`tk`, language from server · i18n-de / i18n-fr: dictionaries keyed by English text
+- cljc i18n: `t`/`tk`, language from server · i18n-de / i18n-fr: dictionaries keyed by English text, put together from
+  parts by area (`-wiki`, `-routes`, `-eating`; the rest in the namespace itself), as the jar can't hold one map of all
 - cljc sky: pure, the night sky behind the 3D globe (sidereal time, precession, camera frame, galactic coords); data in resources/public/sky/ (`make sky`)
 - cljc peak-density: pure, which peaks the map draws at a zoom (prominence bands: 1500 m at the world view, 1000 m from zoom 3, 500 m at 5 … all at zoom 10); the 3D
   map's layers are made from its `tiers`
