@@ -268,23 +268,38 @@
            (let [d (assoc settings :closed true :points (:points best))]
              (merge d (select-keys best [:off :twice]) (shown ds d (:line best) (:figures best)))))})
 
-(defn- circle-loop
-  "A loop through three points of a circle. Where new ways are looked for each try takes seconds, so an earlier one does."
+(defn- larger-or-smaller
+  "The next radius after the loop `l`, nil when the engine refused: a smaller circle may do."
+  [r l goal]
+  (* r (if l (-> (/ goal (max 1.0 (get-in l [:figures :distance]))) (max 0.5) (min 1.7)) 0.85)))
+
+(def ^:private around-known "Avoiding known ways makes a loop about this much longer." 1.1)
+
+(defn- first-radius
+  "Where new ways are looked for each try takes seconds: a quick ordinary loop shows how large the circle should be."
   [ds {:keys [explore] :as settings} start goal direction]
-  (loop [n 1 r (/ goal 8) best nil]
+  (let [r (/ goal 8)
+        l (when explore (unless-refused #(loop-of ds (assoc settings :explore false) start r direction goal)))]
+    (if (map? l) (/ (larger-or-smaller r l goal) around-known) r)))
+
+(defn- circle-loop
+  "A loop through three points of a circle. Where new ways are looked for, an earlier try does."
+  [ds {:keys [explore] :as settings} start goal direction]
+  (loop [n 1 r nil best nil]
     (let [fits (when (and best (route/fits? goal (get-in best [:figures :distance]) (:twice best))) best)
           ;; the first look is a little further than the first circle
-          need (when (<= n tries) (seq (routing/missing (route/circle start (if (= n 1) (/ goal 7) r) direction))))]
+          need (when (<= n tries) (seq (routing/missing (route/circle start (or r (/ goal 7)) direction))))]
       (cond
         (and need (not fits)) {:need (routing/offer need)}
         (or need (> n tries) (and best (<= (:off best) (if explore 0.12 0.07)))) (suggestion ds settings fits)
         :else
-        (let [l (unless-refused #(loop-of ds settings start r direction goal))]
+        (let [r (or r (first-radius ds settings start goal direction))
+              l (unless-refused #(loop-of ds settings start r direction goal))]
           (if (= :too-long l) ; and so would the next ones: 25 seconds each
             (suggestion ds settings fits)
-            (let [l (when (map? l) l)] ; refused: a smaller circle may do
+            (let [l (when (map? l) l)]
               (recur (inc n)
-                     (* r (if l (-> (/ goal (max 1.0 (get-in l [:figures :distance]))) (max 0.5) (min 1.7)) 0.85))
+                     (larger-or-smaller r l goal)
                      (if (and l (or (nil? best) (< (:off l) (:off best)))) l best)))))))))
 
 ;; ---------------------------------------------------------------------------
@@ -305,38 +320,64 @@
                        chosen))
       #{(first chosen)}))
 
+(defn- over-peaks
+  "The loop along the `tour`, with `:up`, the ids of the summits it reaches of those `wanted`, and `:share`, how much it
+  has of the length asked for; or the kind of the engine's refusal."
+  [ds {:keys [sport] :as settings} tour wanted goal]
+  (let [line (unless-refused #(path-through ds settings tour))]
+    (if (keyword? line)
+      line
+      (let [figures (route/measure sport line) share (/ (:distance figures) goal)]
+        {:points (pop tour) :line line :figures figures :twice (route/twice line)
+         :up (set (map :id (reached line wanted))) :share share :off (abs (- share 1))}))))
+
+(defn- worth-it? [{:keys [up share]}] (and (seq up) (<= shortest-share share longest-share)))
+
+(defn- longer
+  "A loop that is too short for the length asked for, where no further summit fits: led around on one side."
+  [ds settings {:keys [points up share]} wanted goal]
+  (when (and (seq up) (< share shortest-share))
+    (let [tour    (conj points (first points))
+          winding (/ (* share goal) (peak-loops/length tour))]
+      (->> [1 -1]
+           (map #(peak-loops/widened tour (/ (* goal (- 1 share)) winding) %))
+           (remove #(seq (routing/missing %)))
+           (map #(over-peaks ds settings % wanted goal))
+           (filter #(and (map? %) (worth-it? %)))
+           (sort-by (juxt (comp - count :up) :twice))
+           first))))
+
 (defn- peak-loop
   "A loop over as many summits as the length allows. It may go up and down the same way."
-  [ds {:keys [sport] :as settings} start goal direction only-new?]
+  [ds settings start goal direction only-new?]
   (if-not (peaks/known-at? (second start) (first start))
     {:loop nil :no_peaks true}
-    (let [around  (map #(assoc % :at (place-of %)) (peaks/in-box ds (box-around [start] (/ goal 2))))
-          wanted  (peak-loops/towards start direction (cond->> around only-new? (remove :reached?)))
-          better? (fn [a b] (or (nil? b) (neg? (compare [(- (:peaks a)) (:off a)] [(- (:peaks b)) (:off b)]))))]
-      (loop [n 1 f winding out #{} before nil best nil]
+    (let [around (map #(assoc % :at (place-of %)) (peaks/in-box ds (box-around [start] (/ goal 2))))
+          wanted (peak-loops/towards start direction (cond->> around only-new? (remove :reached?)))
+          rank   (juxt (comp - count :up) :off)
+          better (fn [a b] (if (and b (<= (compare (rank b) (rank a)) 0)) b a))]
+      (loop [n 1 f winding out #{} before nil best nil short nil]
         (let [{:keys [tour] chosen :summits} (when (<= n peak-tries)
                                                (peak-loops/choose start (remove out wanted) (/ goal f)))
-              need (when tour (seq (routing/missing tour)))]
+              need (when tour (seq (routing/missing tour)))
+              done #(suggestion ds settings (or best (when short (longer ds settings short wanted goal))))]
           (cond
             (and need (not best)) {:need (routing/offer need)}
             (and (nil? tour) (not best) (<= n peak-tries) (> f hardly-winding))
-            (recur (inc n) hardly-winding out before best)
-            (or need (nil? tour) (= tour before)) (suggestion ds settings best)
+            (recur (inc n) hardly-winding out before best short)
+            (or need (nil? tour) (= tour before)) (done)
             :else
-            (let [line (unless-refused #(path-through ds settings tour))]
+            (let [l (over-peaks ds settings tour wanted goal)]
               (cond
-                (= :too-long line) (suggestion ds settings best)
-                (keyword? line)    (recur (inc n) f (into out (unreachable ds settings start chosen)) tour best)
+                (= :too-long l) (done)
+                (keyword? l)    (recur (inc n) f (into out (unreachable ds settings start chosen)) tour best short)
                 :else
-                (let [figures (route/measure sport line)
-                      up      (set (map :id (reached line wanted)))
-                      share   (/ (:distance figures) goal)
-                      l       {:points (pop tour) :line line :figures figures :twice (route/twice line)
-                               :peaks (count up) :off (abs (- share 1))}
-                      good?   (and (seq up) (<= shortest-share share longest-share) (better? l best))
-                      missed  (remove (comp up :id) chosen)]
-                  (recur (inc n) (-> (/ (:distance figures) (max 1.0 (peak-loops/length tour))) (max 1.05) (min 4.0))
-                         (into out missed) tour (if good? l best)))))))))))
+                (recur (inc n)
+                       (-> (/ (:distance (:figures l)) (max 1.0 (peak-loops/length tour))) (max 1.05) (min 4.0))
+                       (into out (remove (comp (:up l) :id) chosen))
+                       tour
+                       (if (worth-it? l) (better l best) best)
+                       (if (and (seq (:up l)) (< (:share l) shortest-share)) (better l short) short))))))))))
 
 (defn find-loop!
   "One round trip of about `km` from `start` towards `direction` (degrees): the draft with its way, {:loop nil} when
@@ -406,6 +447,7 @@
   "What the page starts with: the saved routes and the roads on this machine."
   [ds]
   (learn-soon! ds)
+  (explored/prepare! ds)
   {:routes (saved ds) :squares (routing/squares) :services (push/route-services ds)})
 
 (defn save!

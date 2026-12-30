@@ -46,3 +46,13 @@
       (is (= [north north-west] (peak-loops/towards start 0 [north east north-west])))
       (is (= [north north-west] (peak-loops/towards start 350 [north east north-west])))
       (is (= [north east] (peak-loops/towards start 45 [north east north-west]))))))
+
+(deftest led-around-on-one-side
+  (doseq [side [1 -1]]
+    (let [tour [start [7.0 46.03] start] wider (peak-loops/widened tour 3000 side)]
+      (is (= 4 (count wider)))
+      (is (< (abs (- 3000 (- (peak-loops/length wider) (peak-loops/length tour)))) 10))
+      (is (= [start start] [(first wider) (peek wider)]))
+      (is (some #{[7.0 46.03]} wider))
+      (is (neg? (* side (- (first (first (remove (set tour) wider))) 7.0)))
+          "of two equal pieces the last, which goes south: right is west"))))

@@ -13,8 +13,8 @@
 (def ^:private piece-m "Tracks are cut into pieces of about this length: the engine passes over far ones at once." 1000)
 (def ^:private shortest-m "A shorter piece that no other track covers is only the GPS's error." 40)
 (def ^:private side-m "How far a hurdle reaches to each side of a track." 35)
-(def ^:private hurdle-m "How far apart the hurdles are along a track." 100)
-(def hurdle-cost "What crossing one costs the engine, in metres of ordinary way: a known way counts some 20 times." 2000)
+(def ^:private hurdle-m "How far apart the hurdles are along a track." 200)
+(def hurdle-cost "What crossing one costs the engine, in metres of ordinary way: a known way counts some 10 times." 2000)
 (def most-hurdles "Lines of hurdles: with more the engine takes too long." 300)
 (def known-m "A piece of way this near to a track is known: the GPS's error and the other side of the road." 40)
 (def ^:private sample-m "Ways are compared at points about this far apart." 20)
@@ -53,24 +53,24 @@
   "The `tracks` ([lon lat] lines) as pieces of at most `piece-m`, each road once however often it was taken: what runs
   within `side-m` of a piece that is there already is left out."
   [tracks]
-  (when-let [[_ lat] (ffirst tracks)]
-    (let [k      (lon-m lat)
-          cell   #(cell-of side-m k %)
-          there? (fn [seen [x y :as p]]
+  (let [;; squares as wide as the next full degree asks for, so that they are nowhere too narrow
+        cell   (fn [[_ y :as p]] (cell-of side-m (lon-m (min 85.0 (Math/ceil (abs y)))) p))
+        there? (fn [seen [x y :as p]]
+                 (let [k (lon-m y)]
                    (some (fn [c] (some (fn [[a b]] (<= (Math/hypot (* k (- x a)) (* deg-m (- y b))) side-m)) (seen c)))
-                         (squares-around (cell p))))
-          most   (quot piece-m sample-m)
-          fewest (inc (quot shortest-m sample-m))]
-      (first
-       (reduce (fn [[out seen] track]
-                 (let [spots (vec (between track sample-m))
-                       kept  (->> (partition-by #(boolean (there? seen %)) spots)
-                                  (remove #(there? seen (first %)))
-                                  (mapcat #(partition most (dec most) nil %))
-                                  (filterv #(>= (count %) fewest)))]
-                   [(into out kept)
-                    (reduce (fn [seen p] (update seen (cell p) conj p)) seen (apply concat kept))]))
-               [[] {}] tracks)))))
+                         (squares-around (cell p)))))
+        most   (quot piece-m sample-m)
+        fewest (inc (quot shortest-m sample-m))]
+    (first
+     (reduce (fn [[out seen] track]
+               (let [spots (vec (between track sample-m))
+                     kept  (->> (partition-by #(boolean (there? seen %)) spots)
+                                (remove #(there? seen (first %)))
+                                (mapcat #(partition most (dec most) nil %))
+                                (filterv #(>= (count %) fewest)))]
+                 [(into out kept)
+                  (reduce (fn [seen p] (update seen (cell p) conj p)) seen (apply concat kept))]))
+             [[] {}] tracks))))
 
 (defn zigzag
   "A line from one side of the piece to the other and back, all along it: any way that follows the piece crosses it
@@ -90,13 +90,13 @@
               [(- lon (/ (* side (/ dy n)) k)) (+ lat (/ (* side (/ dx n)) deg-m))]))
           spots))))
 
-(defn- nearest-pieces
-  "Of too many pieces those nearest to the straight lines between the stops."
-  [pieces stops]
-  (if (<= (count pieces) most-hurdles)
-    pieces
+(defn- nearest-lines
+  "Of too many lines those nearest to the straight lines between the stops."
+  [lines stops]
+  (if (<= (count lines) most-hurdles)
+    lines
     (let [legs (partition 2 1 stops)]
-      (take most-hurdles (sort-by (fn [p] (reduce min (map #(to-leg (nth p (quot (count p) 2)) %) legs))) pieces)))))
+      (take most-hurdles (sort-by (fn [l] (reduce min (map #(to-leg (nth l (quot (count l) 2)) %) legs))) lines)))))
 
 (defn share-of
   "The share of the `line` that is further than `known-m` from all of the `tracks`, 0 to 1."
@@ -117,7 +117,8 @@
 ;; ---------------------------------------------------------------------------
 ;; The athlete's tracks
 
-(defonce ^:private tracks (context/per-athlete-atom {})) ; {:version :segments [{:box [west south east north] :text}]}
+(defonce ^:private tracks (context/per-athlete-atom {})) 
+;; {:version :segments [{:box [west south east north] :text}] :hurdles (a delay) [{:box :line}]}
 
 (defn version
   "Whose tracks these are and which: another value once there are other ones."
@@ -132,40 +133,50 @@
 
 (defn- decoded [text] (mapv (fn [[lat lon]] [lon lat]) (track/decode text)))
 
-(defn- all-segments
-  "Every segment with its box, still encoded: years of tracks as numbers would take much memory."
+(defn- all-tracks
+  "Every segment with its box, still encoded: years of tracks as numbers would take much memory. And the hurdles on all
+  of them, worked out once, when they are first needed: some seconds for years of tracks."
   [ds]
   (let [v (version ds)]
     (when (not= v (:version @tracks))
-      (reset! tracks {:version  v
-                      :segments (vec (for [{:keys [track sport]}
-                                           (db/query ds ["SELECT m.track, a.sport FROM activity_metrics m
-                                                          JOIN activities a ON a.id = m.activity_id
-                                                          WHERE m.track IS NOT NULL AND m.track <> '[]'"])
-                                           :when (summits/eligible? sport)
-                                           text (json/read-str track)
-                                           :let [line (decoded text)]
-                                           :when (> (count line) 1)]
-                                       {:box (box-of line) :text text}))}))
-    (:segments @tracks)))
+      (let [segments (vec (for [{:keys [track sport]}
+                                (db/query ds ["SELECT m.track, a.sport FROM activity_metrics m
+                                               JOIN activities a ON a.id = m.activity_id
+                                               WHERE m.track IS NOT NULL AND m.track <> '[]'"])
+                                :when (summits/eligible? sport)
+                                text (json/read-str track)
+                                :let [line (decoded text)]
+                                :when (> (count line) 1)]
+                            {:box (box-of line) :text text}))]
+        (reset! tracks {:version  v
+                        :segments segments
+                        :hurdles  (delay (vec (for [piece (pieces-of (map (comp decoded :text) segments))]
+                                                {:box (box-of piece) :line (zigzag piece)})))})))
+    @tracks))
 
-(defn- around
-  "The tracks that come within `m` metres of the box around the `places`."
-  [ds places m]
+(defn prepare!
+  "Works out the hurdles in the background, for the first loop to new places."
+  [ds]
+  (future (try @(:hurdles (all-tracks ds))
+               (catch Throwable e (println "Looking through the known ways failed:" (ex-message e))))))
+
+(defn- near-box
+  "Those of the `things` whose :box comes within `m` metres of the box around the `places`."
+  [things places m]
   (let [[w s e n] (box-of places)
         dy (/ m deg-m) dx (/ m (lon-m (min 85.0 (+ dy (max (abs s) (abs n))))))]
-    (for [{[w2 s2 e2 n2] :box text :text} (all-segments ds)
-          :when (and (<= w2 (+ e dx)) (>= e2 (- w dx)) (<= s2 (+ n dy)) (>= n2 (- s dy)))]
-      (decoded text))))
+    (filter (fn [{[w2 s2 e2 n2] :box}]
+              (and (<= w2 (+ e dx)) (>= e2 (- w dx)) (<= s2 (+ n dy)) (>= n2 (- s dy))))
+            things)))
 
 (defn hurdles
   "What the engine should avoid on a way through the `stops`: lines across the known ways around the straight lines
   between them."
   [ds stops]
   (let [longest (reduce max (map (fn [[a b]] (to-leg a [b b])) (partition 2 1 stops)))]
-    (mapv zigzag (nearest-pieces (pieces-of (around ds stops (max 1000 (* 0.35 longest)))) stops))))
+    (vec (nearest-lines (map :line (near-box @(:hurdles (all-tracks ds)) stops (max 1000 (* 0.35 longest)))) stops))))
 
 (defn new-share
   "The share of the line the athlete hasn't been on, 0 to 1."
   [ds line]
-  (share-of (around ds line known-m) line))
+  (share-of (map (comp decoded :text) (near-box (:segments (all-tracks ds)) line known-m)) line))

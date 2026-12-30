@@ -71,8 +71,12 @@ Routes over several days, "tiles" or squares to collect, other athletes' heatmap
 
 ## Execute notes
 - The circles were too slow for the bikes (50 s for one question of 40 km). Instead each known road gets a zigzag line across it, which costs the engine
-  2,000 m to cross, every 100 m: four times faster and better at avoiding (15 km: 86 % new instead of 79 %). At most 300 such lines of 1 km, those nearest to
-  the straight lines between the points. A search for new ways also takes the first loop within 12 % of the length instead of 7 %.
-- With 900 km of tracks close by, all eight directions of a 40 km gravel loop took 33 s, not 20; the first loops show after some 10 s. 15 km on foot: 16 s.
-- Peaks: over a town in the hills 15 km gave 3 and 4 peaks, 25 km 7, a 50 km gravel loop up to 17; all directions together in 1 to 6 s.
+  2,000 m to cross, every 200 m: faster and better at avoiding (15 km: 86 % new instead of 79 %). At most 300 such lines of 1 km, those nearest to
+  the straight lines between the points. They are worked out once for all tracks, in the background when the page opens. A quick ordinary loop first
+  shows how large the circle should be, and a loop within 12 % of the length is taken instead of 7 %.
+- First try on a real heatmap of some 600 activities, 12 km on foot: 2 s where the athlete had hardly been, but 60 s at the usual start, because the known
+  roads were sorted anew for each question. With made-up tracks as dense, the version with the change above takes 5 s for four directions, and a
+  40 km gravel loop 27 s for all eight; the first loops show earlier.
+- Peaks: over a town in the hills 15 km gave 3 and 4 peaks, 25 km 7, a 50 km gravel loop up to 17; all directions together in 1 to 6 s. Where the only
+  summits are so near that the loop would be too short, it is led around on one side (the first real try gave nothing there).
 - New column `routes.explore`: a saved route keeps its switch, or dragging a point after opening it would change the whole way.

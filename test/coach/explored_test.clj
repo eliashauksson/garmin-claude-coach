@@ -36,7 +36,7 @@
 (deftest hurdles-lie-across-the-way
   (let [[piece] (explored/pieces-of [[(at 0 0) (at 900 0)]])
         line    (explored/zigzag piece)]
-    (is (= 9 (crossings line)) "every 100 m of 900")
+    (is (= 5 (crossings line)) "every 200 m of 900")
     (is (every? #(near? 35 0.1 (abs (* 111195 (second %)))) line))
     (is (near? 0 0.1 (* 111195 (ffirst line))))
     (is (near? 900 0.1 (* 111195 (first (peek line)))))))
@@ -44,5 +44,5 @@
 (deftest at-most-so-many-hurdles
   (with-redefs [explored/most-hurdles 2]
     (is (= [[(at 0 0)] [(at 0 200)]]
-           (#'explored/nearest-pieces [[(at 0 0)] [(at 0 900)] [(at 0 200)]] [(at -500 0) (at 500 0)]))
+           (#'explored/nearest-lines [[(at 0 0)] [(at 0 900)] [(at 0 200)]] [(at -500 0) (at 500 0)]))
         "those nearest to the straight line between the stops")))

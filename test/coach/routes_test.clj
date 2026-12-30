@@ -356,8 +356,11 @@
       (is (= [true false] [closed explore]))
       ;; 5.56 + 3.09 + 3.42 + 3.21 km: straight, so shorter than the engine's first guess, and 0.76 of 20 km
       (is (< (abs (- 15280 (:distance figures))) 60)))
-    (testing "towards the south there is one; 9 km there and back are too short for 20, right for 10"
-      (is (nil? (:loop (ask {:direction 180}))))
+    (testing "towards the south there is one: for 20 km the 9 there and back are led around on one side"
+      (let [{:keys [figures points]} (:loop (ask {:direction 180}))]
+        (is (= ["P4"] (names figures)))
+        (is (= 3 (count points)))
+        (is (< 0.95 (/ (:distance figures) 20000) 1.05)))
       (is (= ["P4"] (names (:figures (:loop (ask {:direction 180 :km 10})))))))
     (testing "only new ones"
       (jdbc/execute! ds ["INSERT INTO summits (peak_id, date, source, created_at) VALUES (2, '2026-01-01', 'manual', 'x')"])

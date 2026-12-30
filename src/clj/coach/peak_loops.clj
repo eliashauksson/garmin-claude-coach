@@ -39,6 +39,21 @@
   [start places]
   (untangled (reduce insert [start start] places)))
 
+(defn widened
+  "The round trip `extra` metres longer, by a place beside its longest piece, on the `side` 1 (right) or -1 (left)."
+  [tour extra side]
+  (let [i             (apply max-key #(route/metres (tour (dec %)) (tour %)) (range 1 (count tour)))
+        [x1 y1 :as a] (tour (dec i))
+        [x2 y2 :as b] (tour i)
+        half          (/ (route/metres a b) 2)
+        wide          (/ (+ half half extra) 2)
+        away          (* side (Math/sqrt (- (* wide wide) (* half half))))
+        k             (Math/cos (Math/toRadians (/ (+ y1 y2) 2)))
+        dx            (* k (- x2 x1)) dy (- y2 y1) n (max 1e-12 (Math/hypot dx dy))
+        beside        [(+ (/ (+ x1 x2) 2) (/ (* away (/ dy n)) k 111195))
+                       (- (/ (+ y1 y2) 2) (/ (* away (/ dx n)) 111195))]]
+    (into (conj (subvec tour 0 i) beside) (subvec tour i))))
+
 (defn- fill
   "From the summit `one` on, always the one that costs the least detour, while the round trip stays within `limit`."
   [start summits limit one]
