@@ -48,7 +48,7 @@ Scheduling: strength on easy days; no max/ME within 48 h before key session/race
 ### Stretching (routines, not sessions)
 - Purpose: range of motion. It adds no load or weekly time, isn't strength and leaves a rest day a rest day. Strength through the full range gains about as much [A].
 - Never promise fewer injuries, less soreness, faster recovery or better posture [B].
-- Dose (d): 4 routines/wk, 3 in the evening (~15 min) and 1 in the morning (~7 min), at most 1 a day. Gains level off at ~10 min/wk per muscle.
+- Dose (d): 4 routines/wk, 3 in the evening (~15 min) and 1 in the morning (~7 min), at most 1 a day; 2–3 in weeks with 2 strength sessions. Gains level off at ~10 min/wk per muscle.
 - Timing: held stretches in the evening, after the day's last session; >60 s per muscle costs 4–7.5% strength right afterwards. In the morning only moving stretches [A].
 - Choice: fits the sport and the goal; stretch what the sport shortens or needs [C].
 - None on race day, while ill, or on a spot that hurts; none at all if athlete.md says so. Never make one up.

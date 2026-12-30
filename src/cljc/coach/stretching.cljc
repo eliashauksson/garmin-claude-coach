@@ -95,7 +95,8 @@
     (remove (disj taken own) days)))
 
 ;; ---------------------------------------------------------------------------
-;; The athlete's own choices: {:stiff [area] :always [stretch] :routines {:legs {:out [stretch] :in [stretch]}}}
+;; The athlete's own choices: {:stiff [area] :always [stretch] :routines {:legs {:out [stretch] :in [stretch]}}} and,
+;; when it isn't the usual one, :change, the seconds to change side or position
 
 (def stiff-areas
   "Where an athlete may feel stiff -> the stretch that gets one more set, or comes in, in every evening routine."
@@ -148,33 +149,41 @@
   (update prefs k #(cond-> (filterv (complement #{x}) %) on (conj x))))
 
 (defn change-prefs
-  "`prefs` after one tap on the page: {:change \"stiff\" or \"always\", :id, :on}, or {:change \"in\" or \"out\", :id,
-  :routine}. The page sends the tap, not all it knows, so that two quick ones don't overwrite each other."
+  "`prefs` after one tap on the page: {:change \"stiff\" or \"always\", :id, :on}, {:change \"in\" or \"out\", :id,
+  :routine} or {:change \"time\", :id seconds}. The page sends the tap, not all it knows, so that two quick ones don't overwrite each other."
   [prefs {id :id routine :routine on :on what :change}]
   (case what
     "stiff"  (choose prefs :stiff id on)
     "always" (choose prefs :always id on)
     "in"     (put-in prefs routine id)
     "out"    (take-out prefs routine id)
+    "time"   (assoc prefs :change id)
     prefs))
+
+(def change-s "Seconds to change side or position (d), unless the athlete chose others." 10)
+(def change-choices [5 10 15 20])
+
+(defn change-of "The seconds to change side or position with the choices `prefs`." [prefs]
+  (or (some #{(:change prefs)} change-choices) change-s))
 
 (defn clean
   "What is stored of `prefs` from the page: only known names, each once."
   [prefs]
   (let [known (fn [names xs] (vec (distinct (filter (set (keys names)) (when (sequential? xs) xs)))))]
-    {:stiff    (known stiff-areas (:stiff prefs))
-     :always   (known stretches (:always prefs))
-     :routines (into {} (for [id (keys routines)
+    (cond->
+     {:stiff    (known stiff-areas (:stiff prefs))
+      :always   (known stretches (:always prefs))
+      :routines (into {} (for [id (keys routines)
                               :let [k (keyword id)
                                     {:keys [out in]} (get-in prefs [:routines k])
                                     r {:out (known stretches out) :in (known stretches in)}]
                               :when (or (seq (:out r)) (seq (:in r)))]
-                          [k r]))}))
+                          [k r]))}
+      (not= change-s (change-of prefs)) (assoc :change (change-of prefs)))))
 
 ;; ---------------------------------------------------------------------------
 ;; Time
 
-(def change-s "Seconds to change side or position (d)." 10)
 (def rep-s "Seconds of one slow repetition (d)." 4)
 
 (defn work-s "Seconds of one side of a step." [{:keys [stretch hold]}]
@@ -188,18 +197,23 @@
              side (range (:sides (stretches stretch)))]
          {:stretch stretch :side side :sides (:sides (stretches stretch)) :set n :sets sets :secs (work-s step)})))
 
-(defn seconds "How long `steps` take, with the change before each side." [steps]
-  (reduce + 0 (map #(+ change-s (:secs %)) (parts steps))))
+(defn seconds "How long `steps` take, with the `change` seconds before each side." [steps & [change]]
+  (reduce + 0 (map #(+ (or change change-s) (:secs %)) (parts steps))))
 
-(defn minutes [steps] (Math/round (/ (seconds steps) 60.0)))
+(defn minutes [steps & [change]] (Math/round (/ (seconds steps change) 60.0)))
+
+(defn short-version "`steps` in one round each, for a day with little time; nil where that is no shorter." [steps]
+  (let [once (mapv #(assoc % :sets 1) steps)]
+    (when (not= once steps) once)))
 
 ;; ---------------------------------------------------------------------------
-;; The guided mode: {:parts :i :ready? :left :paused? :done?}. Each part starts with `change-s` to get into position.
+;; The guided mode: {:parts :change :i :ready? :left :paused? :done?}. Each part starts with the seconds :change to get
+;; into position.
 
 (defn- part-at "Part `i` from its start. A mistake shown on the figure was the part before's." [p i]
-  (assoc (dissoc p :mistake) :i i :ready? true :left change-s))
+  (assoc (dissoc p :mistake) :i i :ready? true :left (:change p)))
 
-(defn start [steps] (part-at {:parts (parts steps)} 0))
+(defn start [steps & [change]] (part-at {:parts (parts steps) :change (or change change-s)} 0))
 
 (defn go-to "Part `i`, or the end after the last one. Before the first there is none." [{:keys [parts] :as p} i]
   (if (< i (count parts)) (part-at p (max 0 i)) (assoc p :done? true)))
@@ -221,10 +235,21 @@
   [p secs]
   (if (and (> secs asleep-s) (not (:done? p))) (assoc p :paused? true) (advance p secs)))
 
-(defn progress "How much of the guided mode is over, 0 to 1." [{:keys [parts i ready? left done?]}]
+(defn progress "How much of the guided mode is over, 0 to 1." [{:keys [parts change i ready? left done?]}]
   (if done?
     1
-    (let [of   #(+ change-s (:secs %))
+    (let [of   #(+ change (:secs %))
           over (reduce + (map of (take i parts)))
           part (nth parts i)]
-      (/ (+ over (if ready? (- change-s left) (+ change-s (- (:secs part) left)))) (reduce + (map of parts))))))
+      (/ (+ over (if ready? (- change left) (+ change (- (:secs part) left)))) (reduce + (map of parts))))))
+
+(defn cue
+  "What there is to hear when the clock went from `before` to `after`: :change (to the next side or stretch), :hold (a
+  hold or a movement begins), :end, or nil, as in a pause. One
+  of them, also after a gap."
+  [before after]
+  (cond
+    (:done? before)               nil
+    (:done? after)                :end
+    (not= (:i before) (:i after)) :change
+    (and (:ready? before) (not (:ready? after))) :hold))

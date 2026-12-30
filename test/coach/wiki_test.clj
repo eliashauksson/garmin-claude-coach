@@ -84,7 +84,7 @@
   "Section of training-principles.md -> its page and the section's SHA-256, by
   awk '/^## /{on=($0==\"## CYCLING\")} on' training-principles.md | sha256sum"
   {"GENERAL" ["basics"
-    "8e4331c1b55d2a6fbda2f3c9610d44d77fd8b2381a3dbc8c0e32ad4a79785271"]
+    "bee0f06e7e72dd2d89abf91f5317763a22c6cf9a43b75894f71b62bebb83c429"]
    "RUNNING" ["running"
     "f7ca1cc0a9c552c5da8136a5a3cadb8f8e8ed79e42aba7b9602f09d3ed2bf93c"]
    "CYCLING" ["cycling"

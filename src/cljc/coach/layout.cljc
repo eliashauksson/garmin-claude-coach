@@ -10,7 +10,8 @@
   (:require [coach.i18n :refer [tk]]))
 
 (def pages
-  "`:group` is where a page is by default. The id is its route's :page in coach.app."
+  "`:group` is where a page is by default. The id is its route's :page in coach.app. `:was`: the ids of the pages it
+  took the place of; it stands where a saved choice has the first of them."
   [{:id "plan" :group :menu :href "#/plan" :icon :nav-plan :accent "--blue" :tint "--tint-blue"
     :title (tk "Plan") :sub (tk "Your week, the calendar and the season")}
    {:id "trends" :group :menu :href "#/trends" :icon :nav-trends :accent "--green" :tint "--tint-green"
@@ -23,12 +24,11 @@
     :title (tk "Peaks") :sub (tk "The summits you have reached")}
    {:id "looking-back" :group :more :href "#/looking-back" :icon :history :accent "--blue" :tint "--tint-blue"
     :title (tk "Looking back") :sub (tk "Past activities, climbs and routes you repeat, records, and the years")}
-   {:id "strength" :group :more :href "#/strength" :icon :sport-strength :accent "--purple" :tint "--tint-purple"
-    :title (tk "Strength") :sub (tk "Your program, every exercise as a moving figure, and what you lifted")}
+   {:id "strength-mobility" :was ["strength" "stretching"] :group :more :href "#/strength-mobility"
+    :icon :sport-strength :accent "--purple" :tint "--tint-purple"
+    :title (tk "Strength & mobility") :sub (tk "Your strength program, stretching routines and the week's goal")}
    {:id "gear" :group :more :href "#/gear" :icon :wrench :accent "--amber" :tint "--tint-amber"
     :title (tk "Gear") :sub (tk "Use of your bikes, shoes, other gear and their parts")}
-   {:id "stretching" :group :more :href "#/stretching" :icon :stretch :accent "--fam-swim" :tint "--chip-swim-bg"
-    :title (tk "Stretching") :sub (tk "Short routines for your sport, each stretch shown and explained")}
    {:id "eating" :group :more :href "#/eating" :icon :fork :accent "--green" :tint "--tint-green"
     :title (tk "Eating") :sub (tk "How much and what to eat for your training")}
    {:id "year" :group :more :href "#/year" :icon :nav-calendar :accent "--pink" :tint "--chip-ski-bg"
@@ -97,9 +97,10 @@
   [part choice]
   (let [{:keys [items groups]} (parts part)
         known  (set (map :id items))
+        now-is (into {} (for [{:keys [id was]} items, old was] [old id]))
         [kept seen] (reduce (fn [[out seen] g]
                               (let [ids (when (map? choice) (get choice g))
-                                    ids (into [] (comp (filter known) (remove seen) (distinct))
+                                    ids (into [] (comp (map #(now-is % %)) (filter known) (remove seen) (distinct))
                                               (when (sequential? ids) ids))]
                                 [(assoc out g ids) (into seen ids)]))
                             [{} #{}] groups)]
@@ -141,7 +142,8 @@
   "Why `choice` can't be saved for `part`, in English; nil when it can."
   [part choice]
   (let [{:keys [items groups]} (parts part)
-        known (set (map :id items))]
+        ;; a page opened before an update still sends the old ids
+        known (into (set (map :id items)) (mapcat :was) items)]
     (cond
       (nil? items)                                 "Unknown part"
       (not (map? choice))                          "Not a choice"

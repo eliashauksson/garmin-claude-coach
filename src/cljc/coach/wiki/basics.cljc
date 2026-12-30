@@ -114,7 +114,7 @@
        :grade :a :src "Purpose: range of motion"}
       {:text (tk "Claude doesn't promise you fewer injuries, less soreness, faster recovery or a better posture from stretching. Studies don't support that.")
        :grade :b :src "Never promise fewer injuries"}
-      {:text (tk "Claude suggests 4 routines a week: 3 in the evening of about 15 minutes and 1 in the morning of about 7. Gains level off at about 10 minutes a week per muscle.")
+      {:text (tk "Claude suggests 4 routines a week: 3 in the evening of about 15 minutes and 1 in the morning of about 7. In weeks with 2 strength sessions it is 2 or 3 routines, as strength training makes you more flexible too. Gains level off at about 10 minutes a week per muscle.")
        :grade :d :src "Dose (d): 4 routines"}
       {:text (tk "You hold stretches in the evening, after your last session. Stretching a muscle for more than 60 seconds costs 4–7.5% of its strength right afterwards, so in the morning you only move.")
        :grade :a :src "Timing: held stretches"}

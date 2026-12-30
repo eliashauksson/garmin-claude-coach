@@ -260,6 +260,41 @@
   [entries]
   (long (+ 8.5 (reduce + (map #(* (:sets %) (if (:step (exercise %)) 3 1.7)) entries)))))
 
+(defn short-version
+  "The entries of a session for a day with little time: its first two exercises, which come first for a reason, with all
+  their sets. What is left out keeps its weight, as nothing is logged for it."
+  [entries]
+  (vec (take 2 (remove :rest entries))))
+
+(def ^:private bar-kg "What a barbell weighs without plates." 20)
+
+(defn warm-up
+  "The lighter sets before `kg` of `entry`, a heavy exercise: [{:reps :kg}], 5 at about half the weight and 3 at about
+  three quarters, rounded down to what can be loaded; a barbell (steps of 2.5 kg) is never lighter than itself. None
+  without a weight. Judgement: studies disagree on how much warm-up sets help."
+  [entry kg]
+  (let [{:keys [heavy step]} (exercise entry)
+        least (if (= 2.5 step) bar-kg step)]
+    (when (and heavy kg)
+      (->> [[5 0.5] [3 0.75]]
+           (map (fn [[reps share]] {:reps reps :kg (tidy (max least (floor-to step (* share kg))))}))
+           (reduce (fn [out s] (if (or (>= (:kg s) kg) (= (:kg s) (:kg (peek out)))) out (conj out s))) [])))))
+
+(defn fresh "A new entry with exercise `id`, or one of the athlete's own called `name`." [id & [name]]
+  (let [{:keys [timed step]} (exercises id)]
+    (cond-> {:exercise id :sets 3 :reps (cond timed 30 step 10 :else 8) :kg nil}
+      name (assoc :name name))))
+
+(defn swaps
+  "The ids that can take the place of `entry` for one day: the same movement, doable with `equipment`, not among the
+  session's `entries` and not left out `days` before the goal (`rests?`)."
+  [entry entries equipment days]
+  (let [move (:move (exercise entry))]
+    (filterv (fn [id] (and (= move (:move (exercises id)))
+                           (not-any? #(= id (:exercise %)) entries)
+                           (not (rests? {:exercise id} equipment days))))
+             (offered equipment))))
+
 (defn best-kg
   "What a log says about strength: the weight held for all planned repetitions, else the heaviest."
   [log]

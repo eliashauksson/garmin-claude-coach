@@ -11,9 +11,9 @@
             [coach.layout-data :as layout-data]))
 
 (def by-default
-  "The menu, More and Today as they were before anything could be arranged (v1.31.0, Eating, Strength and Stretching)."
+  "The menu, More and Today as they were before anything could be arranged (v1.31.0, Eating, Strength & mobility)."
   {:pages {:menu   ["plan" "trends" "map"]
-           :more   ["athlete" "peaks" "looking-back" "strength" "gear" "stretching" "eating" "year" "animations" "wiki"]
+           :more   ["athlete" "peaks" "looking-back" "strength-mobility" "gear" "eating" "year" "animations" "wiki"]
            :hidden []}
    :cards {:shown  ["takeaway" "today" "eating" "year" "cycle" "readiness" "sleep" "hrv" "rhr" "bb" "note" "feedback"
                     "gear" "week" "last"]
@@ -45,6 +45,21 @@
         (is (= ["c" "e"] (:more (arrange {:menu ["a" "b" "d"] :more ["e"] :hidden []})))))
       (testing "two new ones keep their order"
         (is (= {:menu ["a" "b"] :more ["c" "d" "e"] :hidden []} (arrange {:menu ["a" "b"] :more ["c"]})))))))
+
+(deftest a-page-in-the-place-of-two
+  (let [rest-of ["athlete" "peaks" "looking-back" "gear" "eating" "year" "animations" "wiki"]
+        saved   (fn [menu more hidden] (layout/arrange :pages {:menu menu :more more :hidden hidden}))]
+    (testing "a menu saved with Strength and Stretching: one entry, where the more visible of them was"
+      (is (= {:menu ["plan" "strength-mobility" "trends" "map"] :more rest-of :hidden []}
+             (saved ["plan" "stretching" "trends" "map"] (into ["strength"] rest-of) [])
+             (saved ["plan" "strength" "trends" "map"] rest-of ["stretching"])))
+      (is (= {:menu ["plan" "trends" "map"] :more (conj rest-of "strength-mobility") :hidden []}
+             (saved ["plan" "trends" "map"] (conj rest-of "stretching") ["strength"])))
+      (is (= {:menu ["plan" "trends" "map"] :more rest-of :hidden ["strength-mobility"]}
+             (saved ["plan" "trends" "map"] rest-of ["strength" "stretching"])) "both hidden: it stays hidden"))
+    (testing "a page opened before the update can still save"
+      (is (nil? (layout/problem :pages {:menu ["plan" "stretching"] :more ["strength"]})))
+      (is (some? (layout/problem :pages {:menu ["plan" "yoga"]}))))))
 
 (deftest each-item-once
   (let [r (java.util.Random. 36)]

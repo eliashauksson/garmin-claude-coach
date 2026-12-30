@@ -1,7 +1,8 @@
 (ns coach.stretch-player
   "The clock of the guided stretching routine: counts [:ui :stretch-play] (coach.stretching/start) down, keeps the
-  phone's screen on meanwhile, and ticks the planned routine off at the end."
+  phone's screen on and sounds each change meanwhile, and ticks the planned routine off at the end."
   (:require [coach.awake :as awake]
+            [coach.sound :as sound]
             [coach.stretching :as stretching]))
 
 (defonce ^:private app (atom nil)) ; {:state the app's state atom, :api! (fn [method url body])}
@@ -35,17 +36,20 @@
     (let [secs (js/Math.floor (/ (- (js/Date.now) (:last @clock)) 1000))]
       (when (pos? secs)
         (swap! clock update :last + (* 1000 secs))
-        (change! #(stretching/tick % secs))))
+        (let [now #(get-in @(:state @app) path) before (now)]
+          (change! #(stretching/tick % secs))
+          (some-> (stretching/cue before (now)) sound/play!))))
     (halt!))) ; the page was left
 
 (defn command!
-  "[:start steps routine workout-id], [:pause], [:step ±1], [:mistake id] or [:close]."
+  "[:start steps change-seconds routine workout-id], [:pause], [:step ±1], [:mistake id] or [:close]."
   [[op & args]]
   (let [{:keys [state]} @app]
+    (sound/unlock!)
     (case op
-      :start   (let [[steps routine workout] args]
+      :start   (let [[steps change routine workout] args]
                  (halt!)
-                 (swap! state assoc-in path (assoc (stretching/start steps) :routine routine :workout workout))
+                 (swap! state assoc-in path (assoc (stretching/start steps change) :routine routine :workout workout))
                  (reset! clock {:last (js/Date.now) :timer (js/setInterval tick! 200) :let-go! (awake/keep!)})
                  (js/window.scrollTo 0 0))
       :pause   (do (change! #(update % :paused? not))
