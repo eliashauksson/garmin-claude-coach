@@ -856,7 +856,10 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - **Checks:** full tests, lint and a build without warnings; the rules broken on purpose, each caught; in Chromium the default Today and More measure the same as in `main`
     before, with eating suggestions off and on, on a computer and at a phone's width; two devices, quick taps, full browser storage, German and French.
   - **Not checked:** a real phone, Safari, the German and French texts by a native speaker. Claude wrote the texts, not Codex. Some README pictures need retaking.
-- S31 (strength training): approved 2026-12-29. 874 tests. Two new tables (programs, logs), no new library.
+- Longer round trips in the route builder (direct, 2026-12-30): up to 300 km by road bike, 250 gravel, 80 hiking, 160 trail (were 100, 80, 30, 40); the bikes' slider moves in
+  steps of 5 km. Tried with the real engine and roads: three loops of 300 km took 33 seconds. With it: a way over 100 km is looked for when a dragged point is let go, not
+  before; a search that takes too long isn't repeated; roads missing for a larger circle are offered; the lines kept in memory are limited by their points.
+- S31 (strength training): approved 2026-12-29, merged 2026-12-30. Two new tables (programs, logs), no new library.
   - **Built:** the page Strength under More: a program of two sessions, A and B, that runs up to the goal, from Claude or from the app's own suggestion; 25 exercises with a
     moving figure, steps and common mistakes; an editor, own exercises and "Always in"; logging in the gym or afterwards, also without a connection; the next weight by a fixed
     rule; progress; a link from the week plan and one entry with the watch's recording. Research per sport: `docs/research/sport-training.md`. Plan: `docs/plans/s31-plan.md`.
