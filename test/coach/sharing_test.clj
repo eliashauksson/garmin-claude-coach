@@ -163,6 +163,31 @@
           :when (or (not (re-find #"/(js|vendor|fonts)/" path)) (io/resource path))]
     (is (= 200 (:status (visit [] (str "/assets/" asset)))) asset)))
 
+(defn- unzip [^bytes b]
+  (with-open [in (java.util.zip.GZIPInputStream. (io/input-stream b))] (.readAllBytes in)))
+
+(deftest its-scripts-and-styles-travel-gzipped
+  (doseq [[asset [path type]] site/files
+          :when (re-find #"^text/" type)
+          :let [raw  (with-open [in (io/input-stream (io/resource path))] (.readAllBytes in))
+                r    (visit [] (str "/assets/" asset) {:headers {"accept-encoding" "gzip, deflate, br"}})
+                r-as-is (visit [] (str "/assets/" asset))]
+          :when (< 1024 (alength raw))]
+    (is (= "gzip" (get-in r [:headers "Content-Encoding"])) asset)
+    (is (< (alength ^bytes (:body r)) (* 0.4 (alength raw))) asset)
+    (is (java.util.Arrays/equals raw ^bytes (unzip (:body r))) asset)
+    (is (nil? (get-in r-as-is [:headers "Content-Encoding"])) "not for those who can't read it")
+    (is (java.util.Arrays/equals raw ^bytes (:body r-as-is)) asset)))
+
+(deftest the-page-asks-early-for-files-that-exist
+  (let [html   (site/page "en" address "/r/x" {:name "A" :sport "gravel" :figures {:distance 1 :up 0 :down 0 :high 0 :ground [1 0 0 0]}})
+        early  (map second (re-seq #"modulepreload\" href=\"/assets/([^\"]+)" html))
+        script (slurp (io/resource "public/share/map.mjs"))]
+    (is (= 2 (count early)))
+    (doseq [asset early]
+      (is (contains? site/files asset))
+      (is (str/includes? script (str "\"/assets/" asset "\"")) "the script uses the very same address"))))
+
 (deftest errors-say-nothing
   (let [r (atom nil)]
     (with-out-str (reset! r ((site/handler (fn [_] (throw (ex-info "SELECT secret" {}))))

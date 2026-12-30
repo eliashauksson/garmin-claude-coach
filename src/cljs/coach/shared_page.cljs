@@ -15,14 +15,25 @@
     (.setLngLat marker #js [lon lat])
     (.addTo marker m)))
 
+;; The hills' shading weighs four times as much as the rest of the map: it comes when the route and the map are there.
+(defn- hills? [layer] (= "hills" (:id layer)))
+(defn- without-hills [style]
+  (-> style (update :layers #(vec (remove hills? %))) (update :sources dissoc :hills :land))) ; land is for the 3D view
+(defn- add-hills! [^js m {:keys [layers sources]}]
+  (let [[hills above] (drop-while (complement hills?) layers)]
+    (.addSource m "hills" (clj->js (assoc (:hills sources) :attribution route-style/terrain-credit)))
+    (.addLayer m (clj->js hills) (:id above))))
+
 (defn- draw-map! [^js ml line]
   (let [node   (js/document.querySelector ".map")
         bounds (reduce (fn [^js b [lon lat]] (.extend b #js [lon lat])) (new (.-LngLatBounds ml)) line)
-        ^js m  (new (.-Map ml) #js {:container node :style (clj->js (route-style/style {:dark? (dark?)}))
+        style  (route-style/style {:dark? (dark?)})
+        ^js m  (new (.-Map ml) #js {:container node :style (clj->js (without-hills style))
                                     :attributionControl false :bounds bounds
                                     :fitBoundsOptions #js {:padding 40 :maxZoom 15}})
         start  (first line) end (peek line)]
     (.addControl m (new (.-AttributionControl ml) #js {:compact true}) "bottom-right")
+    (.once m "load" #(add-hills! m style))
     (.once m "load" (fn [] (some-> (.querySelector node ".maplibregl-ctrl-attrib") .-classList
                                    (.remove "maplibregl-compact-show")))) ; its texts would cover the route on a phone
     (.addControl m (new (.-NavigationControl ml) #js {:showCompass false}) "top-right")

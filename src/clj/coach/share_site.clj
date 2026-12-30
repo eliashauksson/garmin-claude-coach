@@ -93,6 +93,10 @@
         meta-tag (fn [k v] (str "<meta property=\"og:" k "\" content=\"" (esc v) "\">"))]
     (shell lang name
            (str "<link rel=\"stylesheet\" href=\"/assets/maplibre-gl.css\">"
+                ;; asked for at once, not one after the other: each round trip through Funnel takes time
+                "<link rel=\"modulepreload\" href=\"/assets/maplibre-gl.mjs\">"
+                "<link rel=\"modulepreload\" href=\"/assets/maplibre-gl-worker.mjs\">"
+                "<link rel=\"preconnect\" href=\"https://tiles.openfreemap.org\" crossorigin>"
                 (meta-tag "type" "website") (meta-tag "title" name) (meta-tag "description" facts)
                 (meta-tag "url" address)
                 (when picture
@@ -128,12 +132,14 @@
 (defn- html [status body] {:status status :headers {"Content-Type" "text/html; charset=utf-8"} :body body})
 
 (def ^:private file-answer
+  "Kept ready, also gzipped: the map's code is over 1 MB, and to pack it again for every visitor costs the server time."
   (memoize
-   (fn [asset]
+   (fn [asset gzip?]
      (let [[path type] (files asset)]
        (when-let [r (io/resource path)]
-         {:status 200 :headers {"Content-Type" type "Cache-Control" "public, max-age=600"}
-          :body (with-open [in (io/input-stream r)] (.readAllBytes in))})))))
+         ((http/wrap-gzip (constantly {:status 200 :headers {"Content-Type" type "Cache-Control" "public, max-age=600"}
+                                       :body (with-open [in (io/input-stream r)] (.readAllBytes in))}))
+          {:headers (if gzip? {"accept-encoding" "gzip"} {})}))))))
 
 (defn- gpx-name
   "For Content-Disposition: plain letters for old browsers, the whole name beside it."
@@ -176,7 +182,7 @@
         [_ code part]  (re-matches (re-pattern (str "/r/(" sharing/code-pattern ")(?:/([a-z.]+))?")) (or uri ""))]
     (or (when (= :get request-method)
           (cond
-            (files asset) (file-answer asset)
+            (files asset) (file-answer asset (str/includes? (get headers "accept-encoding" "") "gzip"))
             code          (when-let [shared (find-shared code)]
                             (some-> (route-answer lang (str (:url (sharing/settings)) "/r/" code) (str "/r/" code)
                                                   part shared)
