@@ -1608,12 +1608,15 @@ nav.seg a.on { background: var(--ink); color: var(--on-ink); }
 .gear-dialog button.pill { min-height: 36px; font-size: 13px; }
 .gear-dialog button.pill.on, .fb-row button.pill.on { background: var(--ink); color: var(--on-ink); }
 /* The moving figure of an exercise (coach.views.figure; the colours are read by resources/public/figures/figure.js) */
-:root { --fig-floor: #e6e9f0; --fig-mat: #d0daf0; --fig-shadow: #ccd1dc; --fig-muscle: #f3f4f7; --fig-bone: #ccd1da; --fig-hot: #d42a2a;
+:root { --fig-floor: #e6e9f0; --fig-mat: #d0daf0; --fig-shadow: #ccd1dc; --fig-muscle: #f3f4f7; --fig-bone: #ccd1da; --fig-hot: #d42a2a; --fig-help: #f5a13a;
   --fig-iron: #3a3f4b; --fig-iron2: #9aa1af; --fig-box1: #b9bfcc; --fig-box2: #989fae; --fig-box3: #868d9d; --fig-band: #22a35a; --fig-bad: #d9251a; }
-:root[data-theme="dark"] { --fig-floor: #222733; --fig-mat: #2b3a58; --fig-shadow: #151820; --fig-muscle: #e8eaef; --fig-bone: #aab0bd; --fig-hot: #e23b35;
+:root[data-theme="dark"] { --fig-floor: #222733; --fig-mat: #2b3a58; --fig-shadow: #151820; --fig-muscle: #e8eaef; --fig-bone: #aab0bd; --fig-hot: #e23b35; --fig-help: #f3a744;
   --fig-iron: #626a7c; --fig-iron2: #a9b0be; --fig-box1: #565e70; --fig-box2: #444b5b; --fig-box3: #383e4c; --fig-band: #4cd18a; --fig-bad: #ff5a4c; }
 .fig-stage { position: relative; overflow: hidden; background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow-card); }
 .fig-stage canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; }
+.fig-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 16px; padding: 6px 12px 8px; color: var(--text-2); font-size: 13px; }
+.fig-legend span::before { content: ""; display: inline-block; width: 11px; height: 11px; margin-right: 6px; border-radius: 3px; vertical-align: -1px; background: var(--fig-hot); }
+.fig-legend .help::before { background: var(--fig-help); }
 .fig-still { display: block; flex: none; width: 72px; height: 72px; border-radius: var(--radius); overflow: hidden; }
 .fig-still canvas { display: block; width: 100%; height: 100%; pointer-events: none; }
 .fig-still.none { background: var(--surface-2); }

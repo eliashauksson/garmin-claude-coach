@@ -58,7 +58,7 @@ for (const [id, M] of Object.entries(MOVES))
 /* What is drawn. Each colour has one channel of its own, which light can't change into another's. */
 const SIZE = 160,
   PER_M = 72,
-  ONLY = { muscle: [200, 0, 0], bone: [0, 0, 200], hot: [0, 200, 0] },
+  ONLY = { muscle: [200, 0, 0], bone: [0, 0, 200], hot: [0, 200, 0], help: [0, 200, 0] },
   colours = new Proxy(ONLY, { get: (o, k) => o[k] ?? [90, 90, 90] }),
   mesh = new Mesh(),
   picture = new Picture();
@@ -138,11 +138,12 @@ for (const [id, M] of Object.entries(MOVES))
   }
 
 /* Where the muscles are, on the standing body: from which side they are seen, and that a 1 is the right side only. */
-const FRONT = ['quad', 'core', 'chest', 'hipfront', 'biceps', 'shin', 'inner', 'side', 'delt'],
-  BACK = ['ham', 'glute', 'calf', 'soleus', 'back', 'triceps', 'cuff'];
+const FRONT = 'quad core belly waist chest hipfront biceps shin inner side delt'.split(' '),
+  BACK = 'ham glute calf soleus outershin back lowback midback hipside triceps cuff'.split(' '),
+  ASIDE = 'inner side waist delt hipside outershin'.split(' '); // seen from both
 const body = skeleton(STAND),
-  seen = (mus, yaw) => {
-    const point = draw({ mus }, STAND, body, 0, yaw),
+  seen = (mus, yaw, also = []) => {
+    const point = draw({ mus, also }, STAND, body, 0, yaw),
       found = [];
     picture.lit.forEach(
       (l, o) => o < SIZE * SIZE && l && found.push(point(o % SIZE, Math.floor(o / SIZE), picture.z[o])),
@@ -169,13 +170,28 @@ for (const [names, yaw] of [
   for (const name of names) {
     const here = seen([name], yaw).length,
       there = seen([name], -yaw).length;
-    if (here < 8 || (there > here / 2 && !['inner', 'side', 'delt'].includes(name)))
+    if (here < 8 || (there > here / 2 && !ASIDE.includes(name)))
       problems.push(`${name}: ${here} pixels on its side of the body, ${there} on the other`);
     const right = seen([name + '1'], yaw);
     if (!right.length || right.some((a) => a[2] < -0.01)) problems.push(`${name}1 isn't on the right side alone`);
   }
 if ([...FRONT, ...BACK].sort().join() != Object.keys(AREAS).sort().join()) problems.push('an area is not checked');
-for (const [id, M] of Object.entries(MOVES))
-  for (const k of M.mus)
-    if (![...FRONT, ...BACK].includes(k.replace(/1$/, ''))) problems.push(`${id}: no muscle is called ${k}`);
+// main muscles are 1, those that help 2, and one that is both is a main one
+for (const [mus, also, want] of [
+  [['quad'], [], [1]],
+  [[], ['quad'], [2]],
+  [['quad'], ['quad'], [1]],
+  [['belly'], ['core'], [1, 2]],
+]) {
+  seen(mus, 90, also);
+  const found = [...new Set(picture.lit.subarray(0, SIZE * SIZE))].filter(Boolean).sort();
+  if (found.join() != want.join()) problems.push(`main ${mus}, helping ${also}: colours ${found}`);
+}
+for (const [id, M] of Object.entries(MOVES)) {
+  // the words under the figure name both
+  if (!M.mus.length || !M.also?.length) problems.push(`${id}: no main or no helping muscle`);
+  for (const k of [...M.mus, ...M.also])
+    if (!(k.replace(/1$/, '') in AREAS)) problems.push(`${id}: no muscle is called ${k}`);
+  for (const k of M.also) if (M.mus.includes(k)) problems.push(`${id}: ${k} is a main muscle and a helping one`);
+}
 console.log(JSON.stringify({ problems, moves: Object.fromEntries(Object.entries(MOVES).map(([k, M]) => [k, M.bad])) }));

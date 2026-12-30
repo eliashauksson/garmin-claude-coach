@@ -22,11 +22,12 @@ The canvas needs a size in CSS and the colours `--fig-*` (`app.css`), as plain c
 
 ## The body
 
-The figure is a muscle figure: no clothes, all muscles white, the working ones red. `person` in `body.js` puts a closed skin around the joints: the trunk along the spine, the limbs along their bones. `Picture` draws it with a depth for every pixel, so nothing that lies behind can show in front, from any side.
+The figure is a muscle figure: no clothes, all muscles white, the main ones of a move red, those that help orange. `person` in `body.js` puts a closed skin around the joints: the trunk along the spine, the limbs along their bones. `Picture` draws it with a depth for every pixel, so nothing that lies behind can show in front, from any side.
 
-- **Muscles** are lists and functions: on a limb each is a spindle (`THIGH_M`, `SHIN_M`, `UPPER_M`, `FORE_M`, `DELT_M`, `NECK_M`): from where to where along the bone, round which angle, how wide. Those of the trunk are in `trunk`. They follow anatomy pictures by eye, not measurements. Where two overlap, the one that is further inside its own shape wins, and a dark line is drawn between them.
+- **Muscles** are lists and functions: on a limb each is a spindle (`THIGH_M`, `SHIN_M`, `UPPER_M`, `FORE_M`, `DELT_M`, `NECK_M`): from where to where along the bone, round which angle, how wide. Those of the trunk are in `trunk`. They follow anatomy pictures by eye, not measurements. Where two overlap, the one that is further inside its own shape wins.
 - **`Skin`** turns such a list into a small picture that is wound round the part: which muscle is where, and its fibres. It is made once, when the first figure is shown.
-- **`AREAS`** says which muscles turn red for an area of a move (`mus`). Muscles in no area, such as the forearm's, always stay white.
+- **Borders:** a strong line between two muscles, a faint one between those that belong together (`GROUPS`), as wide in millimetres everywhere.
+- **`AREAS`** says which muscles get a colour for an area of a move (`mus`, `also`). Muscles in no area, such as the forearm's, always stay white.
 - **The small body** in the corner shows the same muscles from the front and from behind, because in many moves they are turned away. The figure makes room for it. While a mistake is shown nothing is red but the ring.
 - A device that takes more than 26 ms for a picture gets a coarser one. A figure is drawn at most about 30 times a second.
 
@@ -40,7 +41,8 @@ x points forward, y up, z to the figure's right, in metres; the floor is y = 0. 
 | `beat` | Seconds for the way there, the hold, the way back, the pause |
 | `hold` | 1: a held position with light breathing |
 | `sides` | 1: every second round mirrored |
-| `mus` | Areas that light up |
+| `mus` | The main muscles, in red: areas |
+| `also` | Those that help, or are stretched too, in orange |
 | `bad` | Ids of the mistakes, as in the words |
 | `view` | Another `yaw` for a mistake that can't be seen from the usual side |
 | `pose` | A function of progress 0 to 1, mistake and round that gives a pose; or `from`, `to` and `wrong: {id: pose}` |
@@ -57,4 +59,4 @@ A pose:
 | `mat`, `box`, `boxes`, `lines` | The mat, benches and steps (two corners), bands (`['hand1', [x, y, z]]`) |
 | `mark` | A red ring: `['knee', 0, 1]` |
 
-Knees and elbows are worked out from these. Shin and thigh are 0.43 m, the trunk 0.50, the upper arm 0.29, the forearm 0.26. An ankle flat on the floor is at y 0.09. Areas: quad ham glute calf soleus (the lower calf) shin inner hipfront core side chest back cuff (behind the shoulder) delt biceps triceps; with a 1 behind (`hipfront1`) only the right side.
+Knees and elbows are worked out from these. Shin and thigh are 0.43 m, the trunk 0.50, the upper arm 0.29, the forearm 0.26. An ankle flat on the floor is at y 0.09. Areas: quad ham glute hipside (the outer hip) hipfront inner calf soleus (the lower calf) outershin shin core belly waist side chest back lowback midback cuff (behind the shoulder) delt biceps triceps; with a 1 behind (`hipfront1`) only the right side.

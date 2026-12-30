@@ -53,7 +53,7 @@
          (t "A stretch pulls, it never hurts. Stop if you feel sharp pain, numbness or tingling, and leave out a spot that is injured.")]))
 
 (defn- stage [id mistake & [opts]]
-  (figure/stage (merge {:move id :label (stretch-name id) :mistake mistake
+  (figure/stage (merge {:move id :stretch? true :label (stretch-name id) :mistake mistake
                         :mistake-label (some #(when (= mistake (:id %)) (t (:what %)))
                                              (:mistakes (texts/stretches id)))}
                        opts)))

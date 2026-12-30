@@ -46,6 +46,7 @@ Object.assign(MOVES, {
     hold: 1,
     sides: 1,
     mus: ['calf1'],
+    also: ['soleus1'],
     bad: ['heel'],
     from: wall(-0.1, 0.88, 4, -0.36, 0.05),
     to: wall(0.02, 0.856, 14, -0.36, 0.05),
@@ -63,6 +64,7 @@ Object.assign(MOVES, {
     hold: 1,
     sides: 1,
     mus: ['soleus1'],
+    also: ['calf1'],
     bad: ['cave'],
     from: wall(-0.06, 0.88, 4, -0.2, 0.05),
     to: wall(0.03, 0.74, 10, -0.2, 0.05),
@@ -74,6 +76,7 @@ Object.assign(MOVES, {
     hold: 1,
     sides: 1,
     mus: ['hipfront1'],
+    also: ['quad1'],
     bad: ['arch'],
     from: kneel([-0.1, 0.5, 0], 4, [0.32, 0.56, -0.13], [0.02, 0.53, 0.2]),
     to: tucked,
@@ -85,6 +88,7 @@ Object.assign(MOVES, {
     hold: 1,
     sides: 1,
     mus: ['quad1'],
+    also: ['hipfront1'],
     bad: ['knee', 'arch'],
     pose: (u, m) => ({
       pelvis: [mix(0, 0.02, u), 0.93, 0],
@@ -112,6 +116,7 @@ Object.assign(MOVES, {
     beat: [2.2, 8, 2, 0.6],
     hold: 1,
     mus: ['shin'],
+    also: ['quad'],
     bad: [],
     pose: (u) => ({
       // the hips turn about the knees
@@ -128,6 +133,7 @@ Object.assign(MOVES, {
     hold: 1,
     sides: 1,
     mus: ['ham1'],
+    also: ['calf1'],
     bad: ['hips'],
     pose: (u, m) => {
       const hip = m == 'hips' ? 0.09 * u : 0,
@@ -156,6 +162,7 @@ Object.assign(MOVES, {
     hold: 1,
     sides: 1,
     mus: ['glute1'],
+    also: ['hipside1'],
     bad: [],
     pose: (u) =>
       onBack({
@@ -174,6 +181,7 @@ Object.assign(MOVES, {
     beat: [1.8, 0.8, 1.6, 0.4],
     sides: 1,
     mus: ['inner1'],
+    also: ['ham1'],
     bad: ['round'],
     pose: (u, m) => {
       const a = mix(0, 34, u),
@@ -195,6 +203,7 @@ Object.assign(MOVES, {
     hold: 1,
     sides: 1,
     mus: ['side1'],
+    also: ['back'],
     bad: [],
     pose: (u) => {
       const t = mix(0, -24, u);
@@ -214,7 +223,8 @@ Object.assign(MOVES, {
     yaw: 14,
     beat: [2.4, 1.6, 2.2, 0.5],
     sides: 1,
-    mus: ['chest1', 'back1'],
+    mus: ['chest1'],
+    also: ['back1'],
     bad: [],
     pose: (u) => {
       const a = mix(0, 165, u);
@@ -237,6 +247,7 @@ Object.assign(MOVES, {
     hold: 1,
     sides: 1,
     mus: ['chest1'],
+    also: ['delt1', 'biceps1'],
     bad: [],
     pose: (u) => ({
       pelvis: [mix(-0.12, 0.1, u), 0.9, 0],
@@ -258,6 +269,7 @@ Object.assign(MOVES, {
     hold: 1,
     sides: 1,
     mus: ['cuff1'],
+    also: ['midback1'],
     bad: ['turn'],
     pose: (u, m) => ({
       pelvis: [0, 0.94, 0],
@@ -274,7 +286,8 @@ Object.assign(MOVES, {
   cat_cow: {
     yaw: -8,
     beat: [2.2, 0.6, 2.2, 0.6],
-    mus: ['back'],
+    mus: ['lowback', 'back'],
+    also: ['core'],
     bad: [],
     from: fours({ round: -0.07, nod: -0.35 }),
     to: fours({ round: 0.11, nod: 0.35 }),
@@ -284,6 +297,7 @@ Object.assign(MOVES, {
     beat: [1.4, 0.6, 1.4, 0.4],
     sides: 1,
     mus: ['soleus1'],
+    also: ['calf1'],
     bad: ['heel'],
     pose: (u, m) => ({
       mark: m ? ['ankle', 1] : null,
@@ -311,6 +325,7 @@ Object.assign(MOVES, {
     beat: [2.2, 1.4, 2, 0.5],
     sides: 1,
     mus: ['hipfront1', 'back'],
+    also: ['quad1', 'lowback'],
     bad: [],
     pose: (u) => {
       const a = mix(-85, 82, u);

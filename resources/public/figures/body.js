@@ -33,15 +33,31 @@ export const AREAS = {
   shin: ['tibialis'],
   inner: ['adductor'],
   hipfront: ['iliopsoas'],
+  hipside: ['glutemed', 'tfl'],
+  outershin: ['peroneus'],
   core: ['abs', 'oblique'],
+  belly: ['abs'],
+  waist: ['oblique'],
   side: ['oblique', 'lat'],
   chest: ['pec'],
-  back: ['lat', 'erector', 'trap'],
+  back: ['lat', 'trap', 'teres'],
+  lowback: ['erector'],
+  midback: ['trap'],
   cuff: ['infra', 'reardelt'],
   delt: ['delt', 'reardelt'],
   biceps: ['biceps'],
   triceps: ['triceps'],
 };
+/* Muscles that belong together: only a faint line between them, as between the parts of one muscle. */
+const GROUPS = [
+  ['rectus', 'vastus'],
+  ['glute', 'glutemed'],
+  ['gastro', 'soleus'],
+  ['delt', 'reardelt'],
+  ['biceps', 'brachialis'],
+  ['trap', 'uppertrap'],
+  ['infra', 'teres'],
+];
 
 /* On a limb a muscle is a spindle: from x0 to x1 along the bone (m), round the angle th (0 is the front, 90 the outer side), half
    as wide as w (degrees), swelling by `up` (m), its fibres slanted by `skew`, its line round the limb by `turn` (degrees). */
@@ -154,45 +170,82 @@ function trunk(s, th, put) {
 }
 
 /* The muscles of a part as a picture that is wound round it: which muscle is where (0: a tendon or a bone, else its number + 1),
-   and how light, with fibres and with a dark line where two meet. Made once, when first needed. */
+   and how light, with fibres and borders. Made once, when first needed. round: how thick the part is about, its radius in m. */
+const STRONG = 0.0042, // half as wide as the line between two groups, in m
+  FAINT = 0.0024;
 class Skin {
-  constructor(names, muscles, x0, x1, W, H, twoSided = false) {
+  constructor(names, muscles, x0, x1, W, H, round, twoSided = false) {
     Object.assign(this, { names, W, H, n: names.length, twoSided });
-    this.id = new Uint8Array(W * H);
-    this.shade = new Uint8Array(W * H); // 200 is 1
+    const id = (this.id = new Uint8Array(W * H)),
+      shade = (this.shade = new Uint8Array(W * H)), // 200 is 1
+      group = [0, ...names.map((name) => 1 + GROUPS.findIndex((g) => g.includes(name)) || 100 + names.indexOf(name))];
+    // the trunk's right half is the mirror of its left
     for (let y = 0; y < H; y++)
-      for (let k = 0; k < W; k++) {
-        const th = wrap(((k + 0.5) / W) * 2 * PI);
+      for (let k = 0; k < (twoSided ? W / 2 : W); k++) {
         let best = 0,
-          next = 0,
-          id = 0,
+          own = 0,
           fibre = 0;
-        muscles(x0 + ((x1 - x0) * (y + 0.5)) / H, th, (i, h, f) => {
+        muscles(x0 + ((x1 - x0) * (y + 0.5)) / H, wrap(((k + 0.5) / W) * 2 * PI), (i, h, f) => {
           if (h > best) {
-            next = best;
             best = h;
-            id = i + 1;
+            own = i + 1;
             fibre = f;
-          } else if (h > next) next = h;
+          }
         });
         const line = 0.5 + 0.5 * Math.cos(fibre * 2 * PI),
-          rim = id ? clamp(Math.min(best * 4, (best - next) * 3), 0, 1) : 1,
-          light = id ? (0.62 + 0.38 * Math.sqrt(rim)) * (1 - 0.13 * line ** 3 * rim) : 1;
-        this.id[y * W + k] = id && twoSided && th >= 0 ? id + this.n : id;
-        this.shade[y * W + k] = Math.round(light * 200);
+          light = own ? Math.round(200 * (1 - 0.1 * line ** 3)) : 200;
+        id[y * W + k] = own;
+        shade[y * W + k] = light;
+        if (twoSided) {
+          id[y * W + W - 1 - k] = own;
+          shade[y * W + W - 1 - k] = light;
+        }
       }
+    // the borders: as wide in metres everywhere, strong between two groups, faint inside one
+    const dy = (x1 - x0) / H,
+      dx = (2 * PI * round) / W,
+      ry = Math.ceil(STRONG / dy),
+      rx = Math.ceil(STRONG / dx),
+      near = [];
+    for (let b = -ry; b <= ry; b++)
+      for (let a = -rx; a <= rx; a++) {
+        const far = Math.hypot(a * dx, b * dy);
+        if ((a || b) && far < STRONG) near.push([a, b, far]);
+      }
+    near.sort((a, b) => a[2] - b[2]);
+    for (let y = 0; y < H; y++)
+      for (let k = 0; k < W; k++) {
+        const own = id[y * W + k];
+        let strong = 1,
+          faint = 1;
+        for (const [a, b, far] of near) {
+          if (y + b < 0 || y + b >= H) continue;
+          const other = id[(y + b) * W + ((k + a + W) % W)],
+            // left and right of the middle, the same muscle is two
+            twin = twoSided && own && other == own && k < W / 2 != (k + a + W) % W < W / 2;
+          if (other == own && !twin) continue;
+          if (group[other] != group[own] || twin) {
+            strong = far / STRONG;
+            break;
+          }
+          if (faint == 1) faint = Math.min(1, far / FAINT);
+        }
+        shade[y * W + k] *= Math.min(0.42 + 0.58 * strong ** 1.5, 0.64 + 0.36 * faint);
+      }
+    if (twoSided)
+      for (let y = 0; y < H; y++) for (let k = 0; k < W / 2; k++) if (id[y * W + k]) id[y * W + k] += this.n;
   }
-  /* For each number whether it is red: red(name, side). */
-  red(red, side) {
+  /* For each number its colour: role(name, side) is 1 for a main muscle, 2 for one that helps, 0 for the others. */
+  roles(role, side) {
     const lit = new Uint8Array(2 * this.n + 1);
     this.names.forEach((name, i) => {
-      lit[i + 1] = red(name, this.twoSided ? 0 : side);
-      lit[i + 1 + this.n] = red(name, 1);
+      lit[i + 1] = role(name, this.twoSided ? 0 : side);
+      lit[i + 1 + this.n] = role(name, 1);
     });
     return lit;
   }
 }
-const limbSkin = (list, L, ra, rb, W, H) =>
+const limbSkin = (list, L, ra, rb, W, H, round) =>
   new Skin(
     list.map((m) => m[0]),
     spindles(list),
@@ -200,24 +253,30 @@ const limbSkin = (list, L, ra, rb, W, H) =>
     L + rb,
     W,
     H,
+    round,
   );
 let skins = null;
 const makeSkins = () => ({
-  trunk: new Skin(TRUNK, trunk, -0.09, 0.53, 288, 230, true),
-  thigh: limbSkin(THIGH_M, 0.43, 0.06, 0.05, 192, 180),
-  shin: limbSkin(SHIN_M, 0.43, 0.049, 0.032, 144, 170),
-  upper: limbSkin(UPPER_M, 0.29, 0.05, 0.037, 128, 120),
-  fore: limbSkin(FORE_M, 0.26, 0.037, 0.026, 112, 100),
-  delt: limbSkin(DELT_M, 0.12, 0.046, 0.03, 128, 70),
-  neck: limbSkin(NECK_M, 0.14, 0.03, 0.03, 96, 50),
-  yoke: limbSkin(YOKE_M, 0.17, 0.045, 0.045, 64, 32),
+  trunk: new Skin(TRUNK, trunk, -0.09, 0.53, 400, 300, 0.13, true),
+  thigh: limbSkin(THIGH_M, 0.43, 0.06, 0.05, 240, 250, 0.075),
+  shin: limbSkin(SHIN_M, 0.43, 0.049, 0.032, 160, 240, 0.045),
+  upper: limbSkin(UPPER_M, 0.29, 0.05, 0.037, 160, 170, 0.05),
+  fore: limbSkin(FORE_M, 0.26, 0.037, 0.026, 128, 140, 0.035),
+  delt: limbSkin(DELT_M, 0.12, 0.046, 0.03, 160, 90, 0.055),
+  neck: limbSkin(NECK_M, 0.14, 0.03, 0.03, 128, 90, 0.045),
+  yoke: limbSkin(YOKE_M, 0.17, 0.045, 0.045, 96, 100, 0.045),
   glute: new Skin(
-    ['glute'],
-    (x, th, put) => put(0, 1.15 - (Math.abs(x) / 1.02) ** 2.4 - ((th - 0.15) / 2) ** 2, th * 3.4 + x * 3.2, 0),
+    ['glute', 'glutemed'],
+    (x, th, put) => {
+      put(0, 1.15 - (Math.abs(x) / 1.02) ** 2.4 - ((th - 0.15) / 2) ** 2, th * 3.4 + x * 3.2, 0);
+      // the one above and beside it, on the outer side of the hip
+      put(1, 1.5 - ((x + 0.75) / 0.75) ** 2 - ((th - 1.5) / 0.85) ** 2, Math.atan2(th - 1.4, x - 0.6) * 9, 0);
+    },
     -1,
     1,
-    144,
-    80,
+    192,
+    100,
+    0.07,
   ),
 });
 /* How much the muscles swell the body at a point. */
@@ -471,12 +530,16 @@ function ball(mesh, part, c, ax, r, shape, n = 14, m = 20) {
   });
 }
 
-/* The whole person. j: the joints (skeleton in figure.js); lit(area, i): does this area work on side i. */
+/* The whole person. j: the joints (skeleton in figure.js); lit(area, i): 1 if this area is a main one on side i, 2 if
+   it helps, else 0. */
 export function person(mesh, j, lit, feet) {
   skins ??= makeSkins();
   const areas = Object.entries(AREAS),
-    red = (muscle, i) => areas.some(([area, all]) => all.includes(muscle) && lit(area, i)),
-    skinned = (name, skin, i) => ({ name: name + (i ?? ''), skin, lit: skin.red(red, i) }),
+    role = (muscle, i) => {
+      const all = areas.filter(([, all]) => all.includes(muscle)).map(([area]) => lit(area, i));
+      return all.includes(1) ? 1 : all.includes(2) ? 2 : 0;
+    },
+    skinned = (name, skin, i) => ({ name: name + (i ?? ''), skin, lit: skin.roles(role, i) }),
     plain = (name) => ({ name, colour: 'bone' });
   const { d, f, s, pelvis } = j,
     ss = norm(sub(j.sh[1], j.sh[0]));
@@ -823,7 +886,7 @@ export class Picture {
         edge = 1 - clamp(n[2], 0, 1);
       s[v * 4 + 3] = 0.66 + 0.46 * sun - 0.2 * edge * edge * edge;
     }
-    const { hot, muscle, bone } = colours,
+    const { hot, help, muscle, bone } = colours,
       looks = mesh.parts.map((k) => (k.skin ? k : { colour: colours[k.colour] }));
     for (let t = 0; t < nt; t++) {
       const a = tri[t * 3],
@@ -888,17 +951,29 @@ export class Picture {
           ID[o] = id;
           let l = wa * s[A + 3] + wb * s[B + 3] + wc * s[C + 3];
           let k = colour,
-            red = 0;
+            role = 0;
           if (skin) {
             const u = wa * q[qa] + wb * q[qb] + wc * q[qc],
               v = wa * q[qa + 1] + wb * q[qb + 1] + wc * q[qc + 1],
               e = Math.min(skin.H - 1, Math.max(0, (v * skin.H) | 0)) * skin.W + (((u * skin.W) | 0) % skin.W),
               which = skin.id[e];
-            red = lit[which];
-            k = red ? hot : which ? muscle : bone;
-            l *= skin.shade[e] / 200;
+            role = lit[which];
+            k = role == 1 ? hot : role ? help : which ? muscle : bone;
+            // the shade from the four points around, so that the lines are smooth
+            const fu = u * skin.W - 0.5 + skin.W,
+              fv = Math.min(skin.H - 1.001, Math.max(0, v * skin.H - 0.5)),
+              iu = fu | 0,
+              iv = fv | 0,
+              du = fu - iu,
+              dv = fv - iv,
+              e0 = iv * skin.W + (iu % skin.W),
+              e1 = iv * skin.W + ((iu + 1) % skin.W),
+              S = skin.shade;
+            l *=
+              ((S[e0] * (1 - du) + S[e1] * du) * (1 - dv) + (S[e0 + skin.W] * (1 - du) + S[e1 + skin.W] * du) * dv) /
+              200;
           }
-          LIT[o] = red;
+          LIT[o] = role;
           let r = k[0],
             g = k[1],
             u = k[2];

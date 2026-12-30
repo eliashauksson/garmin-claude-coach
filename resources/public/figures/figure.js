@@ -113,7 +113,7 @@ function mirror(p) {
   return q;
 }
 
-/* yaw: the best first view. beat: seconds for there, hold, back, hold. mus: the muscles that work or stretch
+/* yaw: the best first view. beat: seconds for there, hold, back, hold. mus: the main muscles that work or stretch, also: those that help
    (docs/figures.md names them; with a 1 behind only the working side). bad: the
    mistakes that can be shown, view: the best view of one of them. */
 export const MOVES = {};
@@ -299,7 +299,7 @@ export class Figure {
     g.lineCap = g.lineJoin = 'round';
     if (small && !this.mistake) this.map(g, C, M, n);
     this.ground(g, C, P, p, j);
-    scene(mesh, this.mistake ? { ...M, mus: [] } : M, p, j, n); // a mistake has its ring instead
+    scene(mesh, this.mistake ? { ...M, mus: [], also: [] } : M, p, j, n); // a mistake has its ring instead
     paint(g, C, P, this.yaw, w, h, r);
     if (p.mark) {
       const [k, ...is] = p.mark,
@@ -361,7 +361,7 @@ export class Figure {
     const { H, W } = this.corner(),
       r = devicePixelRatio || 1,
       works = M.sides ? n % 2 : 0,
-      key = [this.move, works, H, r, C.css.hot, C.css.muscle].join();
+      key = [this.move, works, H, r, C.css.hot, C.css.help, C.css.muscle].join();
     if (this.mapped != key) {
       this.mapped = key;
       this.small ??= document.createElement('canvas');
@@ -430,15 +430,10 @@ export class Figure {
 
 /* Everything solid of a pose, into the mesh: the person with the muscles of the move, weights, benches, bands. n: the round. */
 function scene(mesh, M, p, j, n = 0) {
-  const works = M.sides && n % 2 ? 0 : 1;
+  const works = M.sides && n % 2 ? 0 : 1,
+    has = (list, k, i) => list.includes(k) || (i == works && list.includes(k + '1'));
   mesh.clear();
-  person(
-    mesh,
-    j,
-    (k, i) => M.mus.includes(k) || (i == works && M.mus.includes(k + '1')),
-    p.feet,
-    [works, ...M.mus].join(),
-  );
+  person(mesh, j, (k, i) => (has(M.mus, k, i) ? 1 : has(M.also ?? [], k, i) ? 2 : 0), p.feet, [works, ...M.mus].join());
   const Z = [0, 0, 1],
     steel = { name: 'steel', colour: 'iron2' },
     iron = { name: 'iron', colour: 'iron' },
@@ -523,7 +518,7 @@ function paint(g, C, P, yaw, w, h, r, pitch) {
   if (h >= 200 && took <= 26) took += (performance.now() - began - took) * 0.05;
 }
 
-const COLOURS = 'floor mat shadow muscle bone hot iron iron2 box1 box2 box3 band bad'.split(' ');
+const COLOURS = 'floor mat shadow muscle bone hot help iron iron2 box1 box2 box3 band bad'.split(' ');
 /* The colours --fig-* of app.css, as written and as numbers. */
 function palette(cv) {
   const css = getComputedStyle(cv),

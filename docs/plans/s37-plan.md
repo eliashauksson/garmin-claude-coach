@@ -72,4 +72,6 @@ Decided while building:
 
 **After the second look (2026-12-30)** the user asked for a muscle figure instead of a dressed person: all muscles in white, the working ones in red. Clothes, skin and hair are gone. `rotate` and `shoulder_cross` are now seen from where their muscle shows.
 
+**After the third look (2026-12-30)** the user chose two ideas from other apps: main muscles in red and helping ones in orange, with a legend under the figure, and strong lines between muscle groups. Which muscles help was set from general anatomy, compared with [NASM on the squat](https://blog.nasm.org/biomechanics-of-the-squat) and [an open textbook for the upper body](https://ecampusontario.pressbooks.pub/humanmovement/?p=2126); the rest has no source of its own.
+
 Not checked: how the sounds are heard on a real phone, Safari.
