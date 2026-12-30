@@ -165,13 +165,13 @@
 
 (defn- loop-tab [{:keys [history km direction loops need error] :as s}]
   (let [{:keys [sport points pref flat]} (:now history)
-        [low high] (:km (route/sports sport))
+        [low high _ step] (:km (route/sports sport))
         [label steps] (preferences sport)
         {:keys [shown busy? on]} loops]
     [:div.route-tab {:replicant/key "loop"}
      [:div.route-pref
       [:label.route-lab {:for "route-km"} (t "Length") [:output (get km sport) " km"]]
-      [:input#route-km {:type "range" :min low :max high :value (get km sport)
+      [:input#route-km {:type "range" :min low :max high :step step :value (get km sport)
                         :on {:input [[:route :km :event/target-value]]}}]]
      (pick (t "Direction") (or direction "any") page/directions [:route :direction])
      [:div.route-more
