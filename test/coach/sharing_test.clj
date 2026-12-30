@@ -180,7 +180,8 @@
     (is (java.util.Arrays/equals raw ^bytes (:body r-as-is)) asset)))
 
 (deftest the-page-asks-early-for-files-that-exist
-  (let [html   (site/page "en" address "/r/x" {:name "A" :sport "gravel" :figures {:distance 1 :up 0 :down 0 :high 0 :ground [1 0 0 0]}})
+  (let [html   (site/page "en" address "/r/x" {:name "A" :sport "gravel"
+                                                 :figures {:distance 1 :up 0 :down 0 :high 0 :ground [1 0 0 0]}})
         early  (map second (re-seq #"modulepreload\" href=\"/assets/([^\"]+)" html))
         script (slurp (io/resource "public/share/map.mjs"))]
     (is (= 2 (count early)))
