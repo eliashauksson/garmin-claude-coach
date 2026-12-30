@@ -25,7 +25,7 @@ Training plan · Bikes and shoes · Today page · Everything else (a gallery of 
 - **Runna** asks one question per screen, offers strength ("Add strength" or "Maybe later") *before* it builds the plan, and shows the plan at the end.
 - **Google Health Coach** starts with a talk that can be skipped and taken up again later. **TrainerRoad** takes the training history first and lets the
   athlete check the plan before it counts.
-- **Freeletics** asks for equipment by picture. **WHOOP** (beta) lets the user see what the coach keeps in mind and switch entries off.
+- **Freeletics** asks which equipment there is. **WHOOP** (beta) lets the user see what the coach keeps in mind and switch entries off.
 - A test with 70 people (Nielsen Norman Group) found that slides explaining an app before use didn't help: 91 % solved the task with them, 94 % without,
   and it felt harder with them. So features are shown where they are set up, and the gallery comes last, is optional and stays reachable.
 - A collection of 1,460 onboarding flows (Mobbin) names what good long ones share: a progress bar, personal questions, the answers shown
