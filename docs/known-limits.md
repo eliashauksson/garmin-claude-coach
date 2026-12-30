@@ -42,6 +42,9 @@ What is accepted as it is, each with its reason. Moved out of `STATUS.md` on 202
   stand-ins only. How a course gets into a device's queue isn't documented by Garmin: if they change it, the course is still in Garmin Connect.
 - Route builder: in deep valleys only some directions give a round trip. A surface OpenStreetMap doesn't name is assumed from the kind of way,
   and shown so. A straight line isn't checked for cliffs, water or private ground, and its time counts it as natural ground, a guess.
+- Route builder, "New places": of a very dense heatmap only the 300 km of known ways nearest to the straight lines between the points are avoided.
+  A gravel loop of 40 km over 900 km of tracks took 33 s for all directions. A way beside a known road, within 40 m, counts as known.
+- Route builder, "Peaks": a good choice of summits, not always the best. A summit without a mapped way within 75 m is left out.
 - Route builder: a route across the date line (180° longitude, some islands of Fiji) is measured the wrong way round the earth.
 - Restoring a backup needs a browser that sends `Sec-Fetch-Site` (Safari from 16.4, 2023): only such a page gets the token.
 - The 3D map was checked without terrain tiles and with software graphics; how the snapped summits sit on the terrain was not.

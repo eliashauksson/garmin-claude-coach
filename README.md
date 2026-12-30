@@ -203,6 +203,8 @@ recoveries, cool-down) with its targets, and four mornings with what the app sug
 
 - Tap anywhere worldwide under **Routes** on the **Map** tab. Follow real roads and paths, mixing in straight
   lines where there’s no path. Or choose length and direction for up to three suggested round trips.
+- Explore new places: let a round trip prefer roads and paths that aren’t on your heatmap yet. Or go for
+  peaks: as many as the length allows. Both also work for routes you draw yourself.
 - Choose traffic levels for road cycling, gravel content for gravel, signed trails for hiking or mostly trails
   for trail running. Avoid climbs in any sport.
 - Explore 3D, satellite and swisstopo maps. See distance, climbing, surfaces, elevation profile and estimated

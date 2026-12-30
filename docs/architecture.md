@@ -171,9 +171,13 @@ later step could break are in [conventions.md](conventions.md); the decisions an
     they lie in: `map-names`), Nominatim the search text,
     Mapterhorn the elevation tiles around all summits of the requested squares (never chosen by tracks within a square);
     Claude the names of the summits reached, when the athlete asks for a year's review; tracks never leave the machine
-- routes: the route builder's API (S26, `/api/routes…`): `find!` a way through the athlete's points, `find-loop!` one round trip per direction,
+- routes: the route builder's API (S26, `/api/routes…`): `find!` a way through the athlete's points, `find-loop!` one round trip per direction (S39: through a circle's
+  points, or `purpose` "new" or "peaks"), `add-peak` the nearest summit beside a way,
   saved routes (table `routes`), `send!` one through `push`, `learn!` the athlete's own time factor from recorded activities. A way with straight parts is put together
   here: `route/stretches`, the engine for the parts along paths, `peaks/heights` (Mapterhorn's tiles, in memory) for the straight ones
+- explored (S39): where the athlete has been, from the heatmap's tracks: `hurdles`, zigzag lines across known roads that cost the engine
+  2,000 m to cross (a line's cost counts per crossing, so along a road it has to be crossed again and again), and `new-share` of a way
+- peak-loops (S39): pure, which summits fit into a round trip, by straight lines: always the one with the least detour, order untangled (2-opt)
 - routing: the engine, BRouter 1.7.10 as a process of its own on 127.0.0.1 (128 MB for its work, about 320 MB in all, two routes at a time, one for
   each running app, stops after 10 idle minutes). Program and 5° squares of roads in shared/brouter/, fetched at the first use and after the
   athlete agreed (`offer`, `load-squares!`). The rules for the ways are ours: resources/brouter/bike.brf and foot.brf. Three quirks: it caches a
