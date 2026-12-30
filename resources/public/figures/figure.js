@@ -426,7 +426,13 @@ export class Figure {
 function scene(mesh, M, p, j, n = 0) {
   const works = M.sides && n % 2 ? 0 : 1;
   mesh.clear();
-  person(mesh, j, (k, i) => M.mus.includes(k) || (i == works && M.mus.includes(k + '1')), p.feet);
+  person(
+    mesh,
+    j,
+    (k, i) => M.mus.includes(k) || (i == works && M.mus.includes(k + '1')),
+    p.feet,
+    [works, ...M.mus].join(),
+  );
   const Z = [0, 0, 1],
     steel = { name: 'steel', a: 'iron2', b: 'iron2' },
     iron = { name: 'iron', a: 'iron', b: 'iron' },
@@ -479,7 +485,7 @@ const turned = (yaw, pitch = 9) => {
 /* The mesh onto the canvas, worked out finer than its pixels, so that the edges are smooth. */
 function paint(g, C, P, yaw, w, h, r, pitch) {
   const began = performance.now(),
-    fine = took > 20 ? Math.min(r, 2) : Math.min(r < 1.5 ? r * 2 : r * 1.5, 3),
+    fine = took > 26 ? Math.min(r * 1.5, 2) : r < 1.5 ? r * 2 : 2.6,
     W = Math.round(w * fine),
     H = Math.round(h * fine);
   picture.render(
@@ -499,12 +505,16 @@ function paint(g, C, P, yaw, w, h, r, pitch) {
     sheet.height = Math.max(sheet.height, H);
   }
   const s = sheet.getContext('2d');
-  s.clearRect(W, 0, 4, H + 4); // what an earlier figure left there would show at the edge
-  s.clearRect(0, H, W, 4);
-  s.putImageData(new ImageData(new Uint8ClampedArray(picture.px.buffer, 0, W * H * 4), W, H), 0, 0);
+  // only the part in use, and more than that wiped: what an earlier figure left there would show at the edge
+  const [x0, y0, x1, y1] = picture.box.map((v, i) => Math.max(0, Math.min(i % 2 ? H : W, v + (i < 2 ? -3 : 4)))),
+    [bw, bh] = [x1 - x0, y1 - y0];
+  s.clearRect(x0 - 4, y0 - 4, bw + 8, bh + 8);
   g.imageSmoothingQuality = 'high';
-  g.drawImage(sheet, 0, 0, W, H, 0, 0, w, h);
-  if (h >= 200 && took <= 20) took += (performance.now() - began - took) * 0.05;
+  if (bw > 0 && bh > 0) {
+    s.putImageData(new ImageData(new Uint8ClampedArray(picture.px.buffer, 0, W * H * 4), W, H), 0, 0, x0, y0, bw, bh);
+    g.drawImage(sheet, x0, y0, bw, bh, x0 / fine, y0 / fine, bw / fine, bh / fine);
+  }
+  if (h >= 200 && took <= 26) took += (performance.now() - began - took) * 0.05;
 }
 
 const COLOURS = 'floor mat shadow skin hair shirt shorts shoe sole hot iron iron2 box1 box2 box3 band bad'.split(' ');

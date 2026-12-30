@@ -317,16 +317,40 @@ const WIDE = curve([
     [0.53, 0.045],
   ]);
 
-/* A limb from a to b: rings along it, round at both ends. radius(x, angle, o) may set o.c, o.h and o.f; its angle is 0 at the front and
+/* What is the same in every pose, the shape and the muscles of a part, is worked out once for each set of muscles. */
+const shapes = new Map();
+function kept(key, size) {
+  if (shapes.size > 80) shapes.clear();
+  let s = shapes.get(key);
+  if (s) return [s, true];
+  shapes.set(key, (s = new Float32Array(size * 4)));
+  return [s, false];
+}
+function fixed([s, known], v, o, make) {
+  v *= 4;
+  if (!known) {
+    s[v] = make();
+    s[v + 1] = o.c;
+    s[v + 2] = o.h;
+    s[v + 3] = o.f;
+  }
+  o.c = s[v + 1];
+  o.h = s[v + 2];
+  o.f = s[v + 3];
+  return s[v];
+}
+
+/* A limb from a to b: rings along it, round at both ends. part.keep: the name under which its shape is kept. radius(x, angle, o) may set o.c, o.h and o.f; its angle is 0 at the front and
    90 degrees on the side `outer`. */
-function limb(mesh, part, a, b, front, outer, ra, rb, radius, n = 26, m = 28) {
+function limb(mesh, part, a, b, front, outer, ra, rb, radius, n = 16, m = 18) {
   const L = len(sub(b, a)),
     d = norm(sub(b, a)),
     f = across(front, d),
     o0 = across(outer, d);
   let s = cross(d, f);
   if (dot(s, o0) < 0) s = mul(s, -1);
-  const E = 5; // rings of a round end
+  const E = 3, // rings of a round end
+    shape = part.keep && kept(part.keep, (n + 1) * (m + 1));
   mesh.loft(part, n, m, (i, k, o) => {
     let x, r;
     if (i < E) {
@@ -342,7 +366,8 @@ function limb(mesh, part, a, b, front, outer, ra, rb, radius, n = 26, m = 28) {
       r = 1;
     }
     const th = wrap((k / m) * 2 * PI),
-      R = r * radius(x, k == m ? 0 : th, o),
+      angle = k == m ? 0 : th,
+      R = r * (shape ? fixed(shape, i * (m + 1) + k, o, () => radius(x, angle, o)) : radius(x, angle, o)),
       c = Math.cos(th) * R,
       e = Math.sin(th) * R;
     o.p = [
@@ -370,8 +395,9 @@ const HEM = 0.2, // the trousers end here on the thigh
   WAIST = 0.055, // where the shirt ends, above the hips
   CLOTH = 0.004;
 
-/* The whole person. j: the joints (skeleton in figure.js); lit(name, i): does this muscle light up on side i. */
-export function person(mesh, j, lit, feet) {
+/* The whole person. j: the joints (skeleton in figure.js); lit(name, i): does this muscle light up on side i; key: a name for
+   what lit answers. */
+export function person(mesh, j, lit, feet, key) {
   const { d, f, s, pelvis } = j,
     ss = norm(sub(j.sh[1], j.sh[0]));
   // the trunk along the spine: a curve through hips, waist, ribs and neck
@@ -396,10 +422,11 @@ export function person(mesh, j, lit, feet) {
       if (dot(front, f) < 0) front = mul(front, -1);
       return { h, c, side, front };
     });
-  mesh.loft({ name: 'trunk', a: 'shorts', b: 'shirt' }, N, 48, (i, k, o) => {
+  const trunk = kept('trunk' + key, (N + 1) * 37);
+  mesh.loft({ name: 'trunk', a: 'shorts', b: 'shirt' }, N, 36, (i, k, o) => {
     const { h, c, side, front } = rings[i],
-      th = wrap((k / 48) * 2 * PI),
-      up = trunkMuscles((n, w) => lit(n, w), h, th, o),
+      th = wrap((k / 36) * 2 * PI),
+      up = fixed(trunk, i * 37 + k, o, () => trunkMuscles(lit, h, th, o)),
       tip = i == 0 || i == N ? 0 : 1,
       x = Math.sin(th),
       y = Math.cos(th);
@@ -427,7 +454,7 @@ export function person(mesh, j, lit, feet) {
     // thigh and trouser leg are one surface
     limb(
       mesh,
-      { name: 'thigh' + i, a: 'skin', b: 'shorts' },
+      { name: 'thigh' + i, a: 'skin', b: 'shorts', keep: 'thigh' + i + key },
       H,
       K,
       tf,
@@ -440,12 +467,12 @@ export function person(mesh, j, lit, feet) {
         o.c = HEM - x;
         return R_THIGH(clamp(x, 0, 0.43)) + up + cap + CLOTH * clamp((HEM - x) / 0.008, 0, 1);
       },
-      40,
-      36,
+      28,
+      26,
     );
     limb(
       mesh,
-      { name: 'shin' + i, a: 'skin', b: 'skin' },
+      { name: 'shin' + i, a: 'skin', b: 'skin', keep: 'shin' + i + key },
       K,
       A,
       across(kf, sd),
@@ -453,8 +480,8 @@ export function person(mesh, j, lit, feet) {
       0.049,
       0.032,
       (x, th, o) => R_SHIN(clamp(x, 0, 0.43)) + spindles(SHIN_M, my, x, th, 0, o),
-      32,
-      32,
+      24,
+      22,
     );
     // the buttock, from the back of the hip to under the thigh
     const back = norm(add(mul(f, -1), mul(tf, -0.9))),
@@ -478,8 +505,8 @@ export function person(mesh, j, lit, feet) {
         o.f = t * 4 + X * 3.2;
         return 0.068 + 0.004 * Math.max(0, 1 - X * X - t * t);
       },
-      24,
-      28,
+      16,
+      20,
     );
     foot(mesh, i, A, T, K, kf, feet[i].drop ?? -0.05);
     // arm
@@ -509,8 +536,8 @@ export function person(mesh, j, lit, feet) {
         o.c = SLEEVE - x;
         return R_UPPER(clamp(x, 0, 0.29)) + up + CLOTH * clamp((SLEEVE - x) / 0.008, 0, 1);
       },
-      34,
-      28,
+      25,
+      20,
     );
     limb(
       mesh,
@@ -522,8 +549,8 @@ export function person(mesh, j, lit, feet) {
       0.037,
       0.026,
       (x) => R_FORE(clamp(x, 0, 0.26)),
-      20,
-      20,
+      13,
+      14,
     );
     // the slope from the neck to the shoulder
     limb(
@@ -536,8 +563,8 @@ export function person(mesh, j, lit, feet) {
       0.045,
       0.045,
       (x) => 0.046 + x * 0.01,
-      16,
-      20,
+      10,
+      14,
     );
     hand(mesh, i, W, fd, across(bend, fd), us, f, d);
   }
@@ -561,8 +588,8 @@ function hand(mesh, i, W, fd, palm, side, f, d) {
     [along, wide, thin],
     [0.055, 0.036, 0.022],
     null,
+    8,
     10,
-    14,
   );
 }
 
@@ -574,8 +601,8 @@ function foot(mesh, i, A, T, K, kf, drop) {
     up = across(add(mul(sd, -1), across(kf, sd)), fw),
     side = cross(fw, up),
     L = len(sub(T, a0));
-  const N = 22,
-    M = 24;
+  const N = 14,
+    M = 16;
   const top = curve([
       [-0.055, 0.03],
       [-0.04, 0.062],
@@ -618,8 +645,8 @@ function headOf(mesh, j) {
     0.03,
     0.03,
     (x) => 0.046 - 0.02 * clamp(x, 0, 0.05),
-    16,
-    20,
+    9,
+    14,
   );
   const c = at(j.head, u, -0.01);
   // hair above a line that runs from the forehead down to the neck
@@ -636,8 +663,8 @@ function headOf(mesh, j) {
       o.c = line;
       return [0.118 * r, 0.093 * r * jaw * (q[0] < 0 && q[1] > 0 ? 1.04 : 1), 0.077 * r * jaw];
     },
-    30,
-    40,
+    18,
+    26,
   );
   ball(
     mesh,
@@ -646,8 +673,8 @@ function headOf(mesh, j) {
     [u, face, side],
     [0.02, 0.016, 0.011],
     null,
+    6,
     8,
-    10,
   );
   for (const k of [-1, 1])
     ball(
@@ -725,7 +752,9 @@ export class Picture {
     if (!this.s || this.s.length < nv * 4) this.s = new Float32Array(mesh.max * 4);
     const s = this.s,
       SUN = norm([-0.42, 0.66, 0.62]);
-    let y0 = h,
+    let x0 = w,
+      x1 = 0,
+      y0 = h,
       y1 = 0;
     for (let v = 0; v < nv; v++) {
       const e = eye([p[v * 3], p[v * 3 + 1], p[v * 3 + 2]]),
@@ -759,8 +788,10 @@ export class Picture {
         Y0 = Math.max(0, Math.ceil(Math.min(ay, by, cy) - 0.5)),
         Y1 = Math.min(h - 1, Math.floor(Math.max(ay, by, cy) - 0.5));
       if (X0 > X1 || Y0 > Y1) continue;
-      y0 = Math.min(y0, Y0);
-      y1 = Math.max(y1, Y1);
+      if (X0 < x0) x0 = X0;
+      if (X1 > x1) x1 = X1;
+      if (Y0 < y0) y0 = Y0;
+      if (Y1 > y1) y1 = Y1;
       const inv = 1 / area,
         dbx = (cy - ay) * inv,
         dcx = -(by - ay) * inv,
@@ -772,13 +803,29 @@ export class Picture {
         qb = b * 3,
         qc = c * 3;
       for (let y = Y0; y <= Y1; y++) {
-        const py = y + 0.5;
-        let px = X0 + 0.5,
-          wb = ((px - ax) * (cy - ay) - (py - ay) * (cx - ax)) * inv,
-          wc = ((bx - ax) * (py - ay) - (by - ay) * (px - ax)) * inv;
-        for (let x = X0, o = y * w + X0; x <= X1; x++, o++, wb += dbx, wc += dcx) {
-          const wa = 1 - wb - wc;
-          if (wa < -1e-4 || wb < -1e-4 || wc < -1e-4) continue;
+        const py = y + 0.5 - ay,
+          b0 = ((X0 + 0.5 - ax) * (cy - ay) - py * (cx - ax)) * inv,
+          c0 = ((bx - ax) * py - (by - ay) * (X0 + 0.5 - ax)) * inv,
+          da = -dbx - dcx;
+        // the pixels of this row where none of the three weights is below 0
+        let from = 0,
+          to = X1 - X0;
+        const EPS = 1e-4;
+        if (dbx > 0) from = Math.max(from, (-EPS - b0) / dbx);
+        else if (dbx < 0) to = Math.min(to, (-EPS - b0) / dbx);
+        else if (b0 < -EPS) continue;
+        if (dcx > 0) from = Math.max(from, (-EPS - c0) / dcx);
+        else if (dcx < 0) to = Math.min(to, (-EPS - c0) / dcx);
+        else if (c0 < -EPS) continue;
+        const a0 = 1 - b0 - c0;
+        if (da > 0) from = Math.max(from, (-EPS - a0) / da);
+        else if (da < 0) to = Math.min(to, (-EPS - a0) / da);
+        else if (a0 < -EPS) continue;
+        from = Math.ceil(from);
+        for (let i = from, o = y * w + X0 + from; i <= to; i++, o++) {
+          const wb = b0 + dbx * i,
+            wc = c0 + dcx * i,
+            wa = 1 - wb - wc;
           const z = wa * s[A + 2] + wb * s[B + 2] + wc * s[C + 2];
           if (z <= Z[o]) continue;
           Z[o] = z;
@@ -812,15 +859,19 @@ export class Picture {
         }
       }
     }
-    this.edges(y0, y1);
+    this.box = [x0, y0, x1, y1]; // the pixels in use, all others are empty
+    this.edges();
     return this;
   }
   /* A thin shade where something nearer ends, so that a leg stands out from the one behind it. */
-  edges(y0, y1) {
+  edges() {
     const { w, h, z: Z, px: PX } = this,
-      far = Math.max(1, Math.round(h / 330));
+      [x0, y0, x1, y1] = this.box,
+      far = Math.max(1, Math.round(h / 330)),
+      from = Math.max(far, x0),
+      to = Math.min(w - 1 - far, x1);
     for (let y = Math.max(far, y0); y <= Math.min(h - 1 - far, y1); y++)
-      for (let x = far, o = y * w + far; x < w - far; x++, o++) {
+      for (let x = from, o = y * w + from; x <= to; x++, o++) {
         if (!PX[o]) continue;
         const z = Z[o],
           gap = Math.max(Z[o - far], Z[o + far], Z[o - far * w], Z[o + far * w]) - z;

@@ -27,7 +27,7 @@ The canvas needs a size in CSS and the colours `--fig-*` (`app.css`), as plain c
 - **Clothes** are regions of that skin, not shapes of their own: the trousers end 0.2 m below the hip, the sleeve 0.135 m below the shoulder.
 - **Muscles** are regions too, with their fibres. On a limb each is a spindle in a list (`THIGH_M`, `SHIN_M`, `UPPER_M`, `DELT_M`): from where to where along the bone, round which angle, how wide. Those of the trunk are in `trunkMuscles`. They follow anatomy pictures by eye, not measurements. All of them shape the body; those of the move are red.
 - **The small body** in the corner shows the same muscles from the front and from behind, because in many moves they are turned away. The figure makes room for it. While a mistake is shown there is no red muscle, only the ring.
-- A device that takes more than 20 ms for a picture gets a coarser one. A figure is drawn at most about 30 times a second.
+- A device that takes more than 26 ms for a picture gets a coarser one. A figure is drawn at most about 30 times a second.
 
 ## A move
 
