@@ -8,6 +8,7 @@
             [coach.views.feedback :as feedback]
             [coach.views.gear :as gear]
             [coach.views.own :as own]
+            [coach.views.strength :as strength]
             [coach.views.structure :as st]
             [coach.workout :as w]))
 
@@ -290,6 +291,18 @@
                       exercises
                       {:key-fn :exercise}))])
 
+(defn- log-card
+  "What the athlete wrote down for a strength activity (coach.strength-data), in place of what the watch recorded."
+  [{:keys [session exercises]}]
+  [:div {:replicant/key "sets"}
+   (ui/card {}
+            [:div.lab (if session (t "Session {0}" session) (t "Sets")) (ui/info "strength-sets") [:span.sp]
+             [:a {:href "#/strength?view=progress"} (t "Progress")]]
+            (ui/table [{:label (t "Exercise") :class "name-wrap" :value strength/exercise-name}
+                       {:label (t "Sets") :value (fn [x] (strength/sets-text x (:sets x)))}]
+                      exercises
+                      {:key-fn strength/exercise-name}))])
+
 (defn- summits-card
   "The peaks this activity's track passed (komoot-style peak bagging)."
   [summits]
@@ -349,7 +362,7 @@
                     [:div.map-actions
                      [:a.btn-ink {:href (str "#/activities/" (:id a) "/flyover")} (t "Flyover")]])])
         (when cmp (compare/splits-card cmp a (:splits ui-state)))
-        (when (seq (:exercises a)) (sets-card (:exercises a)))
+        (if-let [l (:strength_log a)] (log-card l) (when (seq (:exercises a)) (sets-card (:exercises a))))
         (when (seq (:summits a)) (summits-card (:summits a)))
         (when (seq ts)
           [:div.row {:replicant/key "streams"}

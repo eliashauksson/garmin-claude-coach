@@ -594,7 +594,7 @@
 (defn planned-card
   "A planned session as a card: blue while planned, red once missed; the athlete's own with its mark and its
   estimated load."
-  [{:keys [id session_id title slot duration_min status own load_est] :as w} & [{:keys [class]}]]
+  [{:keys [id session_id title slot duration_min status own load_est strength_session] :as w} & [{:keys [class]}]]
   [:a.session.planned {:replicant/key (str "p" id) :href (str "#/workouts/" id)
                        :class (remove nil? [status (when own "extra") class])
                        :title (str slot " · " title)}
@@ -603,6 +603,7 @@
    (when (pos? duration_min) [:div.session-big (hms (* 60 duration_min))])
    (when-let [d (planned-distance w)] [:div.session-meta d])
    (when-let [up (climbing w)] [:div.session-meta up])
+   (when strength_session [:div.session-meta (t "Session {0}" strength_session)])
    (when own [:div.session-meta (str "≈ " load_est " TSS")])
    [:div.session-meta slot]
    (when own [:div (extra-tag)])

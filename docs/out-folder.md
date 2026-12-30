@@ -13,6 +13,7 @@ a race; `look/` has the database, server and pictures of the look), `s15/` (`tri
 the other sports; `brk.clj` breaks each rule once in a copy; `pic/` has the database, server and pictures of the look), `s14/` (`live.sh` runs live interviews with five made-up athletes, `season.clj` a season
 plan for the file one of them left; `look/run.sh` clicks through the interview with a stand-in for Claude, `look/` has the database and server of the look). What the clean-up deleted is listed in `out/deleted/`.
 `s30/` holds `paid.clj` with `run.sh` (the better models with live requests for a made-up cyclist, about $2) and their result, `real.txt`.
+`preview-strength/` holds the strength page's preview (port 8099) until it is deleted.
 `first-week/` holds `made.clj` (a made-up runner, all seven days), `real.py` (read-only comparison of yardsticks on stored real weeks), `break.clj`
 and the prototype, `proto.patch`.
 `release-v1.29.0/` holds its notes and `upgrade.sh` (v1.28.0's jar against the new one). `release-v1.28.0/` (and `release-v1.27.0/`) holds the notes, `upgrade.sh` (compares two versions on database copies), `pages.mjs` (visits every page of the packaged app),

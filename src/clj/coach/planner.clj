@@ -20,6 +20,7 @@
             [coach.plan-rules :as rules]
             [coach.season :as season]
             [coach.sport :as sport]
+            [coach.strength-data :as strength-data]
             [coach.translate :as translate]
             [coach.workout :as workout]
             [malli.core :as m]
@@ -116,11 +117,26 @@ or repeat them; plan around them. Extra training that was recorded is done and c
 - Never add training to make up for them, and leave alone what they don't touch.
 - If the athlete's state calls for rest on the day of an own session, say so in the summary; the decision is theirs.")
 
+(def strength-rules
+  "Added to a request of an athlete with an accepted strength program."
+  "
+
+`strength_program` is the athlete's accepted strength program: two fixed sessions, A and B, in turn. For it:
+- Plan `sessions_this_week` gym sessions in the target week, starting with `next_session`, never fewer than the
+  principles ask for (Strength / ME). In a recovery week or with fatigue one is enough; say so in the reason.
+- Use the ID in the session's `plan_as` and its `minutes`. The spacing rules hold: heavy legs on easy days, never within
+  48 h before a key session or race, no GYM_LOWER from `no_heavy_legs_from` on.
+- Never write exercises, sets, repetitions or weights: the app shows them. Title it \"Strength\"; say in the reason why
+  this day.
+- `logged_without_recording` are strength sessions done without a watch.")
+
 (defn- with-own-rules
-  "The request `text`, with `own-rules` where `rows` of the plan or the ids of `signals` call for them."
-  [text rows signals]
+  "The request `text` with what only some athletes need: `own-rules` where `rows` of the plan or the ids of `signals`
+  call for them, `strength-rules` with a strength program in `ctx`."
+  [text ctx rows signals]
   (cond-> text
-    (or (some :own rows) (some (comp #{:own-session :extra} keyword :id) signals)) (str own-rules)))
+    (or (some :own rows) (some (comp #{:own-session :extra} keyword :id) signals)) (str own-rules)
+    (:strength_program ctx) (str strength-rules)))
 
 (defn proposed-week
   "Sessions still awaiting review in the latest proposal for the week of `monday`."
@@ -241,7 +257,8 @@ or repeat them; plan around them. Extra training that was recorded is done and c
                   (week-summary main m (by-week m)))
         pmc     (last (analysis/pmc ds today today))
         notes   (debrief/takeaways ds (season/add-days today -14))
-        strength (analysis/exercises ds (map :id (filter gym? acts)))
+        strength (strength-data/exercises ds (filter gym? acts))
+        program  (strength-data/planner-context ds monday today)
         body    (analysis/body ds today)
         acclim  (analysis/acclimation ds today)
         lengths (into {} (for [k volume-kinds] [k (lengths-before ds k monday)]))
@@ -301,6 +318,8 @@ or repeat them; plan around them. Extra training that was recorded is done and c
                 (fields [:date :slot :session_id :title :distance_km :duration_min :status]))}
       ;; only for a female athlete who turned cycle tracking on (coach.cycle-data)
       cycle (assoc :menstrual_cycle cycle)
+      ;; only with an accepted strength program (coach.strength-data)
+      program (assoc :strength_program program)
       ;; only where there is data: weigh-ins, sessions of the last 30 days, heat or altitude acclimation
       body   (assoc :body body)
       true   (into (filter second) longest)
@@ -507,7 +526,7 @@ distance_km 0 when distance doesn't apply. Keep the text short - the athlete rea
   (with-own-rules
    (str "Propose the sessions for the target week. Here is the athlete's current data as JSON:\n\n"
         (json/write-str ctx))
-   (:planned_previous_and_target_weeks ctx) nil))
+   ctx (:planned_previous_and_target_weeks ctx) nil))
 
 (def cycle-rules
   "Added to the instructions only when the data has a menstrual_cycle block (the athlete tracks her cycle).
@@ -764,7 +783,7 @@ Menstrual cycle (heading \"Menstrual cycle\"): the data has `menstrual_cycle` be
        " fields (for remove, its current ones). For op add, use workout_id 0."
        " If nothing should change, return no changes and explain why in the summary.\n\n"
        (json/write-str ctx))
-   (concat (:plan_in_scope ctx) (:planned_previous_and_target_weeks ctx)) (:signals ctx)))
+   ctx (concat (:plan_in_scope ctx) (:planned_previous_and_target_weeks ctx)) (:signals ctx)))
 
 (defn- apply-changes
   "The planned sessions in scope as they'd be after accepting every change."

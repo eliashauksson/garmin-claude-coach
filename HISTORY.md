@@ -859,3 +859,16 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
 - Longer round trips in the route builder (direct, 2026-12-30): up to 300 km by road bike, 250 gravel, 80 hiking, 160 trail (were 100, 80, 30, 40); the bikes' slider moves in
   steps of 5 km. Tried with the real engine and roads: three loops of 300 km took 33 seconds. With it: a way over 100 km is looked for when a dragged point is let go, not
   before; a search that takes too long isn't repeated; roads missing for a larger circle are offered; the lines kept in memory are limited by their points.
+- S31 (strength training): approved 2026-12-29, merged 2026-12-30. Two new tables (programs, logs), no new library.
+  - **Built:** the page Strength under More: a program of two sessions, A and B, that runs up to the goal, from Claude or from the app's own suggestion; 25 exercises with a
+    moving figure, steps and common mistakes; an editor, own exercises and "Always in"; logging in the gym or afterwards, also without a connection; the next weight by a fixed
+    rule; progress; a link from the week plan and one entry with the watch's recording. Research per sport: `docs/research/sport-training.md`. Plan: `docs/plans/s31-plan.md`.
+  - **Decided** (user): the prototype and the look; the length follows the goal, not a fixed 12 or 20 weeks; approve and edit everything; a gentler restart after a
+    break (over two weeks no step up, from four weeks about 10% less; the numbers are judgement).
+  - **Reviews:** Codex 10 findings, the `reviewer` 10, then 5 on the fixes and 7 on the restart rule; all fixed. The most important could lose written-down sets: a correction
+    beside an open session, two tabs without a connection, a full browser storage, two logs sent at the same time. The last fixes were tested, not reviewed again.
+  - **Checks:** full tests, lint and a build without warnings from a clean checkout; the rules broken on purpose, each caught; the page in Chromium in three languages and at a
+    phone's width.
+  - **Tried for real** (by Claude on the user's computer, at the user's request): one program for a made-up runner with a tight calf, in 20 seconds for $0.06:
+    usable, within the 45 minutes asked for, with less calf work.
+  - **Not checked:** a real change of a program by Claude, a real phone, Safari, the German and French texts by a native speaker. The storage in the browser has no automatic test.

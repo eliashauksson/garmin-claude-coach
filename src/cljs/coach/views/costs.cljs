@@ -25,6 +25,7 @@
    {:id "structure"       :label (tk "Session structure") :color "--task-7"}
    ;; neutral grey: not one of the categorical slots
    {:id "year_review"     :label (tk "Year review")      :color "--fam-other"}
+   {:id "strength_plan"   :label (tk "Strength programs") :color "--fam-other"}
    {:id "test"            :label (tk "Test calls")       :color "--fam-other"}])
 
 (def task-by-id (into {} (map (juxt :id identity) tasks)))
