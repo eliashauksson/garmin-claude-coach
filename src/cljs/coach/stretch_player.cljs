@@ -5,7 +5,9 @@
             [coach.stretching :as stretching]))
 
 (defonce ^:private app (atom nil)) ; {:state the app's state atom, :api! (fn [method url body])}
-(defonce ^:private clock (atom nil)) ; {:timer :last, the instant the last whole second was counted, :let-go! the screen}
+(defonce ^:private clock
+  ;; {:timer, :last the instant the last whole second was counted, :let-go! ends keeping the screen on}
+  (atom nil))
 
 (def ^:private path [:ui :stretch-play])
 
