@@ -9,7 +9,7 @@
 
 # One number for all three settings, as BRouter keeps a profile by the *sum* of its parameters' hashes: with
 # several, 1 + 1 would be taken for 2 + 0. Hundreds: 0 road bike, 1 gravel bike. Tens: road 0 direct, 1 balanced,
-# 2 quiet roads; gravel 0 some, 1 more, 2 most. Ones: 1 avoids climbs.
+# 2 quiet roads; gravel 0 some, 1 more, 2 most. Ones: 1 avoids climbs, 2 seeks them.
 assign setting = 10 # %setting% | sport, preference and climbing, see above | number
 
 assign validForBikes = true
@@ -21,15 +21,21 @@ assign rest      sub setting multiply is_gravel 100
 assign direct    lesser rest 10
 assign balanced  and greater rest 9 lesser rest 20
 assign flat      equal 1 sub rest switch direct 0 switch balanced 10 20
+assign hilly     equal 2 sub rest switch direct 0 switch balanced 10 20
 
 assign scale
     switch is_gravel switch direct 1.06 switch balanced 1.9 2.81
                      switch direct 1.0 1.18
 
-assign uphillcost multiply scale switch flat 24 6
-assign uphillcutoff 1.5
+assign uphillcost multiply scale switch flat 80 switch hilly 0 6
+assign uphillcutoff switch or hilly flat 0 1.5
 assign downhillcost 0
-assign downhillcutoff 1.5
+assign downhillcutoff switch hilly 0 1.5
+
+# Who seeks climbs: a level metre feels `levelfactor` as long as one that goes up or down by `elevationbufferreduce`
+# percent or more, and in between it is in between.
+assign levelfactor switch hilly 5 1
+assign elevationbufferreduce switch hilly 8 0
 
 ---context:way
 
@@ -121,7 +127,7 @@ assign hardfactor
 assign noroadbike
     and not is_gravel or equal ground 2 and highway=path|bridleway not equal ground 0
 
-assign costfactor
+assign hillcost
     switch or motorroad=yes or not bikeaccess or badoneway noroadbike 10000
     max 1
     multiply scale
@@ -131,6 +137,10 @@ assign costfactor
     multiply hardfactor
     multiply switch bicycle=use_sidepath 1.6 1
              switch and cycleroute not direct 0.85 1
+
+assign costfactor         multiply hillcost levelfactor
+assign uphillcostfactor   hillcost
+assign downhillcostfactor hillcost
 
 ---context:node
 

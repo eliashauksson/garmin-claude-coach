@@ -19,12 +19,12 @@
   {:land "#f3f2ec" :wood "#d3e3c8" :grass "#e6ecd9" :water "#a9cfe8" :town "#e9e7e2" :build "#dbd7d0" :road "#ffffff"
    :case "#cdc8bf" :big "#fbdc94" :track "#a68250" :path "#8d8579" :text "#3a3f4a" :halo "#ffffff" :rail "#b4b1ac"
    :shade "#5a5648" :shine "#ffffff" :relief 0.38 :line-case "#ffffff" :arrow-halo "#16181d"
-   :paved "#2577d9" :gravel "#e08a12" :natural "#7a4a21" :straight "#a3278f"})
+   :paved "#2577d9" :gravel "#e08a12" :natural "#7a4a21" :straight "#a3278f" :known "#5d6b82"})
 (def ^:private dark
   {:land "#15181e" :wood "#18241d" :grass "#182019" :water "#1c3550" :town "#1b1f27" :build "#232833" :road "#3a4150"
    :case "#0f1115" :big "#566074" :track "#7d6a4b" :path "#6d7585" :text "#c3c8d2" :halo "#12151a" :rail "#444b5a"
    :shade "#000000" :shine "#3d4658" :relief 0.45 :line-case "#0f1115" :arrow-halo "#0f1115"
-   :paved "#4c8dff" :gravel "#ffb547" :natural "#d08a56" :straight "#ee7fd8"})
+   :paved "#4c8dff" :gravel "#ffb547" :natural "#d08a56" :straight "#ee7fd8" :known "#a9b6cc"})
 
 (defn- by-zoom [& stops] (into ["interpolate" ["exponential" 1.5] ["zoom"]] stops))
 (defn- class? [& classes] ["in" ["get" "class"] ["literal" (vec classes)]])
@@ -101,7 +101,9 @@
 (defn- route-layers [c]
   (let [round {:line-cap "round" :line-join "round"}
         width (fn [a b] ["interpolate" ["linear"] ["zoom"] 10 a 16 b])]
-    [{:id "route-case" :type "line" :source "whole" :layout round
+    [{:id "known" :type "line" :source "known" :layout round
+      :paint {:line-color (:known c) :line-width (width 3 9) :line-opacity 0.4}}
+     {:id "route-case" :type "line" :source "whole" :layout round
       :paint {:line-color (:line-case c) :line-width (width 7 12)}}
      {:id "route" :type "line" :source "route" :filter ["!=" ["get" "ground"] 3]
       :layout {:line-cap "butt" :line-join "round"}
@@ -130,6 +132,7 @@
      :glyphs  "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf"
      :sources (cond-> {:osm   {:type "vector" :url "https://tiles.openfreemap.org/planet"}
                        :land  (assoc dem :attribution heat/terrain-credit)
+                       :known {:type "geojson" :data no-data}
                        :whole {:type "geojson" :data no-data}
                        :route {:type "geojson" :data no-data}}
                 own? (assoc :hills dem) ; the shading and the 3D need a source each
@@ -159,6 +162,12 @@
       (.setData ^js (.getSource m "route")
                 (collection (for [{:keys [ground assumed points]} (when (seq line) (route/pieces line))]
                               (line-feature points {:ground ground :assumed assumed})))))))
+
+(defn- draw-known!
+  "Where the athlete has been, when that matters."
+  [^js node]
+  (when-let [^js known (.getSource ^js (.-__map node) "known")]
+    (.setData known (collection (for [line (:known (.-__props node))] (line-feature line {}))))))
 
 (defn- dom [tag class-name]
   (doto (js/document.createElement tag) (set! -className class-name)))
@@ -374,7 +383,7 @@
                                    (.remove "maplibregl-compact-show"))))
     (.on m "dragstart" #(set! (.-__waiting node) false))
     (.on m "error" (fn [^js e] (js/console.warn (some-> (.-error e) .-message))))
-    (.on m "style.load" (fn [] (draw-line! node) (when (:solid? (props node)) (set-3d! node false))))
+    (.on m "style.load" (fn [] (draw-known! node) (draw-line! node) (when (:solid? (props node)) (set-3d! node false))))
     (.on m "moveend" (fn [] (let [c (.getCenter m)]
                               (reset! heat/camera {:lat (.-lat c) :lng (.-lng c) :zoom (inc (.getZoom m))
                                                    :bearing (.getBearing m) :pitch (.getPitch m)}))))
@@ -392,6 +401,7 @@
     (when (not= (style-key now) (.-__style node))
       (set! (.-__style node) (style-key now))
       (.setStyle m (clj->js (style now)) #js {:diff false}))
+    (when (changed? :known) (draw-known! node))
     (when (changed? :line) (draw-line! node)) ; a style still loading draws it itself, on "style.load"
     (when (and (changed? :draft :line :vias) (not (.-__dragged node)))
       (when (not= draft (:draft before)) (close-popup! node))
@@ -411,13 +421,13 @@
 (defn view
   "Props: `:draft`, its `:line` and `:vias` (coach.routes), `:here` a place on it to mark, `:theme`, `:ground` (\"map\" or
   one of coach.heat's) with `:map-key`, `:gravel?`, `:solid?`, `:straight?` how a round trip is finished,
-  `:start` where to begin without a route, `:act`.
+  `:start` where to begin without a route, `:known` the athlete's own tracks to show below it, `:act`.
   `:fit` and `:zoom` are counters: a new number shows the whole route, or goes nearer (up) or further (down)."
   [p]
   [:div.map.route-map
    {:replicant/key "route-map"
     :aria-label (t "Map. Tap to add a point to the route.")
-    :data-version (str (hash (dissoc p :act)))
+    :data-version (str (hash (-> (dissoc p :act) (update :known count))))
     :replicant/on-render
     (fn [{:replicant/keys [life-cycle node]}]
       (let [^js node node before (.-__props node)]

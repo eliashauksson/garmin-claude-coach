@@ -153,7 +153,8 @@ Rules that exist more than once, with no test that holds all the copies together
 - The strength program: phases and repetitions in `coach.strength` ↔ the strength rules in `training-principles.md` ↔ the words on the page
   (`weeks-card`). The exercises there ↔ `figures/strength.js` ↔ `exercise-texts` are held together by `figures-test`.
 - The route builder: which surfaces are paved, gravel or natural in `route/ground` ↔ in `resources/brouter/bike.brf` and `foot.brf`; the hundreds, tens
-  and ones of `route/setting` ↔ the head comments and formulas there; the ground colours in `route-map`'s `light` and `dark` ↔ `--paved` … `--straight` in app.css.
+  and ones of `route/setting` ↔ the head comments and formulas there; "Seek climbs": the factor 5 and the slopes 8 % and
+  15 % in `coach.hill-loops` ↔ `levelfactor` and `elevationbufferreduce` in both profiles; the ground colours in `route-map`'s `light` and `dark` ↔ `--paved` … `--straight` in app.css.
 
 `conventions_test` holds the pure namespaces to the lint list, and the files the app reads from the repository root to
 `build.clj` and the stop hook.

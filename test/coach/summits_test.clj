@@ -63,7 +63,8 @@
   (is (summits/eligible? "road_biking"))
   (is (not (summits/eligible? "virtual_ride")))
   (is (not (summits/eligible? "indoor_cycling")))
-  (is (not (summits/eligible? "treadmill_running"))))
+  (is (not (summits/eligible? "treadmill_running")))
+  (is (summits/eligible? nil)))
 
 (deftest visibility
   (is (summits/visible? {:prominence 45.0} 30))

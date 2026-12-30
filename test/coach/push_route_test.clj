@@ -23,7 +23,7 @@
     (doto (db/datasource (str f)) db/migrate!)))
 
 (defn- add! [ds]
-  (db/save-route! ds {:name "Hill" :sport "gravel" :pref 1 :flat false :closed false :points [[7.5 46.9] [7.5 46.91]]
+  (db/save-route! ds {:name "Hill" :sport "gravel" :pref 1 :climbs 0 :closed false :points [[7.5 46.9] [7.5 46.91]]
                       :line [[7.5 46.9 500 0] [7.5 46.91 520 0]]
                       :figures {:up 20 :down 0 :distance 1112 :seconds 200}}))
 

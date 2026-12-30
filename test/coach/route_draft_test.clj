@@ -80,7 +80,7 @@
         (is (= full (draft/change full draft/add-point a)))))))
 
 (deftest saved-id-test
-  (let [d     {:name "Hill" :sport "hike" :pref 1 :flat false :closed false :points [a b]}
+  (let [d     {:name "Hill" :sport "hike" :pref 1 :climbs 0 :closed false :points [a b]}
         as    (assoc d :as [7 (draft/question d)])
         way   (fn [distance up] {:figures {:distance distance :up up :seconds 60}})
         saved [(assoc (way 900 10) :id 6) (assoc (way 1500.2 40) :id 7)]]
@@ -99,3 +99,18 @@
            [(draft/device-for "garmin" nil services) (draft/device-for "garmin" 22 services)
             (draft/device-for "garmin" 0 services) (draft/device-for "garmin" nil {})
             (draft/device-for "coros" nil services)]))))
+
+(deftest preferring-new-ways
+  (let [d (with [a b] false)]
+    (is (not= (draft/question d) (draft/question (assoc d :explore true))) "another way, so it is looked for again")
+    (is (= (draft/question d) (draft/question (dissoc d :explore))) "a draft an older version kept")))
+
+(deftest drafts-of-older-versions
+  (let [old (-> (with [a b] false) (dissoc :climbs :explore) (assoc :flat true))]
+    (is (= [1 false nil] ((juxt :climbs :explore :flat) (draft/renewed old))) "climbs stay avoided")
+    (is (= 0 (:climbs (draft/renewed (assoc old :flat false)))))
+    (is (= 2 (:climbs (draft/renewed (assoc (with [a b] false) :climbs 2)))) "a new one stays as it is")
+    (testing "it still knows as which route it was saved"
+      (let [way {:figures {:distance 1500 :up 40}}
+            kept (assoc old :as [7 (select-keys old [:sport :pref :flat :closed :points])])]
+        (is (= 7 (draft/saved-id (draft/renewed kept) way [(assoc way :id 7)])))))))

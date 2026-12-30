@@ -898,6 +898,18 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
     routine on Sunday morning, each with a fitting reason; no warning by the app. Claude didn't pick the hips routine.
   - **Not checked:** a week of a real athlete, a real phone, Safari, the notes by a physiotherapist, the German and French texts by a native speaker. Five of the
     sixteen studies were read as abstracts only.
+- S39 (loops to new places and over peaks, three levels of climbing): approved and merged 2026-12-30. 956 tests. New column `routes.explore`, no new table and no new library.
+  - **Built:** a suggested loop has a goal: any, new places (prefers ways off the athlete's heatmap and says how much is new) or peaks (as many as fit, also only those not
+    reached yet). For drawn routes "Prefer new ones" and "Add the nearest peak". Climbing: avoid, normal, seek; for the first and the last the loop's points are chosen by the
+    terrain (`coach.hill-loops`). Plan: `docs/plans/s39-plan.md`.
+  - **Decided** (user): also when drawing; three levels of climbing; "Avoid climbs" has to find the flat way beside a river (it climbed 400 m on a hike); then the look.
+  - **Figures** (real engine and roads): "Avoid climbs" from one start, average of four directions: hike 12 km 109 to 44 m, 20 km 215 to 105 m, gravel 40 km 456 to 135 m. New
+    places: 86 % new on average for 15 km. Up to 10 s per direction, a 40 km gravel loop where the athlete has been a lot 27 to 50 s for all eight.
+  - **Reviews:** Codex and a second reader 14 findings, the reviewer 5 more in the fixes; the plan lists the most important. The corrections after the last look were tested,
+    not reviewed again.
+  - **Checks:** full tests, lint and a build without warnings from a clean checkout; the rules broken on purpose, each caught; on the user's computer a loop of both kinds and
+    an added peak on their own data.
+  - **Not checked:** a real phone, Safari, Windows, a small server, a walked loop; the German and French texts by a native speaker. Claude wrote the texts, Codex proposed corrections.
 - S35 (recipes): approved and merged 2026-12-30. No new table, no new library, no request to Claude, nothing leaves the machine.
   - **Built:** 36 recipes of the app's own (`coach.recipes`, pure); under each breakfast, lunch and dinner on the Eating page one that fits how the athlete eats, weighed for the day's
     training, for one to six people; favourites and "Not for me"; a page with all of them in the Wiki, with a search; a switch, on while the eating suggestions are. Plan: `docs/plans/s35-plan.md`.
