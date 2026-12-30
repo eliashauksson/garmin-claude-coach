@@ -4,14 +4,14 @@ Read this first after a break. Rewritten at the end of every step, and kept to a
 
 ## Where it stands
 
-The app is at v1.31.0, released and on the server since 2026-12-29. All steps up to S17, the wiki, are in v1.29.0. New in v1.30.0: the older training rules researched again, with new limits for the threshold gap and the long run; own sessions in the plan (S25); flyover videos of an activity (S20); animations of any time frame (S18); looking back at past activities, with repeated climbs and routes, records and a search (S28); a route builder for road, gravel, hiking and trail running (S26); wear of bikes, shoes and other gear (S24); better Claude models while the credit of a Max plan lasts (S30). New in v1.31.0, the same day: an animation saved as a video (S19), laps from the watch, with the same interval session before (S29), and sending a planned route to Garmin or COROS (S27). Merged since, not released: eating suggestions (S33), off until an athlete switches them on; an own choice of the pages in the menu and the cards on Today (S36), the same as before until an athlete edits it; strength programs with moving figures and logging (S31), empty until an athlete starts one; fuel and drink plans for long sessions and races (S34), shown while the eating suggestions are on; stretching routines in the weekly suggestions (S32), now with strength on one page, Strength & mobility, with sounds, short versions, warm-up sets, changes for today only and a goal for the week (S37); round trips up to 300 km, to new places or over peaks, and three levels of climbing in the route builder (S39); recipes weighed for the day's training (S35), shown while the eating suggestions are on; links to planned routes, a public page for each, and the way to Strava and Komoot (S38), links only where a server has them switched on.
+The app is at v1.32.0, released and on the server since 2026-12-30, with links to planned routes switched on there. All steps up to S17, the wiki, are in v1.29.0. New in v1.30.0: the older training rules researched again, with new limits for the threshold gap and the long run; own sessions in the plan (S25); flyover videos of an activity (S20); animations of any time frame (S18); looking back at past activities, with repeated climbs and routes, records and a search (S28); a route builder for road, gravel, hiking and trail running (S26); wear of bikes, shoes and other gear (S24); better Claude models while the credit of a Max plan lasts (S30). New in v1.31.0, the same day: an animation saved as a video (S19), laps from the watch, with the same interval session before (S29), and sending a planned route to Garmin or COROS (S27). New in v1.32.0: eating suggestions (S33), off until an athlete switches them on; an own choice of the pages in the menu and the cards on Today (S36), the same as before until an athlete edits it; strength programs with moving figures and logging (S31), empty until an athlete starts one; fuel and drink plans for long sessions and races (S34), shown while the eating suggestions are on; stretching routines in the weekly suggestions (S32), now with strength on one page, Strength & mobility, with sounds, short versions, warm-up sets, changes for today only and a goal for the week (S37); round trips up to 300 km, to new places or over peaks, and three levels of climbing in the route builder (S39); recipes weighed for the day's training (S35), shown while the eating suggestions are on; links to planned routes, a public page for each, and the way to Strava and Komoot (S38), links only where a server has them switched on.
 
 M1, the year in review (S1 to S8), is built and released. Its checks on the phone are open, so `m1` is not tagged yet. S9 to S17 came after it without a milestone of their own: training rules and plans for every main sport, the first interview, triathlon, the wiki. The next milestone is not drafted.
 
 ## Next action
 
-1. The checks below, on the server's v1.31.0. Then the user approves, and `m1` is tagged.
-2. v1.31.0 is released and on the server (2026-12-29). Releases and server updates are asked for separately.
+1. The checks below, on the server's v1.32.0. Then the user approves, and `m1` is tagged.
+2. v1.32.0 is released and on the server (2026-12-30). Releases and server updates are asked for separately.
 3. All sports chosen 2026-12-23 have plans. Once a real sample exists, split multisport watch recordings in a small separate step.
    Sending swims to Garmin is a small step of its own, after a session was sent once to a real account.
 4. Draft the next milestone with the user (documents only, approved like a plan).
@@ -21,6 +21,9 @@ M1, the year in review (S1 to S8), is built and released. Its checks on the phon
 Installation on Linux and Windows ARM computers remains untested. The GitHub workflow runs on neither ARM platform.
 
 v1.30.0 and v1.31.0: the smoke test ran in Chromium, not in Chrome (the user's choice); for v1.31.0 every page and the new features, not every button again. Not tried: a way or loop along real roads, the memory of the server while the route engine runs (about 1.3 GB is available, the engine needs about 320 MB).
+
+v1.32.0: the full smoke test, also in Chromium. Not tried: loops along real roads (the test copy has none), the 3D map's pins, and the picture for a link, which the slow
+test browser made only some of the time.
 
 The user, on the phone (one sitting):
 
@@ -73,7 +76,7 @@ Claude, after the release:
   on a phone.
 - S34: a talk in which the athlete names a meal like porridge (the one real talk left it out, and the prompt was changed after it); the plans with a real athlete's data and before a real race; the pages in Safari
   and on a phone. The README has no picture of them.
-- S35: before a release the user cooks two or three of the recipes; the pages with a real athlete's data, in Safari and on a phone.
+- S35: the user cooks two or three of the recipes (the release didn't wait for it); the pages with a real athlete's data, in Safari and on a phone.
 - S36: the edit lists on a real phone and in Safari; the German and French texts by a native speaker. The README's pictures of Today
   (`today.png`, `phone.png`) lack the Edit button and `arrange.png` lacks Eating: retake them on the user's computer.
 - S31: a real change of a program by Claude (a new one was tried once, by Claude, for a made-up runner); the gym view on a real phone and in Safari: the
@@ -83,8 +86,8 @@ Claude, after the release:
 - S37: the sounds on a real phone, also one set to silent; the pages in Safari; the figures' helping muscles by a physiotherapist.
 - S39: the new choices of the route builder on a real phone and in Safari; the time a loop to new places takes on the server; a loop walked or ridden for real.
   The README's `route.jpg` lacks them and the send button: retake it on the user's computer.
-- S38: the picture WhatsApp shows with a link; the shared page and the panel in Safari; a real upload to Strava and Komoot; `server-setup.sh --share` on a real server.
-  Before the release that brings it: remove the trial page from the user's server (it holds port 8079), then switch links on there (`docs/server.md`, step 12).
+- S38: the picture WhatsApp shows with a link; the shared page and the panel in Safari; a real upload to Strava and Komoot; `server-setup.sh --share` on a real
+  server (links were switched on by hand there); the first link of a real route, opened on a phone.
 - S10: a real plan for a 5K goal; tried once with a made-up runner only.
 - Check the first real weekly plans two weeks ahead and after a recovery week, and Monday's signals.
 

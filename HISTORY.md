@@ -951,3 +951,7 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
 - Stretching, guided mode (direct, 2026-12-30): when "Next" ended the last stretch, "Close" did nothing and no other routine started until a reload, as the stopped clock was made
   anew without its timer. Found by the smoke test before v1.32.0; browser code, so without an automatic test.
 - Shared routes (direct, 2026-12-30): the pin of the start stood one pin's height too low on the friends' page, as the map's own class was overwritten. Found by the same smoke test.
+- v1.32.0 (S31 to S39, three fixes): released 2026-12-30 from 2578fc0 and put on the server the same day, after a backup for each athlete.
+  It answered with the new version after 12 s, the installed file is the released one, and no activity, workout or feedback was lost. The trial page of S38 was taken off; links to planned
+  routes are on for all three athletes (port 10000). From outside, only that port answers, with "not found" for the start page and the dashboard's addresses. No real route was shared for the check.
+  - **Before it:** the full smoke test in Chromium and the update from v1.31.0 on a copy of the made-up data. It found the three faults above; the jar had not been built since v1.31.0.
