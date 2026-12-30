@@ -943,6 +943,6 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - **Reviews:** the `reviewer` 7 findings, Codex 10, two of them the same; all fixed or written down. The most important: "Stop sharing" could be undone by a link still being made;
     the pages stayed open when `sharing.edn` was removed; the setup script could take a port in use. Known limit: a restored backup brings back links stopped since. The fixes were
     tested, not reviewed again.
-  - **Checks:** 986 tests, lint and a build without warnings from a clean checkout (one test still had an old text; put right and run again by itself); rules broken on purpose, each
+  - **Checks:** 1002 tests, with S37 merged in, lint and a build without warnings from a clean checkout; rules broken on purpose, each
     caught; the panel in Chromium, desktop and phone; on the user's server only the shared page answered from outside.
   - **Not checked:** WhatsApp's picture, Safari, a real upload to Strava or Komoot, the setup script's `--share` on a real server, the German and French texts by a native speaker.
