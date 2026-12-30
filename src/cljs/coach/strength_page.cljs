@@ -153,13 +153,20 @@
   (let [{:keys [equipment reps phase]} (:program (data))]
     {:equipment equipment :reps reps :keep? (= "keep" phase)}))
 
+(defn- for-swaps
+  "What a swap for today needs. The open session keeps it, as the page may be opened again without a connection."
+  []
+  (when-let [{:keys [today earlier program]} (data)]
+    (when today {:today today :earlier earlier :goal_date (:goal_date program)})))
+
 (defn- begin! [letter after? short?]
   (let [{:keys [program today]} (data)]
     (live! (constantly (assoc (session/begin {:id (new-id) :date (ui/iso-today) :session (name letter)
                                               :program (:id program)
                                               :after? after? :short? short?
                                               :entries (get today letter) :equipment (:equipment program)})
-                              :ctx (context))))
+                              :ctx (context) :swap (for-swaps))))
+    (set-now! dissoc :short?) ; for this session only
     (go! (if after? "after" "gym"))))
 
 (defn- days-since [date] (quot (- (js/Date.parse (ui/iso-today)) (js/Date.parse date)) 86400000))
@@ -168,13 +175,12 @@
   "The ids that can stand in today for the exercise shown in the open session `live`."
   [{:keys [items equipment] :as live}]
   (strength/swaps (session/item live) (mapcat (juxt identity :for) items) equipment
-                  (some-> (get-in (data) [:program :goal_date]) days-since -)))
+                  (some-> (:goal_date (or (for-swaps) (:swap live))) days-since -)))
 
 (defn- swap-today! [id]
-  (let [{:keys [today logs]} (data)]
+  (let [{:keys [ctx swap]} (:live (now))]
     (when-not (str/blank? id)
-      (live! session/swap-today (session/swap-entry id {:today today :logs logs :ctx (:ctx (:live (now)))
-                                                        :days days-since})))))
+      (live! session/swap-today (session/swap-entry id (assoc (or (for-swaps) swap) :ctx ctx :days days-since))))))
 
 (defn- finish! []
   (let [{:keys [id again? ctx date] :as live} (:live (now))

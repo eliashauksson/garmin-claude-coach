@@ -9,8 +9,8 @@
   (merge {:id id :date (str "2027-02-0" day) :session_id "GYM_LOWER" :status status} more))
 (defn- routine [day status] {:date (str "2027-02-" day) :session_id "STRETCH_LEGS" :status status})
 
-(defn- goal [plan & [logs]]
-  (let [{:keys [strength stretching]} (mobility/week-goal plan logs "2027-02-01" "2027-02-07")]
+(defn- goal [plan & [logs recorded]]
+  (let [{:keys [strength stretching]} (mobility/week-goal plan logs recorded "2027-02-01" "2027-02-07")]
     [((juxt :done :total) strength) ((juxt :done :total) stretching)]))
 
 (deftest the-goal-of-the-week
@@ -25,17 +25,18 @@
     (is (= [[0 1] [0 1]] (goal {:workouts [(gym 1 1 "missed") (gym 2 2 "skipped")]
                                 :stretches [(routine "01" "planned") (routine "02" "skipped")]}))))
   (testing "strength without a planned session counts, once a day"
-    (is (= [2 2] (first (goal {:workouts [(gym 1 1 "done")] :extra [{:date "2027-02-04" :sport "strength_training"}
-                                                                    {:date "2027-02-05" :sport "yoga"}]}
-                              [{:date "2027-02-04" :workout_id nil} {:date "2027-01-30" :workout_id nil}])))
-        "its log and its recording are one")
+    (is (= [2 2] (first (goal {:workouts [(gym 1 1 "done")]}
+                              [{:date "2027-02-04" :workout_id nil} {:date "2027-01-30" :workout_id nil}]
+                              ["2027-02-01" "2027-02-04"])))
+        "its log and its recording are one, and the recording of the planned one isn't another")
+    (is (= [1 1] (first (goal {} nil ["2027-02-03"]))) "only the watch has it, in a week without a plan")
     (is (= [1 1] (first (goal {:workouts [(gym 1 1 "done")]} [{:date "2027-02-01" :workout_id 1}])))
         "the log that ticked off the planned one isn't another")
     (is (= [1 1] (first (goal {:workouts [(gym 1 1 "done")]} [{:date "2027-02-01" :workout_id nil}])))
         "nor is one on that day that the watch had ticked off first")
     (is (= [1 2] (first (goal {:workouts [(gym 1 3 "planned") (gym 2 5 "planned" )]} [{:date "2027-02-02"}]))))
-    (is (= [1 1] (first (goal {:workouts [(gym 9 2 "done" {:session_id "OWN_GYM" :own true})]
-                               :extra [{:date "2027-02-02" :sport "strength_training" :workout_id 9}]})))
+    (is (= [1 1] (first (goal {:workouts [(gym 9 2 "done" {:session_id "OWN_GYM" :own true})]}
+                              nil ["2027-02-02"])))
         "the athlete's own session is what was done, not what the plan wants")))
 
 (deftest the-next-routine
@@ -45,6 +46,7 @@
   (is (nil? (mobility/next-stretch {} "2027-02-02"))))
 
 (deftest it-only-counts
-  (testing "nothing on the server reads the goal, so no load, rule or warning can depend on it"
-    (is (= [] (for [f (file-seq (io/file "src/clj")) :when (and (.isFile f) (str/includes? (slurp f) "coach.mobility"))]
-                (str f))))))
+  (testing "nothing but its own page reads the goal, so no load, rule, warning or length can depend on it"
+    (is (= ["mobility.cljc" "mobility.cljs"]
+           (sort (for [f (file-seq (io/file "src")) :when (and (.isFile f) (str/includes? (slurp f) "coach.mobility"))]
+                   (.getName f)))))))

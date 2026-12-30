@@ -1,12 +1,18 @@
 (ns coach.sound
   "Short tones for the guided stretching routine and the end of a rest, made in the browser (Web Audio), without files
-  or a voice. A phone allows them only once a tap has started them (`unlock!`), and keeps quiet when it is set to
-  silent. Whether they are on belongs to the device, not to the athlete: it is kept in the browser."
+  or a voice. A phone allows them only once a tap has started them (`unlock!`); whether one set to
+  silent keeps quiet differs from phone to phone. Whether they are on belongs to the device, not to the athlete: it is
+  kept in the browser."
   (:require [coach.i18n :refer [t]]))
 
 (def ^:private stored "sounds")
 
-(defn on? [] (try (not= "off" (.getItem js/localStorage stored)) (catch :default _ true)))
+(defonce ^:private switched (atom nil)) ; :on or :off once tapped here, as a browser may refuse to keep it
+
+(defn on? []
+  (if-let [s @switched]
+    (= :on s)
+    (try (not= "off" (.getItem js/localStorage stored)) (catch :default _ true))))
 
 (defonce ^:private audio (atom nil))
 
@@ -44,6 +50,7 @@
 
 (defn toggle! "Switches the sounds; turned on, one is heard, so that the loudness can be set." []
   (let [now-on? (not (on?))]
+    (reset! switched (if now-on? :on :off))
     (try (.setItem js/localStorage stored (if now-on? "on" "off")) (catch :default _ nil))
     (when now-on? (unlock!) (js/setTimeout #(play! :hold) 150))))
 

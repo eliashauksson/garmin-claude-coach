@@ -74,4 +74,6 @@ Decided while building:
 
 **After the third look (2026-12-30)** the user chose two ideas from other apps: main muscles in red and helping ones in orange, with a legend under the figure, and strong lines between muscle groups. Which muscles help was set from general anatomy, compared with [NASM on the squat](https://blog.nasm.org/biomechanics-of-the-squat) and [an open textbook for the upper body](https://ecampusontario.pressbooks.pub/humanmovement/?p=2126); the rest has no source of its own.
 
+**Final review (2026-12-30):** Codex 10 findings, the `reviewer` 8, five of them the same. Fixed: a swap works without a connection, keeps clear of heavy legs before the goal, and takes the weight from the exercise's own newest log, however old, also when the program has it in the other session; warm-up sets follow a weight changed on the page; "Short" holds for one session; the switch for the sounds works in a browser that keeps nothing; strength only the watch recorded counts for the week without a plan, too; undoing a swap also clears the mistake shown; the guide no longer promises silence on a silent phone. The two tests that proved too little are stronger. The sounds have no automatic test, as the project has none for browser code; that nothing sounds while they are off was tried in Chromium.
+
 Not checked: how the sounds are heard on a real phone, Safari.

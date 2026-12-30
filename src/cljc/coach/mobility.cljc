@@ -1,8 +1,7 @@
 (ns coach.mobility
   "Pure. The week on the page \"Strength & mobility\": its goal and what comes next. It only counts what the plan holds
   and what was done; no load, rule or warning reads it."
-  (:require [clojure.string :as str]
-            [coach.sport :as sport]))
+  (:require [clojure.string :as str]))
 
 (defn- strength? "Whether a planned session is strength training of the coach's; the athlete's own begin with OWN_." [w]
   (str/starts-with? (str (:session_id w)) "GYM"))
@@ -15,15 +14,15 @@
 
 (defn week-goal
   "{:strength {:done :total} :stretching {:done :total}} of the days [from, to]. `plan`: the answer of /api/plan;
-  `logs`: the strength logs. What was skipped is no goal; a missed session stays one, as it can be made up for. Strength
-  without a planned session counts too, once a day. A routine started without a plan isn't kept anywhere, so it isn't
-  counted."
-  [{:keys [workouts stretches extra]} logs from to]
+  `logs`: the strength logs; `recorded`: the days with strength training on the watch. What was
+  skipped is no goal; a missed session stays one, as it can be made up for. Strength without a planned session counts
+  too, once a day. A routine started without a plan isn't kept anywhere, so it isn't counted."
+  [{:keys [workouts stretches]} logs recorded from to]
   (let [now     (filter (in? from to) workouts)
         wanted  (remove #(= "skipped" (:status %)) (filter strength? now))
         by-id   (set (map :id wanted))
         besides (concat (remove (comp by-id :workout_id) logs)
-                        (filter #(= :strength (sport/session-kind (:sport %))) extra))
+                        (map #(hash-map :date %) recorded))
         ;; a log on the day of a planned session done belongs to it, whichever of the two came first
         ticked  (set (map :date (filter #(= "done" (:status %)) wanted)))
         days    (into #{} (comp (filter (in? from to)) (map :date) (remove ticked)) besides)]

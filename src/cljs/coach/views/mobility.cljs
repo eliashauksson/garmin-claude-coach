@@ -27,9 +27,9 @@
      [:b (t "{0} of {1}" done total)] [:div.sub label]
      [:div.track {:aria-hidden "true"} [:i {:style {:width (str (* 100 (/ done total)) "%") :background color}}]]]))
 
-(defn- week-card [plan logs today]
+(defn- week-card [plan {:keys [logs recorded]} today]
   (let [monday (ui/monday today)
-        {:keys [strength stretching]} (mobility/week-goal plan logs monday (ui/add-days monday 6))]
+        {:keys [strength stretching]} (mobility/week-goal plan logs recorded monday (ui/add-days monday 6))]
     (ui/card {}
              [:h2 (t "This week")]
              (if (zero? (+ (:total strength) (:total stretching)))
@@ -79,6 +79,6 @@
      [:div.page-head [:div.title (ui/back-link) [:h1 (t "Strength & mobility")]]]
      (for [u (urls) :let [e (get errors u)] :when e]
        [:div.error {:replicant/key u} (t "Could not load: {0}" e)])
-     (when (and plan d) (week-card plan (:logs d) today))
+     (when (and plan d) (week-card plan d today))
      (when d (strength-card d (get-in ui [:strength :live]) today))
      (when plan (stretching-card plan today))]))

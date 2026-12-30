@@ -146,25 +146,26 @@
 (defn unskip [s] (update-in s [:items (:i s)] dissoc :skip?))
 
 (defn swap-entry
-  "Exercise `id` with its :target for one day: as the program has it `today` ({:A [entry] :B [entry]}), else from its
-  own earlier `logs`, the newest first, or without a weight. `ctx` as in `next-time`; `days`: how long ago a day was,
-  as the break counted is the one from this exercise."
-  [id {:keys [today logs ctx days]}]
-  (or (some #(when (and (= id (:exercise %)) (not (:rest %))) %) (mapcat today strength/letters))
-      (let [e  (strength/fresh id)
-            ls (for [l logs, x (:exercises l) :when (strength/same-exercise? e x)]
-                 (assoc (select-keys x [:plan :sets]) :date (:date l)))]
-        (cond-> (assoc e :target (strength/target e (assoc ctx :logs ls :away (some-> (first ls) :date days))))
-          (seq ls) (assoc :last (first ls))))))
+  "Exercise `id` with its :target for one day: an entry of the program where it has one (`today`, {:A [entry]
+  :B [entry]}), the weight from its own `earlier` logs ([{:exercise :logs}], the newest first). `ctx` as in
+  `next-time`; `days`: how long ago a day was, as the break counted is the one from this exercise."
+  [id {:keys [today earlier ctx days]}]
+  (let [mine #(when (= id (:exercise %)) %)
+        e    (or (some #(when-not (:rest %) (mine %)) (mapcat #(get today %) strength/letters)) (strength/fresh id))
+        ls   (:logs (some mine earlier))]
+    (cond-> (assoc (dissoc e :last)
+                   :target (strength/target e (assoc ctx :logs ls :away (some-> (first ls) :date days))))
+      (seq ls) (assoc :last (first ls)))))
 
 (defn warm-up
   "The warm-up sets to show before the exercise at hand: it is the first heavy one with a weight, and nothing of it is
-  done yet."
-  [{:keys [items i equipment]}]
-  (let [heavy (fn [{:keys [plan skip?] :as it}]
-                (when (and (not skip?) (weighs? it equipment)) (seq (strength/warm-up it (:kg plan)))))
-        first-heavy (first (keep-indexed #(when (heavy %2) %1) items))]
-    (when (and (= i first-heavy) (empty? (:sets (nth items i)))) (heavy (nth items i)))))
+  done yet. They follow the weight set on the page, not only the planned one."
+  [{:keys [items i equipment now]}]
+  (let [heavy (fn [j {:keys [plan skip?] :as it}]
+                (when (and (not skip?) (weighs? it equipment))
+                  (seq (strength/warm-up it (:kg (if (= i j) now plan))))))
+        first-heavy (first (keep-indexed #(when (heavy %1 %2) %1) items))]
+    (when (and (= i first-heavy) (empty? (:sets (nth items i)))) (heavy i (nth items i)))))
 
 (defn- done [it] (vec (keep clean-set (:sets it))))
 

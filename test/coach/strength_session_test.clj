@@ -159,22 +159,28 @@
     (is (= 0 (session/progress (session/skip-today s))))))
 
 (deftest what-a-swap-starts-with
-  (let [today {:A entries :B [{:exercise "goblet" :sets 3 :reps 10 :target {:sets 3 :reps 6 :kg 26}}
+  (let [today {:A entries :B [{:exercise "goblet" :sets 3 :reps 10 :kg 26 :target {:sets 3 :reps 6 :kg 26}}
                               {:exercise "lunge" :rest true :target {:sets 3 :reps 6 :kg 10}}]}
-        log   (fn [date kg] {:date date :exercises [{:exercise "hipthrust" :plan {:sets 2 :reps 6 :kg kg}
-                                                     :sets [{:reps 6 :kg kg} {:reps 6 :kg kg}]}]})
-        with  (fn [id logs ago] (:target (session/swap-entry id {:today today :logs logs :days {"b" ago}
+        log   (fn [date kg] {:date date :plan {:sets 2 :reps 6 :kg kg} :sets [{:reps 6 :kg kg} {:reps 6 :kg kg}]})
+        with  (fn [id logs ago] (:target (session/swap-entry id {:today today :days {"b" ago}
+                                                                 :earlier [{:exercise "row" :logs [(log "b" 10)]}
+                                                                           {:exercise id :logs logs}]
                                                                  :ctx {:equipment "gym" :reps 6}})))]
     (is (= 26 (:kg (with "goblet" [] 0))) "as the program has it in the other session")
     (is (= [nil :find] ((juxt :kg :change) (with "lunge" [] 0))) "one the goal leaves out isn't taken from there")
     (is (= [82.5 :up] ((juxt :kg :change) (with "hipthrust" [(log "b" 80) (log "a" 60)] 7))) "from its own newest log")
     (is (= [70 :back] ((juxt :kg :change) (with "hipthrust" [(log "b" 80)] 60)))
-        "60 days ago: 10% less than the 80 held is 72, in steps of 2.5")))
+        "60 days ago: 10% less than the 80 held is 72, in steps of 2.5")
+    (is (= [20 :back] ((juxt :kg :change) (with "goblet" [(log "b" 24)] 60)))
+        "also one of the other session, whatever was trained since: 21.6 in steps of 2")
+    (is (= [nil :find] ((juxt :kg :change) (:target (session/swap-entry "goblet" {:ctx {:equipment "gym"}}))))
+        "without anything known about the program")))
 
 (deftest warming-up-in-the-session
   (let [sets (fn [s] (map :kg (session/warm-up s)))
         s    (begun)]
     (is (= [35 52.5] (sets s)) "half and three quarters of 70")
+    (is (= [20 30] (sets (nth (iterate #(session/nudge % :kg -1) s) 12))) "70 made 40 on the page: 20 and 30")
     (is (empty? (sets (session/set-done s 0))) "not once a set is done")
     (is (empty? (sets (session/goto s 1))) "not before another exercise")
     (is (empty? (sets (begun {:equipment "none"}))))

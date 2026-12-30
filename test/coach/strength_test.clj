@@ -1,7 +1,8 @@
 (ns coach.strength-test
   "The rules of a strength program. The expected values are worked out by hand from docs/plans/s31-plan.md."
   (:require [clojure.test :refer [are deftest is testing]]
-            [coach.strength :as strength]))
+            [coach.strength :as strength]
+            [coach.strength-sports :as sports]))
 
 (defn- split [weeks & [ongoing?]]
   (mapv (juxt :id :from :to) (strength/phases weeks ongoing?)))
@@ -226,7 +227,9 @@
   (is (= ["squat" "bridge"]
          (map :exercise (strength/short-version [{:exercise "squat"} {:exercise "split" :rest true} {:exercise "bridge"}
                                                  {:exercise "plank"}]))) "the first two that aren't left out")
-  (is (= [{:exercise "squat"}] (strength/short-version [{:exercise "squat"}]))))
+  (is (= [{:exercise "squat"}] (strength/short-version [{:exercise "squat"}])))
+  (is (= 26 (strength/minutes (strength/short-version (:A (sports/suggestion :running "gym")))))
+      "two exercises of 3 sets: 6 x 3 + 8.5"))
 
 (deftest warming-up
   (testing "5 at half, 3 at three quarters, rounded down by hand to what can be loaded"

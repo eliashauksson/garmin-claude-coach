@@ -316,7 +316,7 @@
         rests   (filter :rest entries)
         all     (remove :rest entries)
         brief   (strength/short-version entries)
-        short?  (and (:short? u) (> (count all) (count brief)))
+        short?  (boolean (and (:short? u) (> (count all) (count brief))))
         doing   (if short? brief all)]
     (list
      (when live
@@ -494,7 +494,7 @@
            [:h2.fig-h (t "Only today")]
            (if-let [was (:for it)]
              (list [:p.sub (t "In place of {0}. Your program stays as it is." (exercise-name was))]
-                   (button {:class "btn-ghost" :on {:click [(act :live :swap-back)]}}
+                   (button {:class "btn-ghost" :on {:click [(act :live :swap-back) [:set-in-ui :strength :fig nil]]}}
                            (t "Do {0} after all" (exercise-name was))))
              [:p.sub (t "Machine taken, or something hurts? Your program stays as it is.")])
            (when (seq ids)
