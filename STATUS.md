@@ -78,8 +78,8 @@ Claude, after the release:
   (`today.png`, `phone.png`) lack the Edit button and `arrange.png` lacks Eating: retake them on the user's computer.
 - S31: a real change of a program by Claude (a new one was tried once, by Claude, for a made-up runner); the gym view on a real phone and in Safari: the
   figures, the screen that stays on, a session without a connection; a session that the watch recorded too. The README has no picture of the page.
-- S32: a real weekly suggestion with stretching routines (the user agreed to one paid trial on made-up data; it needs their computer); the guided mode on a
-  real phone and in Safari: the screen staying on; the notes by a physiotherapist.
+- S32: a real athlete's week with stretching routines (one for a made-up runner was good); the guided mode on a real phone and in Safari: the screen
+  staying on; the notes by a physiotherapist.
 - S10: a real plan for a 5K goal; tried once with a made-up runner only.
 - Check the first real weekly plans two weeks ahead and after a recovery week, and Monday's signals.
 

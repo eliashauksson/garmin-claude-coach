@@ -885,14 +885,16 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - **Tried for real** (on the user's computer, agreed): one talk of a made-up runner, 3 requests, $0.07; it asked, proposed the text and the plan used it, but left out the porridge
     before the race. The prompt was changed after that and not tried again.
   - **Not checked:** a real athlete's data, a real race, a real phone, Safari, the German and French texts by a native speaker. Claude wrote the texts, not Codex.
-- S32 (stretching routines): approved 2026-12-29. 892 tests. One new table (`stretch_prefs`), no new library.
+- S32 (stretching routines): approved 2026-12-29, merged 2026-12-30. 927 tests. One new table (`stretch_prefs`), no new library.
   - **Built:** the weekly suggestions bring short stretching routines, mornings and evenings, accepted one by one and shown on Plan, Today, the day and the calendar; the page
     Stretching under More: 15 stretches with a moving figure, how to do them, what to feel and common mistakes; routines per main sport that the athlete changes ("Always include",
     taking out, stiff places); a guided mode with a clock. A routine is no session: no load, never missed, never sent to a watch. Plan: `docs/plans/s32-plan.md`.
   - **Decided** (user): the coach places them in the weekly suggestions; the prototype and the look; science per sport (`docs/research/sport-training.md`).
   - **Reviews:** Codex 10 findings, the `reviewer` 10, 17 different ones; fixed, except the dose of some routines, kept as in the prototype. The most important: a week turned down
     except for its routine was planned again, at a cost each time; deleting the season plan left routines behind; "Done" could claim a routine that wasn't saved. The fixes, and the
-    merge with S31, S33 and S36, were tested, not reviewed again.
+    merge with S31, S33, S34 and S36, were tested, not reviewed again.
   - **Checks:** full tests, lint and a build without warnings; the rules broken on purpose, each caught; the guided mode and the week's suggestion clicked through in Chromium.
-  - **Not checked:** a real suggestion from Claude with routines, a real phone, Safari, the notes by a physiotherapist, the German and French texts by a native speaker. Five of the
+  - **Tried for real** (on the user's computer, agreed): one week for a made-up runner with stiff calves and hips, $0.11: legs on Monday, Wednesday and Friday evening, the moving
+    routine on Sunday morning, each with a fitting reason; no warning by the app. Claude didn't pick the hips routine.
+  - **Not checked:** a week of a real athlete, a real phone, Safari, the notes by a physiotherapist, the German and French texts by a native speaker. Five of the
     sixteen studies were read as abstracts only.
