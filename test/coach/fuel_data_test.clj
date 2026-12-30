@@ -11,6 +11,7 @@
             [coach.eating :as eating]
             [coach.eating-data :as eating-data]
             [coach.fuel-data :as data]
+            [coach.planner :as planner]
             [coach.season :as season]
             [next.jdbc :as jdbc]))
 
@@ -137,10 +138,11 @@
       (testing "and a step more after two weeks with a good one"
         (data/save! ds (day -20) {:usual 30})
         (is (= 30 (:used (data/page ds today))))
-        (done! ds 2 -2 150 {:stomach "good"})
-        (is (= 30 (:used (data/page ds today))) "the bad one still weighs against it")
-        (done! ds 3 -1 150 {:stomach "good"})
-        (is (= 45 (:used (data/page ds today))))))
+        (data/save! ds (day -40) {:usual 30})
+        (done! ds 2 -22 150 {:stomach "good"})
+        (is (= 30 (:used (data/page ds today))) "up, and the bad one three days ago takes it back")
+        (done! ds 3 -5 150 {:stomach "good"})
+        (is (= 45 (:used (data/page ds today))) "twice up and once back")))
     (is (thrown? clojure.lang.ExceptionInfo (analysis/save-feedback! ds 2 {:stomach "fine"})))
     (is (= ["good" nil] ((juxt :stomach :fuel_items) (analysis/activity ds 2))))))
 
@@ -171,3 +173,35 @@
       (let [get (:get (second (#'api/fuel-routes ds)))
             answer (json/read-str (:body (get {:query-params {"session" (str id)}})) :key-fn keyword)]
         (is (= [(day 2) 150] ((juxt :date :min) (:plan answer))))))))
+
+(deftest the-chat-and-the-planner-only-while-it-is-on
+  (let [ds (temp-ds)]
+    ;; the planner looks at the real day
+    (done! ds 1 (dec (season/days-between today (season/today))) 150 {:rpe 5 :fuel_items ["gel"] :stomach "bad"})
+    (with-redefs [athlete/eating (constantly nil) athlete/race (constantly nil) athlete/sport (constantly :running)]
+      (let [recent (fn [] (first (:recent_activities (planner/context ds (season/monday (season/today))))))]
+        (is (= ["bad" ["Gel"]] ((juxt :stomach :ate) (recent))))
+        (eating-data/save-settings! ds {:on false})
+        (is (= [5 nil nil] ((juxt :rpe :stomach :ate) (recent))) "switched off: the effort, not the food")))))
+
+(deftest all-of-a-request-or-nothing
+  (let [ds (temp-ds)]
+    (with-athlete {}
+      (data/save! ds today {:usual 45})
+      (is (thrown? Exception
+                   (data/save! ds today {:usual 60 :test {:before 700 :after 69 :minutes 60 :weather "mild"}})))
+      (is (= 45 (:usual (data/page ds today)))))))
+
+(deftest the-meals-and-the-plan-name-the-same-amount
+  (let [ds (temp-ds)]
+    (plan! ds 0 "LONG" 180)
+    (with-athlete {}
+      (data/save! ds today {:usual 45})
+      (let [during (some #(when (= "during" (:id %)) (:session %))
+                         (:meals (first (:days (eating-data/page ds today)))))]
+        (is (= [45 45] (:per_hour during)))
+        (is (= 45 (:g (first (:parts (:next (data/page ds today)))))))))
+    (with-athlete {:race {:name "City Triathlon" :date today :goal_s 18000} :sport :triathlon}
+      (is (= ["What to eat and drink in each part of the race is in its fuel and drink plan."]
+             (some #(when (= "during" (:id %)) (map :text (:lines %)))
+                   (:meals (first (:days (eating-data/page ds today))))))))))

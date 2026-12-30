@@ -47,9 +47,19 @@
       (is (<= 0 lo hi 800) [rate h kg])
       (is (<= hi (+ 1e-6 (* 1000 rate))) [rate h kg])
       (is tested?)
-      ;; 50 ml an hour is what the rounding may cost
       (is (= short? (> (lost 800) (+ 1e-9 (* 0.02 kg)))) [rate h kg])
-      (when-not short? (is (<= (lost (+ lo 50)) (+ 1e-6 (* 0.02 kg))) [rate h kg]))))
+      (when-not short? (is (<= (lost lo) (+ 1e-6 (* 0.02 kg))) [rate h kg]))))
+  (testing "a triathlon of 5 hours, 0.6 of them in the water, at 1 l an hour: 5 - 1 l in 4.4 hours are 909 ml an hour"
+    (is (= [800 true] ((juxt (comp second :ml) :short?) (fuel/fluid [(sweats 1 "mild")] "mild" 50 5 4.4))))
+    (is (= [true false] (for [kind [:triathlon :ride]]
+                          (:short (fuel/plan {:kind kind :min 300} (assoc me :kg 50)
+                                             {:race? true :tests [(sweats 1 "mild")]}))))))
+  (is (= [700 true] ((juxt (comp second :ml) :short?) (fuel/fluid [(sweats 0.7 "mild")] "mild" 48 12 10)))
+      "744 ml an hour would be needed, but that is more than they sweat")
+  (testing "24 hours at 0.645 l and 48 kg: 605 ml an hour are needed, which steps of 50 would miss"
+    (let [{[lo hi] :ml :keys [short?]} (fuel/fluid [(sweats 0.645 "mild")] "mild" 48 24)]
+      (is (<= 605 lo hi 645))
+      (is (false? short?))))
   (testing "tests in the same weather are averaged"
     (is (= 600 (second (:ml (fuel/fluid [(sweats 0.5 "mild") (sweats 0.7 "mild") (sweats 2 "hot")] "mild" 70 3))))))
   (testing "without a test in such weather the usual range, but not more than on a hotter day"
@@ -62,15 +72,18 @@
   (is (= {:g 45 :range [60 90] :low? true :next 60} (fuel/target [60 90] 45)))
   (is (= {:g 60 :range [30 60] :low? false} (fuel/target [30 60] 90)) "never beyond the range")
   (let [used (fn [logs day] (fuel/practised {:g 30 :day 100} logs day))
-        good {:day 105 :stomach "good"} bad {:day 110 :stomach "bad"}]
-    (is (nil? (fuel/practised nil [good] 200)) "they never said")
-    (is (= 90 (fuel/practised {:g 90 :day 100} [good] 200)) "90 g is the most that is planned")
-    (is (= [30 45 45] [(used [good] 113) (used [good] 114) (used [good] 200)])
-        "after 14 days, a step for each good one")
+        good (fn [day] {:day day :stomach "good"}) bad (fn [day] {:day day :stomach "bad"})]
+    (is (nil? (fuel/practised nil [(good 120)] 200)) "they never said")
+    (is (= 90 (fuel/practised {:g 90 :day 100} [(good 120)] 200)) "90 g is the most that is planned")
+    (is (= [30 45] [(used [(good 113)] 200) (used [(good 114)] 200)]) "two weeks after they said it")
+    (is (= [45 60] [(used [(good 114) (good 127)] 200) (used [(good 128) (good 114)] 200)]) "and after the last step")
+    (is (= 45 (used (map good [156 157 158 159]) 200)) "four good days in a row after a long break are one step")
+    (is (= 30 (used [(good 120)] 119)) "nothing from after the day")
     (is (= 30 (used [] 200)) "time alone is no practice")
     (is (= 30 (used [{:day 99 :stomach "good"}] 200)) "from before they said it")
-    (is (= [30 45] [(used [good bad] 200) (used [good bad (assoc good :day 120)] 200)])
-        "a bad one takes a step back")))
+    (is (= [30 30 45] (map #(used (into [(good 114) (bad 120)] %) 200) [[] [(good 133)] [(good 134)]]))
+        "a bad one takes a step back, and the two weeks start again")
+    (is (= 30 (used [(bad 101) (bad 102)] 200)) "never below what they said")))
 
 (deftest own-fuels-first
   (let [p (fn [fuels & [context kind]]
@@ -201,3 +214,30 @@
           :let [p (fuel/plan (run minutes) me {:tests [(sweats rate "mild")]})]]
     ;; whole bottles, so half a one over at most
     (is (<= (* 0.5 (:bottles (:pack (first (:parts p))))) (+ 0.25 (* rate (/ minutes 60.0)))) [rate minutes])))
+
+(deftest own-food-and-the-way-of-eating
+  (let [milk (own "Milk rice" "other" 30 :contains ["milk"])]
+    (is (contains? (set (ids (fuel/plan (run 180) (assoc me :fuels [milk]) {}))) "own:milk rice"))
+    (is (not-any? :own (items (fuel/plan (run 180) (assoc me :way "vegan" :fuels [milk]) {})))
+        "vegan, nothing else said")))
+
+(deftest no-gluten-before-a-race
+  (doseq [amounts? [true false] race? [true false]
+          :let [words (fn [avoid]
+                        (let [p (fuel/plan (run 180) (assoc me :avoid avoid :amounts? amounts?) {:race? race?})]
+                          (str/join " " (map :text (concat (:before p) (:loading p))))))]]
+    (is (not (re-find #"pasta|bread" (words ["gluten"]))))
+    (is (re-find #"pasta|bread" (words [])))))
+
+(deftest what-fits-is-packed
+  (let [p (fuel/plan {:kind :ride :min 180 :hard true}
+                     (assoc me :fuels [(own "Water" "drink" 0) (own "Small" "bar" 20) (own "Big" "bar" 90)])
+                     {:used 60})]
+    (is (== 180 (:g (:pack (first (:parts p))))) "60 g for 3 hours: 90 and 20 fit, then 20 more often")))
+
+(deftest no-carbohydrate-from-a-drink-that-may-not-be-drunk
+  (doseq [rate [0.1 0.15 0.3] minutes [120 180]
+          :let [p (fuel/plan {:kind :ride :min minutes} me {:tests [(sweats rate "mild")]})
+                mixed (or (some #(when (:drink %) (:n %)) (items p)) 0)]]
+    (is (<= (* 500 mixed) (+ 1e-6 (* 1000 rate (/ minutes 60)))) [rate minutes])
+    (is (<= (Math/abs (- (:g (:pack (first (:parts p)))) (* 30 (/ minutes 60)))) 15) "solid food brings the rest")))

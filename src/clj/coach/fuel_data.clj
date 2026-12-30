@@ -10,40 +10,24 @@
             [coach.fuel :as fuel]
             [coach.i18n :as i18n]
             [coach.plan :as plan]
-            [coach.season :as season]))
+            [coach.season :as season]
+            [next.jdbc :as jdbc]))
 
 (def race-days "The race plan shows from this many days before the race." 14)
 (def ^:private tests-kept "Older sweat tests are dropped." 30)
 
 (defn- tests [ds] (vec (db/state-json ds :fuel_tests)))
-(defn- usual [ds] (db/state-json ds :fuel_usual))
 (defn- restored "{id time}, the ids as strings: an own fuel's has a colon." [ds]
   (update-keys (db/state-json ds :fuel_restored) #(subs (str %) 1)))
 (defn- weather-of [ds k] (get (db/state-json ds :fuel_weather) (keyword k)))
 
-(defn- logs
-  "What was eaten in the past year, and how the stomach was."
-  [ds today]
-  (for [{:keys [fuel_items] :as row}
-        (db/query ds ["SELECT a.date, f.fuel_items, f.stomach, f.updated_at FROM activity_feedback f
-                       JOIN activities a ON a.id = f.activity_id
-                       WHERE f.stomach IS NOT NULL AND a.date >= ? AND a.date <= ?"
-                      (season/add-days today -365) today])]
-    {:date (:date row) :at (:updated_at row) :stomach (:stomach row) :items (some-> fuel_items json/read-str)}))
-
-(defn- day-number [date] (.toEpochDay (java.time.LocalDate/parse date)))
-
 (defn- context
-  "What `fuel/plan` needs besides the session and the athlete."
-  [ds today weather]
-  (let [logs (logs ds today)
-        {:keys [g date]} (usual ds)]
-    {:weather  weather
-     :tests    (tests ds)
-     :used     (when g (fuel/practised {:g g :day (day-number date)}
-                                       (map #(assoc % :day (day-number (:date %))) logs)
-                                       (day-number today)))
-     :verdicts (fuel/verdicts logs (restored ds))}))
+  "What `fuel/plan` needs besides the session and the `athlete`."
+  [ds today athlete weather]
+  {:weather  weather
+   :tests    (tests ds)
+   :used     (:used athlete)
+   :verdicts (fuel/verdicts (eating-data/fuel-logs ds today) (restored ds))})
 
 (declare race-plan)
 
@@ -61,7 +45,8 @@
                       (eating/during (peek (eating-data/sessions-from ds today (inc n)))))
               k (str "w" id)]
           (when s
-            (some-> (fuel/plan s (eating-data/who ds today) (context ds today (weather-of ds k)))
+            (some-> (let [athlete (eating-data/who ds today)]
+                      (fuel/plan s athlete (context ds today athlete (weather-of ds k))))
                     (assoc :key k :date date))))))))
 
 (defn race-plan
@@ -72,8 +57,9 @@
       (when (<= in race-days)
         (if (nil? (:min race))
           {:no-time true :title title :date date :race true}
-          (some-> (fuel/plan race (eating-data/who ds today)
-                             (assoc (context ds today (weather-of ds (str "race-" date))) :race? true))
+          (some-> (let [athlete (eating-data/who ds today)]
+                    (fuel/plan race athlete
+                               (assoc (context ds today athlete (weather-of ds (str "race-" date))) :race? true)))
                   (assoc :key (str "race-" date) :date date)))))))
 
 (defn page
@@ -81,11 +67,11 @@
   [ds today]
   (let [ids (for [day  (eating-data/sessions-from ds today eating-data/days-ahead)
                   {:keys [id recorded]} day :when (and id (not recorded))] id)
-        {:keys [g]} (usual ds)]
+        {:keys [g]} (eating-data/usual ds)]
     {:next  (some #(let [p (session-plan ds today %)] (when-not (:race p) p)) ids)
      :race  (race-plan ds today)
      :usual g
-     :used  (:used (context ds today nil))
+     :used  (:used (eating-data/who ds today))
      :tests (mapv #(assoc % :rate (/ (Math/round (* 100.0 (fuel/sweat-rate %))) 100.0)) (rseq (tests ds)))}))
 
 (defn for-chat
@@ -137,14 +123,16 @@
 
 (defn save!
   "Saves what is given: {:usual g} or nil for unknown, {:weather {:key :weather}}, {:test {...}}, {:remove-test id},
-  {:restore id} (a fuel that went badly may come back)."
+  {:restore id} (a fuel that went badly may come back). All of it, or nothing when one thing can't be right."
   [ds today {:keys [usual weather test remove_test restore] :as request}]
-  (when (contains? request :usual)
-    (when-not (or (nil? usual) (some #{usual} fuel/usual-choices)) (throw (ex-info "Unknown amount" {})))
-    (db/set-state! ds :fuel_usual (json/write-str (when usual {:g usual :date today}))))
-  (when weather (set-weather! ds today weather))
-  (when test (add-test! ds today test))
-  (when remove_test (db/set-state! ds :fuel_tests (json/write-str (vec (remove #(= remove_test (:id %)) (tests ds))))))
-  (when restore
-    (when-not (and (string? restore) (<= (count restore) 100)) (throw (ex-info "Unknown food" {})))
-    (db/set-state! ds :fuel_restored (json/write-str (assoc (restored ds) restore (str (java.time.Instant/now)))))))
+  (jdbc/with-transaction [tx ds]
+    (when (contains? request :usual)
+      (when-not (or (nil? usual) (some #{usual} fuel/usual-choices)) (throw (ex-info "Unknown amount" {})))
+      (db/set-state! tx :fuel_usual (json/write-str (when usual {:g usual :date today}))))
+    (when weather (set-weather! tx today weather))
+    (when test (add-test! tx today test))
+    (when remove_test
+      (db/set-state! tx :fuel_tests (json/write-str (vec (remove #(= remove_test (:id %)) (tests tx))))))
+    (when restore
+      (when-not (and (string? restore) (<= (count restore) 100)) (throw (ex-info "Unknown food" {})))
+      (db/set-state! tx :fuel_restored (json/write-str (assoc (restored tx) restore (str (java.time.Instant/now))))))))

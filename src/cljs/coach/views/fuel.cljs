@@ -70,7 +70,7 @@
               (cond pack (packing part)
                     name [:p.sub (t "Nothing to eat or drink here.")])])
            (when (seq extras) [:p.sub (t "You also take: {0}." (names extras))])
-           (when short [:p.sub (t "You sweat more than a stomach can take. Drink the rest afterwards.")])
+           (when short [:p.sub (t "You sweat more than you can drink on the way. Drink the rest afterwards.")])
            (when (and next amounts)
              [:p.sub (if low
                        (t "More would help at this length, but only with practice. Try {0} g an hour next, once this goes down well." next)

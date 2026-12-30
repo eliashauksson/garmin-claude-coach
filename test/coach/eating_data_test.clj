@@ -163,7 +163,8 @@
           (is (= "vegan" (:way_of_eating sent)))
           (is (= [(:carbs shown) (:protein shown)] ((juxt :carbohydrate_g :protein_g) (first (:days sent)))))
           (is (= [false false] ((juxt :words_only :athlete_file_unread) sent)))
-          (is (= [[60 90]] (map :carbohydrate_g_per_hour (:during (first (:days sent)))))))))))
+          (is (= [[60 60]] (map :carbohydrate_g_per_hour (:during (first (:days sent)))))
+              "where the fuel plan starts in 60 to 90"))))))
 
 (deftest the-overview-names-how-the-athlete-eats
   (let [summary (get-in athlete-chat/schema ["properties" "summary"])

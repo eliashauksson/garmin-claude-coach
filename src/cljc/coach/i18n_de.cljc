@@ -3880,7 +3880,7 @@
    "sodium, about 0.8 to 1.5 g of salt" "Natrium, etwa 0,8 bis 1,5 g Salz"
    "about {0}" "etwa {0}"
    "Nothing to eat or drink here." "Hier nichts essen oder trinken."
-   "You sweat more than a stomach can take. Drink the rest afterwards." "Du schwitzt mehr, als ein Magen aufnehmen kann. Trink den Rest nachher."
+   "You sweat more than you can drink on the way. Drink the rest afterwards." "Du schwitzt mehr, als du unterwegs trinken kannst. Trink den Rest danach."
    "More would help at this length, but only with practice. Try {0} g an hour next, once this goes down well." "Mehr würde bei dieser Länge helfen, aber nur mit Übung. Versuch als Nächstes {0} g pro Stunde, sobald du diese Menge gut verträgst."
    "Once this goes down well, try {0} g an hour." "Sobald du das gut verträgst, versuch {0} g pro Stunde."
    "Left out, because your stomach was bad after it last time:" "Weggelassen, weil es deinem Magen das letzte Mal schlecht ging:"
@@ -3968,4 +3968,9 @@
    "none yet" "noch keiner"
    "For example white bread with jam." "Zum Beispiel Weissbrot mit Konfitüre."
    "For example rice with some jam." "Zum Beispiel Reis mit etwas Konfitüre."
-   "You also take: {0}." "Du nimmst auch: {0}."})
+   "You also take: {0}." "Du nimmst auch: {0}."
+   "The evening before: a bigger portion of rice or potatoes at dinner." "Am Abend davor: eine grössere Portion Reis oder Kartoffeln zum Znacht."
+   "Clearly more rice and potatoes than usual, in many small meals." "Deutlich mehr Reis und Kartoffeln als sonst, in vielen kleinen Mahlzeiten."
+   "Fill your stores for the race: rice, potatoes and juice in many small meals, with little fibre and fat. Stop where it is still comfortable." "Füll deine Speicher für das Rennen: Reis, Kartoffeln und Saft in vielen kleinen Mahlzeiten, mit wenig Fasern und Fett. Hör auf, solange es noch angenehm ist."
+   "{0} g of carbohydrate each hour." "Jede Stunde {0} g Kohlenhydrate."
+   "What to eat and drink in each part of the race is in its fuel and drink plan." "Was du in jedem Teil des Rennens isst und trinkst, steht im Plan für Essen und Trinken."})

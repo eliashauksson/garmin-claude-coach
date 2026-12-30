@@ -50,13 +50,14 @@
   (assoc (select-keys (suggestions id) [:label :g :drink?]) :id id :own false :whole? (contains? #{"gel" "chews"} id)))
 
 (defn- own-at
-  "The athlete's own fuels for `time` and `group` that contain nothing they avoid."
-  [{:keys [fuels avoid]} time group]
-  (filter (fn [{:keys [times sports contains]}]
-            (and (times time)
-                 (or (nil? group) (empty? sports) (sports (name group)))
-                 (not-any? (set avoid) contains)))
-          fuels))
+  "The athlete's own fuels for `time` and `group` that contain nothing they avoid or their way of eating leaves out."
+  [{:keys [fuels] :as athlete} time group]
+  (let [out (eating/ruled-out athlete)]
+    (filter (fn [{:keys [times sports contains]}]
+              (and (times time)
+                   (or (nil? group) (empty? sports) (sports (name group)))
+                   (not-any? (comp out eating/avoidable) contains)))
+            fuels)))
 
 (defn- offered
   "The app's suggestions for the group that the athlete eats, the drink first."
@@ -159,16 +160,20 @@
 (defn fluid
   "What to drink an hour: {:ml [low high] :tested? :short?}. With a sweat test in such weather: enough to end no more
   than 2% lighter, at most what is sweated and what a stomach takes (:short? when that isn't enough); without one the
-  usual range, and never more than a test in hotter weather says."
-  [tests weather kg hours]
+  usual range, and never more than a test in hotter weather says. `drinking`: the hours in which one can drink, all but
+  the swim of a race."
+  [tests weather kg hours & [drinking]]
   (let [rate  (own-rate tests weather)
         cap   (some-> (most-sweat tests weather) (* 1000) double Math/round) ; whole ml, a sum of kg has no exact end
-        down  #(* 50 (long (/ % 50)))
+        down  (fn [step x] (* step (long (/ x step))))
+        up    (fn [step x] (* step (long (Math/ceil (/ (- x 1e-6) step)))))
         [lo hi] (usual-ml weather)
-        need  (when rate (* 1000 (max 0 (/ (- (* rate hours) (* 0.02 kg)) hours))))
-        hi    (down (min (if rate most-ml hi) (or cap most-ml)))
-        lo    (min hi (if rate (down (max need (min 300 hi))) lo))]
-    {:ml [lo hi] :tested? (boolean rate) :short? (boolean (and need (> need most-ml)))}))
+        need  (when rate (* 1000 (max 0 (/ (- (* rate hours) (* 0.02 kg)) (or drinking hours)))))
+        most  (min (if rate most-ml hi) (or cap most-ml))
+        ;; in steps of 50 ml, on very long days of 10, where those would cost more than the 2%
+        hi    (down (if (> (or need 0) (down 50 most)) 10 50) most)
+        lo    (min hi (if rate (max (down 50 (min 300 hi)) (up 50 need)) lo))]
+    {:ml [lo hi] :tested? (boolean rate) :short? (boolean (and need (> need hi)))}))
 
 ;; ---------------------------------------------------------------------------
 ;; Carbohydrate an hour
@@ -178,21 +183,25 @@
 (def usual-choices "g an hour the athlete can say they are used to." [30 45 60 75 90])
 
 (defn practised
-  "g an hour the athlete is used to on `day-n`: what they said, and a step more for every two weeks since, as long as
-  the long sessions that went well are that many more than those that went badly. nil when they never said.
-  `usual`: {:g :day}, days as numbers; `logs`: [{:day :stomach}]."
+  "g an hour the athlete is used to on `day-n`: what they said, and a step more with each long session that went well
+  two weeks or more after the last change. One that went badly takes the last step back, and the two weeks start again.
+  nil when they never said. `usual`: {:g :day}, days as numbers; `logs`: [{:day :stomach}]."
   [{:keys [g day]} logs day-n]
   (when g
-    ;; more than the most that is planned an hour says nothing
-    (let [since (frequencies (map :stomach (filter #(> (:day %) day) logs)))
-          net   (- (get since "good" 0) (get since "bad" 0))]
-      (min (peek usual-choices) (+ g (* step-g (max 0 (min net (quot (- day-n day) step-days)))))))))
+    (first (reduce (fn [[now since :as state] {:keys [day stomach]}]
+                     (cond (= "bad" stomach) [(max g (- now step-g)) day]
+                           (and (= "good" stomach) (>= (- day since) step-days))
+                           ;; more than the most that is planned an hour says nothing
+                           [(min (peek usual-choices) (+ now step-g)) day]
+                           :else state))
+                   [g day]
+                   (sort-by :day (filter #(< day (:day %) (inc day-n)) logs))))))
 
 (defn target
   "Where to start in the band [low high] for someone used to `used` g an hour (nil: unknown): {:g :low? :next}. :low?
   when it is less than the length asks for, :next what to try later."
   [[lo hi] used]
-  (let [g (min hi (or used lo))]
+  (let [g (eating/start-g [lo hi] used)]
     (cond-> {:g g :range [lo hi] :low? (< g lo)}
       (< g hi) (assoc :next (min hi (+ g step-g))))))
 
@@ -202,34 +211,39 @@
 (def bottle-ml 500)
 
 (defn- solid-food
-  "How many of each of `solids` bring `g`, taken in turn; what is left at the end is a half of one that can be shared
-  out (not a gel or gummies): [[item n]]."
+  "How many of each of `solids` bring `g`, taken in turn as long as one fits; what is left at the end is a half of one
+  that can be shared out (not a gel or gummies): [[item n]]."
   [solids g]
-  (loop [left g, turn (cycle solids), n {}]
-    (let [item  (first turn)
-          share (/ left (double (:g item)))
-          add   (fn [x k] (update n x (fnil + 0) k))]
-      (if (>= share 0.75)
-        (recur (- left (:g item)) (rest turn) (add item 1))
-        (let [part (first (remove :whole? solids))
-              n    (cond (and part (>= (/ left (double (:g part))) 0.25)) (add part 0.5)
-                         (and (not part) (>= share 0.5)) (add item 1)
-                         :else n)]
+  (let [share (fn [left item] (/ left (double (:g item))))
+        add   (fn [n x k] (update n x (fnil + 0) k))]
+    (loop [left g, turn (vec solids), n {}]
+      (if-let [item (first (filter #(>= (share left %) 0.75) turn))]
+        (recur (- left (:g item)) (conj (vec (remove #{item} turn)) item) (add n item 1))
+        (let [splits (remove :whole? solids)
+              n (if-let [part (first (filter #(>= (share left %) 0.25) splits))]
+                  (add n part 0.5)
+                  (if-let [item (when (empty? splits) (first (filter #(>= (share left %) 0.5) solids)))]
+                    (add n item 1)
+                    n))]
           (for [s solids :when (n s)] [s (n s)]))))))
+
+(defn- halves "`x` down to a half, a whole number where it is one." [x]
+  (let [n (long (Math/floor (* 2.0 x)))] (if (even? n) (quot n 2) (/ n 2.0))))
 
 (defn pack
   "What to take along for `g` of carbohydrate and `ml` to drink: {:bottles :items [{:id :name :label :n :g :drink}] :g
-  :every}. About half of the carbohydrate comes from the drink when there is something solid too; of a strong
-  mix also half a bottle. :every: minutes
-  from one piece of food to the next over `minutes`."
-  [{:keys [drink solids]} g ml minutes]
+  :every}. About half of the carbohydrate comes from the drink when there is something solid too; of a strong mix also
+  half a bottle, and never from more than `most` ml, all that may be drunk. :every: minutes from one piece of food to
+  the next over `minutes`."
+  [{:keys [drink solids]} g ml minutes most]
   (let [bottles (max 1 (Math/round (/ (double ml) bottle-ml)))
         per     (:g drink 0)
         part    (if (> per 45) 0.5 1)       ; the least of a bottle
         filled  (cond (nil? drink) 0
                       (zero? per)  bottles      ; a drink of their own without carbohydrate
                       (<= g 0)     0
-                      :else (min bottles (* part (max 1 (Math/round (/ (* g (if (seq solids) 0.5 1.0)) per part))))))
+                      :else (min bottles (halves (/ most bottle-ml))
+                                 (* part (max 1 (Math/round (/ (* g (if (seq solids) 0.5 1.0)) per part))))))
         left    (- g (* per filled))
         food    (when (and (seq solids) (pos? left)) (solid-food solids left))
         pieces  (reduce + 0 (map second food))
@@ -290,7 +304,9 @@
         likes (map :name (own-at athlete "before" nil))]
     (cond-> []
       (and long? (not race?) (not keto?))
-      (conj (text (tk "The evening before: a bigger portion of rice, pasta or potatoes at dinner.")))
+      (conj (text (if (eating/no-gluten? athlete)
+                    (tk "The evening before: a bigger portion of rice or potatoes at dinner.")
+                    (tk "The evening before: a bigger portion of rice, pasta or potatoes at dinner."))))
       (not keto?)
       (conj (if (and kg amounts?)
               (text (tk "About 3 hours before: {0} to {1} g of carbohydrate.") (r10 kg) (r10 (* (if race? 3 2) kg)))
@@ -323,7 +339,9 @@
        (let [[lo hi] (:race eating/bands)]
          (text (tk "{0} to {1} g of carbohydrate a day. That is a lot of food, so spread it over many small meals.")
                (r10 (* lo kg)) (r10 (* hi kg))))
-       (text (tk "Clearly more rice, pasta, potatoes and bread than usual, in many small meals.")))
+       (text (if (eating/no-gluten? athlete)
+               (tk "Clearly more rice and potatoes than usual, in many small meals.")
+               (tk "Clearly more rice, pasta, potatoes and bread than usual, in many small meals."))))
      (text (tk "Little fibre and little fat, and nothing new. Stop where it is still comfortable."))]))
 
 (def ^:private weather-names {"cool" (tk "Cool") "mild" (tk "Mild") "hot" (tk "Hot")})
@@ -348,13 +366,15 @@
             keto?  (eating/keto? athlete)
             carbs? (or race? (not keto?))
             kg     (or (:kg athlete) 65)
-            drink  (fluid tests weather kg (hours min))
+            swim   (if (next these) (transduce (comp (filter #(= :swim (:kind %))) (map :min)) + 0 these) 0)
+            drink  (fluid tests weather kg (hours min) (hours (- min swim)))
             [lo hi] (:ml drink)
             part   (fn [{:keys [kind min band]}]
                      (let [fuels (select athlete kind verdicts race?)
                            t     (when (and band carbs?) (target band used))
                            p     (when-not (= :swim (when (next these) kind))
-                                   (pack fuels (if t (* (:g t) (hours min)) 0) (* (hours min) (/ (+ lo hi) 2)) min))]
+                                   (pack fuels (if t (* (:g t) (hours min)) 0) (* (hours min) (/ (+ lo hi) 2)) min
+                                         (* (hours min) hi)))]
                        (cond-> {:min (Math/round (double min)) :fuels fuels}
                          (next these) (assoc :name (part-names kind))
                          t (merge (select-keys t [:g :range :low? :next]))

@@ -70,12 +70,12 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   of what they contain, `need` (level and band of carbohydrate from the day's sessions and the next day's), `during`, `meals` (ideas to swap, a carbohydrate label, placed around the training by its `:slot`), `nutrients`,
   `supplements`, `from-summary` (makes the athlete overview's `eating` safe). No calorie target, on purpose. Evidence: [research/eating.md](research/eating.md)
   · eating-data: its DB glue: the switches (state keys `eating`, `eating_grams`, both per athlete), `page` (`GET/PUT /api/eating`), `today-card`
-  (in the overview), `how` (the way of eating for the Athlete page, `:eats` of `GET /api/athlete`) and `for-chat` (what Ask the coach gets, only while it is on). It also knows the goal race (`race`), counts it on its day and has the two days before filled up (`:loading?`)
+  (in the overview), `how` (the way of eating for the Athlete page, `:eats` of `GET /api/athlete`) and `for-chat` (what Ask the coach gets, only while it is on). It also knows the goal race (`race`), counts it on its day and has the two days before filled up (`:loading?`). `who` works out the g an hour the athlete is used to (`:used`)
 - fuel (cljc): food and drink for a long session or the goal race (S34, pure): `plan`, from `select` (own fuels, then `suggestions`; `verdicts` from
   what went well or badly), `fluid` (the weather, own sweat tests), `practised` and `target` (g an hour, starting from what the stomach is used to) and
-  `pack` (whole bottles and pieces). The g an hour are those of `eating/during`. Evidence: [research/eating.md](research/eating.md)
+  `pack` (whole bottles and pieces). The g an hour are those of `eating/during`, and `eating/start-g` picks the one in them for the plan and the day's meals. Evidence: [research/eating.md](research/eating.md)
   · fuel-data: its DB glue: `session-plan` (`GET /api/fuel?session=`), `race-plan`, `page` (`:fuel` of `GET /api/eating`), `with-choices` (what "How did it go?"
-  offers to tap) and `save!` (`PUT /api/fuel`). State keys, all per athlete: `fuel_tests`, `fuel_usual`, `fuel_weather` (by session, `w` and its id, or `race`),
+  offers to tap) and `save!` (`PUT /api/fuel`). State keys, all per athlete: `fuel_tests`, `fuel_usual`, `fuel_weather` (by session, `w` and its id, or `race-` and its date),
   `fuel_restored`. What was eaten is in `activity_feedback` (`fuel_items`, `stomach`). Own fuels come from the athlete overview (`eating.fuels`)
 - main-sport: pure, `sports` defines running, cycling, mountain, swimming, triathlon and duathlon plans. `combined` builds
   the last two entries from cycling and running (`:parts`), adding swimming for triathlon. Each entry sets the available sessions,

@@ -2,7 +2,8 @@
   "The DB glue of coach.eating: the training of the next days, the weight, what the athlete's file says about eating,
   and the two switches. Off until the athlete switches it on: until then there are no suggestions, and the chat gets
   none. How they eat stands on the Athlete page either way."
-  (:require [coach.analysis :as analysis]
+  (:require [clojure.data.json :as json]
+            [coach.analysis :as analysis]
             [coach.athlete :as athlete]
             [coach.db :as db]
             [coach.eating :as eating]
@@ -64,13 +65,35 @@
                    :recorded true))
           (map #(planned-session together %) (remove :activity_id active))))))
 
+(defn usual "{:g :date}: the g an hour the athlete said they are used to, and when." [ds] (db/state-json ds :fuel_usual))
+
+(defn fuel-logs
+  "What was eaten in long sessions of the past year, and how the stomach was."
+  [ds today]
+  (for [{:keys [fuel_items] :as row}
+        (db/query ds ["SELECT a.date, f.fuel_items, f.stomach, f.updated_at FROM activity_feedback f
+                       JOIN activities a ON a.id = f.activity_id
+                       WHERE f.stomach IS NOT NULL AND a.date >= ? AND a.date <= ?"
+                      (season/add-days today -365) today])]
+    {:date (:date row) :at (:updated_at row) :stomach (:stomach row) :items (some-> fuel_items json/read-str)}))
+
+(defn- day-number [date] (.toEpochDay (java.time.LocalDate/parse date)))
+
+(defn- used "g an hour the stomach is used to by now (`fuel/practised`), nil when they never said." [ds today]
+  (when-let [{:keys [g date]} (usual ds)]
+    (when g (fuel/practised {:g g :day (day-number date)}
+                            (map #(assoc % :day (day-number (:date %))) (fuel-logs ds today))
+                            (day-number today)))))
+
 (defn who
-  "The athlete as coach.eating takes them: what the file says, the weight and whether to show amounts. With
+  "The athlete as coach.eating takes them: what the file says, the weight, the g an hour they are used to (:used) and
+  whether to show amounts. With
   `:words-only` there are none."
   [ds today]
   (let [says (eating/from-summary (athlete/eating))]
     (assoc says
            :kg       (:kg (analysis/current-weight ds today))
+           :used     (used ds today)
            :amounts? (and (grams? ds) (not (:words-only says))))))
 
 (def days-ahead "The page shows today and the days after it, this many in all." 7)
@@ -90,12 +113,16 @@
          :min   (cond goal_s (/ goal_s 60.0) (pos? planned) planned)}))))
 
 (defn- with-race
-  "`sessions` with the race on its day when nothing else is known of that day, as one hard effort."
+  "`sessions` with the race on its day when nothing else is known of that day, as one hard effort. A planned session on
+  that day is the race; :parts marks one of several sports, whose fuel plan has an amount for each part."
   [sessions {:keys [title in kind] :as race}]
-  (if (and (:min race) (< in (count sessions)) (empty? (nth sessions in)))
-    (assoc sessions in [{:title title :kind (get {:triathlon :ride :duathlon :run} kind kind)
-                         :min (Math/round (double (:min race))) :hard true}])
-    sessions))
+  (let [parts (when (#{:triathlon :duathlon} kind) {:parts true})]
+    (cond
+      (not (and (:min race) (< in (count sessions)))) sessions
+      (empty? (nth sessions in))
+      (assoc sessions in [(merge {:title title :kind (get {:triathlon :ride :duathlon :run} kind kind)
+                                  :min (Math/round (double (:min race))) :hard true} parts)])
+      :else (update sessions in (partial mapv #(if (:recorded %) % (merge % parts)))))))
 
 (defn- loading-days
   "The dates of the two days before a race that is long enough for a fuel plan (coach.fuel)."

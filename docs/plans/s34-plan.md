@@ -73,4 +73,9 @@ Reminders on the watch, a weather forecast, a database of brands, the food an or
 - 2026-12-30: the user agreed to the look. Documents written. First review (reviewer subagent): 15 findings, fixed with tests. Those a user
   notices: in a race of several sports of up to 4 hours the carbohydrate is all on the bike; the drinking warning also shows on the
   Eating page; own food without carbohydrate stands apart; the weather tapped belongs to one race date.
-- **Where it stopped:** open are the review with Codex and one short real talk with Claude, both on the user's computer, then the merge.
+- 2026-12-30, on the user's computer: Codex found 10 things, all of them held and are fixed with tests. The main ones: a day's meals and the
+  fuel plan name the same g an hour; no step up without two weeks since the last one; the least to drink keeps the 2% and a swim
+  counts as time without drinking; own fuels follow the way of eating; no gluten in the advice before a race; what was eaten goes to
+  Claude only while the suggestions are on. One real talk (made-up athlete, 3 requests, 0.07 USD) worked; porridge before a race was
+  missing from the overview, so the prompt now names such meals. That change wasn't tried with real requests.
+- **Where it stopped:** only the user's yes to the merge is open.

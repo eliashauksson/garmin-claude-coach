@@ -48,8 +48,8 @@ stand on ultras [6]; carrying that over to hiking and skiing is the app's **(own
 ## Fuel and drink for long sessions and races
 
 - **The stomach is trained.** Eight small studies of gut training give mixed results [30]. The plan starts at what the athlete is
-  used to; without that, at the least of the range. It asks for 15 g an hour more after two weeks and a long session that went
-  well **(own choice)**.
+  used to; without that, at the least of the range. It asks for 15 g an hour more after a long
+  session that went well, two weeks or more after the last change; one that went badly takes a step back **(own choice)**.
 - **What works is personal.** Fuels that went well come first and those that went badly drop out **(own choice)**.
 - **The two days before a race over 90 minutes.** Reviews give 10–12 g per kg for 36–48 hours [31]. The app asks for 8–10 g **(own
   choice)**: 12 g alone is more energy than an easy day uses. In a crossover study with eleven athletes, muscle glycogen rose

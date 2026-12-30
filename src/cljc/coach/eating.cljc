@@ -117,6 +117,8 @@
   [athlete prefs]
   (let [out (ruled-out athlete)] (remove #(some out (:has (foods %))) prefs)))
 
+(defn no-gluten? [athlete] (contains? (ruled-out athlete) :gluten))
+
 (def ^:private replaces "A special kind of food, and the usual one it stands in for."
   {:oats-gf :oats :milk-lf :milk :yoghurt-lf :yoghurt})
 
@@ -201,6 +203,16 @@
   [sessions]
   (reduce (fn [sum {:keys [per_hour min]}] (mapv + sum (map #(* % (/ min 60.0)) per_hour)))
           [0 0] (filter :per_hour (during sessions))))
+
+(defn start-g
+  "Where to start in the band [low high] of g an hour for someone whose stomach is used to `used` g (nil: unknown)."
+  [[lo hi] used]
+  (min hi (or used lo)))
+
+(defn- own-g
+  "The g an hour of a session of `during` as its fuel plan has it (coach.fuel), when the athlete's `:used` is given."
+  [athlete {:keys [per_hour]}]
+  (when (and per_hour (contains? athlete :used)) (start-g per_hour (:used athlete))))
 
 (def ^:private least-beside "g carbohydrate per kg that the meals bring on any day, beside what a session needs." 2.2)
 
@@ -396,7 +408,9 @@
 (defn- during-lines
   [athlete grams? {:keys [per_hour] :as s}]
   (let [[lo hi] per_hour
-        no-gluten? (some #{"gluten"} (:avoid athlete))]
+        g     (own-g athlete s)
+        most  (if g (first (filter #(<= g %) [50 60 90])) hi)
+        each  (* (or g (middle (or per_hour [0 0]))) (/ (or (:min s) 0) 60.0))]
     (cond
       (:pending athlete)
       [(text (tk "What to eat and drink during it follows once the coach has read your athlete information."))]
@@ -408,16 +422,18 @@
                    :else                   (tk "Water is enough.")))]
       (keto? athlete)
       [(text (tk "Water and salt. Take a gel along in case you run empty."))]
+      (:parts s)
+      [(text (tk "What to eat and drink in each part of the race is in its fuel and drink plan."))]
       :else
-      (cond-> [(if grams?
-                 (text (tk "{0} to {1} g of carbohydrate each hour.") lo hi)
-                 (text (tk "Something with carbohydrate every hour.")))
-               (text (if (and no-gluten? (= 50 hi))
+      (cond-> [(cond (not grams?) (text (tk "Something with carbohydrate every hour."))
+                     g            (text (tk "{0} g of carbohydrate each hour.") g)
+                     :else        (text (tk "{0} to {1} g of carbohydrate each hour.") lo hi))
+               (text (if (and (no-gluten? athlete) (= 50 most))
                        (tk "For example rice cakes and dried fruit, and something to drink.")
-                       (during-foods hi)))
+                       (during-foods most)))
                (text (tk "Start in the first half hour, before you feel hungry, and drink to your thirst."))]
-        grams? (conj (text (tk "About {0} g over the whole session.") (r10 (* (middle per_hour) (/ (:min s) 60.0)))))
-        (> hi 60) (conj (text (tk "Build up to this amount over a few weeks.")))
+        grams? (conj (text (tk "About {0} g over the whole session.") (r10 each)))
+        (and (> hi 60) (nil? (:used athlete))) (conj (text (tk "Build up to this amount over a few weeks.")))
         (= "lower-carb" (:way athlete)) (conj (text (tk "Lower carb fits other meals better than this one.")))))))
 
 (defn meals
@@ -430,7 +446,9 @@
         big?    (and (seq trained) (or (>= (total-min trained) 60) (hard-day? trained)))
         pm?     #(= "PM" (:slot %))
         late?   (and big? (pm? (apply max-key :min trained)))  ; the main session is in the afternoon
-        left    (max (- (middle (day-carbs band sessions kg)) (middle (during-g sessions))) (* least-beside kg))
+        eaten   (transduce (map #(* (or (own-g athlete %) (middle (or (:per_hour %) [0 0]))) (/ (or (:min %) 0) 60.0)))
+                           + 0 (during sessions))
+        left    (max (- (middle (day-carbs band sessions kg)) eaten) (* least-beside kg))
         ideas   (if k? (keto-meals athlete)
                     (usual-meals athlete left (* kg (protein-per-kg sessions))
                                  (shares (cond eve? :eve (not big?) :rest late? :pm :else :am))))
@@ -443,7 +461,8 @@
                          :session (cond-> (select-keys s [:title :kind :min :id])
                                     ;; its page has a fuel plan (coach.fuel) until it is done
                                     (and (:id s) (:per_hour s) (not (:recorded s))) (assoc :plan true)
-                                    (and amounts? (:per_hour s) (not k?)) (assoc :per_hour (:per_hour s)))
+                                    (and amounts? (:per_hour s) (not k?) (not (:parts s)))
+                                    (assoc :per_hour (if-let [g (own-g athlete s)] [g g] (:per_hour s))))
                          :lines (during-lines athlete amounts? s)})
         [am pm] (map (fn [these?] (map in-it (filter these? (during trained)))) [(complement pm?) pm?])]
     (vec (concat [(row :breakfast)] am (when (and big? (not late?)) [snack])
@@ -463,6 +482,9 @@
 (def ^:private load-title (tk "Eat a lot more, for your race"))
 (def ^:private load-meaning
   (tk "Fill your stores for the race: rice, pasta, white bread and juice in many small meals, with little fibre and fat. Stop where it is still comfortable."))
+
+(def ^:private load-meaning-no-gluten
+  (tk "Fill your stores for the race: rice, potatoes and juice in many small meals, with little fibre and fat. Stop where it is still comfortable."))
 
 (def ^:private meanings
   {0 (tk "About a quarter of your plate is pasta, rice, potatoes or bread.")
@@ -490,7 +512,10 @@
     (cond-> {:level shown :eve eve?
              :title    (cond load? load-title eve? eve-title :else (titles level))
              :later_title (cond load? load-title eve? later-eve-title :else (later-titles level))
-             :meaning  (cond k? (keto-meanings shown) load? load-meaning eve? eve-meaning :else (meanings level))
+             :meaning  (cond k?    (keto-meanings shown)
+                             load? (if (no-gluten? athlete) load-meaning-no-gluten load-meaning)
+                             eve?  eve-meaning
+                             :else (meanings level))
              :minutes  (total-min sessions) :tomorrow_min (total-min tomorrow)
              :sessions (mapv #(select-keys % [:title :kind :min :id]) sessions)
              :plate    (if k? [0.34 0.26 0.4] (plates shown))

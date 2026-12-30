@@ -3882,7 +3882,7 @@
    "sodium, about 0.8 to 1.5 g of salt" "sodium, soit environ 0,8 à 1,5 g de sel"
    "about {0}" "environ {0}"
    "Nothing to eat or drink here." "Rien à manger ni à boire ici."
-   "You sweat more than a stomach can take. Drink the rest afterwards." "Tu transpires plus que ce qu'un estomac peut absorber. Bois le reste après."
+   "You sweat more than you can drink on the way. Drink the rest afterwards." "Tu transpires plus que tu ne peux boire en route. Bois le reste après."
    "More would help at this length, but only with practice. Try {0} g an hour next, once this goes down well." "Plus t'aiderait sur cette durée, mais seulement avec de l'entraînement. Essaie ensuite {0} g par heure, quand cette quantité passe bien."
    "Once this goes down well, try {0} g an hour." "Quand cela passe bien, essaie {0} g par heure."
    "Left out, because your stomach was bad after it last time:" "Laissé de côté, car ton estomac l'a mal supporté la dernière fois :"
@@ -3970,4 +3970,9 @@
    "none yet" "aucun pour l'instant"
    "For example white bread with jam." "Par exemple du pain blanc avec de la confiture."
    "For example rice with some jam." "Par exemple du riz avec un peu de confiture."
-   "You also take: {0}." "Tu prends aussi : {0}."})
+   "You also take: {0}." "Tu prends aussi : {0}."
+   "The evening before: a bigger portion of rice or potatoes at dinner." "La veille au soir : une plus grande portion de riz ou de pommes de terre au souper."
+   "Clearly more rice and potatoes than usual, in many small meals." "Nettement plus de riz et de pommes de terre que d'habitude, en plusieurs petits repas."
+   "Fill your stores for the race: rice, potatoes and juice in many small meals, with little fibre and fat. Stop where it is still comfortable." "Remplis tes réserves pour la course : riz, pommes de terre et jus en plusieurs petits repas, avec peu de fibres et de graisses. Arrête-toi tant que c'est encore confortable."
+   "{0} g of carbohydrate each hour." "{0} g de glucides par heure."
+   "What to eat and drink in each part of the race is in its fuel and drink plan." "Ce que tu manges et bois dans chaque partie de la course se trouve dans le plan pour manger et boire."})

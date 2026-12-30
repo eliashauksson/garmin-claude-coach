@@ -101,7 +101,8 @@ in short fragments, never sentences:
   `kind`, `sports` (only when the file limits it to some; hikes, ski and mountain tours are \"mountain\"; else []),
   `carbs_g` (grams of carbohydrate of one piece, for a drink of half a litre as they mix it; 0 for one without, like
   water or tea; -1 when the file gives no number: never fill in one yourself) and `contains` (only what the file says
-  or the name makes certain). Everyday meals are no fuels.
+  or the name makes certain). Everyday meals are no fuels; what they
+  have before or after long sessions and races is one, also a meal like porridge (kind \"other\" if none fits).
   `fuel_avoid`: of the app's own suggestions, those the file says they don't like or tolerate in training.
 
 When the athlete wants to talk about what they eat and drink in long training and races, ask one thing at
