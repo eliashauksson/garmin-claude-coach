@@ -4986,4 +4986,6 @@
    "Turn on recipes" "Rezepte einschalten"
    "The coach hasn't read your current athlete information. Until it has, there are no recipes, because it wouldn't know of a new allergy." "Der Coach hat deine aktuellen Athletenangaben noch nicht gelesen. Bis dahin gibt es keine Rezepte, weil er von einer neuen Allergie nichts wüsste."
    "All of them, with your favourites and those that aren't for you" "Alle, mit deinen Favoriten und denen, die nichts für dich sind"
-   "None for this meal." "Keine für diese Mahlzeit."})
+   "None for this meal." "Keine für diese Mahlzeit."
+   "This day asks for a bigger portion than usual." "An diesem Tag darf die Portion grösser sein als sonst."
+   "You also leave out: {0}. The examples and recipes don't take that into account, so check them yourself." "Du lässt auch weg: {0}. Die Beispiele und Rezepte berücksichtigen das nicht, prüf sie darum selbst."})

@@ -57,7 +57,7 @@
    :juice         {:label (tk "Fruit juice") :per [9.6 0.6] :has #{:starch} :unit :ml}
    :dried-fruit   {:label (tk "Dried fruit") :per [64.7 2.4] :has #{:starch}}
    :banana        {:label (tk "Banana") :per [19.7 1.1] :has #{:starch} :unit :pieces :portion 120}
-   :berries       {:label (tk "Berries") :per [5.8 1.2] :has #{}}
+   :berries       {:label (tk "Berries") :per [7.0 0.9] :has #{}}
    :milk          {:label (tk "Milk") :per [4.8 3.2] :has #{:dairy :lactose} :unit :ml}
    :milk-lf       {:label (tk "Lactose-free milk") :per [4.8 3.2] :has #{:dairy} :unit :ml}
    :soy-drink     {:label (tk "Soy drink with calcium") :per [1.5 3.6] :has #{:soy} :unit :ml}
@@ -515,7 +515,7 @@
         grams? (boolean (and kg amounts?))
         k?     (keto? athlete)
         shown  (cond load? 3 eve? (max 1 level) :else level)]
-    (cond-> {:level shown :eve eve?
+    (cond-> {:level shown :eve eve? :loading load?
              :title    (cond load? load-title eve? eve-title :else (titles level))
              :later_title (cond load? load-title eve? later-eve-title :else (later-titles level))
              :meaning  (cond k?    (keto-meanings shown)

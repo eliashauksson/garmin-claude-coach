@@ -385,13 +385,14 @@
              :season (vec (keep kind season))))))
 
 (defn- meaty? [{:keys [protein]}] (contains? (:has (foods protein)) :meat))
+(defn- beany? "With a lot of fibre." [{:keys [protein]}] (contains? #{:red-lentils :chickpeas :beans} protein))
 
 (defn for-meal
   "The recipes for `meal` (\"breakfast\", \"lunch\", \"dinner\") that suit the athlete, fitted, in the order to show
   them.
   Favourites come first, then the others, another one each day (`turn`, the number of the day). Lunch and dinner of a
   day start half a round apart. What the athlete doesn't want is left out. With mostly plants the ones with meat come
-  last. `marks`: {id \"favourite\"|\"hidden\"}."
+  last, and before a race (`:loading?`) those with beans, chickpeas or lentils. `marks`: {id \"favourite\"|\"hidden\"}."
   [meal athlete marks turn]
   (let [fit    (filterv #(and ((:meals %) (keyword meal)) (not= "hidden" (get marks (:id %))))
                         (keep #(fitted athlete %) recipes))
@@ -400,7 +401,8 @@
                    (when (pos? n)
                      (let [from (mod (+ turn (if (= "dinner" meal) (quot n 2) 0)) n)]
                        (concat (drop from rs) (take from rs))))))
-        last?  (if (= "mostly-plants" (:way athlete)) meaty? (constantly false))
+        last?  #(or (and (:loading? athlete) (beany? %))
+                    (and (= "mostly-plants" (:way athlete)) (meaty? %)))
         {fav true others false} (group-by #(= "favourite" (get marks (:id %))) fit)]
     (vec (concat (rotate fav) (rotate (remove last? others)) (rotate (filter last? others))))))
 
@@ -417,10 +419,9 @@
   \"hidden\". nil or blank for all."
   [athlete marks {:keys [q meal mark]} t]
   (let [asked (remove str/blank? (str/split (plain q) #"\s+"))
-        text  (fn [{:keys [name starch protein fixed season]}]
-                (plain (str/join " " (map t (cons name (map (comp :label foods)
-                                                            (remove nil? (concat [starch protein] (map first fixed)
-                                                                                 season))))))))]
+        text  (fn [{:keys [name starch protein fixed fruit season]}]
+                (let [all (remove nil? (concat [starch protein fruit] (map first fixed) season))]
+                  (plain (str/join " " (map t (cons name (map (comp :label foods) all)))))))]
     (for [r recipes
           :let [r (some-> (fitted athlete r) (assoc :mark (get marks (:id r))))]
           :when (and r
@@ -457,7 +458,8 @@
     (min hi (max lo (eating/round-to step (/ goal (/ (get-in foods [food :per nutrient]) 100.0)))))))
 
 (def ^:private side-limits "What comes beside a recipe when carbohydrate is still missing: [food most-g]."
-  {:breakfast [[:bread 150] [:banana 120] [:juice 300]] :main [[:bread 200] [:juice 300] [:banana 120]]})
+  {:breakfast [[:bread 150] [:banana 120] [:juice 300] [:dates 80]]
+   :main      [[:bread 200] [:juice 300] [:banana 120] [:dates 80]]})
 
 (defn- balance
   "The starch and the protein food for what `fixed` leaves of the goals. Each brings a bit of the other's nutrient, so
@@ -524,8 +526,8 @@
     {:items (whole fixed' side r') :side side}))
 
 (def usual
-  "A usual portion, for the others at the table: about a third of what an adult of 65 kg eats on a day with little sport
-  (4 g of carbohydrate per kg), and the protein of a normal meal. The app's own choice."
+  "A usual portion, for the others at the table: a bit more than a quarter of what an adult of 65 kg eats on a
+  day with little sport (4 g of carbohydrate per kg), and the protein of a normal meal. The app's own choice."
   {:carbs 75 :protein 28})
 
 (defn usual-for "The `target` of a usual portion of `r`." [r] (cond-> usual (:keto? r) (dissoc :carbs)))

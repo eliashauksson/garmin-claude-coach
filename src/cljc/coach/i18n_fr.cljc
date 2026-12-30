@@ -4992,4 +4992,6 @@
    "Turn on recipes" "Activer les recettes"
    "The coach hasn't read your current athlete information. Until it has, there are no recipes, because it wouldn't know of a new allergy." "Le coach n'a pas encore lu tes informations actuelles d'athlète. D'ici là, il n'y a pas de recettes, car il ne saurait rien d'une nouvelle allergie."
    "All of them, with your favourites and those that aren't for you" "Toutes, avec tes favoris et celles qui ne sont pas pour toi"
-   "None for this meal." "Aucune pour ce repas."})
+   "None for this meal." "Aucune pour ce repas."
+   "This day asks for a bigger portion than usual." "Ce jour-là, prends une portion plus grande que d'habitude."
+   "You also leave out: {0}. The examples and recipes don't take that into account, so check them yourself." "Tu évites aussi : {0}. Les exemples et les recettes n'en tiennent pas compte, vérifie-les donc toi-même."})

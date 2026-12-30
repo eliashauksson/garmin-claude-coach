@@ -73,10 +73,13 @@ Shopping list (unless chosen), own recipes, pictures, snacks, logging, prices, i
 - The recipes switch is in `PUT /api/eating` with the other two; `PUT /api/recipes` saves people and marks.
 - A side also brings protein when a recipe can't hold enough (quark, tofu or pea protein); soy and coconut yoghurt get pea protein stirred in.
 - Measured over about 28,000 portions (test `a-recipe-brings-what-the-meal-asks-for`): carbohydrate within 10%, or 10 g of a small meal, in over 98%, never
-  more than 25 g off; protein at most 10 g short, up to 20 g more; no plate above 900 g. The plan had asked for 10% in every case.
+  more than 25 g off; protein at most 10 g short, up to 25 g more; no plate above 900 g. The plan had asked for 10% in every case.
 - While Claude hasn't read the athlete's current file there are no recipes, as nobody knows of a new allergy.
 - All food values were compared with the database's Excel file (7.1). Pea protein powder isn't in it: 78 g protein per 100 g, as in S33.
 - **Asked for after the first look (2026-12-30):** a page with all recipes (`#/recipes`, from the Wiki, the Eating page and Settings): search by name or
   ingredient, by meal, favourites, "Not for me"; both marks can be changed there. It takes the place of the list of hidden recipes in Settings. Its
   amounts are usual portions. Recipes that hold something the athlete leaves out are only counted, not listed.
-- **Where it stopped:** built with the list, waiting for the user's second look. Then documents, both reviews, the merge.
+- **Where it stopped:** approved after the second look (2026-12-30); documents written, reviews running. Then the merge.
+- **Reviews (2026-12-30).** The reviewer's findings, all fixed: the two days before a race weren't in the measured portions, and a 90 kg athlete missed up to 47 g
+  at breakfast (dates now fill the rest, and beans and lentils come last on those days); a search didn't find the banana that only comes on days with much training; berries had
+  two values; with the amounts off nothing said that a day asks for a bigger portion; "Good for" and the minerals had weak tests (now from the database's file and EFSA's values).

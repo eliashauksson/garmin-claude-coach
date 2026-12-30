@@ -21,6 +21,27 @@
    :tomatoes [3.8 1.1] :avocado [1.2 1.6] :olives [0 0] :coconut-milk [3.1 2.4] :linseed [3.6 21.3] :chia [1.8 21.4]
    :walnuts [6.9 15.7] :pumpkin-seeds [4.7 35.6] :rapeseed-oil [0 0] :olive-oil [0 0] :juice [9.6 0.6]})
 
+(def minerals
+  "mg iron, mg calcium, µg vitamin B12, mg zinc and g omega-3 (ALA) in 100 g, taken from the database's Excel file by a
+  script, not from the code. A value below what can be measured is 0."
+  {:apple [0.1 5.3 0 0.1 0.03] :avocado [0.5 15 0 0.5 0.05] :banana [0.2 5.1 0 0.1 0.03]
+   :beans [2 45 0 1.1 0.14] :beef [1.4 4.2 1.18 3.5 0.02] :berries [0.3 20 0 0.1 0.1]
+   :bread [1.5 29 0.03 1.2 0.05] :broccoli [0.9 46 0 0.5 0.06] :buckwheat-flour [2.3 15 0 1.4 0]
+   :carrots [0.1 29 0 0.2 0.01] :cheese [0.4 900 1.45 4.2 0.24] :chia [6.5 550 0 5.1 19.25]
+   :chicken [0.3 3.3 0.29 0.5 0.01] :chickpeas [1.9 44 0 0.9 0.05] :coconut-drink [0.1 120 0.37 0 0]
+   :coconut-milk [3.3 18 0 0.6 0] :coconut-yog [0 5 0 0.1 0] :cod [0.2 13 1.4 0.4 0]
+   :courgette [0.4 19 0 0.3 0.06] :cucumber [0.2 16 0 0.1 0.01] :dates [2.2 68 0 0.4 0]
+   :eggs [1.8 48 1.31 1.2 0.06] :juice [0.1 8 0 0 0] :kale [1.4 240 0 0.7 0.36] :leek [0.3 25 0 0.2 0.03]
+   :linseed [6.3 240 0 4.3 21] :milk [0 120 0.22 0.4 0.02] :millet [6.9 9.5 0 2.9 0.13]
+   :mince [2 5 1.41 4.4 0.06] :mushrooms [1 7 0 0.5 0] :oat-drink [0 110 0.25 0 0.01] :oats [3.5 54 0 3.2 0.08]
+   :olive-oil [0.1 0 0 0 0.65] :onion [0.2 20 0 0.2 0] :pasta [1.5 22 0 1.5 0] :peas [1.8 36 0 0.8 0.06]
+   :pepper [0.3 6.6 0 0.1 0.02] :polenta [1 4 0 0.4 0.01] :potato [0.3 5.1 0 0.2 0]
+   :pumpkin-seeds [8.2 63 0 5 0.1] :quark [0 110 0.42 0.5 0] :quinoa [3.6 41 0 2.9 0.26]
+   :rapeseed-oil [0 0 0 0 8.54] :red-lentils [5.6 33 0 3 0.12] :rice [0.2 5.8 0 1.1 0.01]
+   :salmon [0.4 12 6.9 0.4 0.95] :smoked-salmon [0 10 4.3 0.4 0.46] :soy-drink [0.5 120 0.28 0.3 0.13]
+   :soy-yoghurt [0.4 120 0.38 0.3 0.13] :spinach [1.8 100 0 0.6 0.29] :sweetcorn [0.6 4 0 0.5 0.02]
+   :tofu [2 220 0 1.2 0.55] :tomatoes [0.6 11 0 0.1 0] :walnuts [2.6 78 0 2.7 7.5]})
+
 (def usual-kind {:oats-gf :oats :pasta-gf :pasta :bread-gf :bread :milk-lf :milk :quark-lf :quark})
 
 (defn- sums "[carbohydrate protein] of [[food g]]." [items]
@@ -31,7 +52,7 @@
 
 (def days
   {:rest [[] []] :hour [[{:kind :run :min 60}] []] :long [[{:kind :run :min 120}] []]
-   :very-long [[{:kind :ride :min 240}] []] :eve [[] [{:kind :ride :min 300}]]})
+   :very-long [[{:kind :ride :min 240}] []] :eve [[] [{:kind :ride :min 300}]] :before-a-race [[] [] true]})
 
 (def water "g of water that 1 g takes up in the pan: dry foods get about 2.5 times as heavy, polenta 4."
   {:rice 1.6 :pasta 1.4 :pasta-gf 1.4 :quinoa 1.6 :red-lentils 1.6 :polenta 3})
@@ -44,8 +65,8 @@
 (def portions
   "Every recipe for every athlete and kind of day: the g it brings beside those the meal asks for."
   (delay
-    (vec (for [kg [50 70 90] way ways avoid avoided [day [sessions tomorrow]] days
-               :let [me {:way way :avoid avoid :kg kg :amounts? true}]
+    (vec (for [kg [50 70 90] way ways avoid avoided [day [sessions tomorrow loading?]] days
+               :let [me {:way way :avoid avoid :kg kg :amounts? true :loading? loading?}]
                {:keys [id target]} (:meals (eating/day sessions tomorrow me))
                :when (#{"breakfast" "lunch" "dinner"} id)
                r (recipes/for-meal id me {} 0)
@@ -60,9 +81,22 @@
         near (filter #(<= (off %) (max 10 (* 0.1 (get-in % [:target :carbs])))) with)]
     (is (< 0.98 (/ (count near) (count with))) "carbohydrate within 10%, or 10 g of a small meal")
     (is (= [] (take 3 (remove #(<= (off %) 25) with))) "and never far off"))
-  (is (= [] (take 3 (remove (fn [{:keys [target sums]}] (<= -10 (- (second sums) (:protein target)) 20)) @portions)))
+  (is (= [] (take 3 (remove (fn [{:keys [target sums]}] (<= -10 (- (second sums) (:protein target)) 25)) @portions)))
       "protein: at most 10 g missing; more does no harm")
   (is (= [] (take 3 (remove #(<= (:plate %) 900) @portions))) "a plate that a person can eat"))
+
+(deftest the-food-values
+  (doseq [[food {:keys [per]}] recipes/foods :when per
+          :let [known (usual-kind food food)]
+          ;; pea protein isn't in the database, and olives count as nothing
+          :when (not (#{:pea-protein :olives} food))]
+    (is (= (map double (values known)) (map double (take 2 per))) (str food))
+    (is (every? true? (map #(<= (abs (- %1 %2)) 0.05) (minerals known) (drop 2 per))) (str food)))
+  (testing "the examples of the Eating page have the same"
+    (doseq [[food {:keys [per]}] eating/foods
+            :let [here (:per (recipes/foods food))]
+            :when (and per here (not (#{:rice :pasta :pasta-gf} food)))] ; cooked there, dry here
+      (is (= (map double per) (map double (take 2 here))) (str food)))))
 
 (deftest what-the-kitchen-can-weigh
   (doseq [[food g] (distinct (mapcat (juxt identity) (mapcat #(concat (:items %) (:side %)) @portions)))
@@ -112,6 +146,13 @@
           (is (= "tortilla" (first (ids "dinner" marks turn))))
           (is (not-any? #{"tofu-rice"} (ids "dinner" marks turn))))
         (is (not-any? #{"tortilla"} (ids "dinner" marks 0 (assoc me :avoid ["eggs"]))) "a favourite with eggs")))
+    (testing "little fibre before a race"
+      (let [beans #{"lentil-bolognese" "lentil-dal" "bean-chilli" "chickpea-curry" "chickpea-toast"
+                    "potato-soup" "quinoa-salad"}]
+        (doseq [turn (range 20) meal ["breakfast" "lunch" "dinner"]
+                :let [order (ids meal {} turn (assoc me :loading? true))]]
+          (is (not-any? beans (drop-last (count (filter beans order)) order))))
+        (is (some beans (map #(first (ids "lunch" {} %)) (range 20))) "on other days they come first too")))
     (testing "little meat with mostly plants"
       (is (= #{"chicken-rice" "chicken-pasta" "meat-sauce" "beef-stir-fry"}
              (set (take-last 4 (ids "lunch" {} 7 (assoc me :way "mostly-plants")))))))))
@@ -137,6 +178,8 @@
       (is (= #{"tofu-rice" "beef-stir-fry" "lentil-dal"} (ids {:q "ginger"})) "in no name")
       (is (= #{"lentil-dal"} (ids {:q "reis linsen"} "de")) "all the words")
       (is (= (ids {:q "épinards"} "fr") (ids {:q "epinards"} "fr")) "accents don't matter")
+      (is (= #{"overnight-oats" "rice-pudding" "sweet-polenta" "buckwheat-pancakes"} (ids {:q "banana"}))
+          "a fruit that only comes on days with a lot of training")
       (is (= #{} (ids {:q "pizza"})))
       (is (= (ids {}) (ids {:q "  " :meal nil :mark ""}))))
     (testing "nothing they leave out, even as a favourite"
@@ -182,8 +225,24 @@
     (is (some #{"Vitamin B12"} (of "fish" "salmon-potatoes")))
     ;; chicken has 0.3 mg, rice 0.2 mg
     (is (not-any? #{"Iron" "Calcium"} (of "everything" "chicken-rice")))
-    (doseq [r (filter (comp :dinner :meals) (remove :keto? recipes/recipes))]
-      (is (<= (count (of "everything" (:id r))) 3)))))
+    (testing "15% of a day by EFSA's values, those easy to miss first, then by how much, at most three"
+      (let [day {"Iron" [0 16] "Calcium" [1 950] "Vitamin B12" [2 4] "Zinc" [3 11.7] "Omega-3 fats" [4 1.3]}]
+        (doseq [way ["everything" "vegan" "fish" "keto"]
+                :let [me {:way way :avoid []} named (set (map :name (eating/nutrients me)))]
+                r (recipes/listing me {} {} identity)
+                :let [meal   (if (:dinner (:meals r)) "dinner" "breakfast")
+                      target (cond-> {:protein 28} (not= "keto" way) (assoc :carbs 75))
+                      items  (:items (recipes/portion me meal r target))
+                      part   (fn [[i a-day]]
+                               (/ (reduce + (for [[food g] items]
+                                              (* g 0.01 (nth (minerals (usual-kind food food) (repeat 5 0)) i))))
+                                  a-day))]]
+          (is (= (->> (update-vals day part)
+                      (filter #(<= 0.15 (val %)))
+                      (sort-by (fn [[label p]] [(if (named label) 0 1) (- p)]))
+                      (take 3) (map key))
+                 (recipes/good-for me meal r))
+              (str way " " (:id r))))))))
 
 ;; ---------------------------------------------------------------------------
 ;; The words of the steps

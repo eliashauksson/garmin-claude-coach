@@ -3,7 +3,7 @@
   (coach.eating, worked out on the server), the nutrients to look after and supplements. Also its card on Today and its
   switches for Settings. What to cook for a meal is in coach.views.recipes."
   (:require [clojure.string :as str]
-            [coach.i18n :as i18n :refer [t]]
+            [coach.i18n :as i18n :refer [t tk]]
             [coach.ui :as ui]
             [coach.views.fuel :as fuel]
             [coach.views.recipes :as recipes]))
@@ -71,7 +71,7 @@
 (defn- meal
   "`ui`: the page's state: how often \"Another idea\" was pressed (:eating-swaps) and the recipe gone on to
   (:eating-recipes), by date and meal. `cooking`: :recipes of the page, nil when there are none."
-  [{:keys [date turn]} ui cooking i {:keys [id name carb ideas lines session] :as m}]
+  [{:keys [date turn] :as day} ui cooking i {:keys [id name carb ideas lines session] :as m}]
   (let [k     (str date " " id)
         n     (get-in ui [:eating-swaps k] 0)
         items (when (seq ideas) (nth ideas (mod (+ turn n) (count ideas))))]
@@ -91,7 +91,7 @@
                 (t "What to pack, and what to drink")]))
        [:ul.eat-foods {:replicant/key "foods"} (map recipes/food-row items)])
      (when (and cooking (#{"breakfast" "lunch" "dinner"} id))
-       (recipes/block cooking turn k (get-in ui [:eating-recipes k]) m))]))
+       (recipes/block cooking day k (get-in ui [:eating-recipes k]) m))]))
 
 (defn- figures [{:keys [carbs protein]} {:keys [weight]}]
   (when (or carbs protein)
@@ -130,7 +130,7 @@
 
 (defn- meal-notes
   "What to know about the example meals: whom they are for, and what they can't take into account."
-  [{:keys [way avoid other words_only pending summarising weight grams]}]
+  [{:keys [way avoid other words_only pending summarising weight grams recipes]}]
   [:div.eat-notes
    (when pending
      [:p.notice (t "The coach hasn't read your current athlete information. Until it has, there are no amounts, and you have to check yourself that the meals fit you.") " "
@@ -143,7 +143,10 @@
                   (t "The coach doesn't know yet how you eat, so these meals are for someone who eats everything.")) " "
       [:a.link {:href "#/athlete"} (t "Tell it under Athlete")]])
    (when (seq other)
-     [:p.notice (t "You also leave out: {0}. The examples don't take that into account, so check them yourself." (str/join ", " other))])
+     [:p.notice (t (if recipes
+                     (tk "You also leave out: {0}. The examples and recipes don't take that into account, so check them yourself.")
+                     (tk "You also leave out: {0}. The examples don't take that into account, so check them yourself."))
+                   (str/join ", " other))])
    (when (and words_only (not pending))
      [:p.notice (t "From what is in your athlete information, amounts should come from a doctor or a dietitian, so the coach names none.")])
    (when (and grams (nil? weight) (not words_only))

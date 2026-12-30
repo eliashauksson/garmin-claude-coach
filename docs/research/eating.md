@@ -121,8 +121,8 @@ in it and is a typical label's.
 
 - **Your portion** aims at the carbohydrate and protein of the meal on the Eating page. The food rich in carbohydrate and the one
   rich in protein are weighed, the rest stays as it is, and what is still missing comes beside it, such as bread or a banana.
-- **A usual portion**, for the others at the table, has 75 g of carbohydrate and 28 g of protein. That is the app's own choice: about a
-  third of what an adult of 65 kg eats on a day with little sport.
+- **A usual portion**, for the others at the table, has 75 g of carbohydrate and 28 g of protein. That is the app's own choice: a bit more
+  than a quarter of the carbohydrate an adult of 65 kg eats on a day with little sport (4 g per kg).
 - **"Good for"** names a nutrient when a usual portion brings at least 15% of an adult's day, by the reference values of the European
   Food Safety Authority [39], the higher one of women and men: iron 16 mg, calcium 950 mg, vitamin B12 4 µg, zinc 11.7 mg (with 600 mg of phytate a day),
   omega-3 (ALA) 1.3 g, which is 0.5% of 2300 kcal. The 15% is the app's own limit. How well the body takes up iron or zinc from
