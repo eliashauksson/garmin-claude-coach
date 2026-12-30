@@ -946,3 +946,5 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - **Checks:** 1002 tests, with S37 merged in, lint and a build without warnings from a clean checkout; rules broken on purpose, each
     caught; the panel in Chromium, desktop and phone; on the user's server only the shared page answered from outside.
   - **Not checked:** WhatsApp's picture, Safari, a real upload to Strava or Komoot, the setup script's `--share` on a real server, the German and French texts by a native speaker.
+- The jar build (direct, 2026-12-30): it failed with "Method code too large", as each dictionary had grown to 4,767 texts. They are split by area (`i18n-de` and `i18n-fr`, each with
+  `-wiki`, `-routes`, `-eating`); the merged dictionaries are the same as before, text for text. `i18n-test` stops at 3,700 per part and at a text in two parts. Found before v1.32.0.
