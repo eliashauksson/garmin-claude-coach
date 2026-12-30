@@ -146,7 +146,8 @@
                [:input.note {:type "search" :value (or q "") :placeholder (t "Search a recipe or an ingredient")
                              :aria-label (t "Search a recipe or an ingredient")
                              :on {:input [[:replace-params {:q :event/target-value}]]}}]]
-              [:div.recipe-choices (choices :meal meal meal-choices (constantly nil)) (choices :mark mark mark-choices n)])
+              [:div.recipe-choices (choices :meal meal meal-choices (constantly nil))
+                                   (choices :mark mark mark-choices n)])
      (ui/card {:class "recipe-list"}
               [:div.lab (if (= 1 (count shown)) (t "1 recipe") (t "{0} recipes" (count shown)))]
               (when (seq other)
