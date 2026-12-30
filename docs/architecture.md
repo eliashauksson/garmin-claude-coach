@@ -80,6 +80,11 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   `supplements`, `from-summary` (makes the athlete overview's `eating` safe). No calorie target, on purpose. Evidence: [research/eating.md](research/eating.md)
   · eating-data: its DB glue: the switches (state keys `eating`, `eating_grams`, both per athlete), `page` (`GET/PUT /api/eating`), `today-card`
   (in the overview), `how` (the way of eating for the Athlete page, `:eats` of `GET /api/athlete`) and `for-chat` (what Ask the coach gets, only while it is on). It also knows the goal race (`race`), counts it on its day and has the two days before filled up (`:loading?`). `who` works out the g an hour the athlete is used to (`:used`)
+- recipes (cljc): the 36 recipes (S35, pure) with their `foods` per 100 g (carbohydrate, protein and what `good-for` names), `for-meal` (which fit the way
+  of eating, favourites first, then in turn by day), `fitted` (stand-ins for what is avoided), `cook` (weighed for the meal's `:target` of `eating/meals`,
+  the others at the table get `usual`; `:share` is the athlete's part of the pan), `steps` (a text's "[milk=milk|plant drink]" names the food that goes in) and `listing` (search and filters of the list page)
+  · eating-data holds the settings: state keys `eating_recipes` (the switch), `recipe_people` and `recipe_marks` (by recipe id, "favourite" or
+  "hidden"), all per athlete, changed with `PUT /api/recipes`; `:recipes` of `GET /api/eating` carries them, the weighing happens in the browser
 - fuel (cljc): food and drink for a long session or the goal race (S34, pure): `plan`, from `select` (own fuels, then `suggestions`; `verdicts` from
   what went well or badly), `fluid` (the weather, own sweat tests), `practised` and `target` (g an hour, starting from what the stomach is used to) and
   `pack` (whole bottles and pieces). The g an hour are those of `eating/during`, and `eating/start-g` picks the one in them for the plan and the day's meals. Evidence: [research/eating.md](research/eating.md)
@@ -190,12 +195,19 @@ later step could break are in [conventions.md](conventions.md); the decisions an
     they lie in: `map-names`), Nominatim the search text,
     Mapterhorn the elevation tiles around all summits of the requested squares (never chosen by tracks within a square);
     Claude the names of the summits reached, when the athlete asks for a year's review; tracks never leave the machine
-- routes: the route builder's API (S26, `/api/routes…`): `find!` a way through the athlete's points, `find-loop!` one round trip per direction,
+- routes: the route builder's API (S26, `/api/routes…`): `find!` a way through the athlete's points, `find-loop!` one round trip per direction (S39: through a circle's
+  points, or `purpose` "new" or "peaks"), `add-peak` the nearest summit beside a way,
   saved routes (table `routes`), `send!` one through `push`, `learn!` the athlete's own time factor from recorded activities. A way with straight parts is put together
   here: `route/stretches`, the engine for the parts along paths, `peaks/heights` (Mapterhorn's tiles, in memory) for the straight ones
+- explored (S39): where the athlete has been, from the heatmap's tracks: `hurdles`, zigzag lines across known roads that cost the engine
+  2,000 m to cross, worked out once per sync (`prepare!`) (a line's cost counts per crossing, so along a road it has to be crossed again and again), and `new-share` of a way
+- peak-loops (S39): pure, which summits fit into a round trip, by straight lines: always the one with the least detour, order untangled (2-opt)
+- hill-loops (S39): pure, where a round trip should lead that avoids or seeks climbs: Dijkstra over 80 × 80 heights around the start, without knowing
+  any road; `routes/hill-loop` tries up to 12 of its proposals on real ways and takes the flattest (or hilliest) of the first two good ones and the ordinary loop
 - routing: the engine, BRouter 1.7.10 as a process of its own on 127.0.0.1 (128 MB for its work, about 320 MB in all, two routes at a time, one for
   each running app, stops after 10 idle minutes). Program and 5° squares of roads in shared/brouter/, fetched at the first use and after the
-  athlete agreed (`offer`, `load-squares!`). The rules for the ways are ours: resources/brouter/bike.brf and foot.brf. Three quirks: it caches a
+  athlete agreed (`offer`, `load-squares!`). The rules for the ways are ours: resources/brouter/bike.brf and foot.brf. Climbs
+  are sought by making level metres feel five times as long, as the engine can't reward anything. Three quirks: it caches a
   profile by the *sum* of its parameters, so they get one number, `setting`; some pairs of points find no way until the end is nudged some 20 m
   (`nudged`); its log holds coordinates and is thrown away
   - privacy: brouter.de sees which square a route needs (its size is asked for before the athlete is) and downloads, OpenFreeMap (vector map, in the browser) and the other grounds the area looked at,
@@ -279,7 +291,7 @@ later step could break are in [conventions.md](conventions.md); the decisions an
 - views/gear: the Gear page (`#/gear`, under More) with its dialogs (`[:ui :gear]`), `today-card` when something is due, and `chooser`, the bike or
   shoes of an activity, inside `views/feedback`
 - views/eating: the Eating page (`#/eating`, under More), `today-card`, `settings-card` and `way-card` (on the Athlete page) · views/fuel: the plan's `card` (session page, Eating page), `habits-card` (usual g, sweat tests) and
-  `eaten`, the question in the feedback form
+  `eaten`, the question in the feedback form · views/recipes: the recipe under a meal (`block`) and the list of all (`#/recipes`, from the wiki)
 - views/stretching: the Stretching page (`#/stretching`): overview, routine (`?r=`, planned `&w=`), stretch (`?s=`) and guided mode;
   also `plan-row`, `proposal-part` and `line` for Plan, Today, a day and the calendar · stretch-player: the guided mode's clock
   (`[:ui :stretch-play]`), wake lock, ticks the planned routine off

@@ -271,11 +271,15 @@
 
 (defn- ask-once
   "[status text] of the answer of the engine on `port`."
-  [port profile setting points]
+  [port profile setting points avoid]
   (let [url  (str "http://127.0.0.1:" port "/brouter?profile=" profile "&alternativeidx=0&format=geojson"
                   "&profile:setting=" setting
                   "&lonlats=" (str/join "%7C" (for [[lon lat] points]
-                                             (str (route/fixed lon 6) "," (route/fixed lat 6)))))
+                                             (str (route/fixed lon 6) "," (route/fixed lat 6))))
+                  (when-let [{:keys [lines cost]} avoid]
+                    (str "&polylines="
+                         (str/join "%7C" (for [line lines]
+                                           (str (str/join "," (for [p line x p] (route/fixed x 5))) "," cost))))))
         resp (.send ^HttpClient @local-http
                     (-> (HttpRequest/newBuilder (URI/create url)) (.timeout (Duration/ofSeconds (+ 5 longest-search-s)))
                         (.GET) (.build))
@@ -284,16 +288,16 @@
 
 (defn- ask
   "ask-once, and once more with a new engine when the running one was gone (killed, out of memory)."
-  [profile setting points]
+  [profile setting points avoid]
   (.acquire turns)
   (try
     (let [port (used!)]
-      (try (ask-once port profile setting points)
+      (try (ask-once port profile setting points avoid)
            (catch java.net.http.HttpTimeoutException _ [500 "timeout"])
            (catch java.io.IOException _
              ;; another route may have started a new one already
              (locking engine (when (= port (:port @engine)) (stop!)))
-             (try (ask-once (used!) profile setting points)
+             (try (ask-once (used!) profile setting points avoid)
                   (catch java.io.IOException e
                     (println "Routing engine:" (str e))
                     (throw (problem (i18n/t "BRouter stopped. Try again or restart the app."))))))))
@@ -325,10 +329,12 @@
 
 (defn answer
   "BRouter's answer (GeoJSON, keys as strings) for a way through `points` ([lon lat]) with a profile and its setting
-  (coach.route/setting). Throws a sentence for the athlete, with :kind, when there is none."
-  [profile setting points]
+  (coach.route/setting). `avoid`, if any: {:lines :cost}, lines of [lon lat], and how many metres of ordinary
+  way it costs to cross one. Throws a sentence for the athlete, with :kind, when there
+  is no way."
+  [profile setting points & [avoid]]
   (loop [[ps & more] (nudged points)]
-    (let [[status ^String text] (ask profile setting ps)]
+    (let [[status ^String text] (ask profile setting ps avoid)]
       (if (and (= 200 status) (str/starts-with? text "{"))
         (json/read-str text)
         (let [e (refusal text)]

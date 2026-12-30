@@ -1,19 +1,16 @@
 (ns coach.views.eating
   "The Eating page (More): how much and what to eat on each of the next days, by the training and the way of eating
   (coach.eating, worked out on the server), the nutrients to look after and supplements. Also its card on Today and its
-  switches for Settings."
+  switches for Settings. What to cook for a meal is in coach.views.recipes."
   (:require [clojure.string :as str]
-            [coach.i18n :as i18n :refer [t]]
+            [coach.i18n :as i18n :refer [t tk]]
             [coach.ui :as ui]
-            [coach.views.fuel :as fuel]))
+            [coach.views.fuel :as fuel]
+            [coach.views.recipes :as recipes]))
 
 (def url "/api/eating")
 
 (defn- line [{:keys [text args]}] (apply t text args))
-(defn- inside
-  "A food's name in the middle of a phrase: nouns keep their capital in German only."
-  [label]
-  (let [s (t label)] (if (= "de" @i18n/lang) s (str (str/lower-case (subs s 0 1)) (subs s 1)))))
 (defn- title-of [i day] (t ((if (zero? i) :title :later_title) day)))
 (defn- time-of [minutes] (ui/hm (* 60 minutes)))
 (defn- g-range [[low high]] (str (ui/thousands low) "–" (ui/thousands high) " g"))
@@ -67,25 +64,16 @@
 ;; ---------------------------------------------------------------------------
 ;; A day
 
-(defn- amount-of [{:keys [amount unit]}]
-  (when amount
-    (case unit
-      "slices" (if (= 1 amount) (t "1 slice") (t "{0} slices" amount))
-      "pieces" (str amount)
-      (str amount " " unit))))
-
-(defn- food-row [{:keys [label] :as item}]
-  [:li {:replicant/key label} [:span (t label)] (when-let [a (amount-of item)] [:b a])])
-
 (defn- carb-label [level]
   [:span.eat-carb {:class (nth ["low" "medium" "high"] level)}
    (nth [(t "Low in carbohydrate") (t "Medium in carbohydrate") (t "High in carbohydrate")] level)])
 
 (defn- meal
-  "`swaps`: how often \"Another idea\" was pressed, by date and meal."
-  [{:keys [date turn]} swaps i {:keys [id name carb ideas lines session]}]
+  "`ui`: the page's state: how often \"Another idea\" was pressed (:eating-swaps) and the recipe gone on to
+  (:eating-recipes), by date and meal. `cooking`: :recipes of the page, nil when there are none."
+  [{:keys [date turn] :as day} ui cooking i {:keys [id name carb ideas lines session] :as m}]
   (let [k     (str date " " id)
-        n     (get swaps k 0)
+        n     (get-in ui [:eating-swaps k] 0)
         items (when (seq ideas) (nth ideas (mod (+ turn n) (count ideas))))]
     [:div.eat-meal {:replicant/key i :class (when lines "during")}
      [:h3 (t name)
@@ -101,7 +89,9 @@
              (when (:plan session)
                [:a.link {:replicant/key "f" :href (str "#/workouts/" (:id session))}
                 (t "What to pack, and what to drink")]))
-       [:ul.eat-foods (map food-row items)])]))
+       [:ul.eat-foods {:replicant/key "foods"} (map recipes/food-row items)])
+     (when (and cooking (#{"breakfast" "lunch" "dinner"} id))
+       (recipes/block cooking day k (get-in ui [:eating-recipes k]) m))]))
 
 (defn- figures [{:keys [carbs protein]} {:keys [weight]}]
   (when (or carbs protein)
@@ -130,7 +120,7 @@
                           :right right})
            (when (or known (seq avoid))
              [:div.pills (when known [:span.pill.current (t label)])
-              (for [a avoid] [:span.pill {:replicant/key a} (t "without {0}" (inside a))])])
+              (for [a avoid] [:span.pill {:replicant/key a} (t "without {0}" (recipes/inside a))])])
            (if known
              [:p (t note)]
              [:p (t "The coach doesn't know yet how you eat. Tell it with Edit with Claude: for example that you eat vegetarian, what you don't tolerate and which supplements you take.")])
@@ -140,7 +130,7 @@
 
 (defn- meal-notes
   "What to know about the example meals: whom they are for, and what they can't take into account."
-  [{:keys [way avoid other words_only pending summarising weight grams]}]
+  [{:keys [way avoid other words_only pending summarising weight grams recipes]}]
   [:div.eat-notes
    (when pending
      [:p.notice (t "The coach hasn't read your current athlete information. Until it has, there are no amounts, and you have to check yourself that the meals fit you.") " "
@@ -153,14 +143,17 @@
                   (t "The coach doesn't know yet how you eat, so these meals are for someone who eats everything.")) " "
       [:a.link {:href "#/athlete"} (t "Tell it under Athlete")]])
    (when (seq other)
-     [:p.notice (t "You also leave out: {0}. The examples don't take that into account, so check them yourself." (str/join ", " other))])
+     [:p.notice (t (if recipes
+                     (tk "You also leave out: {0}. The examples and recipes don't take that into account, so check them yourself.")
+                     (tk "You also leave out: {0}. The examples don't take that into account, so check them yourself."))
+                   (str/join ", " other))])
    (when (and words_only (not pending))
      [:p.notice (t "From what is in your athlete information, amounts should come from a doctor or a dietitian, so the coach names none.")])
    (when (and grams (nil? weight) (not words_only))
      [:p.sub (t "Without your weight there are no amounts. The coach takes it from Garmin.")])
    (when (or (seq avoid) (seq other)) [:p.sub (t "With an allergy, always check the label.")])])
 
-(defn- day-cards [{:keys [days way] :as d} chosen swaps]
+(defn- day-cards [{:keys [days way] :as d} chosen ui-state]
   (let [day   (get days chosen)
         keto? (= "keto" (:id way))]
     (list
@@ -176,7 +169,7 @@
       (ui/card {:flex "2 1 420px" :class "eat-meals"}
                [:div.lab (t "What that can look like")]
                (meal-notes d)
-               (map-indexed (partial meal day swaps) (:meals day))
+               (map-indexed (partial meal day ui-state (:recipes d)) (:meals day))
                [:p.sub (t "Examples, not a menu: swap freely for what you like.")])])))
 
 ;; ---------------------------------------------------------------------------
@@ -226,7 +219,7 @@
        (if-not (:on d)
          (off-card)
          (list
-          (day-cards d chosen (:eating-swaps ui-state))
+          (day-cards d chosen ui-state)
           (fuel/card (:next (:fuel d)) (t "Fuel and drink for your next long session"))
           (fuel/card (:race (:fuel d)) (t "Fuel and drink for your race"))
           ;; amounts are for a doctor then, so there is nothing to tell or to test
@@ -247,7 +240,7 @@
      [:p.sub (str (why day true) (when carbs (str " " (t "Carbohydrate: {0}." (g-range carbs)))))]
      [:p (t meaning)]]))
 
-(defn settings-card "The two switches." [{:keys [on grams] :as d}]
+(defn settings-card "The switches." [{:keys [on grams recipes_on] :as d}]
   (when d
     (let [switch (fn [k value]
                    [:div.choice
@@ -263,4 +256,9 @@
                  (list
                   [:div.lab {:replicant/key "l" :style {:margin-top "14px"}} (t "Amounts in grams")]
                   [:div {:replicant/key "g"} (switch :grams grams)]
-                  [:div.sub {:replicant/key "s"} (t "Without them you see the kinds of food and how the plate is shared out.")]))))))
+                  [:div.sub {:replicant/key "s"} (t "Without them you see the kinds of food and how the plate is shared out.")]
+                  [:div.lab {:replicant/key "rl" :style {:margin-top "14px"}} (t "Recipes")]
+                  [:div {:replicant/key "r"} (switch :recipes_on recipes_on)]
+                  [:div.sub {:replicant/key "rs"} (t "Something to cook for breakfast, lunch and dinner, weighed for your day.")]
+                  (when (:recipes d)
+                    [:a.link {:replicant/key "all" :href recipes/page} (t "All recipes")])))))))

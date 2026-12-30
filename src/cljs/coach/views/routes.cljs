@@ -7,6 +7,7 @@
             [coach.route :as route]
             [coach.route-map :as route-map]
             [coach.route-page :as page]
+            [coach.sport :as sport]
             [coach.track :as track]
             [coach.ui :as ui]
             [coach.views.heatmap :as heatmap]))
@@ -54,6 +55,15 @@
      (for [[i m] (map-indexed vector (:ground figures)) :when (> (/ m total) 0.004)]
        [:i {:replicant/key i :class (str "ground-" i) :style {:width (str (* 100 (/ m total)) "%")}}])]))
 
+(defn- peaks-line [peaks & [only-new?]]
+  (when (seq peaks)
+    [:span.route-peaks {:replicant/key "peaks"}
+     [:b (cond (= [1 true] [(count peaks) only-new?]) (t "1 new peak")
+               only-new?           (t "{0} new peaks" (count peaks))
+               (= 1 (count peaks)) (t "1 peak")
+               :else               (t "{0} peaks" (count peaks)))] " "
+     (str/join " · " (map page/peak-text peaks))]))
+
 (defn- numbers [{:keys [found finding? history straight?]}]
   (if-let [{:keys [distance up time_s own_time assumed] :as figures} (:figures found)]
     (let [total (max 1 (reduce + (:ground figures)))]
@@ -73,7 +83,9 @@
        (when (> assumed 150)
          [:div.route-unsure
           (t "The map has no surface information for {0} km. Dashed lines show where the app estimates the surface from the type of road or path."
-             (km assumed))])])
+             (km assumed))])
+       (when (:new figures) [:div.route-extra [:b (js/Math.round (* 100 (:new figures))) "%"] " " (t "new to you")])
+       (when (seq (:peaks figures)) [:div.route-extra (peaks-line (:peaks figures))])])
     (let [started? (seq (:points (:now history)))]
       [:div.route-empty {:replicant/key "empty"}
        [:b (cond finding? (t "Finding a route…") started? (t "Now tap where you want to go.")
@@ -123,15 +135,32 @@
 (defn- problem [{:keys [error way?] :as s}]
   (when error [:div.route-error {:replicant/key "error" :role "alert"} error (when way? (beeline s (page/blocked s)))]))
 
-(defn- draw-tab [{:keys [history need error] :as s}]
-  (let [{:keys [sport pref flat]} (:now history) [label steps] (preferences sport)]
+(defn- peaks-card
+  "Says that the summits of this area aren't here."
+  [{:keys [no-peaks?]}]
+  (when no-peaks?
+    [:div.route-need {:replicant/key "no-peaks" :role "status"}
+     [:p (t "The peaks of this area haven't been downloaded yet.") " "
+      [:a {:href "#/peaks"} (t "Choose areas on the Peaks page")]]]))
+
+(def ^:private climb-levels [[1 (tk "Avoid climbs")] [0 (tk "Normal")] [2 (tk "Seek climbs")]])
+
+(defn- draw-tab [{:keys [history need error climbing?] :as s}]
+  (let [{:keys [sport pref climbs explore]} (:now history) [label steps] (preferences sport)]
     [:div.route-tab {:replicant/key "draw"}
      (need-card s)
      (problem s)
      (when-not (or (seq need) (and error (not (:found s)))) (list (numbers s) (off-card s)))
+     (peaks-card s)
+     (when (:found s)
+       [:button.btn.route-peak {:replicant/key "peak" :type "button" :on {:click [[:route :peak]]}
+                                :disabled (or (boolean climbing?) (not (page/current? s)))}
+        (ui/nav-icon :mountain) (if climbing? (t "Looking for a peak…") (t "Add the nearest peak"))])
      [:div.route-prefs
       (pick (t label) pref (map-indexed vector steps) [:route :pref])
-      (pick (t "Climbing") flat [[false (tk "Normal")] [true (tk "Avoid climbs")]] [:route :flat])]]))
+      (pick (t "Climbing") climbs climb-levels [:route :climbs])
+      (pick (t "Roads and paths you know") (boolean explore) [[false (tk "Any")] [true (tk "Prefer new ones")]]
+            [:route :explore])]]))
 
 ;; ---------------------------------------------------------------------------
 ;; Round trips and saved routes
@@ -153,22 +182,32 @@
                                               (route/fixed (+ (* z (- y y0)) (/ (- 44 (* h z)) 2)) 1))))
                  :fill "none" :stroke "currentColor" :stroke-width 2 :stroke-linejoin "round"}]]))
 
-(defn- card [{:keys [points figures title sub on? action]}]
+(defn- card [{:keys [points figures title sub more on? action]}]
   [:button.route-card {:type "button" :class (when on? "on") :aria-pressed (when (some? on?) (str on?))
                        :on {:click [action]}}
    (shape points)
-   [:span [:b title] [:span.sub sub] (ground-bar figures)]])
+   [:span [:b title] [:span.sub sub] more (ground-bar figures)]])
 
 (def ^:private ways
   [(tk "North") (tk "North-east") (tk "East") (tk "South-east") (tk "South") (tk "South-west") (tk "West")
    (tk "North-west")])
 
-(defn- loop-tab [{:keys [history km direction loops need error] :as s}]
-  (let [{:keys [sport points pref flat]} (:now history)
+(def ^:private purposes [["any" (tk "Any")] ["new" (tk "New places")] ["peaks" (tk "Peaks")]])
+(def ^:private purpose-texts
+  {"new"   (tk "Prefers roads and paths that aren't on your heatmap yet. The search takes a little longer.")
+   "peaks" (tk "Takes in as many peaks as the length allows. The loop can be up to a quarter longer and use some paths twice.")})
+
+(defn- loop-tab [{:keys [history km direction loops need error purpose only-new? no-peaks?] :as s}]
+  (let [{:keys [sport points pref climbs]} (:now history)
         [low high _ step] (:km (route/sports sport))
         [label steps] (preferences sport)
         {:keys [shown busy? on]} loops]
     [:div.route-tab {:replicant/key "loop"}
+     (pick (t "Loop goal") purpose purposes [:route :purpose])
+     (when-let [text (purpose-texts purpose)] [:p.sub {:replicant/key "purpose"} (t text)])
+     (when (= "peaks" purpose)
+       (pick (t "Which peaks") (boolean only-new?) [[false (tk "All peaks")] [true (tk "Only new ones")]]
+             [:route :only-new]))
      [:div.route-pref
       [:label.route-lab {:for "route-km"} (t "Length") [:output (get km sport) " km"]]
       [:input#route-km {:type "range" :min low :max high :step step :value (get km sport)
@@ -176,23 +215,27 @@
      (pick (t "Direction") (or direction "any") page/directions [:route :direction])
      [:div.route-more
       (pick (t label) pref (map-indexed vector steps) [:route :pref])
-      (pick (t "Climbing") flat [[false (tk "Normal")] [true (tk "Avoid climbs")]] [:route :flat])]
+      (pick (t "Climbing") climbs climb-levels [:route :climbs])]
      [:p.sub (if (seq points)
                (t "The loop starts at the green S. Tap the map to move the start.")
                (t "Tap the map to set the start of the loop."))]
      [:button.btn-ink {:type "button" :disabled (or (empty? points) (boolean busy?)) :on {:click [[:route :suggest]]}}
       (cond busy? (t "Looking for loops…") (seq shown) (t "Suggest again") :else (t "Suggest loops"))]
      (need-card s)
+     (peaks-card s)
      (problem s)
      [:div.route-cards {:aria-live "polite"}
-      (for [[i {:keys [line figures] d :direction}] (map-indexed vector shown)]
+      (for [[i {:keys [line figures peaks] d :direction}] (map-indexed vector shown)]
         [:div {:replicant/key d}
          (card {:points line :figures figures :on? (= d on) :action [:route :loop i]
                 :title (t "{0} km · {1} m up" (km-text (:distance figures)) (climb (:up figures)))
                 :sub   (str (t (ways (mod (js/Math.round (/ d 45)) 8))) " · "
                             (t "{0}% unpaved" (let [[a b c] (:ground figures)]
-                                                (js/Math.round (* 100 (/ (+ b c) (max 1 (+ a b c))))))))})])
-      (when (and loops (not busy?) (not need) (not error) (< (count shown) 3))
+                                                (js/Math.round (* 100 (/ (+ b c) (max 1 (+ a b c)))))))
+                            (when-let [share (:new figures)]
+                              (str " · " (t "{0}% new" (js/Math.round (* 100 share))))))
+                :more  (when (= "peaks" (:purpose loops)) (peaks-line peaks (:only-new? loops)))})])
+      (when (and loops (not busy?) (not need) (not error) (not no-peaks?) (< (count shown) 3))
         [:p.sub {:replicant/key "few"}
          (if (empty? shown)
            (t "We couldn't find a loop here for your chosen length and direction. Try changing the length, direction or start point.")
@@ -472,8 +515,20 @@
 
 (def ^:private last-start-once (memoize last-start))
 
+(defn- known-lines
+  "The heatmap's tracks as [lon lat] lines, without virtual rides, as the server counts what is known."
+  [items]
+  (vec (for [{:keys [track sport]} items :when (sport/real-place? sport) segment track]
+         (mapv (fn [[lat lon]] [lon lat]) (track/decode segment)))))
+
+(defonce ^:private known (atom nil)) ; [items lines] of the last time: decoding years of tracks takes a moment
+
+(defn- known-lines-once [items]
+  (second (if (identical? items (first @known)) @known (reset! known [items (known-lines items)]))))
+
 (defn view [{:keys [data routes]}]
-  (let [{:keys [history live found here note menu? gravel? solid? straight? ground fit zoom low?] :as s}
+  (let [{:keys [history live found here note menu? gravel? solid? straight? ground fit zoom low? tab purpose]
+         :as s}
         (or routes page/first-state)
         map-key (not-empty (:tracestrack (get data heatmap/map-keys-url)))
         points  (:points (:profile found))]
@@ -484,6 +539,8 @@
                       :theme (.. js/document -documentElement -dataset -theme)
                       :ground ground :map-key map-key :gravel? (boolean gravel?) :solid? (boolean solid?)
                       :straight? (boolean straight?)
+                      :known (when (if (= "loop" tab) (= "new" purpose) (:explore (:now history)))
+                               (some-> (get data heatmap/url) known-lines-once))
                       :start (last-start-once (get data heatmap/url)) :fit fit :zoom zoom
                       :act page/handle})
      (ui/map-sides "#/map/routes")

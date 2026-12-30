@@ -31,6 +31,7 @@
             [coach.views.more :as more]
             [coach.views.peaks :as peaks]
             [coach.views.plan :as plan]
+            [coach.views.recipes :as recipes]
             [coach.views.routes :as routes]
             [coach.views.season :as season]
             [coach.views.settings :as settings]
@@ -78,6 +79,7 @@
       "strength-mobility" {:page :strength-mobility :params {}}
       "strength"   {:page :strength :params params}
       "eating"     {:page :eating :params {}}
+      "recipes"    {:page :recipes :params params}
       "stretching" {:page :stretching :params params}
       "year"       {:page :year :params params}
       "looking-back" {:page :looking-back :params params}
@@ -119,6 +121,7 @@
     :strength-mobility (mobility/urls)
     :strength   [strength/url]
     :eating     [eating/url]
+    :recipes    [recipes/data-url]
     :stretching (stretching/urls route)
     :year       (year/urls route)
     :looking-back (looking-back/urls route)
@@ -984,7 +987,7 @@
              (:activity :flyover :day :workout) "plan"
              :coach   "today"
              :routes  "map"
-             :metrics "wiki"
+             (:metrics :recipes) "wiki"
              (:strength :stretching) "strength-mobility"
              (name page))]
     (if (some #(= id (first %)) items) id "more")))
@@ -1038,6 +1041,7 @@
         :strength-mobility (mobility/view s)
         :strength   (strength/view s)
         :eating     (eating/view s)
+        :recipes    (recipes/view s)
         :stretching (stretching/view s)
         :year       (year/view s)
         :looking-back (looking-back/view s)

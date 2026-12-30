@@ -203,8 +203,11 @@ recoveries, cool-down) with its targets, and four mornings with what the app sug
 
 - Tap anywhere worldwide under **Routes** on the **Map** tab. Follow real roads and paths, mixing in straight
   lines where there’s no path. Or choose length and direction for up to three suggested round trips.
+- Explore new places on a loop that favours roads and paths off your heatmap, or fit in as many peaks as the
+  distance allows. When you draw your own route, you can favour new roads and paths and add nearby peaks one at
+  a time.
 - Choose traffic levels for road cycling, gravel content for gravel, signed trails for hiking or mostly trails
-  for trail running. Avoid climbs in any sport.
+  for trail running. In any sport, avoid climbs or seek them for as much up and down as possible.
 - Explore 3D, satellite and swisstopo maps. See distance, climbing, surfaces, elevation profile and estimated
   time. General estimates become personal once you’ve recorded 5 activities
   longer than 3 km in that sport within the past year.
@@ -317,6 +320,8 @@ recoveries, cool-down) with its targets, and four mornings with what the app sug
   for the race too, with the two days before. A triathlon gets one for each part.
 - **Tell the coach what you like** to eat and drink, in a short chat, and your plans are packed with that. After a long session,
   tap what you had and how your stomach was: what went well comes first next time, what went badly drops out.
+- **Recipes:** 36 simple ones, of which 8 (keto) to 28 (everything) fit how you eat. Under each meal, one is weighed for your day's training, for one to six people.
+  Mark it as a favourite or as not for you, or browse and search them all under **More › Wiki › Recipes**. You can switch them off.
 - A **sweat test** with your own scale makes the amount to drink fit you.
 - See the nutrients your way of eating makes easier to miss, the foods that bring them, and the few
   supplements that research supports for your training of the next seven days, each with its source.
@@ -386,7 +391,7 @@ The guide also covers more athletes on one server.
 | brouter.de | which 5° square of roads you need. The app requests its download size first and downloads the square only after you approve that size |
 | GitHub, Overpass, Nominatim | the peak dataset blocks, summit names and place search. To name the climbs and routes you repeat, Overpass is also asked, by itself, for the names of places on whole map tiles of about 20 × 28 km; it learns roughly which area you train in, never your tracks |
 | GitHub, by the installed app only | whether there is a newer version |
-| Mapterhorn | the elevation tiles of downloaded peak squares, to put summits on the top of the terrain, and terrain for the map area you look at in 3D or fly over, plus elevation tiles roughly 7 km wide crossed by straight route segments |
+| Mapterhorn | the elevation tiles of downloaded peak squares, to put summits on the top of the terrain, and terrain for the map area you look at in 3D or fly over, plus elevation tiles roughly 7 km wide crossed by straight route segments, and elevation tiles for the area around the start when you ask for a loop that avoids or seeks climbs |
 
 Your GPS tracks, health data and plans **never leave your machine** except as summaries sent to
 Claude. Only the service where you press *Send* gets your planned route.

@@ -114,3 +114,5 @@ Findings outside a step's scope, ideas a review left, measurements for later. Mo
   was tried in Chromium: two tabs, a lost connection, a refused log, a correction beside an open session.
 - Plan: "Accept all remaining" takes the sessions as Claude proposed them and drops what was typed under "Edit" but not accepted yet (found in the
   review of S32, not new; stretching routines keep the day chosen). Send the edits along, or say so?
+- In the two days before a race the text asks for little fibre, but one of the example dinners is rice with beans (`eating/meals`, found in S35's review, from S34). The
+  recipes put beans and lentils last on those days. Leave that example out then?
