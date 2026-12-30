@@ -79,7 +79,13 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   of what they contain, `need` (level and band of carbohydrate from the day's sessions and the next day's), `during`, `meals` (ideas to swap, a carbohydrate label, placed around the training by its `:slot`), `nutrients`,
   `supplements`, `from-summary` (makes the athlete overview's `eating` safe). No calorie target, on purpose. Evidence: [research/eating.md](research/eating.md)
   · eating-data: its DB glue: the switches (state keys `eating`, `eating_grams`, both per athlete), `page` (`GET/PUT /api/eating`), `today-card`
-  (in the overview), `how` (the way of eating for the Athlete page, `:eats` of `GET /api/athlete`) and `for-chat` (what Ask the coach gets, only while it is on)
+  (in the overview), `how` (the way of eating for the Athlete page, `:eats` of `GET /api/athlete`) and `for-chat` (what Ask the coach gets, only while it is on). It also knows the goal race (`race`), counts it on its day and has the two days before filled up (`:loading?`). `who` works out the g an hour the athlete is used to (`:used`)
+- fuel (cljc): food and drink for a long session or the goal race (S34, pure): `plan`, from `select` (own fuels, then `suggestions`; `verdicts` from
+  what went well or badly), `fluid` (the weather, own sweat tests), `practised` and `target` (g an hour, starting from what the stomach is used to) and
+  `pack` (whole bottles and pieces). The g an hour are those of `eating/during`, and `eating/start-g` picks the one in them for the plan and the day's meals. Evidence: [research/eating.md](research/eating.md)
+  · fuel-data: its DB glue: `session-plan` (`GET /api/fuel?session=`), `race-plan`, `page` (`:fuel` of `GET /api/eating`), `with-choices` (what "How did it go?"
+  offers to tap) and `save!` (`PUT /api/fuel`). State keys, all per athlete: `fuel_tests`, `fuel_usual`, `fuel_weather` (by session, `w` and its id, or `race-` and its date),
+  `fuel_restored`. What was eaten is in `activity_feedback` (`fuel_items`, `stomach`). Own fuels come from the athlete overview (`eating.fuels`)
 - stretching (cljc): pure, the 15 stretches, the routines and which fit a main sport, what the athlete changed (`toggle`, `take-out`, `put-in`),
   a routine's `steps` and length, and the guided mode (`start`, `tick`) · stretch-texts (cljc): their words and the evidence · stretching-data: the
   choices (table `stretch_prefs`, one JSON row) and what Claude is told and may answer (`guide`, `schema`, `rows`). A routine lies in
@@ -269,7 +275,8 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   · views/arrange: the edit lists (`#/more?edit=1`, `#/?edit=1`); `app/arrange!` saves each tap, `views/today`'s `card` draws a card by its id
 - views/gear: the Gear page (`#/gear`, under More) with its dialogs (`[:ui :gear]`), `today-card` when something is due, and `chooser`, the bike or
   shoes of an activity, inside `views/feedback`
-- views/eating: the Eating page (`#/eating`, under More), `today-card`, `settings-card` and `way-card` (on the Athlete page)
+- views/eating: the Eating page (`#/eating`, under More), `today-card`, `settings-card` and `way-card` (on the Athlete page) · views/fuel: the plan's `card` (session page, Eating page), `habits-card` (usual g, sweat tests) and
+  `eaten`, the question in the feedback form
 - views/stretching: the Stretching page (`#/stretching`, under More): overview, routine (`?r=`, planned `&w=`), stretch (`?s=`) and guided mode;
   also `plan-row`, `proposal-part` and `line` for Plan, Today, a day and the calendar · stretch-player: the guided mode's clock
   (`[:ui :stretch-play]`), wake lock, ticks the planned routine off

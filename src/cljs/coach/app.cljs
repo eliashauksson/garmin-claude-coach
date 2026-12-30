@@ -21,6 +21,7 @@
             [coach.views.day :as day]
             [coach.views.eating :as eating]
             [coach.views.flyover :as flyover]
+            [coach.views.fuel :as fuel]
             [coach.views.gear :as gear]
             [coach.views.heatmap :as heatmap]
             [coach.views.looking-back :as looking-back]
@@ -107,7 +108,7 @@
     :day        [(day/url (:date route))]
     :activity   [(str "/api/activities/" id "?streams=true") (compare/url id) gear/url]
     :flyover    [(str "/api/activities/" id "?streams=true")]
-    :workout    [(workout/url id)]
+    :workout    [(workout/url id) (fuel/url id)]
     :map        [heatmap/url heatmap/peaks-url heatmap/map-keys-url]
     :routes     routes/urls
     :peaks      [peaks/url peaks/squares-url]
@@ -325,6 +326,26 @@
   (fn [[text]]
     (swap! state assoc-in [:ui k :chat :input] text)
     (send!)))
+
+(defn- fuel-talk!
+  "Opens the chat about the athlete file and lets the coach ask what they like to eat and drink in long sessions."
+  [_]
+  (set! (.-hash js/location) "#/athlete")
+  ;; the page keeps an open chat; without an athlete file the interview has its own questions
+  (-> (js/fetch athlete/url)
+      (.then #(.json %))
+      (.then (fn [^js file]
+               (when (.-exists file)
+                 ((tapped :athlete send-athlete-chat!)
+                  [(t "I'd like to talk about what I like to eat and drink in long training and races.")]))))
+      (.catch #(swap! state assoc :flash (t "Error: {0}" (.-message %))))))
+
+(defn- fuel-test-save!
+  "Saves a sweat test. When the server refuses it, the form stays with what was typed, and says why."
+  [[test]]
+  (-> (send-json "PUT" "/api/fuel" {:test test})
+      (.then (fn [_] (swap! state assoc-in [:ui :fuel-test] nil) (refresh!)))
+      (.catch (fn [e] (swap! state assoc-in [:ui :fuel-test :error] (.-message e))))))
 
 (defn- use-proposal!
   "Saves the file the interview proposed, with its overview, and shows what comes next. An error keeps the chat."
@@ -888,6 +909,8 @@
    :year-picture-share (fn [_] (summary/share!))
    :arrange           arrange!
    :set-lang          (fn [[lang]] (set-lang! lang))
+   :fuel-talk         fuel-talk!
+   :fuel-test-save    fuel-test-save!
    :athlete-chat-send (fn [_] (send-athlete-chat!))
    :athlete-chat-key  (on-enter (fn [_] (send-athlete-chat!)))
    :athlete-chat-say  (tapped :athlete send-athlete-chat!)
@@ -1022,7 +1045,8 @@
   animation is of what was on the page."
   [s route]
   ;; an open gear dialog and a guided stretching routine, too, don't wait elsewhere
-  (cond-> (-> (assoc s :route route) (update :ui dissoc :flyover :film :gear :eating-day :stretch-play :stretch-fig)
+  (cond-> (-> (assoc s :route route) (update :ui dissoc :flyover :film :gear :eating-day :fuel-test :stretch-play
+                                                     :stretch-fig)
               ;; nor the mistake a figure shows, an old error or an exercise being edited
               (update-in [:ui :strength] dissoc :fig :error :edit :adding))
     ;; a planned session opens the one it is; what was chosen on the Strength page holds while the athlete is on it
