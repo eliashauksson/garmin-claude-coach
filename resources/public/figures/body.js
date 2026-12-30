@@ -98,7 +98,7 @@ function trunkMuscles(lit, s, th, out) {
   put('side', (1 - ((a - 80) / 45) ** 2 - ((s - 0.2) / 0.2) ** 2) * 1.2, s * 30 + a / 10);
   put('hipfront', 1 - ((a - 24 - (0.13 - s) * 90) / 13) ** 2 - ((s - 0.05) / 0.1) ** 2, (a - 24 - (0.13 - s) * 90) / 5);
   // the upper, outer part of the buttock
-  put('glute', 1 - ((a - 122) / 42) ** 2 - ((s - 0.04) / 0.095) ** 2, Math.atan2(s + 0.12, (a - 100) / 420) * 9);
+  put('glute', 1 - ((a - 122) / 42) ** 2 - ((s + 0.02) / 0.075) ** 2, Math.atan2(s + 0.12, (a - 100) / 420) * 9);
   const pa = Math.atan2(s - 0.43, (80 - a) / 420);
   put(
     'chest',
@@ -375,7 +375,10 @@ function limb(mesh, part, a, b, front, outer, ra, rb, radius, n = 16, m = 18) {
       a[1] + d[1] * x + f[1] * c + s[1] * e,
       a[2] + d[2] * x + f[2] * c + s[2] * e,
     ];
-    if (part.above) o.c = part.above(o.p);
+    if (part.above) {
+      o.c = part.above(o.p);
+      o.h = Math.min(o.h, -o.c * 25); // the muscle ends at the waistband
+    }
   });
 }
 /* A ball stretched along three directions at right angles. */

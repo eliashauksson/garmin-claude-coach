@@ -247,6 +247,7 @@ export class Figure {
           this.reach.push(
             ...pts,
             ...j.sh,
+            ...j.ankle,
             ...(p.props || [])
               .filter((q) => q.at)
               .flatMap((q) => (q.t == 'bar' ? [-0.6, 0.6] : [0]).map((k) => V.at(q.at, [0, 0, 1], k))),
@@ -336,7 +337,12 @@ export class Figure {
           this.below = Y * Math.min(1, share * 1.3);
           best = { key, k: f, aside: this.aside, below: this.below };
           const P = this.cam();
-          if (!this.reach.some((a) => ((a = P(a)), a[0] + 0.1 * a[3] > left && a[1] - 0.1 * a[3] < low))) break search;
+          if (
+            !this.reach.some(
+              (a) => ((a = P(a)), a[0] < 0.11 * a[3] || (a[0] + 0.1 * a[3] > left && a[1] - 0.1 * a[3] < low)),
+            )
+          )
+            break search;
         }
       }
       this.placed = best;
@@ -485,7 +491,7 @@ const turned = (yaw, pitch = 9) => {
 /* The mesh onto the canvas, worked out finer than its pixels, so that the edges are smooth. */
 function paint(g, C, P, yaw, w, h, r, pitch) {
   const began = performance.now(),
-    fine = took > 26 ? Math.min(r * 1.5, 2) : r < 1.5 ? r * 2 : 2.6,
+    fine = took > 26 ? Math.min(r * 1.5, 2) : h < 200 ? r * 2.5 : r < 1.5 ? r * 2 : 2.6,
     W = Math.round(w * fine),
     H = Math.round(h * fine);
   picture.render(
