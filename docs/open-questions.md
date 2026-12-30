@@ -118,3 +118,4 @@ Findings outside a step's scope, ideas a review left, measurements for later. Mo
   recipes put beans and lentils last on those days. Leave that example out then?
 - S38: if someone types a dashboard's port into the `tailscale funnel` command by hand, the dashboard is open to the internet, and it has no login (the
   installer refuses its own ports there). Let the dashboard refuse what comes through Funnel? Tailscale is said to mark such requests; not looked up yet.
+- The jar is built only by the Release workflow and `make app`, so a build that fails is found only at a release (v1.32.0: too large dictionaries). Build it in the check at a step's end too?
