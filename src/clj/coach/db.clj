@@ -356,7 +356,8 @@
       name       TEXT NOT NULL,
       sport      TEXT NOT NULL,
       pref       INTEGER NOT NULL,
-      flat       INTEGER NOT NULL DEFAULT 0,
+      flat       INTEGER NOT NULL DEFAULT 0, -- climbs: 0 as they come, 1 avoided, 2 sought (coach.route/setting)
+      explore    INTEGER NOT NULL DEFAULT 0, -- prefer ways the athlete hasn't been on (coach.explored)
       closed     INTEGER NOT NULL DEFAULT 0,
       points     TEXT NOT NULL,
       line       BLOB NOT NULL,
@@ -611,6 +612,7 @@
    ["routes" "garmin_course_id" "INTEGER"]
    ["routes" "garmin_sent_at" "TEXT"]
    ["routes" "coros_sent_at" "TEXT"]
+   ["routes" "explore" "INTEGER NOT NULL DEFAULT 0"]
    ["proposal_items" "ascent_m" "INTEGER"]
    ["proposal_items" "goal" "TEXT"]
    ["proposal_items" "blocks" "TEXT"]
@@ -815,11 +817,12 @@
 ;; Routes the athlete saved (coach.routes)
 
 (defn save-route!
-  "Stores a route ({:name :sport :pref :flat :closed :points :line :figures}); returns its id."
-  [ds {:keys [name sport pref flat closed points line figures]}]
-  (-> (jdbc/execute-one! ds ["INSERT INTO routes (name, sport, pref, flat, closed, points, line, figures, created_at)
-                              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id"
-                             name sport pref (if flat 1 0) (if closed 1 0) (json/write-str points)
+  "Stores a route ({:name :sport :pref :climbs :explore :closed :points :line :figures}); returns its id."
+  [ds {:keys [name sport pref climbs explore closed points line figures]}]
+  (-> (jdbc/execute-one! ds ["INSERT INTO routes (name, sport, pref, flat, explore, closed, points, line, figures,
+                                                  created_at)
+                              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id"
+                             name sport pref climbs (if explore 1 0) (if closed 1 0) (json/write-str points)
                              (gzip (json/write-str line)) (json/write-str figures) (now)]
                          {:builder-fn rs/as-unqualified-lower-maps})
       :id))
@@ -830,7 +833,7 @@
   ([ds id]
    (mapv (fn [r]
            (-> r
-               (update :flat pos?) (update :closed pos?)
+               (assoc :climbs (:flat r)) (dissoc :flat) (update :explore pos?) (update :closed pos?)
                (update :points json/read-str)
                (update :line (comp json/read-str gunzip))
                (update :figures #(json/read-str % :key-fn keyword))))

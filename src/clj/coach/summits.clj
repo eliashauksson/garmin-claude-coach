@@ -2,6 +2,7 @@
   "Pure. Peak bagging: which tiles an activity needs, which peaks a GPS stream bagged, which peaks to show,
   how the names of other sources (swisstopo, OpenStreetMap) are matched to the summits of the prominence dataset."
   (:require [clojure.string :as str]
+            [coach.sport :as sport]
             [coach.terrain :as terrain]))
 
 (def radius-m "A track bags a peak when it passes within this distance of it." 75.0)
@@ -19,12 +20,7 @@
 (def gap-m "A jump longer than this between two fixes is not a line the athlete followed." 500.0)
 (def version "Bump when detection changes: activities checked with an older one are checked again." 3)
 
-(def ^:private skipped-sports #"(?i)virtual|indoor|treadmill|trainer")
-
-(defn eligible?
-  "False for virtual and indoor sports: Zwift and Rouvy record real coordinates, but nobody climbed."
-  [sport]
-  (not (and sport (re-find skipped-sports (name sport)))))
+(defn eligible? "Whether an activity can reach a summit." [sport] (sport/real-place? sport))
 
 ;; ---------------------------------------------------------------------------
 ;; Tiles

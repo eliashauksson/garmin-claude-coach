@@ -42,6 +42,14 @@ What is accepted as it is, each with its reason. Moved out of `STATUS.md` on 202
   stand-ins only. How a course gets into a device's queue isn't documented by Garmin: if they change it, the course is still in Garmin Connect.
 - Route builder: in deep valleys only some directions give a round trip. A surface OpenStreetMap doesn't name is assumed from the kind of way,
   and shown so. A straight line isn't checked for cliffs, water or private ground, and its time counts it as natural ground, a guess.
+- Route builder, "New places": of a very dense heatmap only the 300 km of known ways nearest to the straight lines between the points are avoided.
+  A gravel loop of 40 km from a start with very many tracks took 27 to 50 s for all directions, the first ones earlier. A way beside a known road, within 40 m, counts as known.
+- Route builder, "Peaks": a good choice of summits, not always the best. A summit without a mapped way within 75 m is left out.
+  Only the square of the start is checked for downloaded summits: beyond it a loop finds those that are there. "Add the nearest peak" tries one summit
+  after the other for 20 s at most. With thousands of summits in reach (road loops of hundreds of km) a loop can take many seconds.
+- Route builder, "Avoid climbs" and "Seek climbs": good loops, not the best there are. The terrain is read every 0.9 % of the length (20 km: 230 m), so a
+  narrow gorge is missed on long loops. In a valley up to a quarter of a flat loop may be the same way back. "Seek climbs" may choose steeper and
+  rougher ways than "Normal". Together with "New places" only the ways between the points are chosen so, not the points (each try takes seconds).
 - Route builder: a route across the date line (180° longitude, some islands of Fiji) is measured the wrong way round the earth.
 - Restoring a backup needs a browser that sends `Sec-Fetch-Site` (Safari from 16.4, 2023): only such a page gets the token.
 - The 3D map was checked without terrain tiles and with software graphics; how the snapped summits sit on the terrain was not.

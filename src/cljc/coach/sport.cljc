@@ -23,6 +23,11 @@
   (and (= "bike" (family sport))
        (not (str/starts-with? (str/lower-case (str sport)) "e_"))))
 
+(defn real-place?
+  "False for virtual and indoor sports: Zwift and Rouvy record real coordinates, but nobody was there."
+  [sport]
+  (not (re-find #"virtual|indoor|treadmill|trainer" (str/lower-case (str sport)))))
+
 (defn session-kind
   "Which kind of planned session (`plan-rules/sessions`) an activity fulfils, or nil. Any run counts as a run, any
   ride as a ride, virtual ones too, and any swim, in a pool or open water, as a swim; the others are narrower than

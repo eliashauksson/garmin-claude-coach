@@ -1187,6 +1187,26 @@
            [id lat lon ele (some-> prominence Math/round) visits name last near_name])
          (visible-peaks ds opts))))
 
+(defn known-at?
+  "Whether the summits around a place are here, as on the Peaks page: its square or the world was asked for, and its
+  block is loaded. Names may still be on their way."
+  [lat lon]
+  (let [k (summits/square-key lat lon)]
+    (boolean (and (contains? (loaded-blocks) (summits/square-block k))
+                  (or (world-requested?) (some #(= k (:square %)) (requested-squares)))))))
+
+(defn in-box
+  "The summits in a box, with both places of a moved one (coach.summits/detect): :id :name :near_name :ele :prominence
+  :lat :lon :lat_snap :lon_snap, and `:reached?` whether the athlete was up there."
+  [ds [south west north east]]
+  (let [visits (visit-counts ds)]
+    (mapv #(assoc % :reached? (contains? visits (:id %)))
+          (db/query (shared) ["SELECT id, name, near_name, coalesce(ele, ele_dem) AS ele, prominence,
+                                      lat, lon, lat_snap, lon_snap FROM peaks
+                               WHERE prominence >= ? AND lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?
+                               ORDER BY prominence DESC LIMIT 20000"
+                              min-prominence south north west east]))))
+
 (defn- visits-by-peak [ds]
   (group-by :peak_id (db/query ds [(str visits-sql " ORDER BY s.date DESC")])))
 
