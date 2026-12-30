@@ -4,7 +4,8 @@
   switches for Settings."
   (:require [clojure.string :as str]
             [coach.i18n :as i18n :refer [t]]
-            [coach.ui :as ui]))
+            [coach.ui :as ui]
+            [coach.views.fuel :as fuel]))
 
 (def url "/api/eating")
 
@@ -95,7 +96,11 @@
                            :aria-label (str (t "Another idea") ": " (t name))}
          (t "Another idea")])]
      (if lines
-       [:ul.eat-lines (for [[j l] (map-indexed vector lines)] [:li {:replicant/key j} (line l)])]
+       (list [:ul.eat-lines {:replicant/key "l"}
+              (for [[j l] (map-indexed vector lines)] [:li {:replicant/key j} (line l)])]
+             (when (:plan session)
+               [:a.link {:replicant/key "f" :href (str "#/workouts/" (:id session))}
+                (t "What to pack, and what to drink")]))
        [:ul.eat-foods (map food-row items)])]))
 
 (defn- figures [{:keys [carbs protein]} {:keys [weight]}]
@@ -119,7 +124,7 @@
 
 (defn way-card
   "How the athlete eats, on the Athlete page. `right`: what stands beside the title."
-  [{:keys [known label note avoid other taken]} right]
+  [{:keys [known label note avoid other taken fuels]} right]
   (ui/card {:class "eat-way"}
            (ui/label-row {:icon :fork :accent "--green" :tint "--tint-green" :soft? true :label (t "How you eat")
                           :right right})
@@ -130,7 +135,8 @@
              [:p (t note)]
              [:p (t "The coach doesn't know yet how you eat. Tell it with Edit with Claude: for example that you eat vegetarian, what you don't tolerate and which supplements you take.")])
            (when (seq other) [:p (t "You also leave out: {0}." (str/join ", " other))])
-           (when (seq taken) [:p (t "You take: {0}." (str/join ", " taken))])))
+           (when (seq taken) [:p (t "You take: {0}." (str/join ", " taken))])
+           (when (seq fuels) [:p (t "In long sessions and races you like: {0}." (str/join ", " fuels))])))
 
 (defn- meal-notes
   "What to know about the example meals: whom they are for, and what they can't take into account."
@@ -207,7 +213,7 @@
 (defn- off-card []
   (ui/card {}
            [:p (t "The coach can tell you each day how much and what to eat for your training: a normal day, a bit more or a lot more, with example meals, what to eat during long sessions, the nutrients to look after and supplements.")]
-           [:p (t "It fits how you eat, for example vegetarian, vegan or keto. You don't log anything, and there is no calorie target.")]
+           [:p (t "It fits how you eat, for example vegetarian, vegan or keto. You don't log your meals, and there is no calorie target.")]
            [:button.btn-ink {:on {:click (put {:on true})}} (t "Turn on eating suggestions")]))
 
 (defn view [{:keys [data errors] ui-state :ui}]
@@ -221,6 +227,10 @@
          (off-card)
          (list
           (day-cards d chosen (:eating-swaps ui-state))
+          (fuel/card (:next (:fuel d)) (t "Fuel and drink for your next long session"))
+          (fuel/card (:race (:fuel d)) (t "Fuel and drink for your race"))
+          ;; amounts are for a doctor then, so there is nothing to tell or to test
+          (when-not (:words_only d) (fuel/habits-card (:fuel d) (:grams d) (:fuel-test ui-state)))
           (nutrient-card nutrients)
           (supplement-card supplements (:words_only d))
           [:p.sub {:replicant/key "foot"}

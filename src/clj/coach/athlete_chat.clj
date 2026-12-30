@@ -96,6 +96,21 @@ in short fragments, never sentences:
   `supplements`: what they take, a word or two each.
   `words_only`: true when the file gives an age under 18, a pregnancy or breastfeeding, an eating disorder now or in the
   past, diabetes or a kidney disease; then the app names no amounts of food. Else false.
+  `fuels`: what they like to eat and drink before, during and after long sessions and races, as the file names it, each
+  with its `name` (a few words, their own product names), `when` (one or more of \"before\", \"during\", \"after\"),
+  `kind`, `sports` (only when the file limits it to some; hikes, ski and mountain tours are \"mountain\"; else []),
+  `carbs_g` (grams of carbohydrate of one piece, for a drink of half a litre as they mix it; 0 for one without, like
+  water or tea; -1 when the file gives no number: never fill in one yourself) and `contains` (only what the file says
+  or the name makes certain). Everyday meals are no fuels; what they
+  have before or after long sessions and races is one, also a meal like porridge (kind \"other\" if none fits).
+  `fuel_avoid`: of the app's own suggestions, those the file says they don't like or tolerate in training.
+
+When the athlete wants to talk about what they eat and drink in long training and races, ask one thing at
+a time, in this order, and skip what the file or they already said: what they like during long sessions,
+by sport if it differs; how much carbohydrate one has, as the package says (unknown is fine); what their
+stomach doesn't take or they are fed up with, sweet or salty; then what they like before, and after. Three
+or four questions in all, then propose the edit: a line
+\"Fuel: ...\" under Preferences, or change the one there. Don't talk them out of what works for them.
 ")
 
 (def setting-keys
@@ -104,12 +119,26 @@ in short fragments, never sentences:
 
 (def eating-schema
   {"type" "object" "additionalProperties" false
-   "required" ["way" "avoid" "other" "supplements" "words_only"]
+   "required" ["way" "avoid" "other" "supplements" "words_only" "fuels" "fuel_avoid"]
    "properties" {"way"         {"type" "string" "enum" (conj (mapv :id eating/ways) "")}
                  "avoid"       {"type" "array" "items" {"type" "string" "enum" (vec (sort (keys eating/avoidable)))}}
                  "other"       {"type" "array" "items" {"type" "string"}}
                  "supplements" {"type" "array" "items" {"type" "string"}}
-                 "words_only"  {"type" "boolean"}}})
+                 "words_only"  {"type" "boolean"}
+                 "fuels"       {"type" "array"
+                                "items" {"type" "object" "additionalProperties" false
+                                         "required" ["name" "when" "kind" "sports" "carbs_g" "contains"]
+                                         "properties"
+                                         {"name"     {"type" "string"}
+                                          "when"     {"type" "array" "items" {"type" "string" "enum" eating/fuel-times}}
+                                          "kind"     {"type" "string" "enum" eating/fuel-kinds}
+                                          "sports"   {"type" "array"
+                                                      "items" {"type" "string" "enum" eating/fuel-sports}}
+                                          "carbs_g"  {"type" "number"}
+                                          "contains" {"type" "array"
+                                                      "items" {"type" "string"
+                                                               "enum" (vec (sort (keys eating/avoidable)))}}}}}
+                 "fuel_avoid"  {"type" "array" "items" {"type" "string" "enum" eating/fuel-ids}}}})
 
 (def schema
   {"type" "object"

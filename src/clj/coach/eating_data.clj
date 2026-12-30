@@ -2,10 +2,12 @@
   "The DB glue of coach.eating: the training of the next days, the weight, what the athlete's file says about eating,
   and the two switches. Off until the athlete switches it on: until then there are no suggestions, and the chat gets
   none. How they eat stands on the Athlete page either way."
-  (:require [coach.analysis :as analysis]
+  (:require [clojure.data.json :as json]
+            [coach.analysis :as analysis]
             [coach.athlete :as athlete]
             [coach.db :as db]
             [coach.eating :as eating]
+            [coach.fuel :as fuel]
             [coach.own :as own]
             [coach.plan :as plan]
             [coach.plan-rules :as rules]
@@ -63,32 +65,89 @@
                    :recorded true))
           (map #(planned-session together %) (remove :activity_id active))))))
 
+(defn usual "{:g :date}: the g an hour the athlete said they are used to, and when." [ds] (db/state-json ds :fuel_usual))
+
+(defn fuel-logs
+  "What was eaten in long sessions of the past year, and how the stomach was."
+  [ds today]
+  (for [{:keys [fuel_items] :as row}
+        (db/query ds ["SELECT a.date, f.fuel_items, f.stomach, f.updated_at FROM activity_feedback f
+                       JOIN activities a ON a.id = f.activity_id
+                       WHERE f.stomach IS NOT NULL AND a.date >= ? AND a.date <= ?"
+                      (season/add-days today -365) today])]
+    {:date (:date row) :at (:updated_at row) :stomach (:stomach row) :items (some-> fuel_items json/read-str)}))
+
+(defn- day-number [date] (.toEpochDay (java.time.LocalDate/parse date)))
+
+(defn- used "g an hour the stomach is used to by now (`fuel/practised`), nil when they never said." [ds today]
+  (when-let [{:keys [g date]} (usual ds)]
+    (when g (fuel/practised {:g g :day (day-number date)}
+                            (map #(assoc % :day (day-number (:date %))) (fuel-logs ds today))
+                            (day-number today)))))
+
 (defn who
-  "The athlete as coach.eating takes them: what the file says, the weight and whether to show amounts. With
+  "The athlete as coach.eating takes them: what the file says, the weight, the g an hour they are used to (:used) and
+  whether to show amounts. With
   `:words-only` there are none."
   [ds today]
   (let [says (eating/from-summary (athlete/eating))]
     (assoc says
            :kg       (:kg (analysis/current-weight ds today))
+           :used     (used ds today)
            :amounts? (and (grams? ds) (not (:words-only says))))))
 
 (def days-ahead "The page shows today and the days after it, this many in all." 7)
 
-(defn- sessions-from
-  "The sessions of `n` days from `today`, a vector for each day."
+(def ^:private race-kinds
+  {:running :run :cycling :ride :mountain :mountain :swimming :swim :triathlon :triathlon :duathlon :duathlon})
+
+(defn race
+  "The goal race still to come, as coach.fuel takes it: {:title :date :in (days) :kind :min}. :min is the goal time, or
+  what is planned on that day; nil when neither is known. nil without a race or a date."
+  [ds today]
+  (let [{:keys [name date goal_s]} (athlete/race)]
+    (when (and date (<= 0 (compare date today)))
+      (let [planned (transduce (keep :duration_min) + 0
+                               (filter #(= "planned" (:status %)) (plan/workouts ds date date today)))]
+        {:title name :date date :in (season/days-between today date) :kind (race-kinds (athlete/sport) :run)
+         :min   (cond goal_s (/ goal_s 60.0) (pos? planned) planned)}))))
+
+(defn- with-race
+  "`sessions` with the race on its day when nothing else is known of that day, as one hard effort. A planned session on
+  that day is the race; :parts marks one of several sports, whose fuel plan has an amount for each part."
+  [sessions {:keys [title in kind] :as race}]
+  (let [parts (when (#{:triathlon :duathlon} kind) {:parts true})]
+    (cond
+      (not (and (:min race) (< in (count sessions)))) sessions
+      (empty? (nth sessions in))
+      (assoc sessions in [(merge {:title title :kind (get {:triathlon :ride :duathlon :run} kind kind)
+                                  :min (Math/round (double (:min race))) :hard true} parts)])
+      :else (update sessions in (partial mapv #(if (:recorded %) % (merge % parts)))))))
+
+(defn- loading-days
+  "The dates of the two days before a race that is long enough for a fuel plan (coach.fuel)."
+  [{:keys [date] :as race}]
+  (when (and (:min race) (fuel/plan race {} {:race? true})) (set (map #(season/add-days date (- %)) [1 2]))))
+
+(defn sessions-from
+  "The sessions of `n` days from `today`, a vector for each day; the race counts on its day also without a plan."
   [ds today n]
   (let [by-date  (group-by :date (plan/workouts ds today (season/add-days today (dec n)) today))
         recorded (group-by :date (analysis/activities ds {:from today :to today}))
         main     (athlete/sport)]
-    (mapv #(let [date (season/add-days today %)] (day-sessions main (by-date date) (recorded date))) (range n))))
+    (with-race (mapv #(let [date (season/add-days today %)] (day-sessions main (by-date date) (recorded date)))
+                     (range n))
+               (race ds today))))
 
 (defn- days
   "The suggestions from `today`, for all but the last of the days in `sessions`: a day looks at the next one.
-  :turn: which idea for a meal the page shows first, another one each day."
-  [today sessions athlete]
+  `race`: the goal race, before which the stores are filled. :turn: which idea for a meal
+  the page shows first, another one each day."
+  [today sessions athlete race]
   (vec (map-indexed (fn [i [here tomorrow]]
                       (let [date (season/add-days today i)]
-                        (assoc (eating/day here tomorrow athlete)
+                        (assoc (eating/day here tomorrow
+                                           (assoc athlete :loading? (contains? (loading-days race) date)))
                                :date date :turn (.toEpochDay (java.time.LocalDate/parse date)))))
                     (partition 2 1 sessions))))
 
@@ -101,9 +160,10 @@
 (defn how
   "How the athlete eats, as their file says it, for the Athlete page. The same whether the suggestions are on or off."
   []
-  (let [{:keys [way known? avoid other supplements]} (eating/from-summary (athlete/eating))
+  (let [{:keys [way known? avoid other supplements fuels]} (eating/from-summary (athlete/eating))
         {:keys [label note]} (eating/way way)]
-    {:known known? :label label :note note :avoid (mapv eating/avoid-labels avoid) :other other :taken supplements}))
+    {:known known? :label label :note note :avoid (mapv eating/avoid-labels avoid) :other other :taken supplements
+     :fuels (mapv :name fuels)}))
 
 (defn page
   "What the Eating page shows. Only the switches while it is off."
@@ -120,7 +180,7 @@
               :words_only  (:words-only athlete)
               :pending     (:pending athlete)
               :weight      (when (:amounts? athlete) (analysis/current-weight ds today))
-              :days        (days today sessions athlete)
+              :days        (days today sessions athlete (race ds today))
               :nutrients   (eating/nutrients athlete)
               :supplements (supplements today (pop sessions) athlete)}))))
 
@@ -128,7 +188,7 @@
   "The card on Today: today's title, why and what it means. Nil while it is off."
   [ds today]
   (when (on? ds)
-    (-> (first (days today (sessions-from ds today 2) (who ds today)))
+    (-> (first (days today (sessions-from ds today 2) (who ds today) (race ds today)))
         (select-keys [:date :title :meaning :level :eve :minutes :tomorrow_min :carbs]))))
 
 (defn for-chat
@@ -147,4 +207,4 @@
                       :carbohydrate_g (:carbs d) :protein_g (:protein d)
                       :during (vec (for [m (:meals d) :let [g (:per_hour (:session m))] :when g]
                                      {:session (:title (:session m)) :carbohydrate_g_per_hour g}))})
-                   (days today (sessions-from ds today 4) athlete))})))
+                   (days today (sessions-from ds today 4) athlete (race ds today)))})))

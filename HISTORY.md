@@ -872,3 +872,16 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - **Tried for real** (by Claude on the user's computer, at the user's request): one program for a made-up runner with a tight calf, in 20 seconds for $0.06:
     usable, within the 45 minutes asked for, with less calf work.
   - **Not checked:** a real change of a program by Claude, a real phone, Safari, the German and French texts by a native speaker. The storage in the browser has no automatic test.
+- S34 (fuel and drink): approved 2026-12-29, merged 2026-12-30. No new table (two new columns in the workout feedback) and no new library.
+  - **Built:** a plan for each planned long session and, from two weeks before it, the goal race: what to eat before, g of carbohydrate and ml an hour, what to pack, what
+    to do afterwards. A new athlete gets suggestions; the coach asks in a talk what they like, and those fuels come first. After a long session they tap what they had and how
+    the stomach was: what went well comes first, what went badly drops out. Sweat tests with the own scale set the amount to drink. Fixed rules (`coach.fuel`, pure).
+    Research: `docs/research/eating.md`. Plan: `docs/plans/s34-plan.md`.
+  - **Decided** (user): the coach asks in a talk, not a list; the look. Claude: 15 g an hour more only after a good session two weeks or more after the last change.
+  - **Reviews:** the `reviewer` 15 findings, Codex 10; all fixed. The most important: the least to drink could miss the 2% limit, and the swim of a triathlon counted as time to
+    drink; own fuels could go against the way of eating; the day's meals and the plan named different amounts; a food that went badly could stay on the list. The fixes were
+    tested, not reviewed again.
+  - **Checks:** 909 tests, lint and a build without warnings from a clean checkout; the rules broken on purpose, each caught; the pages in Chromium in three languages at a phone's width.
+  - **Tried for real** (on the user's computer, agreed): one talk of a made-up runner, 3 requests, $0.07; it asked, proposed the text and the plan used it, but left out the porridge
+    before the race. The prompt was changed after that and not tried again.
+  - **Not checked:** a real athlete's data, a real race, a real phone, Safari, the German and French texts by a native speaker. Claude wrote the texts, not Codex.

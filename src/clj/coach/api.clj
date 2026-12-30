@@ -24,6 +24,7 @@
             [coach.db :as db]
             [coach.debrief :as debrief]
             [coach.eating-data :as eating-data]
+            [coach.fuel-data :as fuel-data]
             [coach.gear-data :as gear-data]
             [coach.i18n :as i18n]
             [coach.interview :as interview]
@@ -492,6 +493,7 @@
    ["/feedback/due"
     {:get (fn [{:keys [query-params]}] (->> (analysis/feedback-due ds (get query-params "date" (season/today)))
                                                 (gear-data/with-gear ds)
+                                                (mapv #(fuel-data/with-choices ds (season/today) %))
                                                 with-training-time
                                                 ok))}]
    ["/activities/:id/feedback"
@@ -516,7 +518,7 @@
     {:get (fn [{:keys [path-params query-params]}]
             (let [id (parse-long (:id path-params))]
               (if-let [a (analysis/activity ds id)]
-                (ok (cond-> (first (gear-data/with-gear ds [a]))
+                (ok (cond-> (fuel-data/with-choices ds (season/today) (first (gear-data/with-gear ds [a])))
                       ;; with the watch's all-day heart rate where the activity has none
                       (= "true" (get query-params "streams")) (assoc :streams (first (analysis/stream-with-hr ds a)))
                       ;; the peaks its track passed
@@ -690,8 +692,19 @@
                      (let [job (when (and (eating-data/on? ds) (claude/api-key?))
                                  (athlete-chat/ensure-summary! :eating))]
                        (ok-tr ds (cond-> (eating-data/page ds (season/today))
+                                   (eating-data/on? ds) (assoc :fuel (fuel-data/page ds (season/today)))
                                    (:summarising job) (assoc :summarising true)))))
               :put (guarded (fn [req] (ok (eating-data/save-settings! ds (body req)))))}])
+
+(defn- fuel-routes
+  "The fuel and drink plan of one planned session, and what the athlete tells about their own fuelling."
+  [ds]
+  ["/fuel" {:get (guarded (fn [{:keys [query-params]}]
+                            (ok {:plan (fuel-data/session-plan ds (season/today)
+                                                               (parse-long (get query-params "session" "0")))})))
+            :put (guarded (fn [req]
+                            (fuel-data/save! ds (season/today) (body req))
+                            (ok {:ok true})))}])
 
 (defn- cycle-routes
   "Sex and cycle tracking (Settings): the choices, the phases per day, the athlete's own log."
@@ -873,6 +886,7 @@
     (gear-routes ds)
     (strength-routes ds)
     (eating-routes ds)
+    (fuel-routes ds)
     (cycle-routes ds)
     (trend-routes ds)
     (claude-routes ds)
