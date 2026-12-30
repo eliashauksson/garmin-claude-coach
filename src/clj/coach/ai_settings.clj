@@ -61,6 +61,10 @@
     :credit {:line "fable" :effort "high"}
     :about (tk "A short review of your year, written from its numbers when you ask for it.")
     :why   (tk "Read once a year, so the wording counts; it runs only on your click and costs a few cents.")}
+   {:id "strength_plan"   :label (tk "Strength programs") :line "opus" :effort "medium"
+    :credit {:line "fable" :effort "high"}
+    :about (tk "A strength program up to your goal, and changes to it that you ask for.")
+    :why   (tk "It holds for months, and pain or injuries in your description matter; it runs only on your click.")}
    {:id "athlete_chat"    :label (tk "Athlete chat")     :line "sonnet" :effort "medium"
     :credit {:line "opus" :effort "high"}
     :about (tk "Editing the athlete document by chat.")

@@ -5,6 +5,7 @@
             [coach.athlete :as athlete]
             [coach.db :as db]
             [coach.i18n :as i18n]
+            [coach.strength-sports :as sports]
             [coach.translate :as tr]
             [next.jdbc]))
 
@@ -69,6 +70,13 @@
       (reset! calls [])
       (is (= 1 (tr/translate-missing! ds (fake-claude calls))))
       (is (= ["Relaxed 40 minutes, a few strides."] (:texts (first @calls))))))))
+
+(deftest the-apps-own-reasons-cost-nothing
+  (let [ds (temp-ds) own (get-in (sports/suggestion :running "gym") [:A 0 :why]) claudes "Stronger on your home climb"]
+    (db/query ds ["INSERT INTO strength_programs (status, equipment, sessions, created_at, updated_at)
+                   VALUES ('active', 'gym', ?, 'x', 'x') RETURNING id"
+                  (json/write-str {:A [{:exercise "squat" :why own} {:exercise "rdl" :why claudes}]})])
+    (is (= [claudes] (filter #{own claudes} (tr/current-texts ds))))))
 
 (deftest a-wrong-answer-stores-nothing
   (let [ds (temp-ds)
