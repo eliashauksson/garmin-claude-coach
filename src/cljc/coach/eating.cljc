@@ -437,8 +437,9 @@
         (= "lower-carb" (:way athlete)) (conj (text (tk "Lower carb fits other meals better than this one.")))))))
 
 (defn meals
-  "The day's meals in order: [{:id :name :carb :ideas [items]}], and a row for each session, {:id \"during\" :session
-  :lines}. `amounts?`: whether to say how much. A session's `:slot` (\"AM\", \"PM\") gives its place among the meals."
+  "The day's meals in order: [{:id :name :carb :target :ideas [items]}], and a row for each session, {:id \"during\"
+  :session :lines}. `:target`: the g its first idea brings, for coach.recipes. `amounts?`: whether to say how
+  much. A session's `:slot` (\"AM\", \"PM\") gives its place among the meals."
   [sessions {:keys [band eve?]} athlete amounts?]
   (let [kg      (or (:kg athlete) 65)            ; without a weight only the kinds of food are shown
         k?      (keto? athlete)
@@ -449,13 +450,18 @@
         eaten   (transduce (map #(* (or (own-g athlete %) (middle (or (:per_hour %) [0 0]))) (/ (or (:min %) 0) 60.0)))
                            + 0 (during sessions))
         left    (max (- (middle (day-carbs band sessions kg)) eaten) (* least-beside kg))
+        protein (* kg (protein-per-kg sessions))
         ideas   (if k? (keto-meals athlete)
-                    (usual-meals athlete left (* kg (protein-per-kg sessions))
+                    (usual-meals athlete left protein
                                  (shares (cond eve? :eve (not big?) :rest late? :pm :else :am))))
+        target  (fn [items]
+                  (if k? {:protein (r5 (/ protein 4.0))} ; the day's, spread over its four meals
+                      {:carbs (r5 (sum-of items 0)) :protein (r5 (sum-of items 1))}))
         row     (fn [id]
                   (let [all (distinct (ideas id))]
                     (cond-> {:id (name id) :name (meal-names id) :ideas (mapv #(with-amounts % amounts?) all)}
-                      (not k?) (assoc :carb (carb-level id all kg)))))
+                      (not k?) (assoc :carb (carb-level id all kg))
+                      amounts? (assoc :target (target (first all))))))
         snack   (cond-> (row :snack) big? (assoc :name (meal-names :after)))
         in-it   (fn [s] {:id "during" :name (meal-names :during)
                          :session (cond-> (select-keys s [:title :kind :min :id])

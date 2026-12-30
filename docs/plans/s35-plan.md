@@ -1,4 +1,4 @@
-**Draft, not approved.**
+**Approved by the user 2026-12-30** ("Approve, 36 fixed recipes": a fixed collection, no shopping list).
 
 # S35 plan: Recipes
 
