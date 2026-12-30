@@ -112,7 +112,8 @@
                 "</div>" (ground-bar say ground)
                 "<svg class=\"route-chart\" role=\"img\" aria-label=\""
                 (esc (say (i18n/tk "Elevation along the route, with the surface shown below"))) "\"></svg>"
-                "<a class=\"download\" href=\"" path "/route.gpx\" download>" (esc (say (i18n/tk "Download GPX"))) "</a>"
+                "<a class=\"download\" href=\"" path "/route.gpx\" download>"
+                (esc (say (i18n/tk "Download GPX"))) "</a>"
                 "<p class=\"hint\">" (esc (say (i18n/tk "Open the GPX file in your sports app, or put it on your watch or bike computer.")))
                 " " (esc (say (i18n/tk "Nobody has checked this route: watch out for closures, weather and private ground."))) "</p>"
                 "</section></main>"))))
@@ -153,7 +154,8 @@
     "picture.jpg" (when picture {:status 200 :headers {"Content-Type" "image/jpeg"} :body picture})
     nil))
 
-(def ^:private most-per-minute "Requests answered in a minute, from everybody together: a page needs about a dozen." 900)
+(def ^:private most-per-minute
+  "Requests answered in a minute, from everybody together: a page needs about a dozen." 900)
 
 (defn- limited
   "Answers 429 beyond `most` requests in the same minute."
@@ -176,7 +178,8 @@
           (cond
             (files asset) (file-answer asset)
             code          (when-let [shared (find-shared code)]
-                            (some-> (route-answer lang (str (:url (sharing/settings)) "/r/" code) (str "/r/" code) part shared)
+                            (some-> (route-answer lang (str (:url (sharing/settings)) "/r/" code) (str "/r/" code)
+                                                  part shared)
                                     (assoc-in [:headers "Cache-Control"] "no-store")))))
         (html 404 (gone lang)))))
 

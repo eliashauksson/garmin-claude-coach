@@ -66,3 +66,21 @@ tiles come from OpenFreeMap, which so sees the friend's request. The preview pic
 ## Out of scope
 Comments or likes, following somebody live, sharing finished activities, a list of all shared routes for friends, importing a GPX that somebody sent, sending to Strava or Komoot
 without the import page.
+
+## Execute notes
+
+Built 2026-12-30 in a cloud session, on `claude/project-thread-8dsfx4` (locally `step/s38-share-routes`). The user's computer was off, so the trial on the
+server, planned first, comes after building.
+
+**Different from the plan, and why**
+- `shared_routes` holds only the code, the route's id and the picture: a saved route never changes but for its name, so there is nothing to copy. The name isn't
+  on the picture, so renaming leaves nothing old behind.
+- The link is made by its own press ("Create link"), then shared with a second one: nothing is public by accident, and Safari only shares right after a tap.
+- The map's look and the height profile moved out of the route builder (`route-style`, `route-chart`), so that the public page stays small.
+- `sharing.edn` in the app folder switches it on, for all athletes of a server.
+
+**Checked:** 824 tests; in Chromium on a made-up route: link, copy, GPX and Strava's page from the panel, the friend's page at 390 and 1280 px, light and dark, English and
+German. Four rules broken on purpose, each caught.
+
+**Stopped at:** waits for the user's look, and for the trial on their server: Funnel on 8443 beside the private dashboard, one link through WhatsApp, opened on a phone
+without Tailscale. Then documents by Codex, the reviews, the merge.

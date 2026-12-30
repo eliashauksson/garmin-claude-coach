@@ -9,7 +9,8 @@ app all the time, so:
 internet. It listens only on the server itself (127.0.0.1). [Tailscale](https://tailscale.com)
 connects your server, phone and laptop in a private network (free for personal use).
 `tailscale serve` passes the dashboard on to these devices over HTTPS, at an address like
-`https://coach.tail1234.ts.net`. Nobody outside that network can reach it.
+`https://coach.tail1234.ts.net`. Nobody outside that network can reach it. The only exception is one you switch on
+yourself: [links to planned routes](#12-links-to-planned-routes-optional).
 
 ```
 phone / laptop ──(Tailscale, HTTPS)──▶ server: tailscale serve ──▶ 127.0.0.1:8080 Garmin Coach
@@ -72,6 +73,7 @@ Options, after `sudo bash -s --`:
 - `--user NAME`: run the app as another user.
 - `--no-firewall`: leave the firewall alone.
 - `--port 8080`: a different port.
+- `--share`: links to planned routes that work for everybody (step 12).
 - `--jar FILE`: install your own build instead of the latest release (for developers). Copy the jar
   to the server together with `server-setup.sh` and `install.sh` from `installer/`.
 
@@ -90,6 +92,7 @@ Options, after `sudo bash -s --`:
 9. [Troubleshooting](#9-troubleshooting)
 10. [Removing it](#10-removing-it)
 11. [More athletes (optional)](#11-more-athletes-optional)
+12. [Links to planned routes (optional)](#12-links-to-planned-routes-optional)
 
 ---
 
@@ -544,6 +547,33 @@ curl -fsSL https://raw.githubusercontent.com/eliashauksson/garmin-claude-coach/m
 
 Options, after the name: `--port 8085` (the app's local port), `--https-port 8450` (the port in
 the address), `--user NAME` (when the app runs as another user than `coach`).
+
+---
+
+## 12. Links to planned routes (optional)
+In the route builder, **Share route › Create link** makes a page that friends open without Tailscale and without an account:
+the map, the height profile and the GPX file. For that, one more address of your server has to be open to the internet,
+through [Tailscale Funnel](https://tailscale.com/docs/features/tailscale-funnel) (in every Tailscale plan, still a beta).
+
+**What becomes public:** only pages of routes you made a link for, on port 8443. They come from a small server of their
+own inside the app that knows nothing else; the dashboard stays on its private address. A link holds 128 random bits,
+so nobody finds one by trying. Everybody who has a link sees the route with its start, and your server's Tailscale name.
+
+**Switch it on.** Log in with `ssh coach-admin` and run, with your own address:
+```sh
+tailscale funnel --bg --https=8443 8079      # opens a link the first time: allow Funnel there
+echo '{:url "https://coach.tail1234.ts.net:8443" :port 8079}' \
+  > /home/coach/.local/share/garmin-coach/sharing.edn
+chown coach: /home/coach/.local/share/garmin-coach/sharing.edn
+systemctl --user -M coach@ restart garmin-coach
+```
+Or run the setup script again with `--share`. `tailscale funnel status` must show **8443** as "Funnel on" and the
+dashboard's address as "tailnet only". It counts for all athletes on the server.
+
+**Stop one link:** open the route, then **Share route › Stop sharing**. Deleting the route ends its link too.
+Restoring a backup brings back the links it holds.
+
+**Switch it off for all:** `tailscale funnel --https=8443 off`, then delete `sharing.edn` and restart the app.
 
 ---
 

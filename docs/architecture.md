@@ -174,6 +174,9 @@ later step could break are in [conventions.md](conventions.md); the decisions an
 - routes: the route builder's API (S26, `/api/routes…`): `find!` a way through the athlete's points, `find-loop!` one round trip per direction,
   saved routes (table `routes`), `send!` one through `push`, `learn!` the athlete's own time factor from recorded activities. A way with straight parts is put together
   here: `route/stretches`, the engine for the parts along paths, `peaks/heights` (Mapterhorn's tiles, in memory) for the straight ones
+- sharing: links to saved routes (S38): the install's `sharing.edn`, codes, pictures (table `shared_routes`) · share-site: the pages behind them, a
+  server of its own on 127.0.0.1 that Tailscale Funnel makes public (`start!`ed by `api/start!`, one for all athletes); it writes the page's HTML and texts.
+  Its files are in `resources/public/share/`, its script is the build `:share` (cljs shared-page)
 - routing: the engine, BRouter 1.7.10 as a process of its own on 127.0.0.1 (128 MB for its work, about 320 MB in all, two routes at a time, one for
   each running app, stops after 10 idle minutes). Program and 5° squares of roads in shared/brouter/, fetched at the first use and after the
   athlete agreed (`offer`, `load-squares!`). The rules for the ways are ours: resources/brouter/bike.brf and foot.brf. Three quirks: it caches a
@@ -226,6 +229,7 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   canvas-text: the app's font on a canvas. vendor: loads the libraries under /vendor/ on their first use
 - views/routes (`#/map/routes`, the Map tab's second side): the route builder's panels and profile · route-page: what its buttons do, state under
   `[:routes]`, the drawing kept in the browser over a reload · route-map: its MapLibre map, points and line to drag
+  · route-style: how the own map and a route on it look, route-chart: the height profile, both also for shared-page · route-picture: the picture of a shared route
 - cljc route: pure, what an engine's answer means (ground per piece from OpenStreetMap's tags, climbing, time), straight lines, round trips
   (`circle`, `cut-spurs`, `pick-loops`), GPX. A line is `[lon lat height kind]`; its head comment says what `kind` holds · cljc route-draft: pure, the
   route being drawn with undo and redo; a point `[lon lat true]` is reached in a straight line

@@ -21,6 +21,7 @@
 #   --jar FILE         GARMIN_COACH_JAR   install this build instead of the latest release
 #   --no-firewall      COACH_NO_FIREWALL=1
 #   --port PORT        GARMIN_COACH_PORT  default 8080
+#   --share            COACH_SHARE=1      links to planned routes, open to everyone who has one
 set -euo pipefail
 
 REPO="eliashauksson/garmin-claude-coach"
@@ -32,6 +33,9 @@ AUTHKEY="${TS_AUTHKEY:-}"
 JAR="${GARMIN_COACH_JAR:-}"
 NO_FIREWALL="${COACH_NO_FIREWALL:-}"
 PORT="${GARMIN_COACH_PORT:-8080}"
+SHARE="${COACH_SHARE:-}"
+SHARE_PORT=8079          # the pages of shared routes, a server of their own in the app
+SHARE_PUBLIC_PORT=8443   # where Tailscale Funnel passes them on; the dashboard has 443, private
 
 bold() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 note() { printf '   %s\n' "$*"; }
@@ -86,7 +90,8 @@ while [ $# -gt 0 ]; do
     --jar)         JAR="$2"; shift 2 ;;
     --no-firewall) NO_FIREWALL=1; shift ;;
     --port)        PORT="$2"; shift 2 ;;
-    -h|--help)     sed -n '2,23p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --share)       SHARE=1; shift ;;
+    -h|--help)     sed -n '2,24p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) fail "unknown option $1 (see --help)." ;;
   esac
 done
@@ -230,6 +235,16 @@ bold "6/6  Passing the dashboard on to your devices (HTTPS)"
 note "If Tailscale asks to turn on HTTPS certificates, open its link, allow it, and"
 note "this continues by itself."
 tailscale serve --bg "$PORT"
+
+if [ -n "$SHARE" ]; then
+  note "Shared routes: everybody with a link can open that route. The dashboard stays private."
+  note "If Tailscale asks to turn on Funnel, open its link and allow it."
+  tailscale funnel --bg --https="$SHARE_PUBLIC_PORT" "$SHARE_PORT"
+  SHARE_FILE="$APP_HOME/.local/share/garmin-coach/sharing.edn"
+  echo "{:url \"https://$HOST:$SHARE_PUBLIC_PORT\" :port $SHARE_PORT}" > "$SHARE_FILE"
+  chown "$APP_USER:" "$SHARE_FILE"
+  sudo -u "$APP_USER" XDG_RUNTIME_DIR="/run/user/$APP_UID" systemctl --user restart garmin-coach
+fi
 
 note "Waiting for the app to start…"
 for _ in $(seq 90); do curl -fs -o /dev/null "http://127.0.0.1:$PORT/api/lang" && break; sleep 2; done
