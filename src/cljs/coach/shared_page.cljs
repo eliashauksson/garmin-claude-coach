@@ -15,34 +15,28 @@
     (.setLngLat marker #js [lon lat])
     (.addTo marker m)))
 
-;; The hills' shading weighs four times as much as the rest of the map: it comes when the route and the map are there.
-(defn- hills? [layer] (= "hills" (:id layer)))
-(defn- without-hills [style]
-  (-> style (update :layers #(vec (remove hills? %))) (update :sources dissoc :hills :land))) ; land is for the 3D view
-(defn- add-hills! [^js m {:keys [layers sources]}]
-  (let [[hills above] (drop-while (complement hills?) layers)]
-    (.addSource m "hills" (clj->js (assoc (:hills sources) :attribution route-style/terrain-credit)))
-    (.addLayer m (clj->js hills) (:id above))))
-
 (defn- draw-map! [^js ml line]
   (let [node   (js/document.querySelector ".canvas")
         bounds (reduce (fn [^js b [lon lat]] (.extend b #js [lon lat])) (new (.-LngLatBounds ml)) line)
         style  (route-style/style {:dark? (dark?)})
-        ^js m  (new (.-Map ml) #js {:container node :style (clj->js (without-hills style))
+        show!  #(.add (.-classList node) "drawn")
+        ^js m  (new (.-Map ml) #js {:container node :style (clj->js style)
                                     :attributionControl false :bounds bounds
                                     :fitBoundsOptions #js {:padding 40 :maxZoom 15}})
         start  (first line) end (peek line)]
     (.addControl m (new (.-AttributionControl ml) #js {:compact true}) "bottom-right")
-    (.once m "load" #(add-hills! m style))
     (.once m "load" (fn [] (some-> (.querySelector node ".maplibregl-ctrl-attrib") .-classList
                                    (.remove "maplibregl-compact-show")))) ; its texts would cover the route on a phone
     (.addControl m (new (.-NavigationControl ml) #js {:showCompass false}) "top-right")
     (.on m "error" (fn [^js e] (js/console.warn (some-> (.-error e) .-message))))
     (.on m "style.load" #(route-style/draw-line! m line))
-    ;; the sketch below stays in sight until the map has the line too
-    (.on m "sourcedata" (fn [^js e] (when (and (= "route" (.-sourceId e)) (.-isSourceLoaded e) (.-tile e))
-                                      (.once m "render" #(.add (.-classList node) "drawn")))))
-    (.once m "load" #(.add (.-classList node) "drawn"))
+    ;; What lies below stays in sight: a picture of the map until the live one is complete or touched, else the route's
+    ;; sketch until the map has the line too.
+    (.once m "load" show!)
+    (.once m "movestart" show!)
+    (when-not (js/document.querySelector ".sketch image")
+      (.on m "sourcedata" (fn [^js e] (when (and (= "route" (.-sourceId e)) (.-isSourceLoaded e) (.-tile e))
+                                        (.once m "render" show!)))))
     (when (> (route/metres start end) 50) ; a round trip has one pin
       (pin! ml m "E" "end" end))
     (pin! ml m "S" "start" start)))

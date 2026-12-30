@@ -90,22 +90,26 @@
 
 (defn sketch
   "The route as a drawing, at the place and in the colours the map will show it: the friend sees it at once, and the
-  map covers it when it has arrived."
-  [line]
+  map covers it when it has arrived. `backdrop` is the address of the picture of the map below it, or nil."
+  [line backdrop]
   (let [places    (map mercator line)
         [x0 x1]   (apply (juxt min max) (map first places))
         [y0 y1]   (apply (juxt min max) (map second places))
         scale     (/ 1000.0 (max (- x1 x0) (- y1 y0) 1e-9))
         number    #(route/fixed (* scale %) 1)
+        place     (fn [from to] (route/fixed (- (/ (* scale (- to from)) 2) (/ route/backdrop-side 2)) 1))
         point     (fn [p] (let [[x y] (mercator p)] (str (number (- x x0)) "," (number (- y y0)))))]
     (str "<svg class=\"sketch\" viewBox=\"0 0 " (number (- x1 x0)) " " (number (- y1 y0)) "\" aria-hidden=\"true\">"
+         (when backdrop
+           (str "<image href=\"" backdrop "\" x=\"" (place x0 x1) "\" y=\"" (place y0 y1) "\" width=\""
+                (route/fixed route/backdrop-side 1) "\" height=\"" (route/fixed route/backdrop-side 1) "\"/>"))
          (str/join (for [{:keys [ground points]} (route/pieces line)]
                      (str "<polyline class=\"way-" ground "\" points=\"" (str/join " " (map point points)) "\"/>")))
          "</svg>")))
 
 (defn page
   "The HTML of a shared route; `address` is its link."
-  [lang address path {:keys [name sport figures picture line]}]
+  [lang address path {:keys [name sport figures picture backdrop line]}]
   (let [say   (fn [s & args] (i18n/translate lang s args))
         {:keys [distance up down high ground]} figures
         facts (say "{0} · {1} km · {2} m up" (say (sports sport)) (km distance) (Math/round (double up)))
@@ -115,6 +119,8 @@
     (shell lang name
            (str "<link rel=\"stylesheet\" href=\"/assets/maplibre-gl.css\">"
                 ;; asked for at once, not one after the other: each round trip through Funnel takes time
+                (when backdrop
+                  (str "<link rel=\"preload\" as=\"image\" fetchpriority=\"high\" href=\"" path "/map.jpg\">"))
                 "<link rel=\"modulepreload\" href=\"/assets/maplibre-gl.mjs\">"
                 "<link rel=\"modulepreload\" href=\"/assets/maplibre-gl-worker.mjs\">"
                 "<link rel=\"preconnect\" href=\"https://tiles.openfreemap.org\" crossorigin>"
@@ -127,7 +133,10 @@
                 "<script defer src=\"/assets/share.js\"></script>"
                 "<script type=\"module\" src=\"/assets/map.mjs\"></script>")
            (str "<main data-route=\"" path "/route.json\">"
-                "<div class=\"map\" role=\"region\" aria-label=\"" (esc (say (i18n/tk "Map"))) "\">" (sketch line)
+                "<div class=\"map\" role=\"region\" aria-label=\"" (esc (say (i18n/tk "Map"))) "\">"
+                (sketch line (when backdrop (str path "/map.jpg")))
+                (when backdrop
+                  "<p class=\"credit\">© OpenStreetMap contributors · OpenFreeMap · Terrain © Mapterhorn</p>")
                 "<div class=\"canvas\"></div></div>"
                 "<section class=\"facts\"><p class=\"sport\">" (esc (say (sports sport))) "</p><h1>" (esc name) "</h1>"
                 "<div class=\"nums\">"
@@ -171,7 +180,7 @@
     (str "attachment; filename=\"" plain "\"; filename*=UTF-8''"
          (str/replace (java.net.URLEncoder/encode file "UTF-8") "+" "%20"))))
 
-(defn- route-answer [lang address path part {:keys [name line picture] :as shared}]
+(defn- route-answer [lang address path part {:keys [name line picture backdrop] :as shared}]
   (case part
     nil           (html 200 (page lang address path shared))
     "route.json"  {:status 200 :headers {"Content-Type" "application/json; charset=utf-8"}
@@ -180,6 +189,7 @@
                                          "Content-Disposition" (gpx-name name)}
                    :body   (route/gpx name line)}
     "picture.jpg" (when picture {:status 200 :headers {"Content-Type" "image/jpeg"} :body picture})
+    "map.jpg"     (when backdrop {:status 200 :headers {"Content-Type" "image/jpeg"} :body backdrop})
     nil))
 
 (def ^:private most-per-minute

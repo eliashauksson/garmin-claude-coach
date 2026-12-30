@@ -89,5 +89,9 @@ so Funnel there would have replaced or opened that dashboard. 10000 is the only 
 and the map box stayed empty meanwhile. Now they are asked for at once, a sketch of the route stands there until the map covers it, and the hills' shading comes last.
 Measured on a line of 4 Mbit/s and 60 ms: map after 2.6 s, 6.0 s before.
 
+**The map at once (2026-12-30, the user: "the background map still has a long time to load"):** with the link the page also stores a square picture of the map (`backdrop`,
+some 150 KB, 1200 × 1200, light; dark by a CSS filter). It lies exactly below the live map and stays until that is complete or touched. On 4 Mbit/s it is there after
+about 1 s, the live map after 3.4 s.
+
 **Stopped at:** waits for the user's look, and for the trial on their server: Funnel on 10000 beside the private dashboard, one link through WhatsApp, opened on a phone
 without Tailscale. Then documents by Codex, the reviews, the merge.

@@ -47,34 +47,52 @@
     (write! ctx credit (+ y 100) "600 19px" "#5b6170")
     film))
 
-(defn- photograph [^js ml node line figures]
-  (js/Promise.
-   (fn [resolve reject]
-     (let [bounds (reduce (fn [^js b [lon lat]] (.extend b #js [lon lat])) (new (.-LngLatBounds ml)) line)
-           ^js m  (new (.-Map ml) #js {:container node :interactive false :attributionControl false :fadeDuration 0
-                                       :pixelRatio 1 :bounds bounds :fitBoundsOptions #js {:padding 45 :maxZoom 15}
-                                       :style (clj->js (route-style/style {}))})
-           end    (fn [f x] (js/setTimeout #(.remove m) 0) (f x))
-           timer  (js/setTimeout #(end reject (js/Error. "The map took too long.")) patience-ms)]
-       (.on m "style.load" #(route-style/draw-line! m line))
-       (.once m "load"
-              (fn []
-                (.once m "idle"
-                       (fn []
-                         (js/clearTimeout timer)
-                         (.once m "render" #(try (end resolve (paint! m line figures))
-                                                 (catch :default e (end reject e))))
-                         (.triggerRepaint m)))))))))
+(defn- photograph
+  "A promise of what `paint` makes of the map with the route, in a box of `size` with `padding` around the route."
+  [^js ml line {:keys [size padding ratio max-zoom paint]}]
+  (let [node (js/document.createElement "div") [w h] size]
+    (set! (.-cssText (.-style node)) (str "position:fixed;left:-3000px;top:0;width:" w "px;height:" h "px"))
+    (.appendChild js/document.body node)
+    (-> (js/Promise.
+         (fn [resolve reject]
+           (let [bounds (reduce (fn [^js b [lon lat]] (.extend b #js [lon lat])) (new (.-LngLatBounds ml)) line)
+                 ^js m  (new (.-Map ml) #js {:container node :interactive false :fadeDuration 0
+                                             :attributionControl false :pixelRatio ratio :bounds bounds
+                                             :fitBoundsOptions #js {:padding padding :maxZoom max-zoom}
+                                             :style (clj->js (route-style/style {}))})
+                 end    (fn [f x] (js/setTimeout #(.remove m) 0) (f x))
+                 timer  (js/setTimeout #(end reject (js/Error. "The map took too long.")) patience-ms)]
+             (.on m "style.load" #(route-style/draw-line! m line))
+             (.once m "load"
+                    (fn []
+                      (.once m "idle"
+                             (fn []
+                               (js/clearTimeout timer)
+                               (.once m "render" #(try (end resolve (paint m))
+                                                       (catch :default e (end reject e))))
+                               (.triggerRepaint m))))))))
+        (.finally #(.remove node)))))
+
+(defn- jpeg [^js canvas quality]
+  (second (re-find #"^data:image/jpeg;base64,(.+)$" (.toDataURL canvas "image/jpeg" quality))))
+
+(defn- backdrop
+  "The square picture of the map for the page (coach.route/backdrop-share), sharp enough for a phone."
+  [ml line]
+  (let [side 600]
+    (photograph ml line {:size [side side] :ratio 2 :max-zoom 22 :padding (* side 0.5 (- 1 route/backdrop-share))
+                         :paint #(jpeg (.getCanvas ^js %) 0.7)})))
 
 (defn make
-  "A promise of the picture as base64 (JPEG); nil when it can't be made, as without a connection to the map."
+  "A promise of {:picture :backdrop} as base64 (JPEG); a nil in place of one that can't be made, as without a connection
+  to the map."
   [line figures]
-  (let [node (js/document.createElement "div")]
-    (set! (.-cssText (.-style node))
-          (str "position:fixed;left:-3000px;top:0;width:" width "px;height:" (- height foot) "px"))
-    (.appendChild js/document.body node)
+  (let [or-nil (fn [^js p] (.catch p (fn [e] (js/console.warn "No picture of the route:" e) nil)))]
     (-> (js/Promise.all #js [(vendor/maplibre) (canvas-text/load-fonts)])
-        (.then (fn [[ml]] (photograph ml node line figures)))
-        (.then (fn [^js film] (second (re-find #"^data:image/jpeg;base64,(.+)$" (.toDataURL film "image/jpeg" 0.82)))))
-        (.catch (fn [e] (js/console.warn "No picture of the route:" e) nil))
-        (.finally #(.remove node)))))
+        (.then (fn [[ml]]
+                 (js/Promise.all
+                  #js [(or-nil (photograph ml line {:size [width (- height foot)] :ratio 1 :max-zoom 15 :padding 45
+                                                    :paint #(jpeg (paint! % line figures) 0.82)}))
+                       (or-nil (backdrop ml line))])))
+        (.then (fn [[picture backdrop]] {:picture picture :backdrop backdrop}))
+        (or-nil))))

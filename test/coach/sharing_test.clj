@@ -56,6 +56,7 @@
    {:request-method method :uri uri :headers (or headers {})}))
 
 (def ^:private jpeg (byte-array (map unchecked-byte [0xff 0xd8 0xff 0xe0 1 2 3])))
+(def ^:private backdrop (byte-array (map unchecked-byte [0xff 0xd8 0xff 0xe0 9 9])))
 (defn- base64 [b] (.encodeToString (java.util.Base64/getEncoder) b))
 (defn- code-of [url] (last (str/split url #"/")))
 
@@ -88,17 +89,21 @@
           (is (= (str address "/r/" code) url (:shared_url (first routes))))
           (is (re-matches sharing/code-pattern code))
           (is (= (seq jpeg) (seq (:picture (db/shared-route ds code)))))
+          (send :post path {:backdrop (base64 backdrop)})
+          (is (= [(seq jpeg) (seq backdrop)] (map seq ((juxt :picture :backdrop) (db/shared-route ds code))))
+              "each picture stays until a new one of its kind comes")
           (testing "again: the same link, without a new picture the old one"
             (is (= url (:url (second (send :post path {})))))
             (is (= (seq jpeg) (seq (:picture (db/shared-route ds code))))))
           (testing "what isn't a picture is refused"
             (doseq [bad ["%%%" "" (base64 (.getBytes "<svg/>"))
                          (base64 (byte-array 700000 (map unchecked-byte [0xff 0xd8 0xff])))]]
-              (is (= 400 (first (send :post path {:picture bad}))))))
+              (is (= 400 (first (send :post path {:picture bad}))))
+              (is (= 400 (first (send :post path {:backdrop bad}))))))
           (testing "ending it"
             (is (= 200 (:status (visit [ds] (str "/r/" code)))))
             (is (nil? (:shared_url (first (:routes (second (send :delete path nil)))))))
-            (doseq [part ["" "/route.gpx" "/route.json" "/picture.jpg"]]
+            (doseq [part ["" "/route.gpx" "/route.json" "/picture.jpg" "/map.jpg"]]
               (is (= 404 (:status (visit [ds] (str "/r/" code part)))) part)))
           (testing "a new one is another"
             (is (not= url (:url (second (send :post path {}))))))
@@ -112,7 +117,8 @@
   (let [ds (temp-db) id (save-route! ds "Tea & <b>\"cake\"</b>")]
     (with-sharing set-up
       (fn []
-        (let [url  (sharing/share! ds id (base64 jpeg)) path (str "/r/" (code-of url))
+        (let [url  (sharing/share! ds id {:picture (base64 jpeg) :backdrop (base64 backdrop)})
+              path (str "/r/" (code-of url))
               get* (fn [part & [lang]] (visit [ds] (str path part) {:headers {"accept-language" lang}}))
               page (:body (get* "" "en-GB"))]
           (is (str/includes? page "<h1>Tea &amp; &lt;b&gt;&quot;cake&quot;&lt;/b&gt;</h1>"))
@@ -132,7 +138,10 @@
           (is (= "attachment; filename=\"Tea _ -b-cake-b-.gpx\"; filename*=UTF-8''Tea%20%26%20-b-cake-b-.gpx"
                  (get-in (get* "/route.gpx") [:headers "Content-Disposition"])))
           (is (= (seq jpeg) (seq (:body (get* "/picture.jpg")))))
-          (doseq [part ["" "/route.gpx" "/route.json" "/picture.jpg" "/nothing"]
+          (is (= (seq backdrop) (seq (:body (get* "/map.jpg")))))
+          (is (str/includes? page (str "<image href=\"" path "/map.jpg\"")))
+          (is (str/includes? page "© OpenStreetMap contributors") "the picture of the map names its sources")
+          (doseq [part ["" "/route.gpx" "/route.json" "/picture.jpg" "/map.jpg" "/nothing"]
                   :let [h (:headers (get* part))]]
             (is (= ["noindex, nofollow" "no-referrer"] [(h "X-Robots-Tag") (h "Referrer-Policy")]) part)
             (is (nil? (h "Set-Cookie")))
@@ -140,6 +149,8 @@
         (testing "without a picture there is none"
           (let [id (save-route! ds "Plain") path (str "/r/" (code-of (sharing/share! ds id nil)))]
             (is (not (str/includes? (:body (visit [ds] path)) "og:image")))
+            (is (not (str/includes? (:body (visit [ds] path)) "map.jpg")))
+            (is (= 404 (:status (visit [ds] (str path "/map.jpg")))))
             (is (= 404 (:status (visit [ds] (str path "/picture.jpg")))))))))))
 
 (deftest nothing-else-is-public
@@ -227,10 +238,15 @@
 (deftest the-sketch-lies-as-the-map-draws-it
   (testing "a square of the map near 46° north: 0.1° of longitude is as wide as 0.1° * cos(46°) of latitude is high"
     (let [high (* 0.1 (Math/cos (Math/toRadians 46.0)))
-          svg  (site/sketch [[7.0 46.0 0 0] [7.1 46.0 0 0] [7.1 (+ 46.0 high) 0 1]])
+          svg  (site/sketch [[7.0 46.0 0 0] [7.1 46.0 0 0] [7.1 (+ 46.0 high) 0 1]] "/m.jpg")
           [[a [p q]] [b [r s]]] (drawn svg)]
       (is (= ["0" "1"] [a b]) "paved, then gravel")
       (is (= q r) "without a gap")
       (doseq [[[x y] [ex ey]] [[p [0 1000]] [q [1000 1000]] [s [1000 0]]]]
-        (is (< (abs (- x ex)) 2)) (is (< (abs (- y ey)) 2) "north is up"))))
-  (is (seq (drawn (site/sketch [[7.0 46.0 0 0] [7.0 46.0 0 0]]))) "a route that goes nowhere breaks nothing"))
+        (is (< (abs (- x ex)) 2)) (is (< (abs (- y ey)) 2) "north is up"))
+      (testing "the picture of the map: the route takes three quarters of it, in the middle"
+        (let [[x y w h] (for [k ["x" "y" "width" "height"]]
+                          (parse-double (second (re-find (re-pattern (str "<image [^>]*\\b" k "=\"([^\"]+)")) svg))))]
+          (is (= w h)) (is (< (abs (- 0.75 (/ 1000 w))) 0.001))
+          (is (< (abs (- 500 (+ x (/ w 2)))) 2)) (is (< (abs (- 500 (+ y (/ h 2)))) 2))))))
+  (is (seq (drawn (site/sketch [[7.0 46.0 0 0] [7.0 46.0 0 0]] nil))) "a route that goes nowhere breaks nothing"))

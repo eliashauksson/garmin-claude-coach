@@ -54,8 +54,9 @@
         (throw (ex-info "Not a JPEG picture, or too large." {}))))))
 
 (defn share!
-  "Gives the saved route `id` a link, or keeps the one it has with a new picture. Returns the address."
-  [ds id picture]
+  "Gives the saved route `id` a link, or keeps the one it has with new pictures: `:picture` for the apps it
+  is sent with and `:backdrop` for the page, both base64 or nil. Returns the address."
+  [ds id {:keys [picture backdrop]}]
   (let [s (or (settings) (throw (ex-info (i18n/t "Links aren't set up on this computer.") {})))]
-    (db/share-route! ds id (new-code) (picture-bytes picture))
+    (db/share-route! ds id (new-code) {:picture (picture-bytes picture) :backdrop (picture-bytes backdrop)})
     (url-of s ((db/shared-codes ds) id))))

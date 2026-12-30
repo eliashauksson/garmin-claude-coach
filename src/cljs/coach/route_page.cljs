@@ -336,14 +336,14 @@
   (set-now! #(if (:sharing-panel %) (dissoc % :sharing-panel) (-> % (dissoc :sending) (assoc :sharing-panel {})))))
 
 (defn- link!
-  "Makes the link of the route on the map, which is saved first. A route without a picture is shared too."
+  "Makes the link of the route on the map, which is saved first. A route without pictures is shared too."
   []
   (let [{:keys [found] :as s} (now) id (saved-id s)]
     (if (nil? id)
       (set-now! assoc :naming {:id nil :value (title s) :then :share})
       (do (panel! :busy? true :error nil)
           (-> (route-picture/make (:line found) (:figures found))
-              (.then (fn [picture] (send! "POST" (str "/saved/" id "/share") {:picture picture})))
+              (.then (fn [pictures] (send! "POST" (str "/saved/" id "/share") pictures)))
               (.then (fn [{:keys [routes]}]
                        (set-now! assoc :saved routes)
                        (panel! :busy? false)))
