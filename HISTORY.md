@@ -898,3 +898,14 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
     routine on Sunday morning, each with a fitting reason; no warning by the app. Claude didn't pick the hips routine.
   - **Not checked:** a week of a real athlete, a real phone, Safari, the notes by a physiotherapist, the German and French texts by a native speaker. Five of the
     sixteen studies were read as abstracts only.
+- S35 (recipes): approved and merged 2026-12-30. No new table, no new library, no request to Claude, nothing leaves the machine.
+  - **Built:** 36 recipes of the app's own (`coach.recipes`, pure); under each breakfast, lunch and dinner on the Eating page one that fits how the athlete eats, weighed for the day's
+    training, for one to six people; favourites and "Not for me"; a page with all of them in the Wiki, with a search; a switch, on while the eating suggestions are. Plan: `docs/plans/s35-plan.md`.
+  - **Decided** (user): a fixed collection of 36, no shopping list; after the first look the page with all recipes, where both marks can be changed.
+  - **Figures:** over about 34,000 portions the carbohydrate is within 10%, or 10 g, in more than 98%, never more than 25 g off; protein at most 10 g short; no plate above 900 g.
+  - **Reviews:** the `reviewer` 7 findings, Codex 10, two of them the same; all fixed but one (seven quick recipes have two steps, not three). The most important: steps named nuts or
+    cheese to athletes who avoid them; the two days before a race weren't measured, and a heavy athlete's breakfast missed up to 47 g; from a shared pan the athlete could get up to 15 g of
+    protein too little. The fixes were tested, not reviewed again.
+  - **Checks:** 942 tests, lint and a build without warnings from a clean checkout; the rules broken on purpose, each caught; the food values against the database's file; the
+    pages in Chromium at a phone's width, before the reviews also in German and French.
+  - **Not checked:** nobody has cooked the recipes; a real athlete's data, a real phone, Safari, the German and French texts by a native speaker. Claude wrote the texts, not Codex.
