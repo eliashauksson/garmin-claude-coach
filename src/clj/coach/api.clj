@@ -573,8 +573,9 @@
         id     #(parse-long (get-in % [:path-params :id]))]
     [["/routes" {:get  (fn [_] (ok (planned/overview ds)))
                  :post (guarded (fn [req] (ok (planned/save! ds (body req)))))}]
-     ["/routes/find" {:post (guarded (fn [req] (ok (planned/find! (body req)))))}]
-     ["/routes/loop" {:post (guarded (fn [req] (ok (planned/find-loop! (body req)))))}]
+     ["/routes/find" {:post (guarded (fn [req] (ok (planned/find! ds (body req)))))}]
+     ["/routes/loop" {:post (guarded (fn [req] (ok (planned/find-loop! ds (body req)))))}]
+     ["/routes/peak" {:post (guarded (fn [req] (ok (planned/add-peak ds (body req)))))}]
      ;; the roads are shared by every athlete here, as the peaks are; each may load what they need
      ["/routes/squares" {:get  (fn [_] (ok (routing/squares)))
                          :post (guarded (fn [req]

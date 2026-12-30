@@ -34,7 +34,8 @@
        (catch :default _ nil)))
 
 (def first-state
-  {:history draft/fresh :tab "draw" :ground "map" :fit 0 :zoom 0 :km (update-vals route/sports #(nth (:km %) 2))})
+  {:history draft/fresh :tab "draw" :purpose "any" :ground "map" :fit 0 :zoom 0
+   :km (update-vals route/sports #(nth (:km %) 2))})
 
 ;; ---------------------------------------------------------------------------
 ;; Talking to the server
@@ -103,11 +104,15 @@
 ;; ---------------------------------------------------------------------------
 ;; Drawing
 
+(defn peak-text "A summit's name and height." [{:keys [ele] peak-name :name}]
+  (str/join ", " (remove nil? [peak-name (when ele (str ele " m"))])))
+
 (defn- step!
   "Another state of the drawing: `f` of the history. Suggested loops, also those still looked for, belong to the
   drawing they were asked for: picking one of them would throw away what was drawn since."
   [f & args]
-  (set-now! #(-> % (dissoc :live :here :fit-first? :loops :again) (update :history (fn [h] (apply f h args)))))
+  (set-now! #(-> % (dissoc :live :here :fit-first? :loops :again :no-peaks?)
+                 (update :history (fn [h] (apply f h args)))))
   (find-way!))
 
 (defn- change! [f]
@@ -161,6 +166,25 @@
   (set-now! assoc :straight? true)
   (change! #(reduce (fn [d i] (draft/straighten d i true)) % is)))
 
+(defn- add-peak!
+  "The nearest summit beside the way as one more point."
+  []
+  (let [d     (:now (:history (now)))
+        same? #(= (draft/question d) (draft/question (:now (:history (now)))))]
+    (set-now! #(-> % (dissoc :error :no-peaks?) (assoc :climbing? true)))
+    (-> (send! "POST" "/peak" (draft/question d))
+        (.then (fn [{:keys [need no_peaks points peak]}]
+                 (set-now! dissoc :climbing?)
+                 (when (same?)
+                   (cond need     (set-now! assoc :need need)
+                         no_peaks (set-now! assoc :no-peaks? true)
+                         peak     (do (change! #(assoc % :points points))
+                                      (note! (t "Added: {0}" (peak-text peak))))
+                         :else    (note! (t "There is no other peak with a way up near your route."))))))
+        (.catch (fn [e]
+                  (set-now! dissoc :climbing?)
+                  (when (same?) (set-now! assoc :error (.-message e))))))))
+
 (defn- sport! [id]
   (drop-loops!)
   (change! #(assoc % :sport id :pref 1)))
@@ -174,7 +198,7 @@
 (defn- show-loop! [i]
   (let [{:keys [loops]} (now) {:keys [base shown]} loops
         {:keys [figures] :as l} (nth shown i)
-        d (merge (:now base) {:name nil :closed true :points (:points l)})]
+        d (merge (:now base) {:name nil :closed true :explore (boolean (:explore l)) :points (:points l)})]
     (set-now! #(-> % (dissoc :need :error :here :live)
                    (assoc :history (draft/change base (constantly d)) :found (:found (answered d l)) :worked d
                           :loops (assoc loops :on (:direction l)))
@@ -190,15 +214,15 @@
 
 (defn- with-loop
   "The suggestions with one more loop found: the best three, and the one the athlete picked."
-  [{:keys [found on picked?] :as l} new]
+  [{:keys [found on picked? purpose] :as l} new]
   (let [found  (cond-> found new (conj new))
-        best   (route/pick-loops found)
+        best   (route/pick-loops found purpose)
         chosen (when picked? (first (filter #(= on (:direction %)) found)))]
     (assoc l :found found
            :shown (if (or (nil? chosen) (some #(= on (:direction %)) best)) best (conj (vec (take 2 best)) chosen)))))
 
 (defn- suggest! []
-  (let [{:keys [history km direction]} (now)
+  (let [{:keys [history km direction purpose only-new?]} (now)
         {:keys [points sport pref flat]} (:now history)
         run  (random-uuid)
         same? #(= run (:run (:loops (now))))
@@ -206,11 +230,14 @@
                (when (same?)
                  (if-let [[d & more] (seq left)]
                    (-> (send! "POST" "/loop" {:sport sport :pref pref :flat flat :start (first points)
-                                              :km (get km sport) :direction d})
-                       (.then (fn [{:keys [need loop]}]
+                                              :km (get km sport) :direction d
+                                              :purpose purpose :only_new (boolean only-new?)})
+                       (.then (fn [{:keys [need loop no_peaks]}]
                                 (when (same?)
-                                  (if need
-                                    (set-now! assoc :need need :again :loops :loops nil)
+                                  (cond
+                                    need     (set-now! assoc :need need :again :loops :loops nil)
+                                    no_peaks (set-now! assoc :no-peaks? true :loops nil)
+                                    :else
                                     (do
                                       (set-now! update :loops with-loop
                                                 (when loop (merge loop (:figures loop) {:direction d})))
@@ -226,9 +253,10 @@
                                    ;; the list has grown over the map since the first was shown
                                    (zero? open) (update :fit inc))))))))
         all  (route/towards (when-not (= "any" (or direction "any")) (js/parseInt direction 10)))]
-    (set-now! #(-> % (dissoc :need :error)
+    (set-now! #(-> % (dissoc :need :error :no-peaks?)
                    (assoc :low? (phone?)
-                          :loops {:run run :base history :found [] :shown [] :busy? true :open at-once})))
+                          :loops {:run run :purpose purpose :base history :found [] :shown []
+                                  :busy? true :open at-once})))
     ;; every second one each, so that the first two lead to different sides
     (doseq [i (range at-once)] (ask (take-nth at-once (drop i all))))))
 
@@ -298,7 +326,7 @@
 (defn- open! [id]
   (-> (send! "GET" (str "/saved/" id) nil)
       (.then (fn [r]
-               (let [d (select-keys r [:name :sport :pref :flat :closed :points])
+               (let [d (select-keys r [:name :sport :pref :flat :explore :closed :points])
                      d (assoc d :as [id (draft/question d)])]
                  (set-now! #(-> % (dissoc :loops :need :error :here :live :sending)
                                 (update :history draft/change (constantly d))
@@ -369,6 +397,10 @@
    :sport     sport!
    :pref      (fn [v] (change! #(assoc % :pref v)))
    :flat      (fn [v] (change! #(assoc % :flat v)))
+   :explore   (fn [v] (change! #(assoc % :explore v)))
+   :purpose   (fn [v] (set-now! #(-> % (dissoc :no-peaks?) (assoc :purpose v))))
+   :only-new  (fn [v] (set-now! assoc :only-new? v))
+   :peak      add-peak!
    :tab       (fn [v] (set-now! #(cond-> (assoc % :tab v :naming nil :low? false)
                                    (not (:busy (:sending %))) (dissoc :sending))))
    :low       (fn [v] (set-now! assoc :low? v))

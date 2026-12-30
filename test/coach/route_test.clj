@@ -157,7 +157,12 @@
           loop (fn [i off] {:line (way i) :off off :twice 0 :distance 1000 :main_roads 0})
           same (assoc (loop 1 0.02) :line (assoc (way 1) 9 [9.0 46.0 0 0]))
           four [(loop 0 0.1) (loop 1 0.01) same (loop 2 0.05) (loop 3 0.12)]]
-      (is (= [0.01 0.05 0.1] (map :off (route/pick-loops four)))))))
+      (is (= [0.01 0.05 0.1] (map :off (route/pick-loops four "any"))))
+      (testing "the most new ways, or the most summits, first"
+        (is (= [0.12 0.05 0.01]
+               (map :off (route/pick-loops (map #(assoc %1 :new %2) four [0.1 0.3 0.2 0.5 0.9]) "new"))))
+        (is (= [0.05 0.1 0.12]
+               (map :off (route/pick-loops (map #(assoc %1 :peaks (range %2)) four [2 0 0 3 1]) "peaks"))))))))
 
 (deftest a-circle-through-the-start
   (let [start [7.0 46.0]]

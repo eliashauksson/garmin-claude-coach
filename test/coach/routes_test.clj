@@ -6,11 +6,14 @@
             [coach.api :as api]
             [coach.context :as context]
             [coach.db :as db]
+            [coach.explored :as explored]
             [coach.peaks :as peaks]
             [coach.route :as route]
             [coach.routes :as routes]
             [coach.routing :as routing]
             [coach.season :as season]
+            [coach.summits :as summits]
+            [coach.track :as track]
             [next.jdbc :as jdbc]))
 
 (defn- temp-db []
@@ -36,6 +39,10 @@
     (reset! @#'routes/found {})
     (reset! @#'routes/loops [])
     (reset! @#'routes/factors {})
+    (reset! @#'explored/tracks {})
+    (peaks/use-shared! (doto (db/datasource (str (doto (java.io.File/createTempFile "coach-planned-peaks" ".db")
+                                                   .deleteOnExit)))
+                         db/migrate-peaks!))
     (with-redefs [routing/answer straight routing/missing (constantly []) routing/squares (constantly [])
                   routing/roads (constantly {})]
       (f))))
@@ -263,3 +270,123 @@
         (is (= {:time_s general :own_time false}
                (select-keys (:figures (second (theirs :post "/find" draft))) [:time_s :own_time])))))
     (is (= 1.0 (:factor (routes/learn-factor ds "road"))) "other sports are apart")))
+
+;; ---------------------------------------------------------------------------
+;; New places
+
+(defn- been!
+  "An activity whose track is the [lat lon] `points`."
+  [ds id sport points]
+  (db/upsert-activities! ds [{:id id :date "2026-05-01" :sport sport :name "x" :raw {}}])
+  (jdbc/execute! ds ["INSERT INTO activity_metrics (activity_id, track, computed_at) VALUES (?, ?, 'x')"
+                     id (json/write-str [(track/encode points)])]))
+
+(def ^:private avoided (atom []))
+
+(defn- noting-lines [profile setting points & [avoid]]
+  (swap! avoided conj avoid)
+  (straight profile setting points))
+
+(deftest new-places
+  (reset! avoided [])
+  (with-redefs [routing/answer noting-lines]
+    (let [ds (temp-db) send (app ds) new-of #(get-in (second (send :post "/find" %)) [:figures :new])]
+      (been! ds 1 "running" [[46.0 7.0] [46.05 7.0]])
+      (testing "without the wish nothing is avoided or counted"
+        (is (nil? (new-of draft)))
+        (is (= [nil] @avoided)))
+      (testing "half of the way from 46.0 to 46.1 is known"
+        (is (< (abs (- 0.5 (new-of (assoc draft :explore true)))) 0.01))
+        (is (= 6 (count (:lines (peek @avoided)))) "5.6 km in pieces of one"))
+      (testing "a new activity counts at once, a virtual one never"
+        (been! ds 2 "virtual_ride" [[46.05 7.0] [46.1 7.0]])
+        (is (< 0.49 (new-of (assoc draft :explore true))))
+        (been! ds 3 "road_biking" [[46.05 7.0] [46.1 7.0]])
+        (is (zero? (new-of (assoc draft :explore true)))))
+      (testing "another athlete has been elsewhere"
+        (is (= 1.0 (context/with-athlete "other"
+                     #(let [send (app (temp-db))]
+                        (get-in (second (send :post "/find" (assoc draft :explore true))) [:figures :new]))))))
+      (testing "a saved route keeps the wish"
+        (let [{:keys [id routes]} (second (send :post "" (assoc draft :name "x" :explore true)))]
+          (is (true? (:explore (first routes))))
+          (is (true? (:explore (second (send :get (str "/saved/" id)))))))))))
+
+(deftest a-loop-to-new-places
+  (with-redefs [routing/answer noting-lines]
+    (let [ds (temp-db) send (app ds)
+          ask  #(second (send :post "/loop" (merge draft {:start [7.0 46.0] :km 40 :direction 0 :purpose "new"})))
+          _    (been! ds 1 "running" [[46.0 7.0] [46.2 7.0]])
+          l    (:loop (ask))]
+      (is (true? (:explore l)) "dragging one of its points looks for new ways too")
+      (is (< 0.9 (get-in l [:figures :new]) 1.0) "a square beside the track, which leaves from its corner")
+      (is (= 400 (first (send :post "/loop" (merge draft {:start [7.0 46.0] :km 40 :direction 0 :purpose "x"})))))
+      (testing "saved after a sync has brought new tracks, it is still the way that was shown"
+        (reset! avoided [])
+        (been! ds 2 "running" [[46.0 7.0] [46.0 7.3]])
+        (send :post "" (assoc (select-keys l [:sport :pref :flat :explore :closed :points]) :name "x"))
+        (is (empty? @avoided))
+        (is (= (map #(map double (take 2 %)) (:line l)) (map #(take 2 %) (:line (first (db/routes ds))))))))))
+
+;; ---------------------------------------------------------------------------
+;; Peaks
+
+(defn- peak! [id lon lat ele & [prominence]]
+  (jdbc/execute! (peaks/shared) ["INSERT INTO peaks (id, lat, lon, ele, prominence, name) VALUES (?, ?, ?, ?, ?, ?)"
+                                 id lat lon ele (or prominence 100) (str "P" id)]))
+
+(defn- area! []
+  (jdbc/execute! (peaks/shared) ["INSERT INTO dataset_blocks (block, rows, fetched_at) VALUES (?, 1, 'x')"
+                                 (summits/square-block (summits/square-key 46.0 7.0))]))
+
+(defn- names [figures] (map :name (:peaks figures)))
+
+(deftest a-loop-over-peaks
+  (let [ds (temp-db) send (app ds)
+        ask #(second (send :post "/loop" (merge draft {:start [7.0 46.0] :km 20 :direction 0 :purpose "peaks"} %)))]
+    (is (= {:loop nil :no_peaks true} (ask {})) "nothing downloaded here")
+    (area!)
+    (is (= {:loop nil} (ask {})) "no summit here")
+    ;; three to the north on a triangle of some 16 km, one in the south, one too far, one too low to be shown
+    (doseq [[id lon lat p] [[1 7.0 46.05] [2 7.04 46.05] [3 7.03 46.02] [4 7.0 45.96] [5 7.0 46.2] [6 7.02 46.05 5]]]
+      (peak! id lon lat 500 p))
+    (let [{:keys [figures points closed explore]} (:loop (ask {}))]
+      (is (= #{"P1" "P2" "P3"} (set (names figures))))
+      (is (= #{[7.0 46.0] [7.0 46.05] [7.04 46.05] [7.03 46.02]} (set points)) "the summits are its points")
+      (is (= [true false] [closed explore]))
+      ;; 5.56 + 3.09 + 3.42 + 3.21 km: straight, so shorter than the engine's first guess, and 0.76 of 20 km
+      (is (< (abs (- 15280 (:distance figures))) 60)))
+    (testing "towards the south there is one; 9 km there and back are too short for 20, right for 10"
+      (is (nil? (:loop (ask {:direction 180}))))
+      (is (= ["P4"] (names (:figures (:loop (ask {:direction 180 :km 10})))))))
+    (testing "only new ones"
+      (jdbc/execute! ds ["INSERT INTO summits (peak_id, date, source, created_at) VALUES (2, '2026-01-01', 'manual', 'x')"])
+      (is (= #{[7.0 46.0] [7.0 46.05] [7.03 46.02]}
+             (set (:points (:loop (ask {:km 15 :only_new true})))))))
+    (testing "a summit no path leads to is left out"
+      (with-redefs [routing/answer (fn [p s ps]
+                                     (when (some #{[7.04 46.05]} ps) (throw (ex-info "no way" {:kind :no-way})))
+                                     (straight p s ps))]
+        (reset! @#'routes/found {})
+        (is (= #{"P1" "P3"} (set (names (:figures (:loop (ask {:km 15})))))))))
+    (testing "and so is one the way ends 200 m below"
+      (with-redefs [routing/answer (fn [p s ps]
+                                     (straight p s (map (fn [[x y]] (if (= x 7.04) [x (- y 0.002)] [x y])) ps)))]
+        (reset! @#'routes/found {})
+        (is (= #{"P1" "P3"} (set (names (:figures (:loop (ask {:km 15})))))))))))
+
+(deftest adding-a-peak
+  (let [send (app (temp-db)) add #(second (send :post "/peak" (merge draft %)))]
+    (is (= {:peak nil :no_peaks true} (add {})))
+    (area!)
+    (is (= {:peak nil} (add {})))
+    ;; the way is a meridian of 11 km: 1.65 km to each side
+    (doseq [[id lon lat] [[1 7.0 46.0005] [2 7.015 46.03] [3 7.01 46.07] [4 7.03 46.05]]] (peak! id lon lat 500))
+    (let [{:keys [peak points]} (add {})]
+      (is (= {:name "P3" :ele 500} peak) "P1 is on the way already, P2 is further off")
+      (is (= [[7.0 46.0] [7.01 46.07] [7.0 46.1]] points))
+      (let [{:keys [peak points]} (add {:points points})]
+        (is (= "P2" (:name peak)))
+        (is (= [[7.0 46.0] [7.015 46.03] [7.01 46.07] [7.0 46.1]] points) "where it lies on the way")
+        (is (nil? (:peak (add {:points points}))) "P4 is too far off")))
+    (is (= 400 (first (send :post "/peak" (assoc draft :points (map #(vector 7 (+ 46 (/ % 1000.0))) (range 50)))))))))

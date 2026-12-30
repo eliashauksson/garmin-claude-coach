@@ -1,13 +1,14 @@
 (ns coach.route-draft
   "Pure. The route the athlete is drawing and its undo and redo: {:now draft :past [] :future []}. A draft is
-  {:name :sport :pref :flat :closed :points}; its points are [lon lat], a closed one ends where it starts. A point
-  [lon lat true] is reached in a straight line from the one before it, whatever is there; the start of a round trip
+  {:name :sport :pref :flat :explore :closed :points}, `:explore` when ways the athlete hasn't been on are
+  preferred; its points are [lon lat], a closed one ends where it starts. A point [lon lat true] is reached in a
+  straight line from the one before it, whatever is there; the start of a round trip
   so from the last one.")
 
 (def max-points "As many points as the server takes (coach.routes)." 50)
 (def ^:private max-past 80)
 
-(def empty-draft {:name nil :sport "gravel" :pref 1 :flat false :closed false :points []})
+(def empty-draft {:name nil :sport "gravel" :pref 1 :flat false :explore false :closed false :points []})
 (def fresh {:now empty-draft :past [] :future []})
 
 (defn change
@@ -24,7 +25,10 @@
 (defn redo [{:keys [now past future] :as h}]
   (if (seq future) {:now (peek future) :past (conj past now) :future (pop future)} h))
 
-(defn question "What the way depends on." [draft] (select-keys draft [:sport :pref :flat :closed :points]))
+(defn question
+  "What the way depends on. A draft kept by an older version has no `:explore`."
+  [draft]
+  (-> (select-keys draft [:sport :pref :flat :explore :closed :points]) (update :explore boolean)))
 
 (defn- size [{:keys [figures]}] (mapv #(Math/round (double (get figures % 0))) [:distance :up]))
 

@@ -55,7 +55,7 @@ tracks and summits. A saved route stays as it was shown.
 
 - `make lint`, `make test` and `make build` pass without warnings.
 - The trial's 12 loops of 15 km are on average at least 60 % new, and three suggestions come within 20 s, also with 900 km of tracks close by.
-- Belp 15 km gives at least 3 peaks, as in the trial; every peak listed is within 75 m of the way.
+- 15 km from the trial's start in the hills give at least 3 peaks, as there; every peak listed is within 75 m of the way.
 - English, German and French; the page looked at on a computer and at a phone's width; README and user guide.
 - The user has had a look, on their own heatmap.
 
@@ -70,3 +70,9 @@ tracks and summits. A saved route stays as it was shown.
 Routes over several days, "tiles" or squares to collect, other athletes' heatmaps, new regions far away from the start.
 
 ## Execute notes
+- The circles were too slow for the bikes (50 s for one question of 40 km). Instead each known road gets a zigzag line across it, which costs the engine
+  2,000 m to cross, every 100 m: four times faster and better at avoiding (15 km: 86 % new instead of 79 %). At most 300 such lines of 1 km, those nearest to
+  the straight lines between the points. A search for new ways also takes the first loop within 12 % of the length instead of 7 %.
+- With 900 km of tracks close by, all eight directions of a 40 km gravel loop took 33 s, not 20; the first loops show after some 10 s. 15 km on foot: 16 s.
+- Peaks: over a town in the hills 15 km gave 3 and 4 peaks, 25 km 7, a 50 km gravel loop up to 17; all directions together in 1 to 6 s.
+- New column `routes.explore`: a saved route keeps its switch, or dragging a point after opening it would change the whole way.

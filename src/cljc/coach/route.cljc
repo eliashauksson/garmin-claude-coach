@@ -284,7 +284,7 @@
   "The metres of a line that go over a piece it has been on before, either way."
   [line]
   (first (reduce (fn [[sum seen] [a b]]
-                   (let [k #{(subvec a 0 2) (subvec b 0 2)}]
+                   (let [k (hash-set (subvec a 0 2) (subvec b 0 2))]
                      (if (seen k) [(+ sum (metres a b)) seen] [sum (conj seen k)])))
                  [0.0 #{}] (partition 2 1 line))))
 
@@ -339,11 +339,13 @@
     (/ (count (filter pb pa)) (max 1.0 (count pa)))))
 
 (defn pick-loops
-  "Up to three of the `loops` ({:line :off :twice :distance :main_roads}), the best first and each unlike those
-  before it."
-  [loops]
-  (let [score (fn [{:keys [off twice distance main_roads]}]
-                (+ (* 2.5 off) (/ (+ (* 2 twice) main_roads) distance)))]
+  "Up to three of the `loops` ({:line :off :twice :distance :main_roads}), the best first and each unlike
+  those before it. With `purpose` \"new\" those with the most new ways (`:new`) are the best, with \"peaks\" those with
+  the most summits (`:peaks`)."
+  [loops purpose]
+  (let [score (fn [{:keys [off twice distance main_roads peaks] :as l}]
+                (- (+ (* 2.5 off) (/ (+ (* 2 twice) main_roads) distance))
+                   (case purpose "new" (* 5 (:new l 0)) "peaks" (* 5 (count peaks)) 0)))]
     (reduce (fn [picked l]
               (if (and (< (count picked) 3) (every? #(< (shared-with (:line l) (:line %)) 0.6) picked))
                 (conj picked l)

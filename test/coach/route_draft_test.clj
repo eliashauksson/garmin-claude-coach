@@ -99,3 +99,8 @@
            [(draft/device-for "garmin" nil services) (draft/device-for "garmin" 22 services)
             (draft/device-for "garmin" 0 services) (draft/device-for "garmin" nil {})
             (draft/device-for "coros" nil services)]))))
+
+(deftest preferring-new-ways
+  (let [d (with [a b] false)]
+    (is (not= (draft/question d) (draft/question (assoc d :explore true))) "another way, so it is looked for again")
+    (is (= (draft/question d) (draft/question (dissoc d :explore))) "a draft an older version kept")))
