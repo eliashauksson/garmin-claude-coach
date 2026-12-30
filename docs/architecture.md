@@ -65,7 +65,7 @@ later step could break are in [conventions.md](conventions.md); the decisions an
 - strength (cljc): the strength program (S31, pure): `exercises` (25 ids with movement, step, equipment), `phases` from the weeks to the goal,
   `target` (next time's sets, repetitions and weight from the logs), `error` and `warnings` of a program, `with-details` (what of Claude's answer
   counts as changed) · strength-sports: pure, the app's own suggestion and its science per main sport · strength-session: pure, the session being
-  written down · exercise-texts: the words of each exercise · strength-data: their DB glue. Tables `strength_programs` (`writing`, `failed`, `proposed`,
+  written down, also short, swapped or skipped for one day (`swap-today`, `skip-today`: the program stays) · exercise-texts: the words of each exercise · strength-data: their DB glue. Tables `strength_programs` (`writing`, `failed`, `proposed`,
   `active`, `accepted`, `ended`; a change of the program is a row with `change_of`) and `strength_logs` (the id comes from the phone, so a
   log sent twice is one). Weights are worked out from the logs on reading; only what the athlete set by hand is stored (`:set_at`). A log ticks off
   the day's planned gym session, and log and recording of a day are one entry (`logs-of-activities`). `planned-letters` says which planned
@@ -281,19 +281,22 @@ later step could break are in [conventions.md](conventions.md); the decisions an
 - cljc sky: pure, the night sky behind the 3D globe (sidereal time, precession, camera frame, galactic coords); data in resources/public/sky/ (`make sky`)
 - cljc peak-density: pure, which peaks the map draws at a zoom (prominence bands: 1500 m at the world view, 1000 m from zoom 3, 500 m at 5 … all at zoom 10); the 3D
   map's layers are made from its `tiers`
-- strength-page: the state of the Strength page (`#/strength`, under More) and its actions `[:strength op …]`. The open session and logs not yet
+- mobility (cljc): pure, the week's goal for strength and stretching and the next routine (S37); only the page reads it, no rule or load does ·
+  views/mobility: the page Strength & mobility (`#/strength-mobility`, under More), the one entry for the two pages below · sound: the tones of
+  the guided routine and the end of a rest (Web Audio, started by a tap; on or off per device in localStorage `sounds`)
+- strength-page: the state of the Strength page (`#/strength`) and its actions `[:strength op …]`. The open session and logs not yet
   sent are kept in localStorage, shared by all tabs (`strength-live`, `strength-outbox`) and sent on opening the page or when the connection is back · views/strength:
   its views; the page's class is `strength-page`, as `.chip.strength` exists · awake: keeps the phone's screen on in the gym
   · views/figure: the moving figure (`stage`, `still`, `controls`,
   `notes`), used for any move in `resources/public/figures/` (own code, format in docs/figures.md)
 - layout (cljc): pure, the one list of the menu's and More's `pages` and of Today's `cards` (S36), and the rules for the athlete's choice (`arrange`:
-  every item exactly once, a new one at its default place) · layout-data: keeps it in sync_state `layout_pages` and `layout_cards`, null while it is the default; `/api/layout`
+  every item exactly once, a new one at its default place, one that replaces others (`:was`) where the first of them was) · layout-data: keeps it in sync_state `layout_pages` and `layout_cards`, null while it is the default; `/api/layout`
   · views/arrange: the edit lists (`#/more?edit=1`, `#/?edit=1`); `app/arrange!` saves each tap, `views/today`'s `card` draws a card by its id
 - views/gear: the Gear page (`#/gear`, under More) with its dialogs (`[:ui :gear]`), `today-card` when something is due, and `chooser`, the bike or
   shoes of an activity, inside `views/feedback`
 - views/eating: the Eating page (`#/eating`, under More), `today-card`, `settings-card` and `way-card` (on the Athlete page) · views/fuel: the plan's `card` (session page, Eating page), `habits-card` (usual g, sweat tests) and
   `eaten`, the question in the feedback form · views/recipes: the recipe under a meal (`block`) and the list of all (`#/recipes`, from the wiki)
-- views/stretching: the Stretching page (`#/stretching`, under More): overview, routine (`?r=`, planned `&w=`), stretch (`?s=`) and guided mode;
+- views/stretching: the Stretching page (`#/stretching`): overview, routine (`?r=`, planned `&w=`), stretch (`?s=`) and guided mode;
   also `plan-row`, `proposal-part` and `line` for Plan, Today, a day and the calendar · stretch-player: the guided mode's clock
   (`[:ui :stretch-play]`), wake lock, ticks the planned routine off
 - views/peaks: the Peaks page (`#/peaks`, under More): stats, the download map (`square_map.cljs`: 1° squares, search), bagged peaks; the Map tab

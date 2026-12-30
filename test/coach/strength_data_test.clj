@@ -366,3 +366,25 @@
       (is (= [{:exercise "squat" :points [{:date "2026-03-02" :kg 60 :reps 10} {:date today :kg 62.5 :reps 10}]}
               {:exercise "plank" :points [{:date today :kg nil :reps 35}]}]
              (:progress (data/overview ds today)))))))
+
+(deftest for-a-swap-and-the-weeks-goal
+  (with-athlete {}
+    (fn [ds]
+      (testing "an exercise's own logs come along, however many sessions ago"
+        (data/save-log! ds "log-old01" (log "2026-01-01" "A" (did "hipthrust" 6 80 3)) today)
+        (dotimes [n 31]
+          (data/save-log! ds (str "log-new" (+ 10 n))
+                          (log (season/add-days "2026-01-20" n) "A" (did "squat" 10 60 3)) today))
+        (let [{:keys [logs earlier]} (data/overview ds today)
+              of (fn [id] (some #(when (= id (:exercise %)) (map (juxt :date (comp :kg first :sets)) (:logs %)))
+                                earlier))]
+          (is (not-any? #(= "2026-01-01" (:date %)) logs) "31 sessions came after it")
+          (is (= [["2026-01-01" 80]] (map (fn [[d kg]] [d (long kg)]) (of "hipthrust"))))
+          (is (= ["2026-02-19" "2026-02-18" "2026-02-17"] (map first (of "squat"))) "the newest first")
+          (is (nil? (of "row")))))
+      (testing "the days with strength on the watch, this week, planned or not"
+        (recorded! ds 2 "18:00:00" "strength_training")
+        (recorded! ds 3 "19:00:00" "strength_training")
+        (recorded! ds 4 "20:00:00" "yoga")
+        (is (= [today] (:recorded (data/overview ds today))))
+        (is (= [] (:recorded (data/overview ds "2026-03-09"))) "another week")))))

@@ -80,12 +80,17 @@
 (defn stage
   "The figure, moving. `opts`: :move, :mistake (the id of the one shown, or nil), :mistake-label, :paused?, :yaw (turned
   to that side, nil for the usual one), :guide {:side 0 or 1, :hold?} for a guided
-  routine, :height in px, :label for those who can't see it."
-  [{:keys [mistake mistake-label height label] :as opts}]
-  [:div.fig-stage {:style {:height (str (or height 290) "px")}}
-   (canvas (assoc opts :label (t "Moving figure: {0}" label)))
+  routine, :stretch? for the words under the figure, :height in px, :label for those who can't see it."
+  [{:keys [mistake mistake-label height label stretch?] :as opts}]
+  [:div.fig-stage
+   [:div {:style {:height (str (or height 290) "px")}}
+    (canvas (assoc opts :label (t "Moving figure: {0}" label)))]
    [:span.fig-cap {:class (when mistake "bad")}
-    (if mistake (t "Mistake: {0}" mistake-label) (t "Like this"))]])
+    (if mistake (t "Mistake: {0}" mistake-label) (t "Like this"))]
+   ;; a mistake has its ring instead of the colours; the line keeps its place, so that nothing jumps
+   [:div.fig-legend {:style (when mistake {:visibility "hidden"})}
+    [:span.main (if stretch? (t "Stretched most") (t "Main muscles"))]
+    [:span.help (if stretch? (t "Also stretched") (t "Helping muscles"))]]])
 
 (defn controls
   "The buttons under a stage. `shown` is the state at `path` under the ui state: {:mistake :paused? :yaw}."

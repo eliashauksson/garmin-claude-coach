@@ -1,7 +1,8 @@
 (ns coach.strength-test
   "The rules of a strength program. The expected values are worked out by hand from docs/plans/s31-plan.md."
   (:require [clojure.test :refer [are deftest is testing]]
-            [coach.strength :as strength]))
+            [coach.strength :as strength]
+            [coach.strength-sports :as sports]))
 
 (defn- split [weeks & [ongoing?]]
   (mapv (juxt :id :from :to) (strength/phases weeks ongoing?)))
@@ -218,3 +219,36 @@
     (is (empty? (strength/warnings {:A (for [id (strength/offered equipment)] {:exercise id :sets 0})
                                     :B []} equipment))
         (str "a whole program is possible with " equipment))))
+
+;; ---------------------------------------------------------------------------
+;; A short day, the way up to the weight, and only today
+
+(deftest the-short-version
+  (is (= ["squat" "bridge"]
+         (map :exercise (strength/short-version [{:exercise "squat"} {:exercise "split" :rest true} {:exercise "bridge"}
+                                                 {:exercise "plank"}]))) "the first two that aren't left out")
+  (is (= [{:exercise "squat"}] (strength/short-version [{:exercise "squat"}])))
+  (is (= 26 (strength/minutes (strength/short-version (:A (sports/suggestion :running "gym")))))
+      "two exercises of 3 sets: 6 x 3 + 8.5"))
+
+(deftest warming-up
+  (testing "5 at half, 3 at three quarters, rounded down by hand to what can be loaded"
+    (are [id kg expected] (= expected (map (juxt :reps :kg) (strength/warm-up {:exercise id} kg)))
+      "squat"  100  [[5 50] [3 75]]
+      "squat"  62.5 [[5 30] [3 45]]    ; 31.25 and 46.875
+      "rdl"    35   [[5 20] [3 25]]    ; 17.5 is less than the bar, 26.25
+      "squat"  25   [[5 20]]           ; both would be the bar
+      "squat"  20   []                 ; the bar is the working weight
+      "goblet" 14   [[5 6] [3 10]]     ; 7 and 10.5 in steps of 2
+      "split"  2    []
+      "squat"  nil  []
+      "calf"   40   []                 ; not a heavy one
+      "own"    80   [])))
+
+(deftest swaps-for-today
+  (let [session [{:exercise "squat"} {:exercise "rdl"} {:exercise "plank"}]]
+    (is (= ["goblet" "airsquat"] (strength/swaps (first session) session "gym" nil)))
+    (is (= ["airsquat"] (strength/swaps {:exercise "goblet"} [{:exercise "goblet"}] "none" nil)))
+    (is (= ["airsquat"] (strength/swaps {:exercise "squat"} session "gym" 5))
+        "nothing heavy for the legs before the goal")
+    (is (= [] (strength/swaps {:exercise "own" :name "Swing"} session "gym" nil)) "nobody knows its movement")))

@@ -2,16 +2,8 @@
    files beside this one (strength.js), which add themselves to MOVES. How to write one: docs/figures.md.
    x: forward, y: up, z: to the figure's right, in metres; the floor is y = 0. Side 0 is left, 1 is right. */
 
-const V = {
-  add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]],
-  sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
-  mul: (a, k) => [a[0] * k, a[1] * k, a[2] * k],
-  dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
-  len: (a) => Math.hypot(...a),
-  cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
-};
-V.norm = (a) => V.mul(a, 1 / (V.len(a) || 1));
-V.at = (a, d, k) => V.add(a, V.mul(d, k));
+import { V, Mesh, Picture, person, rod, block } from './body.js';
+
 const mix = (a, b, u) => a + (b - a) * u,
   mix3 = (a, b, u) => a.map((x, i) => mix(x, b[i], u)),
   rad = (d) => (d * Math.PI) / 180,
@@ -49,6 +41,7 @@ function skeleton(p) {
       s,
       neck,
       waist,
+      round: p.round || 0,
       pelvis: p.pelvis,
       hip: [],
       knee: [],
@@ -120,8 +113,8 @@ function mirror(p) {
   return q;
 }
 
-/* yaw: the best first view. beat: seconds for there, hold, back, hold. mus: the muscles that work or stretch
-   (quad ham glute calf back core arm chest hipfront inner side cuff shin; with a 1 behind only the working side). bad: the
+/* yaw: the best first view. beat: seconds for there, hold, back, hold. mus: the main muscles that work or stretch, also: those that help
+   (docs/figures.md names them; with a 1 behind only the working side). bad: the
    mistakes that can be shown, view: the best view of one of them. */
 export const MOVES = {};
 function poseOf(M, u, m, n, t = 0) {
@@ -150,6 +143,7 @@ export class Figure {
   constructor(cv, move, still = false) {
     this.cv = cv;
     this.t = 0;
+    this.still = still;
     this.playing = !still && !matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.set(move);
     const draw = () => this.draw(),
@@ -177,7 +171,8 @@ export class Figure {
       }
     });
     for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, () => (x0 = null));
-    let last = performance.now();
+    let last = performance.now(),
+      drawn = 0;
     const tick = (now) => {
       if (this.stopped) return;
       const dt = Math.min(0.05, (now - last) / 1000),
@@ -186,7 +181,11 @@ export class Figure {
       if (this.playing) this.t += dt;
       if (this.playing || Math.abs(turn) > 0.2) {
         this.yaw += turn * Math.min(1, dt * 7);
-        this.draw();
+        // 30 pictures a second are enough for these slow moves, and spare a phone's battery
+        if (now - drawn > 30) {
+          drawn = now;
+          this.draw();
+        }
       }
       requestAnimationFrame(tick);
     };
@@ -230,13 +229,14 @@ export class Figure {
         Y = q * cp - Z * sp,
         D = q * sp + Z * cp,
         k = 5 / (5 - D);
-      return [this.w / 2 + X * this.k * k, this.h / 2 - Y * this.k * k, D, this.k * k];
+      return [this.w / 2 - this.aside + X * this.k * k, this.h / 2 + this.below - Y * this.k * k, D, this.k * k];
     };
   }
   frame() {
     // the box around the whole movement, so nothing leaves the picture
     const lo = [9, 0, 9],
       hi = [-9, -9, -9];
+    this.reach = [];
     for (const u of [0, 0.5, 1]) {
       const M = MOVES[this.move];
       for (const m of [null, ...M.bad])
@@ -244,6 +244,17 @@ export class Figure {
           const p = poseOf(M, u, m, n),
             j = skeleton(p),
             pts = [j.head, j.pelvis, ...j.knee, ...j.toe, ...j.hand, ...j.elbow, ...(p.box || [])];
+          this.reach.push(
+            ...pts,
+            ...j.sh,
+            ...j.ankle,
+            ...(p.props || [])
+              .filter((q) => q.at)
+              .flatMap((q) => (q.t == 'bar' ? [-0.6, 0.6] : [0]).map((k) => V.at(q.at, [0, 0, 1], k))),
+          );
+          if (p.post) this.reach.push([p.post[0], 1.35, p.post[1]]);
+          for (const [a, b] of p.boxes || (p.box ? [p.box] : []))
+            for (const x of [a[0], b[0]]) for (const z of [a[2], b[2]]) this.reach.push([x, b[1], z]);
           for (const a of pts)
             a.forEach((v, i) => {
               lo[i] = Math.min(lo[i], v);
@@ -269,344 +280,31 @@ export class Figure {
     if (!this.fit) this.frame();
     this.w = w;
     this.h = h;
-    this.k = Math.min(w / this.size[0], h / this.size[1]) * 0.97;
+    const small = !this.still && h >= 200;
+    this.place(small);
     const g = cv.getContext('2d'),
-      css = getComputedStyle(cv),
-      C = (n) => css.getPropertyValue('--fig-' + n).trim(), // app.css
-      M = MOVES[this.move],
+      C = palette(cv);
+    if (this.still) {
+      const key = [this.move, this.mistake, this.yaw, this.t, w, h, r, ...Object.values(C.css)].join();
+      if (key == this.seen) return;
+      this.seen = key;
+    }
+    const M = MOVES[this.move],
       { u, n } = phase(this.t, M.beat),
       p = poseOf(M, u, this.mistake, n, this.t),
       j = skeleton(p),
-      W1 = M.sides && n % 2 ? 0 : 1,
-      P = this.cam(),
-      items = [];
+      P = this.cam();
     g.setTransform(r, 0, 0, r, 0, 0);
     g.clearRect(0, 0, w, h);
     g.lineCap = g.lineJoin = 'round';
-    const flat = (a) => P([a[0], 0, a[2]]);
-    // floor
-    const poly = (pts, fill) => {
-      g.beginPath();
-      pts.forEach((a, i) => (i ? g.lineTo(a[0], a[1]) : g.moveTo(a[0], a[1])));
-      g.closePath();
-      g.fillStyle = fill;
-      g.fill();
-    };
-    const R = Math.max(this.size[0] * 0.56, 0.62),
-      cx = this.c[0],
-      cz = this.c[2];
-    poly(
-      [...Array(48)].map((_, i) => P([cx + R * cos(i * 7.5), 0, cz + R * 0.8 * sin(i * 7.5)])),
-      C('floor'),
-    );
-    if (p.mat)
-      poly(
-        [
-          [cx - 0.98, 0, -0.34],
-          [cx + 0.98, 0, -0.34],
-          [cx + 0.98, 0, 0.34],
-          [cx - 0.98, 0, 0.34],
-        ].map(P),
-        C('mat'),
-      );
-    // limbs: tapered, lit from the upper left
-    const cap = (a, b, ra, rb, col, o = {}) => {
-        items.push({
-          z: (P(a)[2] + P(b)[2]) / 2 + (o.lift || 0),
-          f: () => {
-            const A = P(a),
-              B = P(b),
-              x = A[3] * ra,
-              y = B[3] * rb,
-              dx = B[0] - A[0],
-              dy = B[1] - A[1],
-              L = Math.hypot(dx, dy) || 0.01;
-            let nx = -dy / L,
-              ny = dx / L;
-            if (nx * -0.6 + ny * -0.8 < 0) {
-              nx = -nx;
-              ny = -ny;
-            }
-            const mx = (A[0] + B[0]) / 2,
-              my = (A[1] + B[1]) / 2,
-              q = Math.max(x, y),
-              gr = g.createLinearGradient(mx + nx * q, my + ny * q, mx - nx * q, my - ny * q);
-            gr.addColorStop(0, `color-mix(in srgb,${col} 84%,white)`);
-            gr.addColorStop(0.45, col);
-            gr.addColorStop(1, `color-mix(in srgb,${col} 70%,black)`);
-            g.fillStyle = gr;
-            g.beginPath();
-            if (L < Math.abs(x - y) + 0.5) {
-              const c = x > y ? A : B;
-              g.arc(c[0], c[1], q, 0, 7);
-            } else {
-              const th = Math.atan2(dy, dx),
-                al = Math.acos((x - y) / L);
-              g.arc(A[0], A[1], x, th + al, th - al + Math.PI * 2);
-              g.arc(B[0], B[1], y, th - al, th + al);
-            }
-            g.closePath();
-            g.fill();
-          },
-        });
-        if (!o.noshade) shade.push([a, b, ra, rb]);
-      },
-      shade = [];
-    const skin = C('skin'),
-      shirt = C('shirt'),
-      shorts = C('shorts'),
-      shoe = C('shoe'),
-      hot = C('hot'),
-      on = (k, i = 1) => M.mus.includes(k) || (i == W1 && M.mus.includes(k + '1'));
-    for (const i of [0, 1]) {
-      const H = j.hip[i],
-        K = j.knee[i],
-        A = j.ankle[i],
-        T = j.toe[i],
-        f = j.kf[i];
-      cap(H, K, 0.082, 0.054, skin);
-      cap(H, V.at(H, V.norm(V.sub(K, H)), 0.2), 0.091, 0.08, shorts, { lift: 0.012 });
-      cap(K, A, 0.053, 0.034, skin);
-      const down = V.norm(V.sub(A, K)),
-        cb = V.at(K, down, 0.12),
-        back = V.norm(V.sub(f, V.mul(down, V.dot(f, down))));
-      cap(V.at(cb, back, -0.018), V.at(V.at(K, down, 0.21), back, -0.012), 0.05, 0.036, on('calf', i) ? hot : skin, {
-        lift: on('calf', i) ? 0.05 : 0.004,
-      });
-      if (on('shin', i))
-        cap(V.at(V.at(K, down, 0.2), back, 0.02), V.at(V.at(A, down, -0.02), back, 0.02), 0.036, 0.034, hot, {
-          lift: 0.04,
-          noshade: 1,
-        });
-      const heel = V.at(A, V.norm(V.sub(A, T)), 0.045);
-      heel[1] = Math.min(heel[1], A[1]) - 0.0;
-      const sole = V.sub(T, A),
-        hl = V.at(A, V.norm(sole), -0.0);
-      cap(V.add(hl, [0, (-0.035 * (p.feet[i].drop ?? -0.05)) / -0.05, 0]), T, 0.05, 0.036, shoe);
-      const td = V.norm(V.sub(K, H));
-      if (on('quad', i))
-        cap(V.at(V.at(H, td, 0.2), f, 0.036), V.at(V.at(H, td, 0.36), f, 0.024), 0.045, 0.034, hot, {
-          lift: 0.02,
-          noshade: 1,
-        });
-      if (on('ham', i))
-        cap(V.at(V.at(H, td, 0.2), f, -0.036), V.at(V.at(H, td, 0.36), f, -0.022), 0.045, 0.032, hot, {
-          lift: 0.02,
-          noshade: 1,
-        });
-      if (on('hipfront', i))
-        cap(V.at(V.at(H, j.f, 0.05), j.d, 0.05), V.at(V.at(H, td, 0.13), f, 0.05), 0.05, 0.05, hot, {
-          lift: 0.03,
-          noshade: 1,
-        });
-      if (on('inner', i))
-        cap(
-          V.at(V.at(H, td, 0.12), j.s, i ? -0.045 : 0.045),
-          V.at(V.at(H, td, 0.32), j.s, i ? -0.03 : 0.03),
-          0.042,
-          0.034,
-          hot,
-          { lift: 0.02, noshade: 1 },
-        );
-      if (on('glute', i))
-        cap(V.at(V.at(H, j.f, -0.06), j.d, 0.03), V.at(V.at(H, j.f, -0.05), j.d, -0.03), 0.062, 0.06, hot, {
-          lift: 0.02,
-          noshade: 1,
-        });
-      const S = j.sh[i],
-        E = j.elbow[i],
-        W = j.hand[i];
-      cap(S, E, 0.052, 0.04, skin);
-      cap(S, V.at(S, V.norm(V.sub(E, S)), 0.11), 0.062, 0.053, shirt, { lift: 0.012 });
-      cap(E, W, 0.04, 0.028, skin);
-      cap(W, V.at(W, V.norm(V.sub(W, E)), 0.05), 0.036, 0.03, skin);
-      if (on('chest', i))
-        cap(
-          V.at(V.at(S, j.f, 0.065), j.s, i ? -0.03 : 0.03),
-          V.at(V.at(V.at(S, j.f, 0.075), j.s, i ? -0.12 : 0.12), j.d, -0.05),
-          0.05,
-          0.055,
-          hot,
-          { lift: 0.06, noshade: 1 },
-        );
-      if (on('cuff', i))
-        cap(
-          V.at(V.at(S, j.f, -0.045), j.d, -0.01),
-          V.at(V.at(V.at(S, j.f, -0.06), j.s, i ? -0.07 : 0.07), j.d, -0.04),
-          0.042,
-          0.045,
-          hot,
-          { lift: 0.06, noshade: 1 },
-        );
-      if (on('side', i))
-        cap(
-          V.at(V.at(j.waist, j.s, i ? 0.11 : -0.11), j.d, 0.1),
-          V.at(V.at(j.waist, j.s, i ? 0.09 : -0.09), j.d, -0.08),
-          0.05,
-          0.045,
-          hot,
-          { lift: 0.03, noshade: 1 },
-        );
-      if (on('arm', i))
-        cap(V.at(S, V.norm(V.sub(E, S)), 0.14), V.at(S, V.norm(V.sub(E, S)), 0.24), 0.047, 0.043, hot, {
-          lift: 0.02,
-          noshade: 1,
-        });
-      if (p.weights == 1 || (p.weights == 2 && i))
-        (p.props ??= []).push({ t: 'db', at: V.at(W, V.norm(V.sub(W, E)), 0.03), ax: [1, 0, 0] });
-    }
-    // torso: a soft hull around shoulders, waist and hips
-    const chest = V.at(j.neck, j.d, -0.09),
-      ribs = V.add(V.mul(V.add(chest, j.waist), 0.5), V.mul(j.f, -(p.round || 0) * 0.45));
-    const hull = (rows, col, rr, z) => {
-      items.push({
-        z,
-        f: () => {
-          const l = rows.map(([c, s, k]) => P(V.at(c, s, k))),
-            q = rows.map(([c, s, k]) => P(V.at(c, s, -k))).reverse(),
-            all = [...l, ...q],
-            xs = all.map((a) => a[0]),
-            x0 = Math.min(...xs) - 20,
-            x1 = Math.max(...xs) + 20,
-            gr = g.createLinearGradient(x0, 0, x1, 0);
-          gr.addColorStop(0, `color-mix(in srgb,${col} 88%,white)`);
-          gr.addColorStop(0.5, col);
-          gr.addColorStop(1, `color-mix(in srgb,${col} 76%,black)`);
-          g.beginPath();
-          all.forEach((a, i) => (i ? g.lineTo(a[0], a[1]) : g.moveTo(a[0], a[1])));
-          g.closePath();
-          g.fillStyle = g.strokeStyle = gr;
-          g.lineWidth = rr * 2 * P(rows[0][0])[3];
-          g.fill();
-          g.stroke();
-        },
-      });
-    };
-    const ss = V.norm(V.sub(j.sh[1], j.sh[0])),
-      zT = (P(chest)[2] + P(j.pelvis)[2]) / 2;
-    hull(
-      [
-        [V.at(j.pelvis, j.d, 0.05), j.s, 0.055],
-        [V.at(j.pelvis, j.d, -0.02), j.s, 0.06],
-      ],
-      shorts,
-      0.098,
-      P(j.pelvis)[2] + 0.001,
-    );
-    hull(
-      [
-        [chest, ss, 0.105],
-        [ribs, V.norm(V.add(ss, j.s)), 0.07],
-        [j.waist, j.s, 0.045],
-        [V.at(j.pelvis, j.d, 0.08), j.s, 0.055],
-      ],
-      shirt,
-      0.094,
-      zT + 0.004,
-    );
-    shade.push([j.neck, j.pelvis, 0.17, 0.14]);
-    if (M.mus.includes('core'))
-      cap(V.at(V.at(j.waist, j.f, 0.062), j.d, 0.07), V.at(V.at(j.waist, j.f, 0.06), j.d, -0.09), 0.05, 0.045, hot, {
-        lift: 0.05,
-        noshade: 1,
-      });
-    for (const k of [-1, 1])
-      if (on('back', k > 0 ? 1 : 0))
-        cap(
-          V.at(V.at(ribs, j.f, -0.055), j.s, k * 0.075),
-          V.at(V.at(j.waist, j.f, -0.055), j.s, k * 0.05),
-          0.052,
-          0.036,
-          hot,
-          { lift: 0.05, noshade: 1 },
-        );
-    // head
-    cap(j.neck, V.at(j.neck, j.hd, 0.1), 0.045, 0.043, skin, { lift: -0.005 });
-    const face = V.norm(V.sub(j.f, V.mul(j.hd, V.dot(j.f, j.hd))));
-    cap(V.at(j.head, j.hd, -0.035), V.at(j.head, j.hd, 0.03), 0.077, 0.09, skin);
-    cap(
-      V.at(V.at(j.head, j.hd, 0.045), face, -0.018),
-      V.at(V.at(j.head, j.hd, -0.01), face, -0.032),
-      0.089,
-      0.08,
-      C('hair'),
-      { lift: P(V.at(j.head, face, 0.1))[2] > P(j.head)[2] ? -0.03 : 0.03 },
-    );
-    cap(V.at(j.head, face, 0.082), V.at(V.at(j.head, face, 0.09), j.hd, -0.02), 0.012, 0.016, skin, { noshade: 1 });
-    // weights
-    const disc = (c, ax, rad, col, lift = 0) => {
-      const a = V.norm(V.cross(ax, Math.abs(ax[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0])),
-        b = V.cross(ax, a);
-      items.push({
-        z: P(c)[2] + lift,
-        f: () => {
-          poly(
-            [...Array(28)].map((_, i) => P(V.at(V.at(c, a, rad * cos(i * 12.86)), b, rad * sin(i * 12.86)))),
-            col,
-          );
-        },
-      });
-    };
-    for (const q of p.props || []) {
-      const iron = C('iron'),
-        l1 = C('iron2');
-      if (q.t == 'bar') {
-        const s = [0, 0, 1];
-        cap(V.at(q.at, s, -0.62), V.at(q.at, s, 0.62), 0.014, 0.014, l1, { lift: 0.03 });
-        for (const k of [-1, 1]) {
-          for (let e = 0; e < 5; e++)
-            disc(V.at(q.at, s, k * (0.58 + e * 0.009)), s, 0.2, iron, e * 0.0005 * k * Math.sign(cos(this.yaw)));
-          disc(V.at(q.at, s, k * (0.58 + (k * cos(this.yaw) > 0 ? 0.04 : -0.002))), s, 0.075, l1, 0.004);
-        }
-        shade.push([V.at(q.at, s, -0.6), V.at(q.at, s, 0.6), 0.03, 0.03]);
-      } else if (q.t == 'rail') cap(V.at(q.at, [0, 0, 1], -0.6), V.at(q.at, [0, 0, 1], 0.6), 0.018, 0.018, l1);
-      else {
-        cap(V.at(q.at, q.ax, -0.09), V.at(q.at, q.ax, 0.09), 0.016, 0.016, l1, { lift: 0.03 });
-        for (const k of [-1, 1])
-          cap(V.at(q.at, q.ax, k * 0.075), V.at(q.at, q.ax, k * 0.125), 0.052, 0.052, iron, { lift: 0.031 });
-      }
-    }
-    // a band, strap or post
-    const pt = (x) => (typeof x == 'string' ? j[x.slice(0, -1)][+x.slice(-1)] : x);
-    for (const [a, b] of p.lines || []) cap(pt(a), pt(b), 0.009, 0.009, C('band'), { lift: 0.02 });
-    if (p.post) cap([p.post[0], 0, p.post[1]], [p.post[0], 1.35, p.post[1]], 0.022, 0.022, C('box2'));
-    // shadow
-    g.fillStyle = g.strokeStyle = C('shadow');
-    for (const [a, b, x, y] of shade) {
-      const A = flat(a),
-        B = flat(b);
-      g.lineWidth = (x + y) * 0.85 * A[3];
-      g.beginPath();
-      g.moveTo(A[0], A[1] + 1);
-      g.lineTo(B[0] + 0.1, B[1] + 1);
-      g.stroke();
-    }
-    // bench or step, behind what stands on it
-    for (const [a, b] of p.boxes || (p.box ? [p.box] : [])) {
-      const c = (x, y, z) => [x ? b[0] : a[0], y ? b[1] : a[1], z ? b[2] : a[2]],
-        faces = [
-          [[0, 1, 0], [1, 1, 0], [1, 1, 1], [0, 1, 1], 'box1', [0, 1, 0]],
-          [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1], 'box2', [0, 0, 1]],
-          [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0], 'box2', [0, 0, -1]],
-          [[1, 0, 0], [1, 0, 1], [1, 1, 1], [1, 1, 0], 'box3', [1, 0, 0]],
-          [[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0], 'box3', [-1, 0, 0]],
-        ];
-      const sy = Math.sin(rad(this.yaw)),
-        cy = Math.cos(rad(this.yaw)),
-        mid = P(V.mul(V.add(a, b), 0.5))[2];
-      for (const F of faces) {
-        const nrm = F[5];
-        if (nrm[1] || nrm[0] * sy + nrm[2] * cy > 0) {
-          const pts = F.slice(0, 4).map((q) => c(...q));
-          items.push({ z: mid - 0.12, f: () => poly(pts.map(P), C(F[4])) });
-        }
-      }
-    }
-    items.sort((a, b) => a.z - b.z).forEach((i) => i.f());
+    if (small && !this.mistake) this.map(g, C, M, n);
+    this.ground(g, C, P, p, j);
+    scene(mesh, this.mistake ? { ...M, mus: [], also: [] } : M, p, j, n); // a mistake has its ring instead
+    paint(g, C, P, this.yaw, w, h, r);
     if (p.mark) {
       const [k, ...is] = p.mark,
         pts = is.length ? is.map((i) => j[k][i]) : [j[k]];
-      g.strokeStyle = C('bad');
+      g.strokeStyle = C.css.bad;
       g.lineWidth = 3;
       for (const a of pts) {
         const q = P(a);
@@ -618,5 +316,238 @@ export class Figure {
       g.globalAlpha = 1;
     }
   }
+  /* How large and where the figure stands: as large as fits, and with the small body in the corner, beside or below that one. */
+  place(small) {
+    const { w, h, yaw } = this,
+      fit = Math.min(w / this.size[0], h / this.size[1]) * 0.97;
+    this.aside = this.below = 0;
+    this.k = fit;
+    if (!small) return;
+    const key = [w, h, this.move].join();
+    if (this.placed?.key != key) {
+      const [left, low] = [w - 2 * this.corner().W - 12, this.corner().H + 10];
+      this.yaw = MOVES[this.move].yaw;
+      let best = null;
+      search: for (let f = 1; f > 0.7; f -= 0.03) {
+        this.k = fit * f;
+        const X = Math.max(0, (w - this.size[0] * this.k) / 2),
+          Y = Math.max(0, (h - this.size[1] * this.k) / 2);
+        for (const share of [0, 0.35, 0.7, 1]) {
+          this.aside = X * share;
+          this.below = Y * Math.min(1, share * 1.3);
+          best = { key, k: f, aside: this.aside, below: this.below };
+          const P = this.cam();
+          if (
+            !this.reach.some(
+              (a) => ((a = P(a)), a[0] < 0.11 * a[3] || (a[0] + 0.1 * a[3] > left && a[1] - 0.1 * a[3] < low)),
+            )
+          )
+            break search;
+        }
+      }
+      this.placed = best;
+      this.yaw = yaw;
+    }
+    this.k = fit * this.placed.k;
+    this.aside = this.placed.aside;
+    this.below = this.placed.below;
+  }
+  corner() {
+    const H = Math.min(118, this.h * 0.4);
+    return { H, W: H * 0.46 };
+  }
+  /* The muscles of the move on a small body, from the front and from behind, in the corner: they are often turned away. */
+  map(g, C, M, n) {
+    const { H, W } = this.corner(),
+      r = devicePixelRatio || 1,
+      works = M.sides ? n % 2 : 0,
+      key = [this.move, works, H, r, C.css.hot, C.css.help, C.css.muscle].join();
+    if (this.mapped != key) {
+      this.mapped = key;
+      this.small ??= document.createElement('canvas');
+      this.small.width = Math.round(2 * W * r);
+      this.small.height = Math.round(H * r);
+      const s = this.small.getContext('2d');
+      for (const [i, yaw] of [90, -90].entries()) {
+        scene(mesh, M, STAND, skeleton(STAND), works);
+        s.setTransform(r, 0, 0, r, i * W * r, 0);
+        const k = (H * 0.96) / 1.74,
+          to = turned(yaw, 0);
+        paint(s, C, (a) => ((a = to(a)), [W / 2 + a[0] * k, H * 0.98 - a[1] * k, a[2]]), yaw, W, H, r, 0);
+      }
+    }
+    g.drawImage(this.small, this.w - 2 * W - 8, 8, 2 * W, H);
+  }
+  /* The floor, the mat and the shadow on them: everything else stands on these. */
+  ground(g, C, P, p, j) {
+    const poly = (pts, fill) => {
+      g.beginPath();
+      pts.map(P).forEach((a, i) => (i ? g.lineTo(a[0], a[1]) : g.moveTo(a[0], a[1])));
+      g.closePath();
+      g.fillStyle = fill;
+      g.fill();
+    };
+    const R = Math.max(this.size[0] * 0.56, 0.62),
+      [cx, , cz] = this.c;
+    poly(
+      [...Array(48)].map((_, i) => [cx + R * cos(i * 7.5), 0, cz + R * 0.8 * sin(i * 7.5)]),
+      C.css.floor,
+    );
+    if (p.mat)
+      poly(
+        [
+          [cx - 0.98, 0, -0.34],
+          [cx + 0.98, 0, -0.34],
+          [cx + 0.98, 0, 0.34],
+          [cx - 0.98, 0, 0.34],
+        ],
+        C.css.mat,
+      );
+    g.strokeStyle = C.css.shadow;
+    const shade = [[j.neck, j.pelvis, 0.31]];
+    for (const i of [0, 1])
+      shade.push(
+        [j.hip[i], j.knee[i], 0.15],
+        [j.knee[i], j.ankle[i], 0.09],
+        [j.ankle[i], j.toe[i], 0.09],
+        [j.sh[i], j.elbow[i], 0.1],
+        [j.elbow[i], j.hand[i], 0.07],
+      );
+    shade.push([j.neck, j.head, 0.15]);
+    for (const q of p.props || [])
+      if (q.t == 'bar') shade.push([V.at(q.at, [0, 0, 1], -0.6), V.at(q.at, [0, 0, 1], 0.6), 0.05]);
+    for (const [a, b, width] of shade) {
+      const A = P([a[0], 0, a[2]]),
+        B = P([b[0], 0, b[2]]);
+      g.lineWidth = width * 0.85 * A[3];
+      g.beginPath();
+      g.moveTo(A[0], A[1] + 1);
+      g.lineTo(B[0] + 0.1, B[1] + 1);
+      g.stroke();
+    }
+  }
 }
-export { V, mix, mix3, rad, sin, cos, ik, skeleton, poseOf, phase, TORSO, THIGH, SHIN, UPPER, FORE };
+
+/* Everything solid of a pose, into the mesh: the person with the muscles of the move, weights, benches, bands. n: the round. */
+function scene(mesh, M, p, j, n = 0) {
+  const works = M.sides && n % 2 ? 0 : 1,
+    has = (list, k, i) => list.includes(k) || (i == works && list.includes(k + '1'));
+  mesh.clear();
+  person(mesh, j, (k, i) => (has(M.mus, k, i) ? 1 : has(M.also ?? [], k, i) ? 2 : 0), p.feet, [works, ...M.mus].join());
+  const Z = [0, 0, 1],
+    steel = { name: 'steel', colour: 'iron2' },
+    iron = { name: 'iron', colour: 'iron' },
+    dumbbell = (c, ax) => {
+      rod(mesh, steel, V.at(c, ax, -0.09), V.at(c, ax, 0.09), 0.016);
+      for (const k of [-1, 1]) rod(mesh, iron, V.at(c, ax, k * 0.06), V.at(c, ax, k * 0.13), 0.052, 20);
+    };
+  for (const i of [0, 1])
+    if (p.weights == 1 || (p.weights == 2 && i))
+      dumbbell(V.at(j.hand[i], V.norm(V.sub(j.hand[i], j.elbow[i])), 0.035), [1, 0, 0]);
+  for (const q of p.props || []) {
+    if (q.t == 'bar') {
+      rod(mesh, steel, V.at(q.at, Z, -0.66), V.at(q.at, Z, 0.66), 0.014);
+      for (const k of [-1, 1]) {
+        rod(mesh, iron, V.at(q.at, Z, k * 0.575), V.at(q.at, Z, k * 0.62), 0.2, 36);
+        rod(mesh, steel, V.at(q.at, Z, k * 0.57), V.at(q.at, Z, k * 0.63), 0.06, 20);
+      }
+    } else if (q.t == 'rail') rod(mesh, steel, V.at(q.at, Z, -0.6), V.at(q.at, Z, 0.6), 0.018);
+    else dumbbell(q.at, q.ax);
+  }
+  // a band, strap or post
+  const pt = (x) => (typeof x == 'string' ? j[x.slice(0, -1)][+x.slice(-1)] : x);
+  for (const [a, b] of p.lines || []) rod(mesh, { name: 'band', colour: 'band' }, pt(a), pt(b), 0.009, 8);
+  if (p.post)
+    rod(mesh, { name: 'post', colour: 'box2' }, [p.post[0], 0, p.post[1]], [p.post[0], 1.35, p.post[1]], 0.022);
+  for (const b of p.boxes || (p.box ? [p.box] : [])) block(mesh, b);
+}
+
+/* One mesh and one picture serve all figures of a page: they are drawn one after the other. */
+const mesh = new Mesh(),
+  picture = new Picture();
+let sheet = null,
+  took = 0; // ms for a large picture, on average: a slow device gets a coarser one from then on
+const STAND = {
+  pelvis: [0, 0.935, 0],
+  lean: 0,
+  feet: [-1, 1].map((k) => ({ at: [0, 0.09, k * 0.19], toe: [1, 0, k * 0.4], pole: [1, 0, k * 0.2] })),
+  hands: [-1, 1].map((k) => ({ to: [0.02, 0.88, k * 0.31], pole: [-1, 0, 0] })),
+};
+const turned = (yaw, pitch = 9) => {
+  const cy = cos(yaw),
+    sy = sin(yaw),
+    cp = cos(pitch),
+    sp = sin(pitch);
+  return (a) => {
+    const Z = a[0] * sy + a[2] * cy;
+    return [a[0] * cy - a[2] * sy, a[1] * cp - Z * sp, a[1] * sp + Z * cp];
+  };
+};
+/* The mesh onto the canvas, worked out finer than its pixels, so that the edges are smooth. */
+function paint(g, C, P, yaw, w, h, r, pitch) {
+  const began = performance.now(),
+    fine = took > 26 ? Math.min(r * 1.5, 2) : h < 200 ? r * 2.5 : r < 1.5 ? r * 2 : 2.6,
+    W = Math.round(w * fine),
+    H = Math.round(h * fine);
+  picture.render(
+    mesh,
+    (a) => {
+      const q = P(a);
+      return [q[0] * fine, q[1] * fine, q[2]];
+    },
+    turned(yaw, pitch),
+    W,
+    H,
+    C.rgb,
+  );
+  sheet ??= document.createElement('canvas');
+  if (sheet.width < W || sheet.height < H) {
+    sheet.width = Math.max(sheet.width, W);
+    sheet.height = Math.max(sheet.height, H);
+  }
+  const s = sheet.getContext('2d');
+  // only the part in use, and more than that wiped: what an earlier figure left there would show at the edge
+  const [x0, y0, x1, y1] = picture.box.map((v, i) => Math.max(0, Math.min(i % 2 ? H : W, v + (i < 2 ? -3 : 4)))),
+    [bw, bh] = [x1 - x0, y1 - y0];
+  s.clearRect(x0 - 4, y0 - 4, bw + 8, bh + 8);
+  g.imageSmoothingQuality = 'high';
+  if (bw > 0 && bh > 0) {
+    s.putImageData(new ImageData(new Uint8ClampedArray(picture.px.buffer, 0, W * H * 4), W, H), 0, 0, x0, y0, bw, bh);
+    g.drawImage(sheet, x0, y0, bw, bh, x0 / fine, y0 / fine, bw / fine, bh / fine);
+  }
+  if (h >= 200 && took <= 26) took += (performance.now() - began - took) * 0.05;
+}
+
+const COLOURS = 'floor mat shadow muscle bone hot help iron iron2 box1 box2 box3 band bad'.split(' ');
+/* The colours --fig-* of app.css, as written and as numbers. */
+function palette(cv) {
+  const css = getComputedStyle(cv),
+    C = { css: {}, rgb: {} };
+  for (const k of COLOURS) {
+    const c = (C.css[k] = css.getPropertyValue('--fig-' + k).trim());
+    C.rgb[k] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+  }
+  return C;
+}
+export {
+  STAND,
+  V,
+  Mesh,
+  Picture,
+  scene,
+  turned,
+  mix,
+  mix3,
+  rad,
+  sin,
+  cos,
+  ik,
+  skeleton,
+  poseOf,
+  phase,
+  TORSO,
+  THIGH,
+  SHIN,
+  UPPER,
+  FORE,
+};

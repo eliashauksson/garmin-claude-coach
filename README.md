@@ -261,16 +261,21 @@ recoveries, cool-down) with its targets, and four mornings with what the app sug
 
 ### 🏋️ Strength training with moving figures
 
-- **More › Strength** gives you two sessions, A and B. Until your goal, only repetitions and weight change. Your week
+- **More › Strength & mobility** shows your goal for the week, such as 1 of 2 strength sessions and 2 of 3 stretching
+  routines, and what comes next. **Strength** gives you two sessions, A and B. Until your goal, only repetitions and weight change. Your week
   plan shows when each is due.
 - **Choose a starting point.** Claude builds a program around your sport, goal, equipment and wishes. Or use the app's
   suggestion without Claude. Nothing counts until you accept.
 - **Make it yours.** Add, swap or remove exercises, set weights or mark exercises as always in. You can also tell Claude
   what to change in your own words.
-- **Explore 25 exercises.** Turn each moving figure to see how to move. Read what to do, what to feel and which mistakes
-  are common. Tap a mistake to see it.
+- **Explore 25 exercises.** Turn each moving figure to see how to move, with the main muscles in red and the helping ones
+  in orange. Read what to do, what to feel and which mistakes are common. Tap a mistake to see it.
 - **Log on your phone** after each set with a rest timer or all at once afterwards. For offline logging, open the page
   before losing your connection. The app uses your log to calculate your next weight and show your progress.
+- **Short of time?** The short version keeps the first two exercises with all their sets. What you leave out keeps its
+  weight.
+- **In the gym**, the app shows warm-up sets for the first heavy exercise and sounds when a rest is over. Swap or skip an
+  exercise only for today; your program stays as it is.
 - Exercises aren't sent to Garmin or COROS.
 
 ### 🧘 Stretching
@@ -278,9 +283,10 @@ recoveries, cool-down) with its targets, and four mornings with what the app sug
 <img src="docs/img/stretching.png" alt="Three phone screens: the routine Legs with its five stretches, the half-kneeling hip flexor stretch as a figure with how to do it and what to feel, and the guided routine counting down (made-up data)">
 
 - **Short routines in your week.** With each weekly plan, the coach suggests about four: three in the evening
-  (about 15 minutes) and one in the morning (about 7). You accept, move or skip each one.
-- **Every stretch is shown** by a moving figure you can turn, with how to do it, what you should feel, common
-  mistakes and an easier version. A guided mode counts the seconds and tells you when to change sides.
+  (about 15 minutes) and one in the morning (about 7), or two to three in weeks with two strength sessions. You accept, move or skip each one.
+- **Every stretch is shown** by a moving figure you can turn, with what it stretches in colour, how to do it, what you should feel, common
+  mistakes and an easier version. A guided mode counts the seconds and sounds when you change sides, so you needn't
+  watch the phone. Choose 5 to 20 seconds to change, or a short version with one round.
 - **Made for your sport**, and yours to change: add or remove stretches, always include one, or mark where you feel
   stiff. The page links the studies and says where a choice rests on coaching practice alone.
 - Routines add no training load and are never marked as missed. They aren't sent to your watch. No physiotherapist

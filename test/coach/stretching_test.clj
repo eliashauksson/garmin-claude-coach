@@ -86,6 +86,43 @@
       (is (= [0 true 10] (now (stretching/go-to p -1))))
       (is (:done? (stretching/go-to p 3))))))
 
+(deftest a-short-routine
+  (testing "one round each, by hand: sides x (hold + 10), a repetition is 4 s"
+    (doseq [[id secs] {"legs"      (* 5 2 45)
+                       "mountain"  (+ (* 2 50) (* 3 2 50) (* 2 2 50))
+                       "hips"      (+ 50 (* 2 55) (* 2 50) (* 2 55) (* 2 50) (* 2 42))
+                       "shoulders" (+ 50 (* 2 42) (* 2 55) (* 2 55) (* 2 50) 55)
+                       "allround"  (+ (* 2 50) (* 2 50) (* 2 50) (* 2 50) (* 2 50) (* 2 42))}]
+      (is (= secs (stretching/seconds (stretching/short-version (stretching/steps id nil)))) id)))
+  (is (nil? (stretching/short-version (stretching/steps "morning" nil))) "the morning is short already"))
+
+(deftest time-to-change
+  (let [legs (stretching/steps "legs" nil)
+        now  (juxt :i :ready? :left)
+        p    (stretching/start [{:stretch "calf_straight" :hold 35 :sets 1}] 20)]
+    (is (= [(* 20 40) (* 20 45) (* 20 50) (* 20 55)] (map #(stretching/seconds legs %) stretching/change-choices))
+        "20 holds of 35 s")
+    (is (= 18 (stretching/minutes legs 20)) "1100 s")
+    (is (= [[0 true 20] [0 false 35] [1 true 20]] (map #(now (stretching/advance p %)) [0 20 55])))
+    (is (= [2/11 1/2] (map #(stretching/progress (stretching/advance p %)) [20 55])) "of 110 s")
+    (testing "kept when it is one of the choices and not the usual one"
+      (is (= [15 10 10]
+             (map #(stretching/change-of (stretching/clean (stretching/change-prefs {} {:change "time" :id %})))
+                  [15 10 7])))
+      (is (= {:stiff [] :always [] :routines {} :change 5} (stretching/clean {:change 5})))
+      (is (= {:stiff [] :always [] :routines {}} (stretching/clean {:change 10}) (stretching/clean {:change "5"}))))))
+
+(deftest what-is-heard
+  (let [p      (stretching/start [{:stretch "calf_straight" :hold 35 :sets 1} {:stretch "cat_cow" :sets 1}])
+        heard  (fn [p secs] (loop [s 1, p p, out []]
+                              (let [after (stretching/tick p 1) c (stretching/cue p after)]
+                                (if (> s secs) out (recur (inc s) after (cond-> out c (conj [s c])))))))
+        all    [[10 :hold] [45 :change] [55 :hold] [90 :change] [100 :hold] [140 :end]]]
+    (is (= all (heard p 200)) "each once: 45 + 45 + 50 s, each part beginning with 10 s to change")
+    (is (= [] (heard (assoc p :paused? true) 200)))
+    (is (nil? (stretching/cue p (stretching/tick p 600))) "a phone that slept pauses in silence")
+    (is (= :change (stretching/cue p (stretching/tick p 60))) "one sound after a gap, not two")))
+
 (deftest every-stretch-and-routine-has-its-words
   (is (= (set (keys stretching/stretches)) (set (keys texts/stretches))))
   (is (= (set (keys stretching/routines)) (set (keys texts/routines))))

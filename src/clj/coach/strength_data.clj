@@ -447,6 +447,19 @@
     (sessions-on ds p date (filter #(neg? (compare (:date %) date)) (logs ds)) (season/add-days date -1))
     (gone!)))
 
+(def ^:private kept-logs "As many of an exercise as the next weight looks at, and one more." 3)
+
+(defn- earlier
+  "The newest logs of each exercise of the list, however long ago, for one swapped in today: [{:exercise :logs}]."
+  [logs]
+  (vec (for [id (keys strength/exercises)
+             :let [ls (take kept-logs (of-exercise logs {:exercise id}))] :when (seq ls)]
+         {:exercise id :logs (vec ls)})))
+
+(defn- recorded-days "The days from `from` to `to` with strength training recorded by the watch, planned or not." [ds from to]
+  (->> (db/query ds ["SELECT date, sport FROM activities WHERE date BETWEEN ? AND ? ORDER BY date" from to])
+       (filter strength-activity?) (map :date) distinct vec))
+
 (defn overview
   "What the Strength page shows."
   [ds today]
@@ -456,6 +469,8 @@
         shown  (when open (shown-proposal open p today))
         base   {:sport (name (athlete/sport)) :goal (goal today) :proposal shown
                 :logs (vec (take 30 (map #(dissoc % :at) logs)))
+                :earlier (earlier logs)
+                :recorded (recorded-days ds (season/monday today) today)
                 :progress (progress p logs)}]
     (cond-> base
       p (merge (let [day      (on-day p today)
