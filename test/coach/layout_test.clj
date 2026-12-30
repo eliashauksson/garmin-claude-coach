@@ -11,9 +11,9 @@
             [coach.layout-data :as layout-data]))
 
 (def by-default
-  "The menu, More and Today as they were before anything could be arranged (v1.31.0 and Eating)."
+  "The menu, More and Today as they were before anything could be arranged (v1.31.0, Eating and Strength)."
   {:pages {:menu   ["plan" "trends" "map"]
-           :more   ["athlete" "peaks" "looking-back" "gear" "eating" "year" "animations" "wiki"]
+           :more   ["athlete" "peaks" "looking-back" "strength" "gear" "eating" "year" "animations" "wiki"]
            :hidden []}
    :cards {:shown  ["takeaway" "today" "eating" "year" "cycle" "readiness" "sleep" "hrv" "rhr" "bb" "note" "feedback"
                     "gear" "week" "last"]

@@ -1007,3 +1007,35 @@ For recreational runners. What holds for the 5K stands in the chapter above, and
 15. Bennett BL et al. (2020). Wilderness Medical Society Clinical Practice Guidelines for the Management of Exercise-Associated Hyponatremia: 2019 Update. Wilderness & environmental medicine. https://doi.org/10.1016/j.wem.2019.11.003 (abstract only)
 16. Burgess TL et al. (2025). Assessing the relationship between training load and injury in ultramarathon runners: a novel approach using Generalised Additive Models. South African journal of sports medicine. https://doi.org/10.17159/2078-516x/2025/v37i1a20747 (full text)
 17. Jeukendrup A (2014). A Step Towards Personalized Sports Nutrition: Carbohydrate Intake During Exercise. Sports Medicine. https://doi.org/10.1007/s40279-014-0148-z (abstract only)
+
+## Strength programs for all sports
+
+For the Strength page (S31, 2026-12-29). We read abstracts or summaries only.
+
+- **Running:** Economy improved slightly at loads of at least 80% of the maximum. Lighter loads showed no clear benefit
+  [1]. Among 325 new runners, those who trained hips and trunk had about a third fewer leg injuries [2]. In a small
+  trial, isometric training made the calves stronger, and running took 4% less energy [3]. [B]
+- **Cycling:** Across 17 studies (262 cyclists), time trials and efficiency improved, with low certainty. Training involved
+  about 4 leg exercises for 3 to 4 sets twice a week [4]. Trials used the half squat, one-leg press, hip flexion and toe
+  raise [5]. Hinge, row and trunk work come from coaching practice. [B, C]
+- **Swimming:** The studies mostly involved young competitors. Strength plus swimming beat swimming alone.
+  No method clearly outperformed the others [6]. [B]
+- **Mountains:** Soldiers marched better with a pack after combined strength and endurance training (see Mountain sports).
+  Coaching practice guides exercise selection. [C]
+- **Triathlon:** Bike and run economy improved in 25 athletes over 26 weeks. They started with 8 to 12 repetitions and
+  moved to 1 to 6 [7]. [B]
+- **The same exercises for a season:** Frequent or random changes may slow progress. Small, planned changes can help
+  (8 studies in young men) [8]. [B]
+- **Choosing the weight:** Going by repetitions left works about as well as using percentages of a tested maximum [9]. [B]
+
+Trials test whole programs. How much each exercise contributes remains unknown.
+
+1. Llanos-Lagos C et al. (2024). https://doi.org/10.1007/s40279-023-01978-y
+2. Hip and core training in new runners, randomised trial (2024). https://pubmed.ncbi.nlm.nih.gov/38724071/
+3. Bohm S et al. (2021). https://pmc.ncbi.nlm.nih.gov/articles/PMC7893283/
+4. Llanos-Lagos C et al. (2026). https://doi.org/10.1007/s00421-025-05883-2
+5. Kristoffersen M et al. (2019). https://pmc.ncbi.nlm.nih.gov/articles/PMC6724228/
+6. Fone L et al. (2022). https://pmc.ncbi.nlm.nih.gov/articles/PMC8804114/
+7. Luckin-Baldwin KM et al. (2021). https://doi.org/10.1123/ijspp.2020-0170
+8. Kassiano W et al. (2022). https://pubmed.ncbi.nlm.nih.gov/35438660/
+9. Repetitions in reserve against percentages of the maximum. https://pmc.ncbi.nlm.nih.gov/articles/PMC8762534/
