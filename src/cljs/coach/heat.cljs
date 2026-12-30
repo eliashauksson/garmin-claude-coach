@@ -12,6 +12,7 @@
             [coach.charts :as charts]
             [coach.i18n :refer [t tk]]
             [coach.peak-density :as density]
+            [coach.route-style :as route-style]
             [coach.sky :as sky]
             [coach.track :as track]
             [coach.ui :as ui]
@@ -388,11 +389,9 @@
   "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}")
 ;; TileJSON rather than a tile URL: it carries the max zoom, which differs by region (up to z17 where
 ;; national high-resolution models exist, e.g. swissALTI3D at 0.5 m).
-(def terrain-tilejson "https://tiles.mapterhorn.com/tilejson.json")
 
 (def ^:private osm-credit "&copy; <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a>")
 (def ^:private esri-credit "Imagery &copy; Esri")
-(def terrain-credit "Terrain <a href=\"https://mapterhorn.com/attribution\">&copy; Mapterhorn</a>")
 
 (def extra-grounds
   "Ground ids besides dark, light and satellite, in the order the picker shows them."
@@ -808,7 +807,7 @@
 
 (defn- style-3d [ground tracestrack-key]
   (let [{:keys [osm sat bg shade tint] :as g} (ground-3d ground)
-        dem #js {:type "raster-dem" :url terrain-tilejson :tileSize 512 :encoding "terrarium"}
+        dem #js {:type "raster-dem" :url route-style/terrain-tilejson :tileSize 512 :encoding "terrarium"}
         extras (available-grounds tracestrack-key)
         extra-source (fn [id] (let [d (extra-def id tracestrack-key)]
                                 #js {:type "raster" :tiles (clj->js (expand-subs d)) :tileSize 256
@@ -1062,7 +1061,7 @@
   "The 3D credit line: ground, terrain, and the sky while it's visible."
   [^js node ^js m]
   (set! (.-innerHTML (.-__credit node))
-        (str (:credit (ground-def (.-__ground node) (.-__gkey node))) " · " terrain-credit
+        (str (:credit (ground-def (.-__ground node) (.-__gkey node))) " · " route-style/terrain-credit
              (when (< (.getZoom m) (second sky-fade)) (str " · " sky-credit)))))
 
 (defn- set-ground-3d! [^js node ^js m ground]

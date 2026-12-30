@@ -13,6 +13,7 @@
             [coach.flyover :as flyover]
             [coach.heat :as heat]
             [coach.i18n :refer [t]]
+            [coach.route-style :as route-style]
             [coach.ui :as ui]
             [coach.vendor :as vendor]
             [coach.video :as video]))
@@ -33,7 +34,7 @@
 (defn- lon-lats [points] (into-array (map (fn [[lat lon]] #js [lon lat]) points)))
 
 (defn- style [points color]
-  (let [dem #js {:type "raster-dem" :url heat/terrain-tilejson :tileSize 512 :encoding "terrarium"}]
+  (let [dem #js {:type "raster-dem" :url route-style/terrain-tilejson :tileSize 512 :encoding "terrarium"}]
     #js {:version 8
          :sources #js {:sat #js {:type "raster" :tiles #js [heat/satellite-url] :tileSize 256 :maxzoom 18}
                        :dem dem

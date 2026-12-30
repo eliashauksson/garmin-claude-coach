@@ -6,6 +6,7 @@ data/
 node_modules/
 .shadow-cljs/
 resources/public/js/
+resources/public/share/js/
 resources/public/css/leaflet.css
 resources/public/fonts/
 resources/public/vendor/
@@ -30,6 +31,7 @@ config-*.edn
 claude-limits.edn
 claude-credit.edn
 claude-models.edn
+sharing.edn
 !.clj-kondo/config.edn
 /sync.lock
 /athletes/

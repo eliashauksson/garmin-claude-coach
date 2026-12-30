@@ -5,6 +5,7 @@
             [coach.charts :as charts]
             [coach.i18n :refer [t tk]]
             [coach.route :as route]
+            [coach.route-chart :as route-chart]
             [coach.route-map :as route-map]
             [coach.route-page :as page]
             [coach.track :as track]
@@ -262,17 +263,61 @@
              (t "Other device")]))
      (row "coros" "Coros" (:coros_sent_at route))]))
 
+(def ^:private import-steps
+  "What is left to do on the page of the other app."
+  {"strava" (tk "The GPX file is saved, and Strava opens in a new tab. Upload the file there and save the route.")
+   "komoot" (tk "The GPX file is saved, and Komoot opens in a new tab. Choose the file there, then “Plan a route”.")})
+
+(defn- share-panel
+  "What can be done with the route on the map: a link for others, its GPX file, other apps."
+  [{:keys [sharing-panel can-link?] :as s}]
+  (let [url (page/shared-url s) {:keys [busy? error app]} sharing-panel]
+    [:div.send-panel.route-share {:replicant/key "share" :role "group" :aria-label (t "Share route")
+                                  :data-now (hash [sharing-panel url])
+                                  :replicant/on-render (fn [{:replicant/keys [life-cycle node]}]
+                                                         (when-not (= :replicant.life-cycle/unmount life-cycle)
+                                                           (.scrollIntoView ^js node #js {:block "nearest"})))}
+     [:div.route-menu-head [:b (t "Share route")]
+      [:button {:type "button" :aria-label (t "Close") :on {:click [[:route :sharing]]}} "×"]]
+     (cond
+       url
+       [:div.route-link {:replicant/key "link"}
+        [:a {:href url :target "_blank" :rel "noopener"} url]
+        [:p.sub (t "Everyone with this link sees the route, its start and its finish. You can stop sharing at any time.")]
+        [:div.route-link-acts
+         (when (page/can-share-link?)
+           [:button.btn-ink {:type "button" :on {:click [[:route :share-link]]}} (t "Share link")])
+         [:button {:class (if (page/can-share-link?) "btn" "btn-ink") :type "button" :on {:click [[:route :copy-link]]}}
+          (t "Copy link")]]
+        [:button.link {:type "button" :disabled (boolean busy?) :on {:click [[:route :unlink]]}} (t "Stop sharing")]]
+       can-link?
+       [:div.route-link {:replicant/key "no-link"}
+        [:p.sub (t "Friends open the link in their browser. They see the map and can download the GPX file. Everyone with the link sees where the route starts, often your home.")]
+        [:div.route-link-acts
+         [:button.btn-ink {:type "button" :disabled (boolean busy?) :on {:click [[:route :link]]}}
+          (if busy? (t "Making the link…") (t "Create link"))]]]
+       :else
+       [:p.sub {:replicant/key "cannot"}
+        (t "Links need the app on a server, with sharing set up there. The server guide explains how.")])
+     (when error [:div.route-error {:replicant/key "error" :role "alert"} error])
+     [:div.route-apps {:replicant/key "apps"}
+      [:button.btn {:type "button" :on {:click [[:route :gpx]]}} (t "GPX file")]
+      [:button.btn {:type "button" :on {:click [[:route :to-app "strava"]]}} "Strava"]
+      [:button.btn {:type "button" :on {:click [[:route :to-app "komoot"]]}} "Komoot"]]
+     (when app [:p.sub {:replicant/key "steps" :role "status"} (t (import-steps app))])]))
+
 (defn- saved-tab [{:keys [saved naming sending] :as s}]
   [:div.route-tab {:replicant/key "saved"}
    (problem s)
    [:div.route-cards
-    (for [{:keys [id sport figures shape] route-name :name} saved]
+    (for [{:keys [id sport figures shape shared_url] route-name :name} saved]
       (if (= id (:id naming))
         [:div {:replicant/key id} (name-form s)]
         [:div.route-row {:replicant/key id}
          (card {:points shape :figures figures :title route-name :action [:route :open id]
-                :sub (t "{0} · {1} km · {2} m up" (t (ui/route-sports sport)) (km (:distance figures))
-                        (climb (:up figures)))})
+                :sub (str (t "{0} · {1} km · {2} m up" (t (ui/route-sports sport)) (km (:distance figures))
+                             (climb (:up figures)))
+                          (when shared_url (str " · " (t "Shared"))))})
          [:button {:type "button" :title (t "Rename") :aria-label (t "Rename {0}" route-name)
                    :on {:click [[:route :name id route-name]]}} (ui/nav-icon :pencil)]
          [:button {:type "button" :title (t "Send to device") :aria-label (t "Send {0} to a device" route-name)
@@ -286,57 +331,13 @@
 ;; ---------------------------------------------------------------------------
 ;; The height profile
 
-(def ^:private room "Around the drawing, in px." {:left 40 :right 8 :top 8 :bottom 30})
-
-(defn- first-of [n steps] (or (some #(when (<= (/ n %) 1) %) steps) (peek steps)))
-
-(defn- draw-profile!
-  "The heights with the ground below, in the size the page gives it."
-  [^js node]
-  (let [{:keys [profile here]} (.-__props node)
-        {:keys [step h kinds]} profile
-        {:keys [left right top bottom]} room
-        wide (.-clientWidth node) tall (.-clientHeight node)
-        w    (- wide left right) hh (- tall top bottom) n (count h)]
-    (when (and (pos? w) (> n 1))
-      (let [high  (reduce max h) low (reduce min h)
-            need  (* 1.08 (max 120 (- high low)))
-            low   (* 10 (js/Math.floor (/ (- (+ high low) need) 20)))
-            x     (fn [i] (+ left (/ (* w i) (dec n))))
-            y     (fn [v] (+ top (* hh (- 1 (/ (- v low) need)))))
-            f     #(route/fixed % 1)
-            every (max 1 (js/Math.floor (/ n w)))
-            line  (str/join "L" (for [i (concat (range 0 (dec n) every) [(dec n)])]
-                                  (str (f (x i)) "," (f (y (h i))))))
-            total (/ (* step (dec n)) 1000)
-            gap   (first-of (/ total (max 1 (/ w 62))) [0.5 1 2 5 10 20 50 100])
-            tick  (first-of (/ need 3.2) [50 100 200 400 800 1600])
-            base  (+ top hh)]
-        (set! (.-innerHTML node)
-              (str
-               (str/join (for [v (range (* tick (js/Math.ceil (/ low tick))) (+ low need) tick)]
-                           (str "<path class=\"grid\" d=\"M" left "," (f (y v)) "H" (- wide right) "\"/>"
-                                "<text x=\"" (- left 6) "\" y=\"" (f (+ 4 (y v))) "\" text-anchor=\"end\">" v
-                                "</text>")))
-               "<path class=\"area\" d=\"M" line "L" (f (x (dec n))) "," base "L" left "," base "Z\"/>"
-               "<path class=\"line\" d=\"M" line "\"/>"
-               (str/join (for [[from to g] (route/runs (map route/ground-of (rest kinds)))]
-                           (str "<rect class=\"ground-" g "\" x=\"" (f (x from)) "\" y=\"" (+ base 2) "\" width=\""
-                                (f (+ 0.3 (- (x to) (x from)))) "\" height=\"6\"/>")))
-               (str/join (for [k (range 0 total gap)
-                               :let [px (+ left (/ (* w k) total))]
-                               :when (or (zero? k) (< px (- wide 34)))]
-                           (str "<text x=\"" (f px) "\" y=\"" (- tall 4) "\" text-anchor=\""
-                                (if (zero? k) "start\">0 km" (str "middle\">" k)) "</text>")))
-               (when here
-                 (str "<path class=\"here-line\" d=\"M" (f (x here)) "," top "V" base "\"/>"
-                      "<circle class=\"here-dot\" cx=\"" (f (x here)) "\" cy=\"" (f (y (h here)))
-                      "\" r=\"4.5\"/>"))))))))
+(defn- draw-profile! [^js node]
+  (let [{:keys [profile here]} (.-__props node)] (route-chart/draw! node profile here)))
 
 (defn- pointed-at
   "The sample of the profile under the pointer."
   [^js e n]
-  (let [{:keys [left right]} room
+  (let [{:keys [left right]} route-chart/room
         r (.getBoundingClientRect (.-currentTarget e))
         u (/ (- (.-clientX e) (.-left r) left) (max 1 (- (.-width r) left right)))]
     (js/Math.round (* (max 0 (min 1 u)) (dec n)))))
@@ -391,7 +392,7 @@
                                       (when-not @swiped? (page/handle [:low (not (low?))]))
                                       (vreset! swiped? false)))))
 
-(defn- panel [{:keys [tab low? history naming sending] :as s}]
+(defn- panel [{:keys [tab low? history naming sending sharing-panel] :as s}]
   (let [tab (or tab "draw")]
     [:section.route-panel {:class (remove nil? [tab (when low? "low") (when (and naming (not (:id naming))) "naming")])
                            :aria-label (t "Route builder")}
@@ -412,12 +413,12 @@
        (= "saved" tab)                nil
        (and naming (not (:id naming))) (name-form s)
        (and sending (= (:id sending) (page/saved-id s))) (send-panel s (:id sending))
+       (and sharing-panel (page/current? s)) (share-panel s)
        :else
        [:div.route-acts
         [:button.btn-ink {:type "button" :disabled (not (page/current? s))
                           :on {:click [[:route :name nil (page/title s)]]}} (t "Save route")]
-        [:button.btn {:type "button" :disabled (not (page/current? s)) :title (t "Download route as GPX")
-                      :on {:click [[:route :gpx]]}} "GPX"]
+        [:button.btn {:type "button" :disabled (not (page/current? s)) :on {:click [[:route :sharing]]}} (t "Share route")]
         [:button.btn {:type "button" :disabled (not (page/current? s)) :title (t "Send to device")
                       :aria-label (t "Send to device") :on {:click [[:route :device nil]]}} (ui/nav-icon :send)]])]))
 
@@ -462,7 +463,7 @@
           [:button.btn {:type "button" :on {:click [[:route :download [square]]]}} (t "Download again")])
         (when failed [:div.route-error failed])]))
    (when error [:div.route-error error])
-   [:p.sub (t "Each square is 5° wide and named after its south-west corner. Roads and paths come from OpenStreetMap. Each square downloads once, after you approve the download size. If roads or paths change, download the square again to update it. BRouter finds your route on the computer running the app. Your route leaves the app only when you send it to a device.")]])
+   [:p.sub (t "Each square is 5° wide and named after its south-west corner. Roads and paths come from OpenStreetMap. Each square downloads once, after you approve the download size. If roads or paths change, download the square again to update it. BRouter finds your route on the computer running the app. Your route leaves the app only when you send it to a device or share it.")]])
 
 (defn- last-start
   "Where the newest activity with GPS began, [lon lat]."

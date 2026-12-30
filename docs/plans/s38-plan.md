@@ -1,7 +1,6 @@
-**Draft, not approved.**
-
 # S38 plan: Share a planned route as a web page
 
+Approved by the user: 2026-12-30 ("Let's do the one on the server": choice 1 as recommended).
 Planned by: Opus 5.6, 2026-12-29, rewritten 2026-12-30 after the user chose a web page. Follows S26 (route builder) and S27 (send to device). S37 belongs to
 strength and stretching.
 

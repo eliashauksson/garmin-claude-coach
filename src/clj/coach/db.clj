@@ -365,6 +365,12 @@
       garmin_course_id INTEGER, -- the course the app made in Garmin Connect (coach.push)
       garmin_sent_at   TEXT,
       coros_sent_at    TEXT)"
+   ;; a saved route with a link that shows it to everybody who has it (coach.sharing)
+   "CREATE TABLE IF NOT EXISTS shared_routes (
+      code       TEXT PRIMARY KEY,
+      route_id   INTEGER NOT NULL UNIQUE,
+      picture    BLOB,
+      created_at TEXT NOT NULL)"
    ;; looking back (coach.looking-back). All of it is worked out from the recordings again when a rule changes
    ;; (repeats/version), only a place's name and hidden and the exclusions are the athlete's.
    ;; a recording as a line of points 20 m apart (coach.repeats), packed
@@ -805,7 +811,30 @@
   [ds id sent]
   (doseq [k [:garmin_course_id :garmin_sent_at :coros_sent_at] :when (contains? sent k)]
     (jdbc/execute! ds [(str "UPDATE routes SET " (name k) " = ? WHERE id = ?") (get sent k) id])))
-(defn delete-route! [ds id] (jdbc/execute! ds ["DELETE FROM routes WHERE id = ?" id]))
+(defn stop-sharing-route! [ds id] (jdbc/execute! ds ["DELETE FROM shared_routes WHERE route_id = ?" id]))
+(defn delete-route!
+  "Deletes the route and its link."
+  [ds id]
+  (stop-sharing-route! ds id)
+  (jdbc/execute! ds ["DELETE FROM routes WHERE id = ?" id]))
+
+(defn share-route!
+  "Gives the route a link with `code`, or keeps the one it has. `picture` (JPEG bytes) takes the place of the
+  earlier one unless it is nil."
+  [ds id code picture]
+  (jdbc/execute! ds ["INSERT INTO shared_routes (code, route_id, picture, created_at) VALUES (?, ?, ?, ?)
+                      ON CONFLICT(route_id) DO UPDATE SET picture = coalesce(excluded.picture, picture)"
+                     code id picture (now)]))
+
+(defn shared-codes "{route-id code} of the routes with a link." [ds]
+  (into {} (map (juxt :route_id :code)) (query ds ["SELECT route_id, code FROM shared_routes"])))
+
+(defn shared-route
+  "The route behind a link, with its `:picture`; nil when there is none (any more)."
+  [ds code]
+  (when-let [{:keys [route_id picture]}
+             (first (query ds ["SELECT route_id, picture FROM shared_routes WHERE code = ?" code]))]
+    (some-> (first (routes ds route_id)) (assoc :picture picture))))
 
 (defn save-intraday!
   "Stores one day's intraday series, including :raw so they can be recomputed."

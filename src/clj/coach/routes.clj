@@ -15,7 +15,8 @@
             [coach.route :as route]
             [coach.route-draft :as draft]
             [coach.routing :as routing]
-            [coach.season :as season]))
+            [coach.season :as season]
+            [coach.sharing :as sharing]))
 
 (defn- wrong [message] (throw (ex-info message {})))
 
@@ -233,13 +234,18 @@
         (assoc :figures (with-time sport (:figures r))
                :shape (mapv #(vec (take 2 %)) (concat (take-nth every line) [(peek line)]))))))
 
-(defn saved [ds] (mapv in-list (db/routes ds)))
+(defn saved
+  "The saved routes, those with a link with its `:shared_url`."
+  [ds]
+  (let [urls (sharing/urls ds)]
+    (mapv #(let [r (in-list %) url (urls (:id r))] (cond-> r url (assoc :shared_url url))) (db/routes ds))))
 
 (defn overview
   "What the page starts with: the saved routes and the roads on this machine."
   [ds]
   (learn-soon! ds)
-  {:routes (saved ds) :squares (routing/squares) :services (push/route-services ds)})
+  {:routes (saved ds) :squares (routing/squares) :services (push/route-services ds)
+   :sharing (some? (sharing/settings))})
 
 (defn save!
   "Saves the draft with the way through it. Returns the overview's list and the new id."
@@ -275,3 +281,16 @@
                  "garmin" (push/garmin-route! ds r device-id)
                  "coros"  (push/coros-route! ds r))]
       {:sent sent :routes (saved ds) :services (push/route-services ds)})))
+
+(defn share!
+  "Gives a saved route its link, with the picture the page made of it; nil when this athlete has no such route."
+  [ds id {:keys [picture]}]
+  (when (open ds id)
+    (let [url (sharing/share! ds id picture)] {:url url :routes (saved ds)})))
+
+(defn stop-sharing!
+  "Ends the link of a saved route."
+  [ds id]
+  (when (open ds id)
+    (db/stop-sharing-route! ds id)
+    {:routes (saved ds)}))

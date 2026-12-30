@@ -3,162 +3,30 @@
   points to drag, all gravel around, 3D. It keeps no state of the route: it draws the props it gets, and tells what the
   athlete did through `:act` ([:add-point p], [:live draft] …).
 
-  The own map is drawn from OpenFreeMap's vector tiles (OpenStreetMap), light or dark as the theme; the other grounds
-  are those of the Map tab (coach.heat)."
+  The own map and the route's look are coach.route-style's, light or dark as the theme; the other grounds are those of
+  the Map tab (coach.heat)."
   (:require [coach.charts :as charts]
             [coach.heat :as heat]
             [coach.i18n :refer [t]]
             [coach.route :as route]
             [coach.route-draft :as draft]
+            [coach.route-style :as route-style]
             [coach.vendor :as vendor]))
 
 ;; ---------------------------------------------------------------------------
 ;; The style
 
-(def ^:private light
-  {:land "#f3f2ec" :wood "#d3e3c8" :grass "#e6ecd9" :water "#a9cfe8" :town "#e9e7e2" :build "#dbd7d0" :road "#ffffff"
-   :case "#cdc8bf" :big "#fbdc94" :track "#a68250" :path "#8d8579" :text "#3a3f4a" :halo "#ffffff" :rail "#b4b1ac"
-   :shade "#5a5648" :shine "#ffffff" :relief 0.38 :line-case "#ffffff" :arrow-halo "#16181d"
-   :paved "#2577d9" :gravel "#e08a12" :natural "#7a4a21" :straight "#a3278f"})
-(def ^:private dark
-  {:land "#15181e" :wood "#18241d" :grass "#182019" :water "#1c3550" :town "#1b1f27" :build "#232833" :road "#3a4150"
-   :case "#0f1115" :big "#566074" :track "#7d6a4b" :path "#6d7585" :text "#c3c8d2" :halo "#12151a" :rail "#444b5a"
-   :shade "#000000" :shine "#3d4658" :relief 0.45 :line-case "#0f1115" :arrow-halo "#0f1115"
-   :paved "#4c8dff" :gravel "#ffb547" :natural "#d08a56" :straight "#ee7fd8"})
-
-(defn- by-zoom [& stops] (into ["interpolate" ["exponential" 1.5] ["zoom"]] stops))
-(defn- class? [& classes] ["in" ["get" "class"] ["literal" (vec classes)]])
-
-(defn- way [id filter paint & [{:keys [cap minzoom]}]]
-  (cond-> {:id id :type "line" :source "osm" :source-layer "transportation" :filter filter
-           :layout {:line-cap (or cap "round") :line-join "round"} :paint paint}
-    minzoom (assoc :minzoom minzoom)))
-
-(defn- label [id source-layer c {:keys [minzoom filter] :as more}]
-  (cond-> {:id id :type "symbol" :source "osm" :source-layer source-layer
-           :layout (merge {:text-field ["get" "name"] :text-font ["Noto Sans Regular"]} (:layout more))
-           :paint {:text-color (:text c) :text-halo-color (:halo c) :text-halo-width 1.6}}
-    minzoom (assoc :minzoom minzoom)
-    filter  (assoc :filter filter)))
-
-(defn- own-ground [c]
-  [{:id "town" :type "fill" :source "osm" :source-layer "landuse"
-    :filter (class? "residential" "commercial" "industrial" "suburb" "neighbourhood" "retail")
-    :paint {:fill-color (:town c)}}
-   {:id "grass" :type "fill" :source "osm" :source-layer "landcover" :filter (class? "grass" "wetland")
-    :paint {:fill-color (:grass c)}}
-   {:id "wood" :type "fill" :source "osm" :source-layer "landcover" :filter (class? "wood")
-    :paint {:fill-color (:wood c) :fill-antialias false}}
-   {:id "hills" :type "hillshade" :source "hills"
-    :paint {:hillshade-exaggeration (:relief c) :hillshade-shadow-color (:shade c)
-            :hillshade-highlight-color (:shine c) :hillshade-accent-color (:shade c)}}
-   {:id "water" :type "fill" :source "osm" :source-layer "water" :paint {:fill-color (:water c)}}
-   {:id "stream" :type "line" :source "osm" :source-layer "waterway"
-    :paint {:line-color (:water c) :line-width (by-zoom 11 0.6 16 3)}}
-   {:id "build" :type "fill" :source "osm" :source-layer "building" :minzoom 13.5 :paint {:fill-color (:build c)}}
-   (way "rail" (class? "rail" "transit") {:line-color (:rail c) :line-width (by-zoom 10 0.7 16 2.2)})
-   (way "path" ["all" (class? "path") ["!=" ["get" "subclass"] "platform"]]
-        {:line-color (:path c) :line-width (by-zoom 12.5 0.6 17 2) :line-dasharray [2 1.6] :line-opacity 0.8}
-        {:minzoom 12.6 :cap "butt"})
-   (way "track" (class? "track") {:line-color (:track c) :line-width (by-zoom 11.5 0.5 17 3) :line-opacity 0.8}
-        {:minzoom 11.5})
-   (way "small-case" (class? "minor" "service") {:line-color (:case c) :line-width (by-zoom 12 0.9 17 10)}
-        {:minzoom 11.8})
-   (way "road-case" (class? "tertiary" "secondary" "primary" "trunk" "motorway")
-        {:line-color (:case c) :line-width (by-zoom 9 1.4 17 17)})
-   (way "small" (class? "minor" "service") {:line-color (:road c) :line-width (by-zoom 12 0.4 17 8)} {:minzoom 11.8})
-   (way "tertiary" (class? "tertiary") {:line-color (:road c) :line-width (by-zoom 10 0.8 17 12)})
-   (way "big" (class? "secondary" "primary" "trunk" "motorway")
-        {:line-color (:big c) :line-width (by-zoom 9 0.9 17 14)})])
-
-(defn- labels [c]
-  [(label "street" "transportation_name" c {:minzoom 14 :layout {:symbol-placement "line" :text-size 11}})
-   (label "peak" "mountain_peak" c
-          {:minzoom 11.5 :filter ["all" ["has" "name"] ["has" "ele"]]
-           :layout {:text-field ["concat" ["get" "name"] "\n" ["to-string" ["get" "ele"]] " m"]
-                    :text-font ["Noto Sans Italic"] :text-size 11.5}})
-   (label "hamlet" "place" c {:minzoom 13 :filter (class? "hamlet" "suburb" "neighbourhood" "isolated_dwelling")
-                              :layout {:text-size 12}})
-   (label "village" "place" c {:minzoom 10.6 :filter (class? "village")
-                               :layout {:text-size (by-zoom 10 11.5 15 16)}})
-   (label "city" "place" c {:filter (class? "town" "city")
-                            :layout {:text-font ["Noto Sans Bold"] :text-size (by-zoom 5 12 9 13 15 21)}})])
-
-(def ^:private no-data {:type "FeatureCollection" :features []})
-
-(defn- all-gravel
-  "Every way without tarmac around: known as such, and tracks the map gives no surface for."
-  [c gravel?]
-  (let [layer (fn [id filter more]
-                (-> (way id filter (merge {:line-color (:gravel c) :line-width (by-zoom 12 1.4 16 4)} more)
-                         {:cap "butt"})
-                    (assoc-in [:layout :visibility] (if gravel? "visible" "none"))))]
-    [(layer "gravel-known" ["all" (class? "track" "minor" "service" "tertiary") ["==" ["get" "surface"] "unpaved"]]
-            nil)
-     (layer "gravel-assumed" ["all" (class? "track") ["!" ["has" "surface"]]]
-            {:line-dasharray [2 2]})]))
-
-(defn- route-layers [c]
-  (let [round {:line-cap "round" :line-join "round"}
-        width (fn [a b] ["interpolate" ["linear"] ["zoom"] 10 a 16 b])]
-    [{:id "route-case" :type "line" :source "whole" :layout round
-      :paint {:line-color (:line-case c) :line-width (width 7 12)}}
-     {:id "route" :type "line" :source "route" :filter ["!=" ["get" "ground"] 3]
-      :layout {:line-cap "butt" :line-join "round"}
-      :paint {:line-width (width 4 7.5)
-              :line-color ["match" ["get" "ground"] 0 (:paved c) 1 (:gravel c) (:natural c)]}}
-     {:id "route-straight" :type "line" :source "route" :filter ["==" ["get" "ground"] 3] :layout {:line-join "round"}
-      :paint {:line-width (width 4 7.5) :line-color (:straight c) :line-dasharray [1.6 0.9]}}
-     {:id "route-assumed" :type "line" :source "route" :filter ["==" ["get" "assumed"] true]
-      :layout {:line-join "round"}
-      :paint {:line-width (width 1.6 3) :line-color (:line-case c) :line-dasharray [1.5 2.5]}}]))
-
-(defn- route-top [c]
-  [{:id "route-way" :type "symbol" :source "whole" :minzoom 11.5
-    :layout {:symbol-placement "line" :symbol-spacing 110 :text-field ">" :text-font ["Noto Sans Bold"] :text-size 17
-             :text-keep-upright false :text-allow-overlap true}
-    :paint {:text-color "#ffffff" :text-halo-color (:arrow-halo c) :text-halo-width 1.2}}
-   {:id "route-hit" :type "line" :source "whole" :layout {:line-cap "round" :line-join "round"}
-    :paint {:line-width 24 :line-opacity 0}}])
-
 (defn- style [{:keys [theme ground gravel? map-key]}]
-  (let [c    (if (= "dark" theme) dark light)
-        own? (= "map" ground)
-        dem  {:type "raster-dem" :url heat/terrain-tilejson :encoding "terrarium" :tileSize 512}
-        {:keys [max-native credit] :as g} (when-not own? (heat/ground-def ground map-key))]
-    {:version 8
-     :glyphs  "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf"
-     :sources (cond-> {:osm   {:type "vector" :url "https://tiles.openfreemap.org/planet"}
-                       :land  (assoc dem :attribution heat/terrain-credit)
-                       :whole {:type "geojson" :data no-data}
-                       :route {:type "geojson" :data no-data}}
-                own? (assoc :hills dem) ; the shading and the 3D need a source each
-                g    (assoc :ground {:type "raster" :tiles (heat/expand-subs g) :tileSize 256 :maxzoom max-native
-                                     :attribution credit}))
-     :layers  (vec (concat [{:id "land" :type "background" :paint {:background-color (:land c)}}]
-                           (if own? (own-ground c) [{:id "ground" :type "raster" :source "ground"}])
-                           (all-gravel c gravel?)
-                           (route-layers c)
-                           ;; maps with names of their own need no second ones
-                           (cond own? (labels c) (= "satellite" ground) (rest (labels light)))
-                           (route-top c)))}))
+  (let [{:keys [max-native credit] :as g} (when-not (= "map" ground) (heat/ground-def ground map-key))]
+    (route-style/style
+     {:dark? (= "dark" theme) :gravel? gravel?
+      :raster (when g {:tiles (heat/expand-subs g) :maxzoom max-native :attribution credit})
+      :names? (= "satellite" ground)}))) ; the other maps have names of their own
 
 ;; ---------------------------------------------------------------------------
 ;; What is on it
 
-(defn- line-feature [points properties]
-  #js {:type "Feature" :properties (clj->js properties)
-       :geometry #js {:type "LineString" :coordinates (into-array (map (fn [[lon lat]] #js [lon lat]) points))}})
-
-(defn- collection [features] #js {:type "FeatureCollection" :features (into-array features)})
-
-(defn- draw-line! [^js node]
-  (let [line (.-__line node) ^js m (.-__map node)]
-    (when-let [^js whole (.getSource m "whole")]
-      (.setData whole (collection (when (seq line) [(line-feature line {})])))
-      (.setData ^js (.getSource m "route")
-                (collection (for [{:keys [ground assumed points]} (when (seq line) (route/pieces line))]
-                              (line-feature points {:ground ground :assumed assumed})))))))
+(defn- draw-line! [^js node] (route-style/draw-line! (.-__map node) (.-__line node)))
 
 (defn- dom [tag class-name]
   (doto (js/document.createElement tag) (set! -className class-name)))
