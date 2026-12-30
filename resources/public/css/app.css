@@ -364,7 +364,7 @@ main.full > div > .error { padding: 12px 16px; } /* the page's own, heatmap/view
 .route-link .link { justify-self: start; }
 .route-link-acts { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
 .route-share .sub { margin: 0; }
-.route-apps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.route-apps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .route-share .btn { background: var(--surface); }
 .route-send .send-row { align-items: flex-start; }
 .route-send .send-row > button { flex: none; background: var(--surface); }
