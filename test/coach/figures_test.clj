@@ -1,12 +1,13 @@
 (ns coach.figures-test
-  "The moving figures of the exercises: one for each exercise the app knows, and no pose that a body can't take. The
-  poses are JavaScript, so test/figures.mjs walks through them with node."
+  "The moving figures of the exercises and stretches: one for each the app knows, and no pose that a body can't take.
+  The poses are JavaScript, so test/figures.mjs walks through them with node."
   (:require [clojure.data.json :as json]
             [clojure.java.shell :as shell]
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
             [coach.exercise-texts :as texts]
-            [coach.strength :as strength]))
+            [coach.strength :as strength]
+            [coach.stretch-texts :as stretch-texts]))
 
 (def ^:private figures
   "What the script says, or nil on a computer without node."
@@ -25,8 +26,11 @@
 
 (deftest every-exercise-has-its-figure
   (if-let [{:strs [moves problems]} @figures]
-    (do (is (= (set (keys texts/texts)) (set (keys moves))))
-        (is (= (update-vals texts/texts #(mapv :id (:mistakes %))) moves)
+    (do (is (= (set (concat (keys texts/texts) (keys stretch-texts/stretches))) (set (keys moves))))
+        (is (= (merge (update-vals texts/texts #(mapv :id (:mistakes %)))
+                      ;; a stretch's mistake without an :id is words only
+                      (update-vals stretch-texts/stretches #(vec (keep :id (:mistakes %)))))
+               moves)
             "Each mistake in the words is a pose of the figure, in the same order")
         (is (= [] problems)))
     (println "The poses of the figures were not checked: node is missing.")))

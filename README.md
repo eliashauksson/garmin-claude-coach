@@ -272,6 +272,19 @@ recoveries, cool-down) with its targets, and four mornings with what the app sug
   before losing your connection. The app uses your log to calculate your next weight and show your progress.
 - Exercises aren't sent to Garmin or COROS.
 
+### 🧘 Stretching
+
+<img src="docs/img/stretching.png" alt="Three phone screens: the routine Legs with its five stretches, the half-kneeling hip flexor stretch as a figure with how to do it and what to feel, and the guided routine counting down (made-up data)">
+
+- **Short routines in your week.** With each weekly plan, the coach suggests about four: three in the evening
+  (about 15 minutes) and one in the morning (about 7). You accept, move or skip each one.
+- **Every stretch is shown** by a moving figure you can turn, with how to do it, what you should feel, common
+  mistakes and an easier version. A guided mode counts the seconds and tells you when to change sides.
+- **Made for your sport**, and yours to change: add or remove stretches, always include one, or mark where you feel
+  stiff. The page links the studies and says where a choice rests on coaching practice alone.
+- Routines add no training load and are never marked as missed. They aren't sent to your watch. No physiotherapist
+  has checked them.
+
 ### 🔧 Gear
 
 <img src="docs/img/gear.png" alt="The Gear page: bikes, shoes and skis with their parts and jobs, each with a bar up to the end of its range and a dotted line where the checks start (made-up data)">

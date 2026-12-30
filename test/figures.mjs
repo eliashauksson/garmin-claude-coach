@@ -1,6 +1,7 @@
-// Every pose of the strength figures, with every mistake: prints what is wrong with it and the ids, as JSON, for coach.figures-test.
+// Every pose of the moving figures, with every mistake: prints what is wrong with it and the ids, as JSON, for coach.figures-test.
 import { MOVES, skeleton, poseOf, THIGH, SHIN, UPPER, FORE } from '../resources/public/figures/figure.js';
 import '../resources/public/figures/strength.js';
+import '../resources/public/figures/stretches.js';
 
 const far = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
 const problems = [];

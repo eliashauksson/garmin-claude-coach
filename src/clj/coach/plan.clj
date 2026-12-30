@@ -9,6 +9,7 @@
             [coach.plan-rules :as rules]
             [coach.season :as season]
             [coach.sport :as sport]
+            [coach.stretching :as stretching]
             [next.jdbc :as jdbc]
             [next.jdbc.result-set :as rs])
   (:import (java.time Instant LocalDate)))
@@ -193,18 +194,28 @@
 
 (defn- resolve-done [ds from to today activities]
   (mapv parse-blocks
-        (with-done (db/query ds ["SELECT * FROM planned_workouts WHERE date BETWEEN ? AND ? AND status <> 'cancelled'
-                                  ORDER BY date, slot" from to])
+        (with-done (remove stretching/stretch?
+                           (db/query ds ["SELECT * FROM planned_workouts WHERE date BETWEEN ? AND ?
+                                          AND status <> 'cancelled' ORDER BY date, slot" from to]))
           activities today (links ds from to))))
 
 (defn workouts
   "Planned workouts in [from, to] with done/missed resolved as of `today`.
-  Cancelled ones (removed by an accepted adjustment) are left out. The athlete's own sessions have :own and their
-  estimated load, :load_est."
+  Cancelled ones (removed by an accepted adjustment) and stretching routines (`stretches`) are left out. The athlete's
+  own sessions have :own and their estimated load, :load_est."
   ([ds from to] (workouts ds from to (today)))
   ([ds from to today]
    (mapv #(cond-> % (rules/own? %) (assoc :own true :load_est (Math/round (double (rules/own-load %)))))
          (resolve-done ds from to today (recorded ds from to)))))
+
+(defn stretches
+  "The stretching routines (coach.stretching) planned in [from, to]. They are no sessions: no recording ticks one off
+  and none is ever missed, so each has the status it was given."
+  [ds from to]
+  (vec (for [w (db/query ds ["SELECT id, date, slot, session_id, reason, status FROM planned_workouts
+                              WHERE date BETWEEN ? AND ? AND status <> 'cancelled' ORDER BY date, slot, id" from to])
+             :when (stretching/stretch? w)]
+         w)))
 
 (defn extra-of
   "The activities among `activities` that are extra: those that were one of the athlete's own sessions in `ws`, with its
@@ -491,8 +502,9 @@
   "Accepts every pending item. With `replace?`, planned (not done or skipped)
   workouts already in that week that didn't come from this proposal are removed, except the athlete's own.
   `replace?` is ignored for adjustments: their items change or remove the
-  planned sessions themselves, so clearing the week first would lose them."
-  [ds proposal-id replace?]
+  planned sessions themselves, so clearing the week first would lose them.
+  `days`: {idx date} of the stretching routines moved on the page."
+  [ds proposal-id replace? & [days]]
   (let [{:keys [monday items kind]} (proposal ds proposal-id)]
     (when (and replace? (not= "adjust" kind))
       (jdbc/execute! ds ["DELETE FROM planned_workouts WHERE date BETWEEN ? AND ? AND status = 'planned'
@@ -500,7 +512,8 @@
                           AND (proposal_id IS NULL OR proposal_id <> ?)"
                          monday (season/add-days monday 6) proposal-id]))
     (doseq [i items :when (= "pending" (:decision i))]
-      (decide-item! ds proposal-id (:idx i) "accepted" nil))
+      (decide-item! ds proposal-id (:idx i) "accepted"
+                    (when-let [day (and (stretching/stretch? i) (get days (keyword (str (:idx i)))))] {:date day})))
     (jdbc/execute! ds ["UPDATE plan_proposals SET status = 'closed', updated_at = ? WHERE id = ?" (now) proposal-id])))
 
 ;; ---------------------------------------------------------------------------
@@ -586,15 +599,16 @@
                           updated_at = ? WHERE id = ?" (now) id])))
 
 (defn clear-upcoming!
-  "What goes with the season plan when it is deleted: planned sessions from
-  `today` on that aren't done are cancelled, and week proposals still running
+  "What goes with the season plan when it is deleted: planned sessions and
+  stretching routines from `today` on that aren't done are cancelled, and week proposals still running
   or awaiting review are withdrawn. Done, skipped and past sessions stay, and the athlete's own.
   Returns the number of sessions cancelled."
   [ds today]
-  (let [ids (keep #(when (and (= "planned" (:status %)) (not (rules/own? %))) (:id %))
-                  (workouts ds today "9999-12-31"))]
+  (let [planned  #(filter (comp #{"planned"} :status) %)
+        ids      (map :id (remove rules/own? (planned (workouts ds today "9999-12-31"))))
+        routines (map :id (planned (stretches ds today "9999-12-31")))]
     (jdbc/with-transaction [tx ds]
-      (doseq [id ids]
+      (doseq [id (concat ids routines)]
         (jdbc/execute! tx ["UPDATE planned_workouts SET status = 'cancelled', updated_at = ? WHERE id = ?" (now) id]))
       (jdbc/execute! tx ["UPDATE proposal_items SET decision = 'rejected' WHERE decision = 'pending' AND proposal_id IN
                             (SELECT id FROM plan_proposals WHERE status IN ('running', 'open'))"])

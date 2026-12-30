@@ -4,10 +4,12 @@
   Nothing enters the plan without an explicit accept."
   (:require [clojure.string :as str]
             [coach.i18n :refer [t tk]]
+            [coach.stretching :as stretches]
             [coach.ui :as ui]
             [coach.views.calendar :as calendar]
             [coach.views.own :as own]
             [coach.views.season :as season]
+            [coach.views.stretching :as stretching]
             [coach.views.structure :as st]))
 
 (def weeks-shown "The current week and the two the coach keeps planned ahead." 3)
@@ -33,7 +35,8 @@
       (into [(str "/api/plan?from=" (first ms) "&to=" (ui/add-days (peek ms) 6))
              "/api/plan/signals"
              (str "/api/plan/proposals?kind=adjust&monday=" (first ms))
-             season/url]
+             season/url
+             stretching/url]
             (map #(str "/api/plan/proposals?monday=" %) ms)))))
 
 (defn- short-date [iso]
@@ -175,7 +178,7 @@
     "queued" (t "Queued for the half-price batch: it goes out once the week before it is back, because it builds on that week.")
     (t "The coach is working on it… this usually takes a minute or two.")))
 
-(defn- proposal-panel [p existing ui-state monday]
+(defn- proposal-panel [p existing ui-state monday & [routines]]
   (let [{:keys [id status response warnings error items usage delivery]} p
         pending? (some #(= "pending" (:decision %)) items)]
     (case status
@@ -208,7 +211,9 @@
          (when (seq all)
            [:div.banner.warn [:span.icon "!"]
             [:div (for [[i w] (map-indexed vector all)] [:div {:replicant/key i} (ui/with-dates w)])]]))
-       [:div.plan-list (for [item items] (item-row p item existing ui-state monday))]
+       [:div.plan-list (for [item (remove stretches/stretch? items)] (item-row p item existing ui-state monday))]
+       (stretching/proposal-part items {:proposal id :prefs (:prefs routines) :planned (:planned routines)
+                                        :ui-state ui-state :monday monday :date-text short-date})
        (when pending?
          (if (= "adjust" (:kind p))
            [:div.plan-footer
@@ -217,7 +222,8 @@
              (t "Accept all remaining")]]
            [:div.plan-footer
             [:button.btn-ink {:on {:click [[:api "POST" (str "/api/plan/proposals/" id "/accept-all")
-                                            {:replace (get-in ui-state [:replace id] true)}]]}}
+                                            {:replace (get-in ui-state [:replace id] true)
+                                             :days (stretching/moved items (get-in ui-state [:edits id]))}]]}}
              (t "Accept all remaining")]
             [:label.sub
              [:input {:type "checkbox" :checked (get-in ui-state [:replace id] true)
@@ -236,12 +242,18 @@
 
 ;; ---------------------------------------------------------------------------
 
-(defn- week-card [{:keys [monday sunday week phase]} workouts extra proposal ui-state season?]
+(defn- week-card
+  "`routines`: {:planned the stretching routines, :prefs the athlete's choices for them}."
+  [{:keys [monday sunday week phase]} workouts extra routines proposal ui-state season?]
   (let [in-week  (partial filter #(<= (compare monday (:date %)) 0 (compare sunday (:date %))))
         mine     (in-week workouts)
         extra    (in-week extra)
         ;; an extra activity that was an own session has that one's row
         rows     (sort-by first (concat (for [w mine] [[(:date w) (:slot w) 0 (:id w)] (workout-row w)])
+                                        ;; after the sessions of its half of the day
+                                        (for [s (in-week (:planned routines))]
+                                          [[(:date s) (:slot s) 1 (:id s)]
+                                           (stretching/plan-row s (:prefs routines) short-date)])
                                         (for [a (remove :workout_id extra)]
                                           [[(:date a) "Z" 1 (:id a)] (own/extra-row a short-date)])))
         running? (= "running" (:status proposal))]
@@ -263,7 +275,7 @@
                        (some (complement :own) mine) (t "Re-plan week") :else (t "Propose week"))]]
                [:div.sub (t "Create the season plan first. The coach then plans the next two weeks for you.")])
              (when (and proposal (not (#{"closed" "withdrawn"} (:status proposal))))
-               (proposal-panel proposal mine ui-state monday)))))
+               (proposal-panel proposal mine ui-state monday routines)))))
 
 (defn- season-line
   "Header line: the week's place in the season plan and the days to the race."
@@ -304,7 +316,9 @@
                      running? (t "Adjusting…") :else (t "Re-plan rest of week"))]]
              (when open? (proposal-panel adjust workouts ui-state (:monday adjust))))))
 
-(defn- week-view [{:keys [data errors route] ui-state :ui} [plan-url signals-url adjust-url season-url & proposal-urls]]
+(defn- week-view
+  [{:keys [data errors route] ui-state :ui}
+   [plan-url signals-url adjust-url season-url prefs-url & proposal-urls]]
   (let [p     (get data plan-url)
         props (map #(get data %) proposal-urls)]
     (list
@@ -315,7 +329,9 @@
      (when p
        (for [[wk prop] (map vector (:weeks p) props)]
          [:div {:replicant/key (:monday wk)}
-          (week-card wk (:workouts p) (:extra p) prop ui-state (some? (:plan (get data season-url))))])))))
+          (week-card wk (:workouts p) (:extra p)
+                     {:planned (:stretches p) :prefs (:prefs (get data prefs-url))}
+                     prop ui-state (some? (:plan (get data season-url))))])))))
 
 (defn- head
   "Title and view switch: in the same place on every view."

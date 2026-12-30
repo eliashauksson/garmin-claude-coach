@@ -6,6 +6,7 @@
             [coach.i18n :as i18n :refer [t tk]]
             [coach.ui :as ui]
             [coach.views.dashboard.cycle :as cycle]
+            [coach.views.stretching :as stretching]
             [coach.views.workout :as workout]))
 
 ;; ---------------------------------------------------------------------------
@@ -304,7 +305,7 @@
 (defn- activities-card
   "The day's activities, then its planned sessions (with readiness
   suggestions on today's date)."
-  [acts planned check extra date]
+  [acts planned check extra stretches date]
   (ui/card {:flex "1 1 300px"}
            (ui/label-row {:icon :mountain :accent "--text" :tint "--surface-2" :soft? true :label (t "Activities")})
            (if (seq acts)
@@ -314,6 +315,7 @@
                   (ui/activity-card a (:deviation (by-act (:id a))) {:extra (some #{(:id a)} extra)})]))
              [:div.empty (t "No activities this day.")])
            (if check (workout/planned-today check) (planned-day planned))
+           (map stretching/line stretches)
            (when-not (neg? (compare date (ui/iso-today)))
              [:div [:a.pill {:href (str "#/plan?own=" date)} (t "+ Add own session")]])))
 
@@ -365,4 +367,5 @@
           [:div.row {:replicant/key "r4"}
            (when (ui/has? d :sleep) (sleep-nights-card (:nights d)))
            (when (ui/has? d :hrv) (hrv-nights-card w (:nights d)))
-           (activities-card (:activities d) (:planned d) (:readiness_check d) (:extra d) date)]))])))
+           (activities-card (:activities d) (:planned d) (:readiness_check d) (:extra d)
+                            (:stretches d) date)]))])))

@@ -45,6 +45,7 @@
             [coach.season-plan :as season-plan]
             [coach.strength-data :as strength-data]
             [coach.strength-plan :as strength-plan]
+            [coach.stretching-data :as stretching-data]
             [coach.sync :as sync]
             [coach.token :as token]
             [coach.translate :as translate]
@@ -151,6 +152,7 @@
                (let [[from to] (date-range query-params 0)]
                  (ok-tr ds {:weeks (plan/weeks ds from to)
                       :workouts (strength-data/with-letters ds (plan/workouts ds from to) (season/today))
+                      :stretches (plan/stretches ds from to)
                       :extra (with-training-time (plan/extras ds from to))
                       :season (plan/week-info ds (season/today))
                       :block_ending (season-plan/next-block? ds (season/today))})))}]
@@ -193,7 +195,8 @@
                                            (ok-tr ds (plan/proposal ds id)))))}]
     ["/:id/accept-all" {:post (guarded (fn [{:keys [path-params] :as req}]
                                          (let [id (parse-long (:id path-params))]
-                                           (plan/accept-all! ds id (boolean (:replace (body req))))
+                                           (let [{:keys [replace days]} (body req)]
+                                             (plan/accept-all! ds id (boolean replace) days))
                                            (ok-tr ds (plan/proposal ds id)))))}]]
    ;; a session of the athlete's own; the answer names the suggestion it started, if any
    ["/workouts" {:post (guarded (fn [req]
@@ -388,6 +391,7 @@
                                                  :season (plan/week-info ds date)
                                                  :planned (strength-data/with-letters ds (plan/workouts ds date date)
                                                                                       (season/today))
+                                                 :stretches (plan/stretches ds date date)
                                                  :extra (mapv :id (plan/extras ds date date))
                                                  ;; the app's own score when Garmin has none
                                                  :readiness_estimate (readiness-estimate/for-date ds date))
@@ -635,6 +639,13 @@
                           (looking-back/leave-out! ds (id req :id) (:record path-params) true)
                           (ok {:ok true})))}]
      ["/looking-back/years" {:get (fn [_] (ok (looking-back/years ds)))}]]))
+
+(defn- stretching-routes
+  "The athlete's choices for the stretching routines (coach.stretching), and the main sport they are offered for."
+  [ds]
+  (let [answer (fn [] (ok {:sport (athlete/sport) :prefs (stretching-data/prefs ds)}))]
+    [["/stretching" {:get (fn [_] (answer))
+                     :put (guarded (fn [req] (stretching-data/change! ds (body req)) (answer)))}]]))
 
 (defn- gear-routes
   "Bikes, shoes, other things and their parts (coach.gear-data). Each change answers with the whole list."
@@ -887,6 +898,7 @@
     (strength-routes ds)
     (eating-routes ds)
     (fuel-routes ds)
+    (stretching-routes ds)
     (cycle-routes ds)
     (trend-routes ds)
     (claude-routes ds)

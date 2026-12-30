@@ -480,7 +480,12 @@
       exercises  TEXT NOT NULL,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL)"
-   "CREATE INDEX IF NOT EXISTS strength_logs_date ON strength_logs(date)"])
+   "CREATE INDEX IF NOT EXISTS strength_logs_date ON strength_logs(date)"
+   ;; the athlete's choices for the stretching routines, one row of JSON (coach.stretching/clean)
+   "CREATE TABLE IF NOT EXISTS stretch_prefs (
+      id         INTEGER PRIMARY KEY CHECK (id = 1),
+      prefs      TEXT NOT NULL,
+      updated_at TEXT NOT NULL)"])
 
 (def ^:private peaks-ddl
   "The shared peaks database (coach.peaks): the same for every athlete of an install; what an athlete

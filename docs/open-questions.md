@@ -112,3 +112,5 @@ Findings outside a step's scope, ideas a review left, measurements for later. Mo
   look at, though a squat may be in it (the reviewer). Only the prompt keeps that distance. Check it for programs too?
 - S31: the storage of the open session and of waiting logs (`strength-page`) has no automatic test, as the project has none for the browser code. It
   was tried in Chromium: two tabs, a lost connection, a refused log, a correction beside an open session.
+- Plan: "Accept all remaining" takes the sessions as Claude proposed them and drops what was typed under "Edit" but not accepted yet (found in the
+  review of S32, not new; stretching routines keep the day chosen). Send the edits along, or say so?

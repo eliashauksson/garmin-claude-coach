@@ -6,7 +6,8 @@
             [coach.i18n :refer [t tk]]
             [coach.own :as own]
             [coach.ui :as ui]
-            [coach.views.status :as status]))
+            [coach.views.status :as status]
+            [coach.views.stretching :as stretching]))
 
 (def chunk-days
   "Data is fetched in blocks of 8 weeks on a fixed grid, so scrolling back hits the cache."
@@ -244,7 +245,8 @@
                                  (when logged (str " · " (t "logged"))) " · " (t "Open the day to log your cycle"))}
      (t label)]))
 
-(defn- week-row [monday acts-by-date plan-by-date load-by-date well-by-date cycle-by-date today by-act]
+(defn- week-row [monday acts-by-date plan-by-date stretches-by-date load-by-date well-by-date cycle-by-date today
+                 by-act]
   (let [days (mapv #(ui/add-days monday %) (range 7))]
     [:div.cal-week {:replicant/key monday :data-monday monday}
      (for [[i d] (map-indexed vector days)]
@@ -258,7 +260,8 @@
         (cycle-item (cycle-by-date d))
         (health-item d (well-by-date d))
         (map #(activity-item by-act %) (acts-by-date d))
-        (map planned-item (remove #(= "done" (:status %)) (plan-by-date d)))])
+        (map planned-item (remove #(= "done" (:status %)) (plan-by-date d)))
+        (map #(stretching/line % {:class "cal-item"}) (stretches-by-date d))])
      (week-summary monday (mapcat acts-by-date days) (mapcat plan-by-date days) load-by-date today by-act)]))
 
 (defn- scroll-hook
@@ -299,6 +302,7 @@
         by-date (group-by :date (sort-by :start_time_local acts))
         load-by (into {} (map (juxt :date identity)) (got :load))
         plan-by (group-by :date (mapcat :workouts (map #(get data (:plan %)) chunks)))
+        stretch-by (group-by :date (mapcat :stretches (map #(get data (:plan %)) chunks)))
         well-by (into {} (map (juxt :date identity)) (got :well))
         cyc-by  (into {} (map (juxt :date identity)) (mapcat #(:days (get data (:cyc %))) chunks))
         by-act  (into {} (keep #(when (:activity_id %) [(:activity_id %) %])) (mapcat val plan-by))
@@ -322,7 +326,7 @@
            (mapcat (juxt :acts :load :well :cyc) chunks))
      (when (loaded? s)
        [:div.card.cal {:replicant/on-render (scroll-hook (anchor route))}
-        (for [m mondays] (week-row m by-date plan-by load-by well-by cyc-by today by-act))])
+        (for [m mondays] (week-row m by-date plan-by stretch-by load-by well-by cyc-by today by-act))])
      [:div.sub (t "The small block at the top of a day is its health data (readiness, sleep, resting heart rate, HRV): click it, or the date, for the whole day. Planned sessions have a dashed outline; once done they're replaced by the recorded activity.")]
      (when (seq cyc-by)
        [:div.sub (t "The coloured tag at the top of a day is its cycle phase, counted from your period starts, so all but the period itself are estimates. Faded tags are predicted.")])]))
