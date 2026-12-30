@@ -204,6 +204,18 @@
            (map (comp (juxt :lat :lon) :attrs) (tags :trkpt))))
     (is (= ["520.8" "500.0"] (map (comp first :content) (tags :ele))))))
 
+(deftest lengths-of-a-round-trip
+  (is (= {"road" 300 "gravel" 250 "hike" 80 "trail" 160} (update-vals route/sports #(second (:km %))))
+      "chosen by the user's wish for much longer ones than 100, 80, 30 and 40 km")
+  (doseq [[sport {[low high start step] :km}] route/sports]
+    (is (< low start high) sport)
+    (is (= [0 0] (map #(mod (- % low) step) [high start]))
+        (str sport ": the slider, which counts from `low`, gets there"))))
+
+(deftest the-way-while-dragging
+  (is (= [true true false] (map route/follows-finger? [nil {:distance 100000} {:distance 100001}]))
+      "nothing found yet, and the longest there was before the round trips of 300 km"))
+
 (deftest where-loops-are-looked-for
   (is (= [0 45 90 135 180 225 270 315] (route/towards nil)))
   (is (= [0 340 20 320] (take 4 (route/towards 0))) "north and around it, never below 0"))
