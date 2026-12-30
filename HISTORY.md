@@ -921,3 +921,15 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - **Checks:** 942 tests, lint and a build without warnings from a clean checkout; the rules broken on purpose, each caught; the food values against the database's file; the
     pages in Chromium at a phone's width, before the reviews also in German and French.
   - **Not checked:** nobody has cooked the recipes; a real athlete's data, a real phone, Safari, the German and French texts by a native speaker. Claude wrote the texts, not Codex.
+- S37 (Strength & mobility): approved 2026-12-29, merged 2026-12-30. No table change, no new library, nothing new leaves the machine.
+  - **Built:** one menu entry for strength and stretching with the week's goal; sounds at each change and at the end of a rest; swap or skip an exercise only for today; short versions;
+    warm-up sets; 5 to 20 seconds to change; two or three routines in weeks with two strength sessions. The moving figures drawn anew (`docs/figures.md`). Plan: `docs/plans/s37-plan.md`.
+  - **Decided** (user): one entry, sounds without a voice, fewer routines in weeks with two strength sessions. In three looks: muscle figures in white instead of dressed people, main
+    muscles red and helping ones orange, strong lines between muscle groups.
+  - **Figures:** a short strength session takes about 26 minutes instead of 38, a short evening routine 8 to 10 instead of 13 to 15; one picture of a figure is drawn in about 16 ms on
+    the user's computer (30 ms are available).
+  - **Reviews:** Codex 10 findings, the `reviewer` 8, five the same; all faults fixed. The most important: a swap failed without a connection, and after a long break from that exercise
+    could ask for more weight instead of less. The fixes were tested, not reviewed again.
+  - **Checks:** 987 tests, lint and a build without warnings from a clean checkout; the rules broken on purpose, each caught; all 40 figures looked at; the fixes tried in Chromium.
+  - **Not checked:** the sounds on a real phone, and Safari; no automatic test for the sounds, as the project has none for browser code; which muscles help rests on general anatomy.
+    Claude wrote the texts, not Codex.
