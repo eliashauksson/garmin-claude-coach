@@ -135,6 +135,15 @@
       (is (routing/running?) "it is still known, so it can be stopped")
       (is (= 1 (count (filter #{"start"} (log))))))))
 
+(deftest lines-to-avoid
+  (with-stand-in
+    (fn [log]
+      (routing/answer "bike" 0 [[7.4 46.9] [7.5 46.95]]
+                      {:lines [[[7.41 46.9] [7.42 46.91]] [[7 46] [8 47]]] :cost 2000})
+      (is (str/ends-with? (last (log)) (str "&polylines=7.41000,46.90000,7.42000,46.91000,2000"
+                                            "%7C7.00000,46.00000,8.00000,47.00000,2000"))
+          "BRouter's own format: lon,lat,lon,lat,…,weight and | between two"))))
+
 (deftest what-went-wrong-in-words
   (with-stand-in
     (fn [log]

@@ -7,6 +7,8 @@
             [coach.motion-film :as motion-film]
             [coach.own :as own]
             [coach.route-page :as route-page]
+            [coach.strength-page :as strength-page]
+            [coach.stretch-player :as stretch-player]
             [coach.ui :as ui]
             [coach.views.activity :as activity]
             [coach.views.animations :as animations]
@@ -19,6 +21,7 @@
             [coach.views.day :as day]
             [coach.views.eating :as eating]
             [coach.views.flyover :as flyover]
+            [coach.views.fuel :as fuel]
             [coach.views.gear :as gear]
             [coach.views.heatmap :as heatmap]
             [coach.views.looking-back :as looking-back]
@@ -30,6 +33,8 @@
             [coach.views.season :as season]
             [coach.views.settings :as settings]
             [coach.views.status :as status]
+            [coach.views.strength :as strength]
+            [coach.views.stretching :as stretching]
             [coach.views.today :as today]
             [coach.views.trends :as trends]
             [coach.views.wiki :as wiki]
@@ -68,7 +73,9 @@
       "map"        {:page (if (= "routes" (second segs)) :routes :map) :params params}
       "peaks"      {:page :peaks :params params}
       "gear"       {:page :gear :params {}}
+      "strength"   {:page :strength :params params}
       "eating"     {:page :eating :params {}}
+      "stretching" {:page :stretching :params params}
       "year"       {:page :year :params params}
       "looking-back" {:page :looking-back :params params}
       "animations" {:page :animations :params params}
@@ -101,12 +108,14 @@
     :day        [(day/url (:date route))]
     :activity   [(str "/api/activities/" id "?streams=true") (compare/url id) gear/url]
     :flyover    [(str "/api/activities/" id "?streams=true")]
-    :workout    [(workout/url id)]
+    :workout    [(workout/url id) (fuel/url id)]
     :map        [heatmap/url heatmap/peaks-url heatmap/map-keys-url]
     :routes     routes/urls
     :peaks      [peaks/url peaks/squares-url]
     :gear       [gear/url]
+    :strength   [strength/url]
     :eating     [eating/url]
+    :stretching (stretching/urls route)
     :year       (year/urls route)
     :looking-back (looking-back/urls route)
     :animations (animations/urls route)
@@ -317,6 +326,26 @@
   (fn [[text]]
     (swap! state assoc-in [:ui k :chat :input] text)
     (send!)))
+
+(defn- fuel-talk!
+  "Opens the chat about the athlete file and lets the coach ask what they like to eat and drink in long sessions."
+  [_]
+  (set! (.-hash js/location) "#/athlete")
+  ;; the page keeps an open chat; without an athlete file the interview has its own questions
+  (-> (js/fetch athlete/url)
+      (.then #(.json %))
+      (.then (fn [^js file]
+               (when (.-exists file)
+                 ((tapped :athlete send-athlete-chat!)
+                  [(t "I'd like to talk about what I like to eat and drink in long training and races.")]))))
+      (.catch #(swap! state assoc :flash (t "Error: {0}" (.-message %))))))
+
+(defn- fuel-test-save!
+  "Saves a sweat test. When the server refuses it, the form stays with what was typed, and says why."
+  [[test]]
+  (-> (send-json "PUT" "/api/fuel" {:test test})
+      (.then (fn [_] (swap! state assoc-in [:ui :fuel-test] nil) (refresh!)))
+      (.catch (fn [e] (swap! state assoc-in [:ui :fuel-test :error] (.-message e))))))
 
 (defn- use-proposal!
   "Saves the file the interview proposed, with its overview, and shows what comes next. An error keeps the chat."
@@ -807,6 +836,7 @@
    :api               api-action!
    :send-workout      send-workout!
    :own-save          own-save!
+   :stretch-play      stretch-player/command!
    :own-close         own-close!
    :own-remove        own-remove!
    :sync              (fn [_] (start-sync!))
@@ -862,6 +892,9 @@
    :scroll-top        (fn [_] (js/window.scrollTo 0 0))
    :back              back!
    :route             route-page/handle
+   :strength          strength-page/handle
+   :scroll-to-stage   (fn [_] (some-> (js/document.querySelector ".fig-stage")
+                                      (.scrollIntoView #js {:behavior "smooth" :block "center"})))
    :route-key         (on-enter (fn [_] (route-page/handle [:name-save])))
    :flyover           flyover-map/command!
    :film              motion-film/command!
@@ -876,6 +909,8 @@
    :year-picture-share (fn [_] (summary/share!))
    :arrange           arrange!
    :set-lang          (fn [[lang]] (set-lang! lang))
+   :fuel-talk         fuel-talk!
+   :fuel-test-save    fuel-test-save!
    :athlete-chat-send (fn [_] (send-athlete-chat!))
    :athlete-chat-key  (on-enter (fn [_] (send-athlete-chat!)))
    :athlete-chat-say  (tapped :athlete send-athlete-chat!)
@@ -994,7 +1029,9 @@
         :wiki       (wiki/view s)
         :peaks      (peaks/view s)
         :gear       (gear/view s)
+        :strength   (strength/view s)
         :eating     (eating/view s)
+        :stretching (stretching/view s)
         :year       (year/view s)
         :looking-back (looking-back/view s)
         :animations (animations/view s))]]))
@@ -1007,8 +1044,14 @@
   their defaults, plus what the link there asked for (`:heat-next`). A flyover begins with its own, and a film of an
   animation is of what was on the page."
   [s route]
-  ;; an open gear dialog, too, doesn't wait elsewhere
-  (cond-> (-> (assoc s :route route) (update :ui dissoc :flyover :film :gear :eating-day))
+  ;; an open gear dialog and a guided stretching routine, too, don't wait elsewhere
+  (cond-> (-> (assoc s :route route) (update :ui dissoc :flyover :film :gear :eating-day :fuel-test :stretch-play
+                                                     :stretch-fig)
+              ;; nor the mistake a figure shows, an old error or an exercise being edited
+              (update-in [:ui :strength] dissoc :fig :error :edit :adding))
+    ;; a planned session opens the one it is; what was chosen on the Strength page holds while the athlete is on it
+    (or (get-in route [:params :session]) (not= (:page route) (get-in s [:route :page])))
+    (assoc-in [:ui :strength :session] (get-in route [:params :session]))
     (and (= :map (:page route)) (not= :map (get-in s [:route :page])))
     (update :ui (fn [ui]
                   (-> (apply dissoc ui :heat-next (keys heatmap/defaults))
@@ -1019,6 +1062,7 @@
         route  (parse-route (.-hash js/location))]
     (swap! state enter-route route)
     (when (and (= :routes (:page route)) (not= :routes before)) (route-page/enter!))
+    (when (= :strength (:page route)) (strength-page/enter!))
     ;; a tap saves the whole list, so it begins from what the other devices saved
     (when (arrange/editing? route) (load-layout!)))
   (load-route!))
@@ -1037,6 +1081,8 @@
                               (get-in @state [:route :params :vital]) (handle [:set-param :vital nil]))))
   (calendar/install! state fetch!)
   (route-page/install! state)
+  (strength-page/install! state {:refresh! refresh! :go! set-hash!})
+  (stretch-player/install! state api!)
   (apply-theme!)
   (set! (.. js/document -documentElement -lang) @i18n/lang)
   (load-lang!)

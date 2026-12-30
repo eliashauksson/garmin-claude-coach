@@ -50,6 +50,35 @@ studies add. Most of these studies are about running and cycling.
 - Strength before running made the next day's running worse than the other order (14 runners) [17]. Easy running was
   impaired for 24 hours after leg strength [18]. [B]
 
+### Stretching
+- Static stretching makes adults more flexible (review of 189 studies, 6654 people). Gains level off at 4 minutes in a
+  session and 10 minutes a week per muscle; people with poor flexibility gain most [22]. [A]
+- Strength training gained as much range of motion as stretching (11 trials, 452 people), in studies that differed a
+  lot [23]. [A]
+- Twenty experts agree that stretching improves range of motion, and that it is no general protection against injuries,
+  improves no posture and speeds up no recovery. For lasting range they advise 2 to 3 sets of 30 to 120 s a day; the
+  app's evening routines have 1 or 2 sets of 35 to 45 s on three days, so they gain less [24]. A Cochrane review found no evidence that it prevents soft-tissue
+  injuries in runners (6 trials, 5130 people; 19 of its 25 trials were with recruits) [25]. [B]
+- It made no difference to sore muscles after exercise (11 small trials, very low certainty) [26]. [A]
+- More than 60 seconds per muscle cost 4 to 7.5% of strength and power right afterwards, up to 60 seconds 1 to 2%
+  [27]. [A]
+- Of 300 trials with athletes, fewer than a fifth looked beyond a single session, and 5 looked at injuries [28]. [A]
+- **Running:** one stretching session didn't change running economy (15 studies, 181 people, low certainty); only two
+  studies tested weeks of it [29]. Three weeks of hip flexor stretches gave 20 people with stiff hips more range but the
+  same running form [30]. Calf stretches add 2 to 3° at the ankle [31]. [B]
+- **Trail and mountains:** a review for trail runners calls the evidence against overuse injuries conflicting [32].
+  Gentle stretching is still the treatment of a muscle cramp [33]. No trial with hikers, mountaineers or ski tourers was
+  found. [B]
+- **Cycling:** hamstring flexibility didn't change posture on the bike in 96 trained cyclists [34]. Riders with back
+  pain bend the lower back more, and lower handlebars add to it (8 studies) [35]. No trial of a stretching routine for
+  cyclists was found. [B]
+- **Swimming:** strength with stretching improved shoulder posture, stretching alone the range of motion (11 studies,
+  mostly of low quality) [36]. Taped ankles slowed the underwater kick of 10 swimmers; a single stretching session
+  didn't speed it up [37]. [B]
+- **Triathlon and duathlon:** no stretching trial was found.
+- Which stretches suit a sport is therefore mostly coaching practice. The app's 15 stretches, their notes and the 6
+  routines were put together by Claude and not checked by a physiotherapist. [C]
+
 ### Health and monitoring
 - Older endurance athletes have more rhythm disorders and coronary plaque than less active people [19]. That symptoms
   mean stop and see a doctor is common medical practice. [B]
@@ -90,6 +119,22 @@ studies add. Most of these studies are about running and cycling.
 19. Eijsvogels TMH et al. (2026). Masters athletes with abnormal cardiovascular findings: a clinical consensus statement of the European Association of Preventive Cardiology of the ESC and the American College of Cardiology. European heart journal. https://doi.org/10.1093/eurheartj/ehag040 (abstract only)
 20. Saw AE et al. (2016). Monitoring the athlete training response: subjective self-reported measures trump commonly used objective measures: a systematic review. British journal of sports medicine. https://doi.org/10.1136/bjsports-2015-094758 (abstract only)
 21. Mountjoy M et al. (2023). 2023 International Olympic Committee’s (IOC) consensus statement on Relative Energy Deficiency in Sport (REDs). British Journal of Sports Medicine. https://doi.org/10.1136/bjsports-2023-106994 (abstract only)
+22. Ingram LA et al. (2025). Optimising the Dose of Static Stretching to Improve Flexibility: A Systematic Review, Meta-analysis and Multivariate Meta-regression. Sports medicine. https://doi.org/10.1007/s40279-024-02143-9 (abstract only)
+23. Afonso J et al. (2021). Strength Training versus Stretching for Improving Range of Motion: A Systematic Review and Meta-Analysis. Healthcare. https://doi.org/10.3390/healthcare9040427 (full text)
+24. Warneke K et al. (2025). Practical recommendations on stretching exercise: A Delphi consensus statement of international research experts. Journal of sport and health science. https://doi.org/10.1016/j.jshs.2025.101067 (full text)
+25. Yeung SS et al. (2011). Interventions for preventing lower limb soft-tissue running injuries. Cochrane Database of Systematic Reviews. https://doi.org/10.1002/14651858.cd001256.pub2 (abstract only)
+26. Afonso J et al. (2021). The Effectiveness of Post-exercise Stretching in Short-Term and Delayed Recovery of Strength, Range of Motion and Delayed Onset Muscle Soreness. Frontiers in physiology. https://doi.org/10.3389/fphys.2021.677581 (full text)
+27. Chaabene H et al. (2019). Acute Effects of Static Stretching on Muscle Strength and Power: An Attempt to Clarify Previous Caveats. Frontiers in physiology. https://doi.org/10.3389/fphys.2019.01468 (full text)
+28. Afonso J et al. (2024). What We Do Not Know About Stretching in Healthy Athletes: A Scoping Review with Evidence Gap Map from 300 Trials. Sports medicine. https://doi.org/10.1007/s40279-024-02002-7 (full text)
+29. Warneke K et al. (2025). Acute and Chronic Effects of Stretching on Running Economy: A Systematic Review with Meta-Analysis. Sports medicine - open. https://doi.org/10.1186/s40798-025-00859-0 (full text)
+30. Mettler JH et al. (2019). Effects of a Hip Flexor Stretching Program on Running Kinematics in Individuals With Limited Passive Hip Extension. Journal of strength and conditioning research. https://doi.org/10.1519/jsc.0000000000002586 (abstract only)
+31. Radford JA et al. (2006). Does stretching increase ankle dorsiflexion range of motion? A systematic review. British journal of sports medicine. https://doi.org/10.1136/bjsm.2006.029348 (abstract only)
+32. Vincent HK et al. (2022). Injury Prevention, Safe Training Techniques, Rehabilitation, and Return to Sport in Trail Runners. Arthroscopy, sports medicine, and rehabilitation. https://doi.org/10.1016/j.asmr.2021.09.032 (full text)
+33. Miller KC et al. (2022). An Evidence-Based Review of the Pathophysiology, Treatment, and Prevention of Exercise-Associated Muscle Cramps. Journal of athletic training. https://doi.org/10.4085/1062-6050-0696.20 (abstract only)
+34. Muyor JM et al. (2011). Influence of Hamstring Muscles Extensibility on Spinal Curvatures and Pelvic Tilt in Highly Trained Cyclists. Journal of human kinetics. https://doi.org/10.2478/v10078-011-0035-8 (full text)
+35. Streisfeld GM et al. (2017). Relationship Between Body Positioning, Muscle Activity, and Spinal Kinematics in Cyclists With and Without Low Back Pain. Sports health. https://doi.org/10.1177/1941738116676260 (full text)
+36. Tavares N et al. (2022). Effectiveness of Therapeutic Exercise in Musculoskeletal Risk Factors Related to Swimmer’s Shoulder. European journal of investigation in health, psychology and education. https://doi.org/10.3390/ejihpe12060044 (full text)
+37. Kuhn J, Legerlotz K (2022). Ankle joint flexibility affects undulatory underwater swimming speed. Frontiers in sports and active living. https://doi.org/10.3389/fspor.2022.948034 (full text)
 
 ## Cycling
 
@@ -1007,3 +1052,35 @@ For recreational runners. What holds for the 5K stands in the chapter above, and
 15. Bennett BL et al. (2020). Wilderness Medical Society Clinical Practice Guidelines for the Management of Exercise-Associated Hyponatremia: 2019 Update. Wilderness & environmental medicine. https://doi.org/10.1016/j.wem.2019.11.003 (abstract only)
 16. Burgess TL et al. (2025). Assessing the relationship between training load and injury in ultramarathon runners: a novel approach using Generalised Additive Models. South African journal of sports medicine. https://doi.org/10.17159/2078-516x/2025/v37i1a20747 (full text)
 17. Jeukendrup A (2014). A Step Towards Personalized Sports Nutrition: Carbohydrate Intake During Exercise. Sports Medicine. https://doi.org/10.1007/s40279-014-0148-z (abstract only)
+
+## Strength programs for all sports
+
+For the Strength page (S31, 2026-12-29). We read abstracts or summaries only.
+
+- **Running:** Economy improved slightly at loads of at least 80% of the maximum. Lighter loads showed no clear benefit
+  [1]. Among 325 new runners, those who trained hips and trunk had about a third fewer leg injuries [2]. In a small
+  trial, isometric training made the calves stronger, and running took 4% less energy [3]. [B]
+- **Cycling:** Across 17 studies (262 cyclists), time trials and efficiency improved, with low certainty. Training involved
+  about 4 leg exercises for 3 to 4 sets twice a week [4]. Trials used the half squat, one-leg press, hip flexion and toe
+  raise [5]. Hinge, row and trunk work come from coaching practice. [B, C]
+- **Swimming:** The studies mostly involved young competitors. Strength plus swimming beat swimming alone.
+  No method clearly outperformed the others [6]. [B]
+- **Mountains:** Soldiers marched better with a pack after combined strength and endurance training (see Mountain sports).
+  Coaching practice guides exercise selection. [C]
+- **Triathlon:** Bike and run economy improved in 25 athletes over 26 weeks. They started with 8 to 12 repetitions and
+  moved to 1 to 6 [7]. [B]
+- **The same exercises for a season:** Frequent or random changes may slow progress. Small, planned changes can help
+  (8 studies in young men) [8]. [B]
+- **Choosing the weight:** Going by repetitions left works about as well as using percentages of a tested maximum [9]. [B]
+
+Trials test whole programs. How much each exercise contributes remains unknown.
+
+1. Llanos-Lagos C et al. (2024). https://doi.org/10.1007/s40279-023-01978-y
+2. Hip and core training in new runners, randomised trial (2024). https://pubmed.ncbi.nlm.nih.gov/38724071/
+3. Bohm S et al. (2021). https://pmc.ncbi.nlm.nih.gov/articles/PMC7893283/
+4. Llanos-Lagos C et al. (2026). https://doi.org/10.1007/s00421-025-05883-2
+5. Kristoffersen M et al. (2019). https://pmc.ncbi.nlm.nih.gov/articles/PMC6724228/
+6. Fone L et al. (2022). https://pmc.ncbi.nlm.nih.gov/articles/PMC8804114/
+7. Luckin-Baldwin KM et al. (2021). https://doi.org/10.1123/ijspp.2020-0170
+8. Kassiano W et al. (2022). https://pubmed.ncbi.nlm.nih.gov/35438660/
+9. Repetitions in reserve against percentages of the maximum. https://pmc.ncbi.nlm.nih.gov/articles/PMC8762534/

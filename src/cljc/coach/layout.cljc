@@ -23,8 +23,12 @@
     :title (tk "Peaks") :sub (tk "The summits you have reached")}
    {:id "looking-back" :group :more :href "#/looking-back" :icon :history :accent "--blue" :tint "--tint-blue"
     :title (tk "Looking back") :sub (tk "Past activities, climbs and routes you repeat, records, and the years")}
+   {:id "strength" :group :more :href "#/strength" :icon :sport-strength :accent "--purple" :tint "--tint-purple"
+    :title (tk "Strength") :sub (tk "Your program, every exercise as a moving figure, and what you lifted")}
    {:id "gear" :group :more :href "#/gear" :icon :wrench :accent "--amber" :tint "--tint-amber"
     :title (tk "Gear") :sub (tk "Use of your bikes, shoes, other gear and their parts")}
+   {:id "stretching" :group :more :href "#/stretching" :icon :stretch :accent "--fam-swim" :tint "--chip-swim-bg"
+    :title (tk "Stretching") :sub (tk "Short routines for your sport, each stretch shown and explained")}
    {:id "eating" :group :more :href "#/eating" :icon :fork :accent "--green" :tint "--tint-green"
     :title (tk "Eating") :sub (tk "How much and what to eat for your training")}
    {:id "year" :group :more :href "#/year" :icon :nav-calendar :accent "--pink" :tint "--chip-ski-bg"

@@ -6,6 +6,7 @@
   (:require [clojure.string :as str]
             [coach.i18n :refer [t]]
             [coach.ui :as ui]
+            [coach.views.fuel :as fuel]
             [coach.views.gear :as gear]))
 
 (def due-url "/api/feedback/due")
@@ -14,8 +15,9 @@
 
 (defn- draft
   "The form's values: what's being typed (ui state) over what's saved."
-  [ui-state {:keys [id rpe pain pain_location note]}]
-  (merge {:rpe rpe :pain (pos? (or pain 0)) :pain_location pain_location :note note}
+  [ui-state {:keys [id rpe pain pain_location note fuel_items stomach]}]
+  (merge {:rpe rpe :pain (pos? (or pain 0)) :pain_location pain_location :note note
+          :fuel_items fuel_items :stomach stomach}
          (get-in ui-state [:fb (str id)])))
 
 (defn form
@@ -23,10 +25,10 @@
   choose from (coach.views.gear)."
   [ui-state a gear & [{:keys [skip? saved?]}]]
   (let [id  (str (:id a))
-        {:keys [rpe pain pain_location note] :as d} (draft ui-state a)
+        {:keys [rpe pain pain_location note stomach] :as d} (draft ui-state a)
         put (fn [k v] [:set-in-ui :fb id k v])
         clear [:set-in-ui :fb id nil]
-        empty? (and (str/blank? note) (nil? rpe) (not pain))]
+        empty? (and (str/blank? note) (nil? rpe) (not pain) (nil? stomach))]
     [:div.fb-form
      [:textarea.fb-note {:rows 3 :value (or note "")
                          :placeholder (t "How did it feel? Legs, breathing, energy, anything that hurt, sleep or stress the day before…")
@@ -47,10 +49,13 @@
       (when pain
         [:input.note.fb-where {:type "text" :value (or pain_location "") :placeholder (t "Where? e.g. left knee")
                                :on {:input [[:set-in-ui :fb id :pain_location :event/target-value]]}}])]
+     (fuel/eaten (:fuel_choices a) d put)
      (gear/chooser gear a)
      [:div.fb-row
       [:button.btn-ink {:type "button" :disabled empty?
-                        :on {:click [[:api "PUT" (url id) (select-keys d [:rpe :pain :pain_location :note])] clear]}}
+                        :on {:click [[:api "PUT" (url id)
+                                   (select-keys d [:rpe :pain :pain_location :note :fuel_items :stomach])]
+                                  clear]}}
        (t "Save")]
       (when skip?
         [:button.pill {:type "button" :on {:click [[:api "PUT" (url id) {:skipped true}] clear]}}
@@ -87,5 +92,5 @@
   [:section.card.fb-card {:replicant/key "feedback"}
    (ui/label-row {:icon :footprints :accent "--purple" :tint "--tint-purple" :soft? true
                   :label (t "How it went")})
-   (form ui-state a gear {:saved? (and (or (:note a) (:rpe a) (pos? (or (:pain a) 0)))
+   (form ui-state a gear {:saved? (and (or (:note a) (:rpe a) (:stomach a) (pos? (or (:pain a) 0)))
                                        (nil? (get-in ui-state [:fb (str (:id a))])))})])

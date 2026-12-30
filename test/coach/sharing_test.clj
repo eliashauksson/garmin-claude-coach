@@ -37,7 +37,7 @@
 (def ^:private line [[7.0 46.0 500.0 0] [7.0 46.05 600.0 0] [7.0 46.1 560.0 1]])
 
 (defn- save-route! [ds route-name]
-  (db/save-route! ds {:name route-name :sport "gravel" :pref 1 :flat false :closed false
+  (db/save-route! ds {:name route-name :sport "gravel" :pref 1 :climbs 1 :explore false :closed false
                       :points [[7.0 46.0] [7.0 46.1]] :line line
                       :figures {:distance 11119.5 :up 100 :down 40 :high 600 :seconds 1234
                                 :ground [5560 5560 0 0] :main_roads 0 :assumed 0}}))

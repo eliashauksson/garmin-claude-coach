@@ -28,6 +28,13 @@
 
 (defn- draw-line! [^js node] (route-style/draw-line! (.-__map node) (.-__line node)))
 
+(defn- draw-known!
+  "Where the athlete has been, when that matters."
+  [^js node]
+  (when-let [^js known (.getSource ^js (.-__map node) "known")]
+    (.setData known (route-style/collection (for [line (:known (.-__props node))]
+                                             (route-style/line-feature line {}))))))
+
 (defn- dom [tag class-name]
   (doto (js/document.createElement tag) (set! -className class-name)))
 
@@ -242,7 +249,7 @@
                                    (.remove "maplibregl-compact-show"))))
     (.on m "dragstart" #(set! (.-__waiting node) false))
     (.on m "error" (fn [^js e] (js/console.warn (some-> (.-error e) .-message))))
-    (.on m "style.load" (fn [] (draw-line! node) (when (:solid? (props node)) (set-3d! node false))))
+    (.on m "style.load" (fn [] (draw-known! node) (draw-line! node) (when (:solid? (props node)) (set-3d! node false))))
     (.on m "moveend" (fn [] (let [c (.getCenter m)]
                               (reset! heat/camera {:lat (.-lat c) :lng (.-lng c) :zoom (inc (.getZoom m))
                                                    :bearing (.getBearing m) :pitch (.getPitch m)}))))
@@ -260,6 +267,7 @@
     (when (not= (style-key now) (.-__style node))
       (set! (.-__style node) (style-key now))
       (.setStyle m (clj->js (style now)) #js {:diff false}))
+    (when (changed? :known) (draw-known! node))
     (when (changed? :line) (draw-line! node)) ; a style still loading draws it itself, on "style.load"
     (when (and (changed? :draft :line :vias) (not (.-__dragged node)))
       (when (not= draft (:draft before)) (close-popup! node))
@@ -279,13 +287,13 @@
 (defn view
   "Props: `:draft`, its `:line` and `:vias` (coach.routes), `:here` a place on it to mark, `:theme`, `:ground` (\"map\" or
   one of coach.heat's) with `:map-key`, `:gravel?`, `:solid?`, `:straight?` how a round trip is finished,
-  `:start` where to begin without a route, `:act`.
+  `:start` where to begin without a route, `:known` the athlete's own tracks to show below it, `:act`.
   `:fit` and `:zoom` are counters: a new number shows the whole route, or goes nearer (up) or further (down)."
   [p]
   [:div.map.route-map
    {:replicant/key "route-map"
     :aria-label (t "Map. Tap to add a point to the route.")
-    :data-version (str (hash (dissoc p :act)))
+    :data-version (str (hash (-> (dissoc p :act) (update :known count))))
     :replicant/on-render
     (fn [{:replicant/keys [life-cycle node]}]
       (let [^js node node before (.-__props node)]

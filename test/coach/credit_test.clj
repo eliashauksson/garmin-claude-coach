@@ -52,18 +52,18 @@
 (defn- shown [task] (some #(when (= task (:id %)) %) (:tasks (ai/overview *main*))))
 
 (def saving
-  "The table of docs/plans/s30-plan.md, column Today."
+  "The table of docs/plans/s30-plan.md, column Today, and what came later."
   {"season_plan" ["opus" "high"] "week_plan" ["opus" "medium"] "adjust" ["opus" "high"]
    "coach_chat" ["sonnet" "medium"] "debrief" ["sonnet" "medium"] "athlete_chat" ["sonnet" "medium"]
    "athlete_summary" ["haiku" "high"] "year_review" ["opus" "medium"] "structure" ["sonnet" "medium"]
-   "translation" ["sonnet" "low"]})
+   "translation" ["sonnet" "low"] "strength_plan" ["opus" "medium"]})
 
 (def better
   "The same table, column With the switch on."
   {"season_plan" ["fable" "high"] "week_plan" ["fable" "high"] "adjust" ["fable" "high"]
    "coach_chat" ["opus" "high"] "debrief" ["opus" "medium"] "athlete_chat" ["opus" "high"]
    "athlete_summary" ["sonnet" "high"] "year_review" ["fable" "high"] "structure" ["opus" "medium"]
-   "translation" ["sonnet" "low"]})
+   "translation" ["sonnet" "low"] "strength_plan" ["fable" "high"]})
 
 (defn- all-used [] (into {} (for [{:keys [id]} ai/tasks] [id (used id)])))
 

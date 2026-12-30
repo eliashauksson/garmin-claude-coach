@@ -203,8 +203,11 @@ recoveries, cool-down) with its targets, and four mornings with what the app sug
 
 - Tap anywhere worldwide under **Routes** on the **Map** tab. Follow real roads and paths, mixing in straight
   lines where there’s no path. Or choose length and direction for up to three suggested round trips.
+- Explore new places on a loop that favours roads and paths off your heatmap, or fit in as many peaks as the
+  distance allows. When you draw your own route, you can favour new roads and paths and add nearby peaks one at
+  a time.
 - Choose traffic levels for road cycling, gravel content for gravel, signed trails for hiking or mostly trails
-  for trail running. Avoid climbs in any sport.
+  for trail running. In any sport, avoid climbs or seek them for as much up and down as possible.
 - Explore 3D, satellite and swisstopo maps. See distance, climbing, surfaces, elevation profile and estimated
   time. General estimates become personal once you’ve recorded 5 activities
   longer than 3 km in that sport within the past year.
@@ -260,6 +263,33 @@ recoveries, cool-down) with its targets, and four mornings with what the app sug
 - **Save video** makes an upright MP4 (720 × 1280) of any of them, in your browser and without uploading it. In Place by
   place, the areas around your starts and finishes stay empty until you switch that off.
 
+### 🏋️ Strength training with moving figures
+
+- **More › Strength** gives you two sessions, A and B. Until your goal, only repetitions and weight change. Your week
+  plan shows when each is due.
+- **Choose a starting point.** Claude builds a program around your sport, goal, equipment and wishes. Or use the app's
+  suggestion without Claude. Nothing counts until you accept.
+- **Make it yours.** Add, swap or remove exercises, set weights or mark exercises as always in. You can also tell Claude
+  what to change in your own words.
+- **Explore 25 exercises.** Turn each moving figure to see how to move. Read what to do, what to feel and which mistakes
+  are common. Tap a mistake to see it.
+- **Log on your phone** after each set with a rest timer or all at once afterwards. For offline logging, open the page
+  before losing your connection. The app uses your log to calculate your next weight and show your progress.
+- Exercises aren't sent to Garmin or COROS.
+
+### 🧘 Stretching
+
+<img src="docs/img/stretching.png" alt="Three phone screens: the routine Legs with its five stretches, the half-kneeling hip flexor stretch as a figure with how to do it and what to feel, and the guided routine counting down (made-up data)">
+
+- **Short routines in your week.** With each weekly plan, the coach suggests about four: three in the evening
+  (about 15 minutes) and one in the morning (about 7). You accept, move or skip each one.
+- **Every stretch is shown** by a moving figure you can turn, with how to do it, what you should feel, common
+  mistakes and an easier version. A guided mode counts the seconds and tells you when to change sides.
+- **Made for your sport**, and yours to change: add or remove stretches, always include one, or mark where you feel
+  stiff. The page links the studies and says where a choice rests on coaching practice alone.
+- Routines add no training load and are never marked as missed. They aren't sent to your watch. No physiotherapist
+  has checked them.
+
 ### 🔧 Gear
 
 <img src="docs/img/gear.png" alt="The Gear page: bikes, shoes and skis with their parts and jobs, each with a bar up to the end of its range and a dotted line where the checks start (made-up data)">
@@ -283,9 +313,15 @@ recoveries, cool-down) with its targets, and four mornings with what the app sug
   **Another idea** swaps one you don't like.
 - They fit how you eat (everything, mostly plants, fish, vegetarian, vegan, lower carb or keto) and leave out what you
   avoid, such as gluten or lactose. Tell the coach under **Athlete**.
+- **Fuel and drink:** a session of about 1.5 hours or more (rides from 2 hours) gets a plan on its page: what to eat before,
+  how much to eat and drink each hour, what to pack, and what to do afterwards. From two weeks before your goal race there is one
+  for the race too, with the two days before. A triathlon gets one for each part.
+- **Tell the coach what you like** to eat and drink, in a short chat, and your plans are packed with that. After a long session,
+  tap what you had and how your stomach was: what went well comes first next time, what went badly drops out.
+- A **sweat test** with your own scale makes the amount to drink fit you.
 - See the nutrients your way of eating makes easier to miss, the foods that bring them, and the few
   supplements that research supports for your training of the next seven days, each with its source.
-- You don't log anything. There is no calorie target and no weight goal, and you can hide the grams.
+- You don't log your meals. There is no calorie target and no weight goal, and you can hide the grams.
 - This is general advice from [research](docs/research/eating.md), not medical advice. Food values: Swiss Food Composition Database.
 
 ### And also
@@ -346,13 +382,13 @@ The guide also covers more athletes on one server.
 |---|---|
 | Garmin Connect / COROS | reading your data, and sending a workout or a whole planned route (start and finish included, so often your home) only when you press *Send* |
 | Everyone with a link you made | that planned route: its name, map, start and finish, figures and GPX file, until you stop sharing it. Whoever opens the page loads its map from OpenFreeMap and Mapterhorn |
-| Claude API | the coach: training summaries, what you write in a chat, your athlete document and plans, including names you give your own sessions; in a chat, while the eating suggestions are on, also those, with how you eat and what you avoid; for a year's review, when you ask for one, the year's numbers and the names of the summits you reached. Once a day also a look at the list of Claude models and, when there is a new one or the API rejects one, a made-up test request: no personal data |
+| Claude API | the coach: training summaries, what you write in a chat, your athlete document and plans, including names you give your own sessions, your strength program, its goal and equipment, what you lifted and your requests to build or change the program; in a chat, while the eating suggestions are on, also those, with how you eat, what you avoid and your plans for long sessions, what you ate in long sessions and how your stomach was (the weekly plan gets these last two as well); for a year's review, when you ask for one, the year's numbers and the names of the summits you reached. Once a day also a look at the list of Claude models and, when there is a new one or the API rejects one, a made-up test request: no personal data |
 | Map tile servers (including OpenFreeMap) | the map area you look at or fly over, including views in the route builder, and the places of your recorded tracks in the animation Place by place (OpenStreetMap) |
 | GitHub | one download of the routing program BRouter on your first route |
 | brouter.de | which 5° square of roads you need. The app requests its download size first and downloads the square only after you approve that size |
 | GitHub, Overpass, Nominatim | the peak dataset blocks, summit names and place search. To name the climbs and routes you repeat, Overpass is also asked, by itself, for the names of places on whole map tiles of about 20 × 28 km; it learns roughly which area you train in, never your tracks |
 | GitHub, by the installed app only | whether there is a newer version |
-| Mapterhorn | the elevation tiles of downloaded peak squares, to put summits on the top of the terrain, and terrain for the map area you look at in 3D or fly over, plus elevation tiles roughly 7 km wide crossed by straight route segments |
+| Mapterhorn | the elevation tiles of downloaded peak squares, to put summits on the top of the terrain, and terrain for the map area you look at in 3D or fly over, plus elevation tiles roughly 7 km wide crossed by straight route segments, and elevation tiles for the area around the start when you ask for a loop that avoids or seeks climbs |
 
 Your GPS tracks, health data and plans **never leave your machine** except as summaries sent to
 Claude. Only the service where you press *Send* and the people with a link you made get your planned route.

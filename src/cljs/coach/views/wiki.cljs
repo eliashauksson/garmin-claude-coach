@@ -27,7 +27,7 @@
    :c ["--amber" (tk "Coaching practice")]
    :d ["--fam-other" (tk "The app's default")]})
 
-(defn- grade-pill [grade]
+(defn grade-pill [grade]
   (when-let [[color label] (grades grade)]
     (ui/pill color (t label))))
 
