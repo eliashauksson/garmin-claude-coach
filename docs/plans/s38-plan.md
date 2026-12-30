@@ -1,54 +1,69 @@
 **Draft, not approved.**
 
-# S38 plan: Share a planned route
+# S38 plan: Share a planned route as a web page
 
-Planned by: Opus 5.6, 2026-12-29. Follows S26 (route builder) and S27 (send to device). S37 belongs to strength and stretching.
+Planned by: Opus 5.6, 2026-12-29, rewritten 2026-12-30 after the user chose a web page. Follows S26 (route builder) and S27 (send to device). S37 belongs to
+strength and stretching.
 
 ## Goal
-A route drawn or saved in the app gets the button **Share**. It opens the phone's own share sheet, so the route goes to WhatsApp, Signal, mail or any
-other app installed there. The app needs no connection to any of them.
+A route drawn or saved in the app gets the button **Share**. It makes a link and opens the phone's share sheet, so the link goes to WhatsApp or any other app
+there. Whoever taps it sees the route in the browser, without an account or an app, and can download the GPX file.
 
-Asked for by the user (2026-12-29): "when I created a route, I want to be able to share it on different apps. WhatsApp, for example."
+Asked for by the user: "share it on different apps. WhatsApp, for example" (2026-12-29); "a web page so that they can click on it … but also include the GPX file" and
+"can I send it to Garmin, Strava or Komoot?" (2026-12-30).
 
-What the athlete sees: Share opens a small panel with the route's picture (map, name, distance, climbing, surfaces, height profile) and two choices:
-- **Share picture:** the share sheet opens; pick the app and the person.
-- **GPX file:** what the other person needs to ride or run it on their own device.
+What they see:
+- **The friend:** a page with the map, name, sport, distance, climbing, surfaces and height profile, and the button "Download GPX". WhatsApp shows a
+  small picture of the route above the link.
+- **The athlete:** a Share panel with "Share link", "Copy link", "Stop sharing", and a line that everybody with the link sees the start, often home.
+- **For the athlete's own apps,** in the same panel: Garmin and COROS send directly, as today. Strava and Komoot save the GPX and open their import page.
 
 ## Choices for the user
-1. **What arrives in the chat.** *Recommended:* a picture, plus the GPX file as a second choice. Nothing is put online, and it uses what the app already has.
-   Or: a link that shows the route on a map in the browser. It is nicer to receive, but needs a public web page that must keep working for as long as
-   the links should. As the app's server can only be reached privately (Tailscale), the route would have to be inside the link itself: about 2,000
-   characters for 35 km (an estimate, not measured). It could follow later as its own step.
-2. **Start and finish.** *Recommended:* shown as they are, with one line in the panel saying that the start is often home. Cutting off the ends would make the
-   GPX useless for a friend who starts there too.
+1. **Where the page lives.**
+   - *Recommended: on the user's own server, with a short link.* WhatsApp can show the route's picture, and "Stop sharing" really ends it. One
+     separate door of the server becomes reachable from the internet, for shared routes only; today nothing is. It needs a Tailscale setting and a command, once.
+     Works only for athletes with a server, and while it runs. The address shows the server's Tailscale name.
+   - *Or: on a free public page at GitHub, with the route inside the link.* The server stays closed, and it works without one. But the link is long (about
+     1,600 to 1,800 characters for a 70 km route, measured), WhatsApp shows no picture of the route, and a link can't be taken back.
+2. **Strava and Komoot** (nothing to choose, a limit): neither offers other apps an official way to add a route. The Komoot connectors that exist go through
+   unofficial addresses, which break easily, so the app doesn't use them.
 
-## Approach
-**What was read**
-- Chrome and other Chromium browsers let a website share only files on a fixed list. Pictures, videos and PDFs are on it, **GPX isn't**
-  (`share_service_impl.cc` in Chromium, read 2026-12-29). So on an Android phone the GPX can't go straight into WhatsApp: the app saves it, says
-  so, and the athlete attaches it in WhatsApp as a document. Other browsers are asked first, and share it if they can.
-- Whether an app keeps a text sent along with a picture is up to that app. So the name and all figures are in the picture itself.
-- The share sheet needs HTTPS or localhost, which the server has. Where a browser has none, as often on Linux, the button saves the picture.
+## Approach (own server)
+**What was tried and read**
+- Link length, measured on two made-up routes on real roads (2026-12-30): road, 71 km, 1,580 characters when the line stays within 10 m; trail, 66 km, 1,774.
+- Tailscale's *Funnel* makes one port public, on 443, 8443 or 10000, on every Tailscale plan; it is still a beta. The dashboard stays on 443, private. A port is either
+  private or public, so the shared routes get 8443. **Not tried:** both at once on the user's server, and a link with `:8443` in WhatsApp. This is the first thing
+  to do, with a made-up route, before the rest is built.
+- WhatsApp's preview needs a title, a description and a picture under 600 KB in the page's head.
+- Chrome refuses to share GPX files from a website, one more reason for the link.
 
-**Build**
-- `coach.route-picture`, new: a canvas of 1080 × 1350 with the map as the page shows it, the line, name, figures and height profile, and the sources
-  the maps must name. It takes the map's picture as the flyover does (S20) and shares code with it and the year's picture where that is simple.
-- `coach.files/share!` and `can-share?` do the sharing, as for the year's picture. The file is made when the panel opens, as Safari only
-  shares right after a tap.
-- The panel stands where "Send to device" opens, for the route on the map. A saved route is opened first. The GPX button moves into it.
-- No new route in the API, no table, no library, nothing stored. Interface texts in three languages.
+**The public door.** A second listener in the app, on 127.0.0.1 with its own port, off until it is set up. It knows only `GET /r/<code>`, its picture and its GPX, and
+the page's own script, style and fonts; everything else is 404. The code has 128 random bits. It never touches the dashboard's routes,
+the token or other tables, sets no cookies, limits requests, and asks search engines to stay away. `api.security` stays as it is.
 
-**Privacy.** Nothing leaves by itself: the browser gives the file to the app the athlete picks. README's Privacy section gets one sentence.
+**Data.** Table `shared_routes`: code, route, what the page shows (a copy, so later edits don't change a link silently), the picture, when. A database migration.
+"Stop sharing" deletes the row. Deleting the route stops its link too. Links last until then.
+
+**The page.** A small build of its own with MapLibre, the height profile and the texts in English, German and French by the browser's language. The map
+tiles come from OpenFreeMap, which so sees the friend's request. The preview picture is made in the athlete's browser when they share, as for the year's picture.
+
+**Setup.** `installer/server-setup.sh` gets an option for it, `docs/server.md` a section with the setting, the command and how to close it again. It isn't on by default.
+
+**Privacy.** README and `CLAUDE.md` say that the app listens only on 127.0.0.1 and that tracks never leave: both are made exact, and the Privacy table gets a row.
+
+**Strava and Komoot.** The button saves the GPX and opens the import page in a new tab, with one line on what to do there.
 
 ## Tests
-- What the picture says (name, km, climbing, surfaces, sources): expected texts written by hand, in three languages.
-- The GPX goes to the share sheet only where the browser takes it, otherwise it is saved: with stand-ins for each kind of browser.
-- Closing the share sheet saves nothing; a route changed while the panel is open makes a new picture.
-- In Chromium on made-up routes, 390 and 1280 px, light and dark, long names, map tiles missing.
+- The public listener: every address of the dashboard gives 404 there (from the list of all routes), as do a wrong code, a stopped one and every method but GET.
+- The page holds only the fields listed by hand here: no athlete's name, no other route, no point of a recorded activity.
+- Another athlete's route can't be shared or stopped. An edited route keeps its old link's content.
+- The GPX from the page equals the one from the app. Names with `<`, `&` and quotes are escaped.
+- In Chromium on made-up routes: the panel, the page at 390 and 1280 px, light and dark, three languages, map tiles missing.
 
 ## Done when
 1. The hook's lint and tests pass, `make build` has no warnings.
-2. The user has shared one picture to WhatsApp from their phone.
+2. The user sent one link through WhatsApp, and it opened on a phone without Tailscale, with its picture and the GPX.
 
 ## Out of scope
-A public link, posting to an app directly without the share sheet, sharing finished activities, importing a GPX that somebody sent.
+Comments or likes, following somebody live, sharing finished activities, a list of all shared routes for friends, importing a GPX that somebody sent, sending to Strava or Komoot
+without the import page.
