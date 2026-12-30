@@ -4,6 +4,7 @@
   (:require [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
             [coach.eating :as eating]
+            [coach.fuel :as fuel]
             [coach.own :as own]
             [coach.plan-rules :as rules]))
 
@@ -314,7 +315,7 @@
 
 (deftest what-the-file-says
   (is (= {:way "everything" :known? false :avoid [] :other [] :supplements [] :words-only false :pending false}
-         (eating/from-summary nil))
+         (dissoc (eating/from-summary nil) :fuels :fuel-avoid))
       "no document")
   (testing "while Claude hasn't read the current file: what was known, and no amounts"
     (is (= [["nuts"] true true] ((juxt :avoid :words-only :pending)
@@ -323,8 +324,18 @@
     (is (= [false "everything" ["nuts"]] ((juxt :known? :way :avoid) (eating/from-summary {:way "" :avoid ["nuts"]})))))
   (is (= {:way "vegan" :known? true :avoid ["soy"] :other ["celery"] :supplements ["B12"] :words-only true
           :pending false}
-         (eating/from-summary {:way "vegan" :avoid ["soy" "soy" "air"] :other ["celery" ""] :supplements ["B12"]
-                               :words_only true})))
+         (dissoc (eating/from-summary {:way "vegan" :avoid ["soy" "soy" "air"] :other ["celery" ""]
+                                       :supplements ["B12"] :words_only true})
+                 :fuels :fuel-avoid)))
+  (testing "what they like in long sessions; an amount nobody gave is unknown, not 0 g"
+    (is (= [{:name "Bar" :times #{"during"} :kind "bar" :sports #{"ride"} :g nil :contains ["nuts"]}
+            {:name "Tea" :times #{} :kind "other" :sports #{} :g 0 :contains []}]
+           (:fuels (eating/from-summary
+                    {:fuels [{:name " Bar" :when ["during" "never"] :kind "bar" :sports ["ride" "golf"] :carbs_g -1
+                              :contains ["nuts" "air"]}
+                             {:name "Tea" :kind "potion" :carbs_g 0} {:name " " :kind "gel" :carbs_g 25}]}))))
+    (is (= ["gel"] (:fuel-avoid (eating/from-summary {:fuel_avoid ["gel" "cola"]}))))
+    (is (= [[] []] ((juxt :fuels :fuel-avoid) (eating/from-summary {:way "vegan"}))) "an overview from before"))
   (is (= "everything" (:way (eating/from-summary {:way "" :avoid nil})))))
 
 (deftest nothing-pushes-to-eat-less
@@ -333,3 +344,39 @@
                                    (pr-str (eating/supplements a {:days some-days :month 1 :race-in 3}))]))
                       (map :id eating/ways))]
     (is (not-any? #(re-find #"(?i)calorie|kcal|lose weight|eat less|too much food" %) texts))))
+
+(deftest which-sessions-have-a-fuel-plan
+  (let [plans (fn [amounts? & {:as more}]
+                (->> (:meals (eating/day [(merge (run 150) {:id 7} more)] [] (assoc me :amounts? amounts?)))
+                     (keep :session) (map :plan)))]
+    (is (= [[true] [true]] [(plans true) (plans false)]) "also for those who want no g")
+    (is (= [nil] (plans true [:recorded true])) "done: there is nothing left to pack")
+    (is (= [nil] (plans true [:id nil])))
+    (is (= [nil] (plans true [:min 45])) "too short")))
+
+(deftest the-same-g-as-the-fuel-plan
+  (let [during (fn [athlete & [more]]
+                 (->> (:meals (eating/day [(merge (assoc (ride 180 true) :id 7) more)] [] (merge me athlete)))
+                      (some #(when (= "during" (:id %)) %))))
+        args   (fn [m] (keep :args (:lines m)))]
+    (is (= [[60 90] [230]] (args (during {}))) "nothing is known: the range, and 75 for 3 hours")
+    (doseq [used [nil 30 60 75 90]
+            :let [g (:g (fuel/target [60 90] used))]]
+      (is (= [[g] [(* 10 (Math/round (/ (* 3 g) 10.0)))]] (args (during {:used used})))))
+    (is (= [30 30] (:per_hour (:session (during {:used 30})))))
+    (testing "a race of several sports has an amount for each part, in its plan only"
+      (is (= [["What to eat and drink in each part of the race is in its fuel and drink plan."] nil]
+             ((juxt #(map :text (:lines %)) (comp :per_hour :session)) (during {:used 30} {:parts true})))))))
+
+(deftest what-isn-t-eaten-on-the-way-is-in-the-meals
+  (let [meals (fn [used] (:meals (eating/day [(ride 180 true)] [] (assoc me :used used))))
+        g     (fn [used] (reduce + (for [m (meals used) :when (:ideas m), {:keys [food amount]} (first (:ideas m))
+                                            :when amount
+                                            :let [{:keys [per portion]} (eating/foods (keyword food))]]
+                                        (* amount (or portion 1) 0.01 (first per)))))]
+    (is (< 60 (- (g 30) (g 75))) "45 g an hour for 3 hours, as far as the portions allow")))
+
+(deftest no-gluten-before-the-race
+  (let [meaning (fn [avoid] (:meaning (eating/day [] [] (assoc me :avoid avoid :loading? true))))]
+    (is (re-find #"pasta, white bread" (meaning [])))
+    (is (not (re-find #"pasta|bread" (meaning ["gluten"]))))))

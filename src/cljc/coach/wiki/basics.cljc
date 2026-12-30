@@ -108,6 +108,20 @@
        :src "Hill sprints: 6–10"}
       {:text (tk "Claude plans strength on easy days and keeps maximum strength and muscular endurance out of the 48 hours before a hard session or race. If both fall on one day, do the endurance session first and strength some hours later. During your taper and busy racing periods, 1 short session a week with heavy weights maintains your strength. Older athletes may need 2.")
        :grade :b :src "Scheduling: strength on easy days"}]}
+    {:id "stretching" :title (tk "Stretching")
+     :items
+     [{:text (tk "Stretching makes you more flexible. A routine isn't a training session: it adds no load, and a rest day stays a rest day. Strength training through the full range of motion gains about as much.")
+       :grade :a :src "Purpose: range of motion"}
+      {:text (tk "Claude doesn't promise you fewer injuries, less soreness, faster recovery or a better posture from stretching. Studies don't support that.")
+       :grade :b :src "Never promise fewer injuries"}
+      {:text (tk "Claude suggests 4 routines a week: 3 in the evening of about 15 minutes and 1 in the morning of about 7. Gains level off at about 10 minutes a week per muscle.")
+       :grade :d :src "Dose (d): 4 routines"}
+      {:text (tk "You hold stretches in the evening, after your last session. Stretching a muscle for more than 60 seconds costs 4–7.5% of its strength right afterwards, so in the morning you only move.")
+       :grade :a :src "Timing: held stretches"}
+      {:text (tk "The choice of stretches fits your sport and your goal. It rests on coaching practice, as hardly any trial compared routines.")
+       :grade :c :src "Choice: fits the sport"}
+      {:text (tk "There is no routine on race day or while you are ill. Leave out stretches on a spot that hurts, and never make up a routine.")
+       :src "None on race day"}]}
     {:id "tests" :title "Tests"
      :items
      [{:text (tk "Every 4–8 weeks in base, warm up for 10–15 minutes, then hold a steady pace or power for 60 minutes from your estimated aerobic threshold heart rate. Compare average heart rate across halves. A rise under 3.5% means retest higher, 3.5–5% confirms your estimate and over 5% puts your threshold lower.")

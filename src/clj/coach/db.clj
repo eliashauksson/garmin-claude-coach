@@ -450,7 +450,41 @@
       gear_id     INTEGER NOT NULL,
       used        INTEGER NOT NULL DEFAULT 1,
       PRIMARY KEY (activity_id, gear_id))"
-   "CREATE INDEX IF NOT EXISTS activity_things_gear ON activity_things(gear_id)"])
+   "CREATE INDEX IF NOT EXISTS activity_things_gear ON activity_things(gear_id)"
+   ;; strength programs (coach.strength-data): one is active; writing, proposed or failed is the one open proposal, a
+   ;; change of the program `change_of` or a new one. sessions: {A: [entry], B: [entry]} (coach.strength)
+   "CREATE TABLE IF NOT EXISTS strength_programs (
+      id           INTEGER PRIMARY KEY AUTOINCREMENT,
+      status       TEXT NOT NULL,
+      change_of    INTEGER,
+      equipment    TEXT NOT NULL,
+      sessions     TEXT,
+      start_monday TEXT,
+      weeks        INTEGER,
+      goal_date    TEXT,
+      goal_name    TEXT,
+      note         TEXT,
+      reply        TEXT,
+      error        TEXT,
+      model        TEXT,
+      created_at   TEXT NOT NULL,
+      updated_at   TEXT NOT NULL)"
+   ;; what the athlete wrote down of a strength session; the id is made on the phone, so sending it twice is one log
+   "CREATE TABLE IF NOT EXISTS strength_logs (
+      id         TEXT PRIMARY KEY,
+      date       TEXT NOT NULL,
+      program_id INTEGER,
+      session    TEXT,
+      workout_id INTEGER,
+      exercises  TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL)"
+   "CREATE INDEX IF NOT EXISTS strength_logs_date ON strength_logs(date)"
+   ;; the athlete's choices for the stretching routines, one row of JSON (coach.stretching/clean)
+   "CREATE TABLE IF NOT EXISTS stretch_prefs (
+      id         INTEGER PRIMARY KEY CHECK (id = 1),
+      prefs      TEXT NOT NULL,
+      updated_at TEXT NOT NULL)"])
 
 (def ^:private peaks-ddl
   "The shared peaks database (coach.peaks): the same for every athlete of an install; what an athlete
@@ -556,6 +590,10 @@
    ["season_plans" "delivery" "TEXT"]
    ;; "How did it go?" dismissed without an answer (not asked again)
    ["activity_feedback" "skipped" "INTEGER NOT NULL DEFAULT 0"]
+   ;; what the athlete ate and drank during a long session (JSON ids of coach.fuel) and how the stomach was:
+   ;; good | so-so | bad
+   ["activity_feedback" "fuel_items" "TEXT"]
+   ["activity_feedback" "stomach" "TEXT"]
    ;; our own Garmin-style training load (coach.epoc), for rides Garmin never saw
    ["activity_metrics" "load_est" "REAL"]
    ["activity_metrics" "load_method" "TEXT"]

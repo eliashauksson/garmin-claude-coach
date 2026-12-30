@@ -62,6 +62,15 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   `CycleSource`/`get_menstrual_calendar_data`, parser `garmin-mcp/cycle-rows` guesses the undocumented shape), `sync!`, `overview` (Today card and Day page), `days` (calendar), `summary` (Trends, `/api/cycle/summary`: stats, history rows, `symptom-map` by cycle day, phase days, patterns; shown as tiles, a bar per cycle with the usual 21–35 band, a symptom heatmap and HRV/RHR by phase). Everything is
   off unless female + tracking on. Evidence says no phase-based periodization: the planner's `cycle-rules` (added to the system prompt only when the
   data has `menstrual_cycle`) adapt to logged symptoms and individual readiness, not to the phase alone
+- strength (cljc): the strength program (S31, pure): `exercises` (25 ids with movement, step, equipment), `phases` from the weeks to the goal,
+  `target` (next time's sets, repetitions and weight from the logs), `error` and `warnings` of a program, `with-details` (what of Claude's answer
+  counts as changed) · strength-sports: pure, the app's own suggestion and its science per main sport · strength-session: pure, the session being
+  written down · exercise-texts: the words of each exercise · strength-data: their DB glue. Tables `strength_programs` (`writing`, `failed`, `proposed`,
+  `active`, `accepted`, `ended`; a change of the program is a row with `change_of`) and `strength_logs` (the id comes from the phone, so a
+  log sent twice is one). Weights are worked out from the logs on reading; only what the athlete set by hand is stored (`:set_at`). A log ticks off
+  the day's planned gym session, and log and recording of a day are one entry (`logs-of-activities`). `planned-letters` says which planned
+  session is A or B (one planned for the upper body never gets the leg session), `day-sessions` what an earlier day asked for, `planner-context` is what the week planner gets · strength-plan: Claude's proposal or change (task `strength_plan`);
+  exercises outside the list or without the equipment are left out, those marked always in stay
 - gear (cljc): wear of bikes, their parts and shoes (S24, pure): the items to add with their published ranges, `next-check`, `learned` (weights
   1, 2 and 1/2), `gear-for` (the default of an activity's day), `things-for` (the other things it counts for) · gear-data: its DB glue. Tables `gear`, `gear_parts` (a replacement ends a row and
   starts the next), `activity_gear` (stored per activity, so another default never changes old ones), `activity_things` (any number of other things
@@ -70,7 +79,17 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   of what they contain, `need` (level and band of carbohydrate from the day's sessions and the next day's), `during`, `meals` (ideas to swap, a carbohydrate label, placed around the training by its `:slot`), `nutrients`,
   `supplements`, `from-summary` (makes the athlete overview's `eating` safe). No calorie target, on purpose. Evidence: [research/eating.md](research/eating.md)
   · eating-data: its DB glue: the switches (state keys `eating`, `eating_grams`, both per athlete), `page` (`GET/PUT /api/eating`), `today-card`
-  (in the overview), `how` (the way of eating for the Athlete page, `:eats` of `GET /api/athlete`) and `for-chat` (what Ask the coach gets, only while it is on)
+  (in the overview), `how` (the way of eating for the Athlete page, `:eats` of `GET /api/athlete`) and `for-chat` (what Ask the coach gets, only while it is on). It also knows the goal race (`race`), counts it on its day and has the two days before filled up (`:loading?`). `who` works out the g an hour the athlete is used to (`:used`)
+- fuel (cljc): food and drink for a long session or the goal race (S34, pure): `plan`, from `select` (own fuels, then `suggestions`; `verdicts` from
+  what went well or badly), `fluid` (the weather, own sweat tests), `practised` and `target` (g an hour, starting from what the stomach is used to) and
+  `pack` (whole bottles and pieces). The g an hour are those of `eating/during`, and `eating/start-g` picks the one in them for the plan and the day's meals. Evidence: [research/eating.md](research/eating.md)
+  · fuel-data: its DB glue: `session-plan` (`GET /api/fuel?session=`), `race-plan`, `page` (`:fuel` of `GET /api/eating`), `with-choices` (what "How did it go?"
+  offers to tap) and `save!` (`PUT /api/fuel`). State keys, all per athlete: `fuel_tests`, `fuel_usual`, `fuel_weather` (by session, `w` and its id, or `race-` and its date),
+  `fuel_restored`. What was eaten is in `activity_feedback` (`fuel_items`, `stomach`). Own fuels come from the athlete overview (`eating.fuels`)
+- stretching (cljc): pure, the 15 stretches, the routines and which fit a main sport, what the athlete changed (`toggle`, `take-out`, `put-in`),
+  a routine's `steps` and length, and the guided mode (`start`, `tick`) · stretch-texts (cljc): their words and the evidence · stretching-data: the
+  choices (table `stretch_prefs`, one JSON row) and what Claude is told and may answer (`guide`, `schema`, `rows`). A routine lies in
+  `planned_workouts` as `STRETCH_…`, but `plan/workouts` leaves it out and `plan/stretches` returns it, so no rule, load, signal or push sees it
 - main-sport: pure, `sports` defines running, cycling, mountain, swimming, triathlon and duathlon plans. `combined` builds
   the last two entries from cycling and running (`:parts`), adding swimming for triathlon. Each entry sets the available sessions,
   Claude's instructions (`fill`), field names, limits and texts. Only `:mountain` sets `:climbing?` to plan and check
@@ -246,12 +265,21 @@ later step could break are in [conventions.md](conventions.md); the decisions an
 - cljc sky: pure, the night sky behind the 3D globe (sidereal time, precession, camera frame, galactic coords); data in resources/public/sky/ (`make sky`)
 - cljc peak-density: pure, which peaks the map draws at a zoom (prominence bands: 1500 m at the world view, 1000 m from zoom 3, 500 m at 5 … all at zoom 10); the 3D
   map's layers are made from its `tiers`
+- strength-page: the state of the Strength page (`#/strength`, under More) and its actions `[:strength op …]`. The open session and logs not yet
+  sent are kept in localStorage, shared by all tabs (`strength-live`, `strength-outbox`) and sent on opening the page or when the connection is back · views/strength:
+  its views; the page's class is `strength-page`, as `.chip.strength` exists · awake: keeps the phone's screen on in the gym
+  · views/figure: the moving figure (`stage`, `still`, `controls`,
+  `notes`), used for any move in `resources/public/figures/` (own code, format in docs/figures.md)
 - layout (cljc): pure, the one list of the menu's and More's `pages` and of Today's `cards` (S36), and the rules for the athlete's choice (`arrange`:
   every item exactly once, a new one at its default place) · layout-data: keeps it in sync_state `layout_pages` and `layout_cards`, null while it is the default; `/api/layout`
   · views/arrange: the edit lists (`#/more?edit=1`, `#/?edit=1`); `app/arrange!` saves each tap, `views/today`'s `card` draws a card by its id
 - views/gear: the Gear page (`#/gear`, under More) with its dialogs (`[:ui :gear]`), `today-card` when something is due, and `chooser`, the bike or
   shoes of an activity, inside `views/feedback`
-- views/eating: the Eating page (`#/eating`, under More), `today-card`, `settings-card` and `way-card` (on the Athlete page)
+- views/eating: the Eating page (`#/eating`, under More), `today-card`, `settings-card` and `way-card` (on the Athlete page) · views/fuel: the plan's `card` (session page, Eating page), `habits-card` (usual g, sweat tests) and
+  `eaten`, the question in the feedback form
+- views/stretching: the Stretching page (`#/stretching`, under More): overview, routine (`?r=`, planned `&w=`), stretch (`?s=`) and guided mode;
+  also `plan-row`, `proposal-part` and `line` for Plan, Today, a day and the calendar · stretch-player: the guided mode's clock
+  (`[:ui :stretch-play]`), wake lock, ticks the planned routine off
 - views/peaks: the Peaks page (`#/peaks`, under More): stats, the download map (`square_map.cljs`: 1° squares, search), bagged peaks; the Map tab
   draws peaks like komoot: rounded triangles with a white outline (grey, bagged crimson), under the activity pins
 - cljc sport: pure, the sport family of a Garmin type key (`family`), the rides that count for power (`unassisted-ride?`,

@@ -144,8 +144,12 @@ Rules that exist more than once, with no test that holds all the copies together
   (`wiki-test` recalculates the worked examples only).
 - The wording of a rule in `training-principles.md` ↔ its item on the wiki's page, in three languages (`wiki-test` holds the rest).
 - Carbohydrate during a session: the "Fuel" lines of `training-principles.md` ↔ `eating/during-band` ↔ `docs/research/eating.md`, "During a session".
+- Fuel and drink: the drinking lines of `training-principles.md` (thirst, never so much that weight rises) ↔ `fuel/fluid`; the days before a race ↔ `eating/bands`, `:race`; both ↔
+  `docs/research/eating.md`. The ids of `fuel/suggestions` ↔ `eating/fuel-ids` (held by `fuel-test`) and are stored: never rename one.
 - Optional data: the column in `analysis/available` ↔ the `ui/has?` checks of the views that show it.
 - Privacy: the README's table ↔ the list at the top of docs/development.md ↔ the privacy entries of peaks and routing in docs/architecture.md.
+- The strength program: phases and repetitions in `coach.strength` ↔ the strength rules in `training-principles.md` ↔ the words on the page
+  (`weeks-card`). The exercises there ↔ `figures/strength.js` ↔ `exercise-texts` are held together by `figures-test`.
 - The route builder: which surfaces are paved, gravel or natural in `route/ground` ↔ in `resources/brouter/bike.brf` and `foot.brf`; the hundreds, tens
   and ones of `route/setting` ↔ the head comments and formulas there; the ground colours in `route-map`'s `light` and `dark` ↔ `--paved` … `--straight` in app.css.
 

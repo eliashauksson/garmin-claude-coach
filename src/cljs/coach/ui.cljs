@@ -256,6 +256,7 @@
    :nav-more       [[:circle {:cx 5 :cy 12 :r 1.5}] [:circle {:cx 12 :cy 12 :r 1.5}] [:circle {:cx 19 :cy 12 :r 1.5}]]
    :nav-map        [[:path {:d "M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"}]]
    :nav-plan       [[:rect {:x 5 :y 4 :width 14 :height 17 :rx 2}] [:path {:d "M9 3h6v3H9zM9 11h6M9 15h6"}]]
+   :stretch        [[:circle {:cx 5 :cy 9 :r 2}] [:path {:d "M8 11l5 2 1 6M13 13l7-2M14 19H4"}]]
    :play           [[:path {:d "M7 4.5v15l12-7.5z"}]]
    :nav-metrics    [[:path {:d "M5 21V11M12 21V4M19 21v-7"}]]
    :nav-settings   [[:circle {:cx 12 :cy 12 :r 3}]
@@ -544,6 +545,14 @@
                         (re-find #"^SWIM" id)      :swim
                         :else                      :run))))
 
+(defn stretch-icon [size]
+  (into [:svg {:aria-hidden "true" :width size :height size :viewBox "0 0 24 24" :fill "none" :stroke "currentColor"
+               :stroke-width 2.2 :stroke-linecap "round" :stroke-linejoin "round"}]
+        (icon-paths :stretch)))
+
+(defn stretch-chip "Marks a stretching routine, which is no session and has no sport." []
+  [:span.chip.stretch (stretch-icon 13) (t "Stretching")])
+
 (defn planned-swim? [session-id] (= :swim (:id (planned-family session-id))))
 
 (defn planned-brick-run? "The run of a brick, planned beside its ride in the same slot." [session-id]
@@ -594,7 +603,7 @@
 (defn planned-card
   "A planned session as a card: blue while planned, red once missed; the athlete's own with its mark and its
   estimated load."
-  [{:keys [id session_id title slot duration_min status own load_est] :as w} & [{:keys [class]}]]
+  [{:keys [id session_id title slot duration_min status own load_est strength_session] :as w} & [{:keys [class]}]]
   [:a.session.planned {:replicant/key (str "p" id) :href (str "#/workouts/" id)
                        :class (remove nil? [status (when own "extra") class])
                        :title (str slot " · " title)}
@@ -603,6 +612,7 @@
    (when (pos? duration_min) [:div.session-big (hms (* 60 duration_min))])
    (when-let [d (planned-distance w)] [:div.session-meta d])
    (when-let [up (climbing w)] [:div.session-meta up])
+   (when strength_session [:div.session-meta (t "Session {0}" strength_session)])
    (when own [:div.session-meta (str "≈ " load_est " TSS")])
    [:div.session-meta slot]
    (when own [:div (extra-tag)])

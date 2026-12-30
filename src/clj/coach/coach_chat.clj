@@ -8,6 +8,7 @@
             [coach.claude :as claude]
             [coach.debrief :as debrief]
             [coach.eating-data :as eating-data]
+            [coach.fuel-data :as fuel-data]
             [coach.plan :as plan]
             [coach.planner :as planner]
             [coach.season :as season]))
@@ -38,6 +39,10 @@ Output fields: `reply` (your answer) and `adjust_note`.")
   "
 Eating: `eating` holds what the app suggests for today and the next two days. Name the same amounts, and explain them
 from the training; don't work out others.
+- `long_sessions`: what the app plans to eat and drink in the next long session and the race, from what the athlete
+  likes and is used to; it goes before the usual range in `during`. When they name other likes, tell them to talk
+  about it with \"Tell the coach what you like\" on the Eating page. Never advise drinking beyond thirst or more than
+  they sweat.
 - Fit every food to `way_of_eating` and `avoids`, and to athlete.md where it says more (it can be newer). Respect the
   way they eat. On keto, say once what it costs in hard and long sessions when that is the question, not each time.
 - Never give a calorie target or a weight goal, never say that they eat too much, and never advise eating less, also
@@ -76,7 +81,8 @@ from the training; don't work out others.
                :signals (mapv #(select-keys % [:severity :message :principle])
                               (planner/open-signals ds today))
                :coach_notes (debrief/recent ds today 14 6))
-        (cond-> (eating-data/on? ds) (assoc :eating (eating-data/for-chat ds today))))))
+        (cond-> (eating-data/on? ds) (assoc :eating (assoc (eating-data/for-chat ds today)
+                                                             :long_sessions (fuel-data/for-chat ds today)))))))
 
 (defn request-messages
   "[[role text] ...] for the API: the last `max-messages` of the chat, the first one
