@@ -1,0 +1,71 @@
+**Draft, not approved.**
+
+# S39 plan: Suggested loops to new places, and over many peaks
+
+Planned by: Opus 5.6, 2026-12-30. Follows S26 (route builder).
+
+## Goal
+
+"Suggest a loop" gets a choice of what the loop is for: **Any** (as now), **New places** or **Peaks**.
+
+- **New places** looks at the athlete's heatmap and prefers roads and paths they haven't been on. Each suggestion says how much of it is new,
+  and the map shows the athlete's own tracks faintly below it.
+- **Peaks** puts as many summits on the way as the length allows. Each suggestion lists its peaks with their heights.
+
+Asked for by the user (2026-12-30): "it takes a look at your heat map where we have been, and it takes the route where you have not been, so you
+explore new regions. The second one is like peak maxing. So it maximizes the peaks on the route."
+
+## Choices for the user
+
+1. **Also for routes drawn by hand?** *Recommended:* yes. "Prefer new places" as a switch next to "Avoid climbs", and a button "Add a peak",
+   which takes the best summit near the way with each press and can be undone. Or: only for suggested loops, less to build.
+
+Decided by Claude, easy to change later: tracks of all sports count as "been there"; all summits count, with a switch "Only new ones" for those
+not reached yet; a loop over peaks may be up to a quarter longer than asked for and go up and down the same path.
+
+## Approach
+
+**What the trial showed** (real engine, roads and peaks; made-up tracks, 116 km around one town)
+- **New places works.** The engine can make circles on the map expensive to cross. With one on every 60 m of the tracks, the known part of 12 loops
+  of 15 km fell from 60 to 26 % on average, and 7 of them still had the right length. In the picture, 12 km: 25 % new before, 79 % after.
+- **It costs time.** With 900 km of tracks close by, one question took 3 to 4 s for 15 km and 10 s for 40 km. Circles of 70 m on every 100 m
+  took about a third off.
+- **Peaks works where there are some.** Today's loops hardly ever pass a summit. Choosing summits first and then routing through them gave 4 peaks on
+  17 km and 7 on 28 km in the hills, 1 or 2 on 15 km in high mountains, in 2 to 6 s.
+
+**New places.** `coach.explored` (new, pure) turns the tracks in `activity_metrics.track` into cells of 100 m. Only those the loop's circle can reach go to
+the engine, at most 2,500, the nearest to the start first. The engine's question, and with it the cache's key, gets these circles. The share of new
+ways is counted on the line itself: pieces further than 40 m from every track. Of loops of a good length those with the most new ways come first.
+
+**Peaks.** `coach.peak-loops` (new, pure) picks from the summits in the shared peak list: start with none, always add the one that
+costs the least detour, improve the order, stop at the length. Then the engine finds the real way; when it is too long, the most expensive summit goes, at
+most three times. A summit counts as in the app's own summit log: the way passes within 75 m. One no path leads to is left out.
+Alpine routes and via ferratas stay excluded, as now. Peaks are known only where their area has been downloaded; elsewhere the page says so.
+
+**Unchanged:** nothing about the tracks leaves the computer, since the engine runs on it. No new table, no new library. Each athlete sees only their own
+tracks and summits. A saved route stays as it was shown.
+
+## Tests
+
+- Cells and share of new ways: made-up straight tracks, where both can be worked out by hand.
+- Peak choice: a grid of made-up summits, small enough to compare with the best of all orders by trying every one.
+- API: another athlete's tracks don't count; a length or a purpose that doesn't exist is refused; no peaks loaded says so.
+- With the real engine, by script, not in the test run: the 12 loops of the trial, share of new ways and time; peaks at five starts.
+
+## Done when
+
+- `make lint`, `make test` and `make build` pass without warnings.
+- The trial's 12 loops of 15 km are on average at least 60 % new, and three suggestions come within 20 s, also with 900 km of tracks close by.
+- Belp 15 km gives at least 3 peaks, as in the trial; every peak listed is within 75 m of the way.
+- English, German and French; the page looked at on a computer and at a phone's width; README and user guide.
+- The user has had a look, on their own heatmap.
+
+## Risks
+
+- S38 (sharing a route) changes the same page. Whichever is merged second merges the other in first.
+- A heatmap so dense that everything near the start is known: the loop then has the most new ways there are, and the figure says how few.
+- Long loops (200 km and more) with "New places" may take longer than the engine's limit of 25 s. If so, that choice gets its own longest length.
+
+## Out of scope
+
+Routes over several days, "tiles" or squares to collect, other athletes' heatmaps, new regions far away from the start.
