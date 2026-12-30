@@ -362,7 +362,7 @@
     (testing "only new ones"
       (jdbc/execute! ds ["INSERT INTO summits (peak_id, date, source, created_at) VALUES (2, '2026-01-01', 'manual', 'x')"])
       (is (= #{[7.0 46.0] [7.0 46.05] [7.03 46.02]}
-             (set (:points (:loop (ask {:km 15 :only_new true})))))))
+             (set (:points (:loop (ask {:km 18 :only_new true})))))))
     (testing "a summit no path leads to is left out"
       (with-redefs [routing/answer (fn [p s ps]
                                      (when (some #{[7.04 46.05]} ps) (throw (ex-info "no way" {:kind :no-way})))
@@ -375,13 +375,21 @@
         (reset! @#'routes/found {})
         (is (= #{"P1" "P3"} (set (names (:figures (:loop (ask {:km 15})))))))))))
 
+(deftest peaks-on-the-way
+  (let [figures #(:figures (second ((app (temp-db)) :post "/find" draft)))]
+    (is (= [] (:peaks (figures))))
+    ;; 0.0009 degrees of longitude are 70 m here, 0.0011 are 85: the summit log counts up to 75
+    (doseq [[id lon lat] [[1 7.0009 46.07] [2 7.0 46.05] [3 7.0011 46.03]]] (peak! id lon lat 500))
+    (is (= [{:name "P2" :ele 500} {:name "P1" :ele 500}] (:peaks (figures)))
+        "in the order of the way, also in the middle of 11 km without a point of the line")))
+
 (deftest adding-a-peak
   (let [send (app (temp-db)) add #(second (send :post "/peak" (merge draft %)))]
     (is (= {:peak nil :no_peaks true} (add {})))
     (area!)
     (is (= {:peak nil} (add {})))
     ;; the way is a meridian of 11 km: 1.65 km to each side
-    (doseq [[id lon lat] [[1 7.0 46.0005] [2 7.015 46.03] [3 7.01 46.07] [4 7.03 46.05]]] (peak! id lon lat 500))
+    (doseq [[id lon lat] [[1 7.0 46.0005] [2 7.015 46.03] [3 7.01 46.07] [4 7.035 46.02]]] (peak! id lon lat 500))
     (let [{:keys [peak points]} (add {})]
       (is (= {:name "P3" :ele 500} peak) "P1 is on the way already, P2 is further off")
       (is (= [[7.0 46.0] [7.01 46.07] [7.0 46.1]] points))
