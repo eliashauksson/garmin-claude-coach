@@ -79,7 +79,7 @@ Shopping list (unless chosen), own recipes, pictures, snacks, logging, prices, i
 - **Asked for after the first look (2026-12-30):** a page with all recipes (`#/recipes`, from the Wiki, the Eating page and Settings): search by name or
   ingredient, by meal, favourites, "Not for me"; both marks can be changed there. It takes the place of the list of hidden recipes in Settings. Its
   amounts are usual portions. Recipes that hold something the athlete leaves out are only counted, not listed.
-- **Where it stopped:** approved after the second look (2026-12-30); documents written, reviews running. Then the merge.
+- **Where it stopped:** approved after the second look (2026-12-30); documents and both reviews done, 942 tests pass from a clean checkout. Waits for the approval of the merge.
 - **Reviews (2026-12-30).** The reviewer's findings, all fixed: the two days before a race weren't in the measured portions, and a 90 kg athlete missed up to 47 g
   at breakfast (dates now fill the rest, and beans and lentils come last on those days); a search didn't find the banana that only comes on days with much training; berries had
   two values; with the amounts off nothing said that a day asks for a bigger portion; "Good for" and the minerals had weak tests (now from the database's file and EFSA's values).
