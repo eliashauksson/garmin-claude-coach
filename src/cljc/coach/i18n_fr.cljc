@@ -4005,7 +4005,7 @@
    "This takes about a minute. You can leave the page." "Cela prend environ une minute. Tu peux quitter la page."
    "Throw away" "Abandonner"
    "Throw away what you wrote down for this session?" "Abandonner ce que tu as noté pour cette séance ?"
-   "Trains: {0} (orange on the figure)" "Travaille : {0} (en orange sur la figure)"
+   "Trains: {0} (red on the figure)" "Travaille : {0} (en rouge sur la figure)"
    "Trunk and hips" "Tronc et hanches"
    "Trunk and hips: fewer injuries in new runners" "Tronc et hanches : moins de blessures en débutant la course"
    "Turn it down" "Refuser"

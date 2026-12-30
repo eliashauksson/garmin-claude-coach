@@ -2,11 +2,12 @@
 
 One person, drawn on a canvas from a small 3D skeleton. The drawing is our own: no library, no pictures from others.
 
-- `resources/public/figures/figure.js`: the figure itself, and `MOVES`, the empty list of moves.
+- `resources/public/figures/figure.js`: the skeleton, the canvas, the timing, and `MOVES`, the empty list of moves.
+- `resources/public/figures/body.js`: the body around the skeleton, its clothes and muscles, and how they are drawn.
 - `resources/public/figures/strength.js`: the moves of the strength exercises. Another set of moves is another file that adds to `MOVES`.
 - `resources/public/figures/stretches.js`: the stretches.
 - `coach.exercise-texts` and `coach.stretch-texts`: the words for each move. `coach.views.figure` shows both.
-- `test/figures.mjs`, called by `coach.figures-test`: no limb changes its length, hands and feet reach their places, nothing is in the floor. It checks every move that a file imported there adds.
+- `test/figures.mjs`, called by `coach.figures-test`: no limb changes its length, hands and feet reach their places, nothing is in the floor, what is in front hides what is behind, and the trousers and muscles are where they belong. It checks every move that a file imported there adds.
 
 ```js
 import { Figure } from '/figures/figure.js';
@@ -18,6 +19,15 @@ f.stop();                               // when the canvas goes away
 ```
 
 The canvas needs a size in CSS and the colours `--fig-*` (`app.css`), as plain colours for each theme. Dragging turns the figure. Where the device asks for less motion, it stands still at the turning point.
+
+## The body
+
+`person` in `body.js` puts a closed skin around the joints: the trunk along the spine, the limbs along their bones. `Picture` draws it with a depth for every pixel, so nothing that lies behind can show in front, from any side.
+
+- **Clothes** are regions of that skin, not shapes of their own: the trousers end 0.2 m below the hip, the sleeve 0.135 m below the shoulder.
+- **Muscles** are regions too, with their fibres. On a limb each is a spindle in a list (`THIGH_M`, `SHIN_M`, `UPPER_M`, `DELT_M`): from where to where along the bone, round which angle, how wide. Those of the trunk are in `trunkMuscles`. They follow anatomy pictures by eye, not measurements. All of them shape the body; those of the move are red.
+- **The small body** in the corner shows the same muscles from the front and from behind, because in many moves they are turned away. The figure makes room for it. While a mistake is shown there is no red muscle, only the ring.
+- A device that takes more than 20 ms for a picture gets a coarser one. A figure is drawn at most about 30 times a second.
 
 ## A move
 
@@ -46,4 +56,4 @@ A pose:
 | `mat`, `box`, `boxes`, `lines` | The mat, benches and steps (two corners), bands (`['hand1', [x, y, z]]`) |
 | `mark` | A red ring: `['knee', 0, 1]` |
 
-Knees and elbows are worked out from these. Shin and thigh are 0.43 m, the trunk 0.50, the upper arm 0.29, the forearm 0.26. An ankle flat on the floor is at y 0.09. Areas: quad ham glute calf back core arm chest hipfront inner side cuff shin; with a 1 behind (`hipfront1`) only the right side.
+Knees and elbows are worked out from these. Shin and thigh are 0.43 m, the trunk 0.50, the upper arm 0.29, the forearm 0.26. An ankle flat on the floor is at y 0.09. Areas: quad ham glute calf soleus (the lower calf) shin inner hipfront core side chest back cuff (behind the shoulder) delt biceps triceps; with a 1 behind (`hipfront1`) only the right side.

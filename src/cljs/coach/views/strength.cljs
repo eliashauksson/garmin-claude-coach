@@ -438,7 +438,7 @@
        [:div.empty (t "This exercise isn't in the list.")]
        (list
         [:h1 {:replicant/key "h"} (t (:name d))]
-        [:p.sub {:replicant/key "works"} (t "Trains: {0} (orange on the figure)" (t (:works d)))]
+        [:p.sub {:replicant/key "works"} (t "Trains: {0} (red on the figure)" (t (:works d)))]
         [:div {:replicant/key id}
          (figure/stage (merge fig {:move id :label (t (:name d)) :mistake-label (some-> m :what t)}))
          (figure/controls fig [:strength :fig])]

@@ -68,4 +68,6 @@ Decided while building:
 - **The week's goal:** skipped sessions drop out, missed ones stay. Strength without a planned session counts once a day. A routine started without a plan isn't stored anywhere, so it isn't counted.
 - Texts are by Claude: Codex is missing in the cloud.
 
+**After the first look (2026-12-30)** the user found trousers behind the leg and the red muscle areas unconvincing, so the figures' drawing was replaced: one closed body with a depth per pixel, muscles in their anatomical shape, and a small body from the front and from behind in the corner (`docs/figures.md`). The poses are unchanged; the first view of hip_flexor, hamstring_strap, figure_four, hipside and hipthrust is turned, so that the muscle is seen. `docs/img/stretching.png` still shows the old figure and needs retaking.
+
 Not checked: how the sounds are heard on a real phone, Safari.

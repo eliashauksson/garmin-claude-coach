@@ -62,14 +62,14 @@ Object.assign(MOVES, {
     beat: [2, 8, 1.6, 0.6],
     hold: 1,
     sides: 1,
-    mus: ['calf1'],
+    mus: ['soleus1'],
     bad: ['cave'],
     from: wall(-0.06, 0.88, 4, -0.2, 0.05),
     to: wall(0.03, 0.74, 10, -0.2, 0.05),
     wrong: { cave: { ...wall(0.03, 0.74, 10, -0.2, -0.7), mark: ['knee', 1] } },
   },
   hip_flexor: {
-    yaw: -14,
+    yaw: 40,
     beat: [2.2, 8, 1.6, 0.6],
     hold: 1,
     sides: 1,
@@ -123,7 +123,7 @@ Object.assign(MOVES, {
     }),
   },
   hamstring_strap: {
-    yaw: -24,
+    yaw: 35,
     beat: [2.6, 8, 2, 0.6],
     hold: 1,
     sides: 1,
@@ -151,7 +151,7 @@ Object.assign(MOVES, {
     },
   },
   figure_four: {
-    yaw: 55,
+    yaw: 22,
     beat: [2.4, 8, 2, 0.6],
     hold: 1,
     sides: 1,
@@ -214,7 +214,7 @@ Object.assign(MOVES, {
     yaw: 14,
     beat: [2.4, 1.6, 2.2, 0.5],
     sides: 1,
-    mus: ['chest1'],
+    mus: ['chest1', 'back1'],
     bad: [],
     pose: (u) => {
       const a = mix(0, 165, u);
@@ -283,7 +283,7 @@ Object.assign(MOVES, {
     yaw: -14,
     beat: [1.4, 0.6, 1.4, 0.4],
     sides: 1,
-    mus: ['calf1'],
+    mus: ['soleus1'],
     bad: ['heel'],
     pose: (u, m) => ({
       mark: m ? ['ankle', 1] : null,

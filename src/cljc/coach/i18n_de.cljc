@@ -4003,7 +4003,7 @@
    "This takes about a minute. You can leave the page." "Das dauert etwa eine Minute. Du kannst die Seite verlassen."
    "Throw away" "Verwerfen"
    "Throw away what you wrote down for this session?" "Verwerfen, was du für diese Einheit eingetragen hast?"
-   "Trains: {0} (orange on the figure)" "Trainiert: {0} (orange an der Figur)"
+   "Trains: {0} (red on the figure)" "Trainiert: {0} (rot an der Figur)"
    "Trunk and hips" "Rumpf und Hüfte"
    "Trunk and hips: fewer injuries in new runners" "Rumpf und Hüfte: weniger Verletzungen bei Laufanfängern"
    "Turn it down" "Ablehnen"
