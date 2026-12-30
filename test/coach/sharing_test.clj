@@ -80,7 +80,7 @@
     (testing "not where sharing isn't set up"
       (with-sharing nil
         (fn []
-          (is (= [400 {:error "Links aren't set up on this computer."}] (send :post path {})))
+          (is (= [400 {:error "Link sharing is off on this computer."}] (send :post path {})))
           (is (empty? (db/shared-codes ds))))))
     (with-sharing set-up
       (fn []
@@ -131,7 +131,7 @@
           (is (= (str "Tea &amp; &lt;b&gt;&quot;cake&quot;&lt;/b&gt; © OpenStreetMap contributors · OpenFreeMap · Terrain © Mapterhorn Gravel "
                       "Tea &amp; &lt;b&gt;&quot;cake&quot;&lt;/b&gt; Distance 11.1 km Climbing 100 m Descent 40 m Highest point 600 m "
                       "Paved 50% Gravel 50% Download GPX Open the GPX file in your sports app, or put it on your watch or bike "
-                      "computer. Nobody has checked this route: watch out for closures, weather and private ground.")
+                      "computer. Nobody has checked this route. Watch for closures, weather and private property.")
                  (str/trim (str/replace (str/replace page #"<[^>]*>" " ") #"\s+" " ")))
               "every word on it: no athlete, no time, no date")
           (is (not (re-find #"1234|created|points\\?\":" page)) "nor in what isn't seen")
@@ -209,8 +209,10 @@
 
 (deftest errors-say-nothing
   (let [r (atom nil)]
-    (with-out-str (reset! r ((site/handler (fn [_] (throw (ex-info "SELECT secret" {}))))
-                             {:request-method :get :uri "/r/AAAAAAAAAAAAAAAAAAAAAA" :headers {}})))
+    (with-sharing set-up
+      (fn []
+        (with-out-str (reset! r ((site/handler (fn [_] (throw (ex-info "SELECT secret" {}))))
+                                 {:request-method :get :uri "/r/AAAAAAAAAAAAAAAAAAAAAA" :headers {}})))))
     (is (= [500 "Something went wrong."] ((juxt :status :body) @r)))))
 
 (deftest too-many-requests
@@ -233,11 +235,36 @@
           (with-out-str
             (site/start! main (constantly [nil "anna"]))
             (context/with-athlete "anna" #(site/start! anna (constantly [nil "anna"]))))
-          (doseq [ds [main anna]]
-            (is (= 200 (fetch (str "/r/" (code-of (sharing/share! ds (save-route! ds "Route") nil)))))))
+          (let [codes (into {} (for [[ds route-name] [[main "Main's way"] [anna "Anna's way"]]
+                                     :let [id (save-route! ds route-name)]]
+                                 [route-name (code-of (sharing/share! ds id nil))]))
+                page  #(:body (visit [main anna] (str "/r/" (codes %))))]
+            (doseq [[_ code] codes] (is (= 200 (fetch (str "/r/" code)))))
+            (is (str/includes? (page "Main's way") "<h1>Main&#39;s way</h1>"))
+            (is (str/includes? (page "Anna's way") "<h1>Anna&#39;s way</h1>")))
+          (testing "through the dashboard, an athlete reaches only their own routes"
+            (let [id (save-route! main "Second way") link (sharing/share! main id nil)]
+              (doseq [method [:post :delete]]
+                (is (= 404 (first ((api-of anna) method (str "/saved/" id "/share") {})))))
+              (is (= 200 (fetch (str "/r/" (code-of link)))))))
           (is (= 404 (fetch "/api/overview")))
           (finally (site/stop!)))
         (is (thrown? java.net.ConnectException (fetch "/")))))))
+
+(deftest links-close-with-the-settings
+  (let [ds (temp-db)
+        path (with-sharing set-up #(str "/r/" (code-of (sharing/share! ds (save-route! ds "Route") nil))))]
+    (is (= 200 (with-sharing set-up #(:status (visit [ds] path)))))
+    (is (= 404 (with-sharing nil #(:status (visit [ds] path)))))
+    (is (= 200 (with-sharing set-up #(:status (visit [ds] path)))) "and open with them again")))
+
+(deftest no-link-for-a-route-that-is-gone
+  (with-sharing set-up
+    (fn []
+      (let [ds (temp-db) id (save-route! ds "Route")]
+        (db/delete-route! ds id)
+        (is (nil? (sharing/share! ds id {:picture (base64 jpeg)})))
+        (is (= {} (db/shared-codes ds)))))))
 
 (deftest no-links-without-their-pages
   (with-open [other (ServerSocket. 0 1 (java.net.InetAddress/getByName "127.0.0.1"))]
@@ -270,4 +297,9 @@
                           (parse-double (second (re-find (re-pattern (str "<image [^>]*\\b" k "=\"([^\"]+)")) svg))))]
           (is (= w h)) (is (< (abs (- 0.75 (/ 1000 w))) 0.001))
           (is (< (abs (- 500 (+ x (/ w 2)))) 2)) (is (< (abs (- 500 (+ y (/ h 2)))) 2))))))
+  (testing "a way straight north or east has a box too, or the browser shows nothing"
+    (doseq [end [[7.0 46.1 0 0] [7.1 46.0 0 0] [7.0 46.0 0 0]]
+            :let [svg (site/sketch [[7.0 46.0 0 0] end] nil)]
+            side (map parse-double (rest (re-find #"viewBox=\"0 0 ([^ ]+) ([^ ]+)\"" svg)))]
+      (is (pos? side) end)))
   (is (seq (drawn (site/sketch [[7.0 46.0 0 0] [7.0 46.0 0 0]] nil))) "a route that goes nowhere breaks nothing"))

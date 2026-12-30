@@ -61,8 +61,9 @@
 
 (defn share!
   "Gives the saved route `id` a link, or keeps the one it has with new pictures: `:picture` for the apps it
-  is sent with and `:backdrop` for the page, both base64 or nil. Returns the address."
+  is sent with and `:backdrop` for the page, both base64 or nil. Returns the address; nil when the
+  route is gone."
   [ds id {:keys [picture backdrop]}]
-  (let [s (or (when (can-share?) (settings)) (throw (ex-info (i18n/t "Links aren't set up on this computer.") {})))]
+  (let [s (or (when (can-share?) (settings)) (throw (ex-info (i18n/t "Link sharing is off on this computer.") {})))]
     (db/share-route! ds id (new-code) {:picture (picture-bytes picture) :backdrop (picture-bytes backdrop)})
-    (url-of s ((db/shared-codes ds) id))))
+    (when-let [code ((db/shared-codes ds) id)] (url-of s code))))

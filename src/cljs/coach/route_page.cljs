@@ -373,27 +373,31 @@
 (defn- sharing! []
   (set-now! #(if (:sharing-panel %) (dissoc % :sharing-panel) (-> % (dissoc :sending) (assoc :sharing-panel {})))))
 
+(defn- linking!
+  "Runs `f`, a promise that makes or ends a link and gives the new list of routes. Closing the panel doesn't forget
+  that it runs: a second one meanwhile could bring back a link just ended."
+  [f]
+  (when-not (:linking? (now))
+    (set-now! assoc :linking? true)
+    (panel! :error nil)
+    (-> (f)
+        (.then (fn [{:keys [routes]}] (set-now! assoc :saved routes)))
+        (.catch #(panel! :error (.-message %)))
+        (.finally #(set-now! assoc :linking? false)))))
+
 (defn- link!
   "Makes the link of the route on the map, which is saved first. A route without pictures is shared too."
   []
   (let [{:keys [found] :as s} (now) id (saved-id s)]
     (if (nil? id)
       (set-now! assoc :naming {:id nil :value (title s) :then :share})
-      (do (panel! :busy? true :error nil)
-          (-> (route-picture/make (:line found) (:figures found))
-              (.then (fn [pictures] (send! "POST" (str "/saved/" id "/share") pictures)))
-              (.then (fn [{:keys [routes]}]
-                       (set-now! assoc :saved routes)
-                       (panel! :busy? false)))
-              (.catch #(panel! :busy? false :error (.-message %))))))))
+      (linking! #(-> (route-picture/make (:line found) (:figures found))
+                     (.then (fn [pictures] (send! "POST" (str "/saved/" id "/share") pictures))))))))
 
 (defn- unlink! []
   (when-let [id (saved-id (now))]
-    (when (js/confirm (t "Stop sharing? The link you sent will no longer work."))
-      (panel! :busy? true :error nil)
-      (-> (send! "DELETE" (str "/saved/" id "/share") nil)
-          (.then (fn [{:keys [routes]}] (set-now! assoc :saved routes) (panel! :busy? false)))
-          (.catch #(panel! :busy? false :error (.-message %)))))))
+    (when (js/confirm (t "Stop sharing? The link you sent will stop working."))
+      (linking! #(send! "DELETE" (str "/saved/" id "/share") nil)))))
 
 (defn can-share-link? "Whether this browser has a share sheet." [] (some? (.-share js/navigator)))
 
@@ -401,7 +405,7 @@
   (-> (js/Promise. (fn [ok] (ok (.writeText js/navigator.clipboard (shared-url (now))))))
       (.then #(note! (t "Link copied.")))
       ;; the address stands in the panel, to be marked by hand
-      (.catch #(note! (t "The browser didn't let the app copy. Mark the link and copy it.")))))
+      (.catch #(note! (t "Your browser blocked copying. Select the link and copy it yourself.")))))
 
 (defn- share-link! []
   (let [s (now)]

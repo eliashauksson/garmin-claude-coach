@@ -211,14 +211,10 @@ recoveries, cool-down) with its targets, and four mornings with what the app sug
 - Explore 3D, satellite and swisstopo maps. See distance, climbing, surfaces, elevation profile and estimated
   time. General estimates become personal once you’ve recorded 5 activities
   longer than 3 km in that sport within the past year.
-- **Share a route:** make a link and send it with WhatsApp or any other app. Friends see the map, the height profile and
-  the GPX file in their browser, without an account. It needs the app on a server with
-  [links switched on](docs/server.md#12-links-to-planned-routes-optional); you can end a link at any time.
-  For Strava and Komoot, the app saves the GPX file and opens their upload page.
-- Save, rename or download routes as GPX. Connect Garmin or COROS in Settings to send routes.
-  Garmin Connect saves a private course for your device’s next sync. In the COROS app,
-  open the route and tap *Sync with Your Device*. We tried one Garmin watch.
-  Tests for COROS and repeat sends used simulated replies only.
+- **Share a route:** send a link via WhatsApp or another app. Friends see the map and height profile and download
+  the GPX file in their browser without an account. No app or Tailscale needed. Links require
+  [server sharing](docs/server.md#12-links-to-planned-routes-optional). Stop sharing anytime. For Strava and Komoot,
+  the app saves the GPX file and opens their upload page.
 
 ### ⛰️ Peak bagging for the whole planet
 
@@ -383,7 +379,7 @@ The guide also covers more athletes on one server.
 | Goes out | Why |
 |---|---|
 | Garmin Connect / COROS | reading your data, and sending a workout or a whole planned route (start and finish included, so often your home) only when you press *Send* |
-| Everyone with a link you made | that planned route: its name, map, start and finish, figures and GPX file, until you stop sharing it. Whoever opens the page loads its map from OpenFreeMap and Mapterhorn |
+| Everyone with a link you made | until you stop sharing: that route's name, sport, map, height profile, start (often home), finish, figures and GPX file. No athlete names, times or activities. OpenFreeMap and Mapterhorn receive viewers' map requests |
 | Claude API | the coach: training summaries, what you write in a chat, your athlete document and plans, including names you give your own sessions, your strength program, its goal and equipment, what you lifted and your requests to build or change the program; in a chat, while the eating suggestions are on, also those, with how you eat, what you avoid and your plans for long sessions, what you ate in long sessions and how your stomach was (the weekly plan gets these last two as well); for a year's review, when you ask for one, the year's numbers and the names of the summits you reached. Once a day also a look at the list of Claude models and, when there is a new one or the API rejects one, a made-up test request: no personal data |
 | Map tile servers (including OpenFreeMap) | the map area you look at or fly over, including views in the route builder, and the places of your recorded tracks in the animation Place by place (OpenStreetMap) |
 | GitHub | one download of the routing program BRouter on your first route |
@@ -393,10 +389,10 @@ The guide also covers more athletes on one server.
 | Mapterhorn | the elevation tiles of downloaded peak squares, to put summits on the top of the terrain, and terrain for the map area you look at in 3D or fly over, plus elevation tiles roughly 7 km wide crossed by straight route segments, and elevation tiles for the area around the start when you ask for a loop that avoids or seeks climbs |
 
 Your GPS tracks, health data and plans **never leave your machine** except as summaries sent to
-Claude. Only the service where you press *Send* and the people with a link you made get your planned route.
+Claude. Only link holders and the service you choose with *Send* receive your planned route.
 Claude never gets it.
-The app listens only on `127.0.0.1`. If you switch on links to routes on a server, Tailscale makes those pages, and nothing
-else, reachable from the internet.
+The app listens only on `127.0.0.1`. Enabling server sharing makes only linked route pages
+public through Tailscale.
 
 ## Built with
 

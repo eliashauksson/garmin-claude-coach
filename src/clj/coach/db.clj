@@ -864,10 +864,11 @@
   "Gives the route a link with `code`, or keeps the one it has. `picture` and `backdrop` (JPEG bytes) take the
   place of the earlier ones unless they are nil."
   [ds id code {:keys [picture backdrop]}]
-  (jdbc/execute! ds ["INSERT INTO shared_routes (code, route_id, picture, backdrop, created_at) VALUES (?, ?, ?, ?, ?)
+  (jdbc/execute! ds ["INSERT INTO shared_routes (code, route_id, picture, backdrop, created_at)
+                      SELECT ?, id, ?, ?, ? FROM routes WHERE id = ? -- none for a route deleted meanwhile
                       ON CONFLICT(route_id) DO UPDATE SET picture  = coalesce(excluded.picture, picture),
                                                           backdrop = coalesce(excluded.backdrop, backdrop)"
-                     code id picture backdrop (now)]))
+                     code picture backdrop (now) id]))
 
 (defn shared-codes "{route-id code} of the routes with a link." [ds]
   (into {} (map (juxt :route_id :code)) (query ds ["SELECT route_id, code FROM shared_routes"])))

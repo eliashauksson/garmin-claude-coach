@@ -552,15 +552,16 @@ the address), `--user NAME` (when the app runs as another user than `coach`).
 ---
 
 ## 12. Links to planned routes (optional)
-In the route builder, **Share route › Create link** makes a page that friends open without Tailscale and without an account:
-the map, the height profile and the GPX file. For that, one more address of your server has to be open to the internet,
-through [Tailscale Funnel](https://tailscale.com/docs/features/tailscale-funnel) (in every Tailscale plan, still a beta).
+Sharing is off by default. [Tailscale Funnel](https://tailscale.com/docs/features/tailscale-funnel) (beta, all plans)
+opens port 10000 for linked routes. In the builder, **Share route › Create link** publishes a browser page with a map,
+height profile and GPX download. Friends need no account, app or Tailscale.
 
-**What becomes public:** only pages of routes you made a link for, on port 10000. They come from a small server of their
-own inside the app that knows nothing else; the dashboard stays on its private address. A link holds 128 random bits,
-so nobody finds one by trying. Everybody who has a link sees the route with its start, and your server's Tailscale name.
+**What becomes public:** only linked pages. A dedicated server inside the app knows only those pages and listens only on
+`127.0.0.1`, port 8079. The dashboard stays private. Links reveal your server's Tailscale name and resist guessing
+(128 random bits). Anyone with one sees the start (often home), finish, route name, sport, distance, climbing, descent,
+highest point and surfaces.
 
-**Switch it on.** Log in with `ssh coach-admin` and run, with your own address:
+**Switch it on** for all athletes. Use `ssh coach-admin` and substitute your address:
 ```sh
 tailscale funnel --bg --https=10000 8079      # opens a link the first time: allow Funnel there
 echo '{:url "https://coach.tail1234.ts.net:10000" :port 8079}' \
@@ -568,13 +569,13 @@ echo '{:url "https://coach.tail1234.ts.net:10000" :port 8079}' \
 chown coach: /home/coach/.local/share/garmin-coach/sharing.edn
 systemctl --user -M coach@ restart garmin-coach
 ```
-Or run the setup script again with `--share`. `tailscale funnel status` must show **10000** as "Funnel on" and the
-dashboard's address as "tailnet only". It counts for all athletes on the server.
+Or rerun the setup script with `--share`. Check that `tailscale funnel status` shows **10000** as "Funnel on" and the
+dashboard's address as "tailnet only".
 
-**Stop one link:** open the route, then **Share route › Stop sharing**. Deleting the route ends its link too.
-Restoring a backup brings back the links it holds.
+**Stop one link** anytime with **Share route › Stop sharing** on that route. Deleting the route also ends its link.
+Restoring a backup reactivates the links it holds, also those you stopped since: stop them again.
 
-**Switch it off for all:** `tailscale funnel --https=10000 off`, then delete `sharing.edn` and restart the app.
+**Switch it off for all** with `tailscale funnel --https=10000 off`. Delete `sharing.edn` and restart the app.
 If you switch it on again later, the links you haven't stopped work again.
 
 ---

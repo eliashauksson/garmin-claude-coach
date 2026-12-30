@@ -308,15 +308,15 @@
 
 (def ^:private import-steps
   "What is left to do on the page of the other app."
-  {"strava" (tk "The GPX file is saved, and Strava opens in a new tab. Upload the file there and save the route.")
-   "komoot" (tk "The GPX file is saved, and Komoot opens in a new tab. Choose the file there, then “Plan a route”.")})
+  {"strava" (tk "GPX file saved. Strava opens in a new tab. Upload the file there and save the route.")
+   "komoot" (tk "GPX file saved. Komoot opens in a new tab. Select the file there, then “Plan a route”.")})
 
 (defn- share-panel
   "What can be done with the route on the map: a link for others, its GPX file, other apps."
-  [{:keys [sharing-panel can-link?] :as s}]
-  (let [url (page/shared-url s) {:keys [busy? error app]} sharing-panel]
+  [{:keys [sharing-panel can-link? linking?] :as s}]
+  (let [url (page/shared-url s) {:keys [error app]} sharing-panel busy? linking?]
     [:div.send-panel.route-share {:replicant/key "share" :role "group" :aria-label (t "Share route")
-                                  :data-now (hash [sharing-panel url])
+                                  :data-now (hash [sharing-panel url busy?])
                                   :replicant/on-render (fn [{:replicant/keys [life-cycle node]}]
                                                          (when-not (= :replicant.life-cycle/unmount life-cycle)
                                                            (.scrollIntoView ^js node #js {:block "nearest"})))}
@@ -326,7 +326,7 @@
        url
        [:div.route-link {:replicant/key "link"}
         [:a {:href url :target "_blank" :rel "noopener"} url]
-        [:p.sub (t "Everyone with this link sees the route, its start and its finish. You can stop sharing at any time.")]
+        [:p.sub (t "Anyone with the link can see the route, including start and finish. You can stop sharing anytime.")]
         [:div.route-link-acts
          (when (page/can-share-link?)
            [:button.btn-ink {:type "button" :on {:click [[:route :share-link]]}} (t "Share link")])
@@ -335,15 +335,16 @@
         [:button.link {:type "button" :disabled (boolean busy?) :on {:click [[:route :unlink]]}} (t "Stop sharing")]]
        can-link?
        [:div.route-link {:replicant/key "no-link"}
-        [:p.sub (t "Friends open the link in their browser. They see the map and can download the GPX file. Everyone with the link sees where the route starts, often your home.")]
+        [:p.sub (t "Friends can open the link in their browser, see the map and download the GPX file. Anyone with the link sees your starting point, often your home.")]
         [:div.route-link-acts
          [:button.btn-ink {:type "button" :disabled (boolean busy?) :on {:click [[:route :link]]}}
-          (if busy? (t "Making the link…") (t "Create link"))]]]
+          (if busy? (t "Creating link…") (t "Create link"))]]]
        :else
        [:p.sub {:replicant/key "cannot"}
-        (t "Links need the app on a server, with sharing set up there. The server guide explains how.")])
+        (t "Links require a server running the app with sharing enabled. See the server guide.")])
      (when error [:div.route-error {:replicant/key "error" :role "alert"} error])
      [:div.route-apps {:replicant/key "apps"}
+      [:button.btn {:type "button" :on {:click [[:route :device nil]]}} (t "Send to device")]
       [:button.btn {:type "button" :on {:click [[:route :gpx]]}} (t "GPX file")]
       [:button.btn {:type "button" :on {:click [[:route :to-app "strava"]]}} "Strava"]
       [:button.btn {:type "button" :on {:click [[:route :to-app "komoot"]]}} "Komoot"]]
@@ -506,7 +507,7 @@
           [:button.btn {:type "button" :on {:click [[:route :download [square]]]}} (t "Download again")])
         (when failed [:div.route-error failed])]))
    (when error [:div.route-error error])
-   [:p.sub (t "Each square is 5° wide and named after its south-west corner. Roads and paths come from OpenStreetMap. Each square downloads once, after you approve the download size. If roads or paths change, download the square again to update it. BRouter finds your route on the computer running the app. Your route leaves the app only when you send it to a device or share it.")]])
+   [:p.sub (t "Each square is 5° wide and named after its south-west corner. Roads and paths come from OpenStreetMap. Each square downloads once, after you approve the download size. If roads or paths change, download the square again to update it. BRouter finds your route on the computer running the app. Your route leaves the app only if you share it or send it to a device.")]])
 
 (defn- last-start
   "Where the newest activity with GPS began, [lon lat]."

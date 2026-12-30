@@ -97,9 +97,11 @@
         [y0 y1]   (apply (juxt min max) (map second places))
         scale     (/ 1000.0 (max (- x1 x0) (- y1 y0) 1e-9))
         number    #(route/fixed (* scale %) 1)
+        box       (fn [from to] (route/fixed (max 1.0 (* scale (- to from))) 1))
         place     (fn [from to] (route/fixed (- (/ (* scale (- to from)) 2) (/ route/backdrop-side 2)) 1))
         point     (fn [p] (let [[x y] (mercator p)] (str (number (- x x0)) "," (number (- y y0)))))]
-    (str "<svg class=\"sketch\" viewBox=\"0 0 " (number (- x1 x0)) " " (number (- y1 y0)) "\" aria-hidden=\"true\">"
+    ;; a box without width or height would show nothing at all, as for a way straight to the north
+    (str "<svg class=\"sketch\" viewBox=\"0 0 " (box x0 x1) " " (box y0 y1) "\" aria-hidden=\"true\">"
          (when backdrop
            (str "<image href=\"" backdrop "\" x=\"" (place x0 x1) "\" y=\"" (place y0 y1) "\" width=\""
                 (route/fixed route/backdrop-side 1) "\" height=\"" (route/fixed route/backdrop-side 1) "\"/>"))
@@ -149,12 +151,12 @@
                 (esc (say (i18n/tk "Elevation along the route, with the surface shown below"))) "\"></svg>"
                 "<a class=\"download\" href=\"" path "/route.gpx\" download>"
                 (esc (say (i18n/tk "Download GPX"))) "</a>"
-                "<p class=\"hint\">" (esc (say (i18n/tk "Open the GPX file in your sports app, or put it on your watch or bike computer.")))
-                " " (esc (say (i18n/tk "Nobody has checked this route: watch out for closures, weather and private ground."))) "</p>"
+                "<p class=\"hint\">" (esc (say (i18n/tk "Open the GPX file in your sports app or transfer it to your watch or bike computer.")))
+                " " (esc (say (i18n/tk "Nobody has checked this route. Watch for closures, weather and private property."))) "</p>"
                 "</section></main>"))))
 
 (defn- gone [lang]
-  (let [text (i18n/translate lang (i18n/tk "This link doesn't lead to a route (any more).") [])]
+  (let [text (i18n/translate lang (i18n/tk "This route link is invalid or no longer works.") [])]
     (shell lang text "" (str "<main class=\"gone\"><h1>" (esc text) "</h1></main>"))))
 
 ;; ---------------------------------------------------------------------------
@@ -215,7 +217,8 @@
     (or (when (= :get request-method)
           (cond
             (files asset) (file-answer asset (str/includes? (get headers "accept-encoding" "") "gzip"))
-            code          (when-let [shared (find-shared code)]
+            ;; without sharing.edn the athlete no longer sees the links, so they are closed at once
+            code          (when-let [shared (when (sharing/settings) (find-shared code))]
                             (some-> (route-answer lang (str (:url (sharing/settings)) "/r/" code) (str "/r/" code)
                                                   part shared)
                                     (assoc-in [:headers "Cache-Control"] "no-store")))))

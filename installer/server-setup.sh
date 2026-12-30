@@ -33,7 +33,7 @@ AUTHKEY="${TS_AUTHKEY:-}"
 JAR="${GARMIN_COACH_JAR:-}"
 NO_FIREWALL="${COACH_NO_FIREWALL:-}"
 PORT="${GARMIN_COACH_PORT:-8080}"
-SHARE="${COACH_SHARE:-}"
+SHARE="${COACH_SHARE:-}"; [ "$SHARE" = 1 ] || SHARE="" # opens a port to the internet: nothing but 1 counts
 SHARE_PORT=8079          # the pages of shared routes, a server of their own in the app
 SHARE_PUBLIC_PORT=10000  # where Tailscale Funnel passes them on (443, 8443 or 10000): 443 and 8443 on are dashboards
 

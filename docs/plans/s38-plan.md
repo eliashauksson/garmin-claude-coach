@@ -96,4 +96,10 @@ about 1 s, the live map after 3.4 s.
 **Seen by the user (2026-12-30):** the page on their server, first from their laptop, then on the phone on mobile data without Tailscale: "its rather quick". The trial runs
 as a service of its own there and has to go before the release (it holds the port).
 
-**Stopped at:** the two reviews and the texts by Codex. Open: whether WhatsApp shows the picture.
+**Reviews:** the `reviewer` found 7 points, Codex 10 (2 of them the same); all fixed or written down. The ones that mattered: a link made while "Stop sharing" ran could
+come back (the page now knows that one is under way, also with the panel closed); without `sharing.edn` the pages stayed open until a restart (closed at once now);
+a route straight to the north had no sketch; `COACH_SHARE=0` switched sharing on; "Send to device" couldn't be reached while the panel was open (it is in the panel now).
+Kept and written down in the server guide: a restored backup brings back links stopped since. In Codex's texts two facts were put right (links don't expire; the README had
+lost Strava and Komoot).
+
+**Stopped at:** the last full check, then the user's yes for the merge. Open: whether WhatsApp shows the picture.

@@ -577,7 +577,7 @@
   "Gives a saved route its link, with the pictures the page made of it; nil when this athlete has no such route."
   [ds id pictures]
   (when (open ds id)
-    (let [url (sharing/share! ds id pictures)] {:url url :routes (saved ds)})))
+    (when-let [url (sharing/share! ds id pictures)] {:url url :routes (saved ds)})))
 
 (defn stop-sharing!
   "Ends the link of a saved route."
