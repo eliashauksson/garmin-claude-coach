@@ -441,6 +441,8 @@
         snack   (cond-> (row :snack) big? (assoc :name (meal-names :after)))
         in-it   (fn [s] {:id "during" :name (meal-names :during)
                          :session (cond-> (select-keys s [:title :kind :min :id])
+                                    ;; its page has a fuel plan (coach.fuel) until it is done
+                                    (and (:id s) (:per_hour s) (not (:recorded s))) (assoc :plan true)
                                     (and amounts? (:per_hour s) (not k?)) (assoc :per_hour (:per_hour s)))
                          :lines (during-lines athlete amounts? s)})
         [am pm] (map (fn [these?] (map in-it (filter these? (during trained)))) [(complement pm?) pm?])]

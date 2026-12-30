@@ -3685,7 +3685,7 @@
    "Iodine" "Jod"
    "Iodised salt" "Jodiertes Salz"
    "Iron" "Eisen"
-   "It fits how you eat, for example vegetarian, vegan or keto. You don't log anything, and there is no calorie target." "Es passt dazu, wie du isst, zum Beispiel vegetarisch, vegan oder Keto. Du musst nichts aufschreiben, und es gibt kein Kalorienziel."
+   "It fits how you eat, for example vegetarian, vegan or keto. You don't log your meals, and there is no calorie target." "Es passt dazu, wie du isst, zum Beispiel vegetarisch, vegan oder Keto. Du musst deine Mahlzeiten nicht aufschreiben, und es gibt kein Kalorienziel."
    "Kale" "Federkohl"
    "Keto" "Keto"
    "Lactose" "Laktose"
@@ -3965,4 +3965,7 @@
    "What to take along" "Was du mitnimmst"
    "Before, afterwards and the weather" "Vorher, nachher und das Wetter"
    "not told yet" "noch nicht gesagt"
-   "none yet" "noch keiner"})
+   "none yet" "noch keiner"
+   "For example white bread with jam." "Zum Beispiel Weissbrot mit Konfitüre."
+   "For example rice with some jam." "Zum Beispiel Reis mit etwas Konfitüre."
+   "You also take: {0}." "Du nimmst auch: {0}."})

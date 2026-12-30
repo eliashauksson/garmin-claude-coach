@@ -332,6 +332,13 @@
                   [(t "I'd like to talk about what I like to eat and drink in long training and races.")]))))
       (.catch #(swap! state assoc :flash (t "Error: {0}" (.-message %))))))
 
+(defn- fuel-test-save!
+  "Saves a sweat test. When the server refuses it, the form stays with what was typed, and says why."
+  [[test]]
+  (-> (send-json "PUT" "/api/fuel" {:test test})
+      (.then (fn [_] (swap! state assoc-in [:ui :fuel-test] nil) (refresh!)))
+      (.catch (fn [e] (swap! state assoc-in [:ui :fuel-test :error] (.-message e))))))
+
 (defn- use-proposal!
   "Saves the file the interview proposed, with its overview, and shows what comes next. An error keeps the chat."
   [_]
@@ -891,6 +898,7 @@
    :arrange           arrange!
    :set-lang          (fn [[lang]] (set-lang! lang))
    :fuel-talk         fuel-talk!
+   :fuel-test-save    fuel-test-save!
    :athlete-chat-send (fn [_] (send-athlete-chat!))
    :athlete-chat-key  (on-enter (fn [_] (send-athlete-chat!)))
    :athlete-chat-say  (tapped :athlete send-athlete-chat!)

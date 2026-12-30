@@ -98,7 +98,7 @@
      (if lines
        (list [:ul.eat-lines {:replicant/key "l"}
               (for [[j l] (map-indexed vector lines)] [:li {:replicant/key j} (line l)])]
-             (when (and (:id session) (:per_hour session))
+             (when (:plan session)
                [:a.link {:replicant/key "f" :href (str "#/workouts/" (:id session))}
                 (t "What to pack, and what to drink")]))
        [:ul.eat-foods (map food-row items)])]))
@@ -213,7 +213,7 @@
 (defn- off-card []
   (ui/card {}
            [:p (t "The coach can tell you each day how much and what to eat for your training: a normal day, a bit more or a lot more, with example meals, what to eat during long sessions, the nutrients to look after and supplements.")]
-           [:p (t "It fits how you eat, for example vegetarian, vegan or keto. You don't log anything, and there is no calorie target.")]
+           [:p (t "It fits how you eat, for example vegetarian, vegan or keto. You don't log your meals, and there is no calorie target.")]
            [:button.btn-ink {:on {:click (put {:on true})}} (t "Turn on eating suggestions")]))
 
 (defn view [{:keys [data errors] ui-state :ui}]

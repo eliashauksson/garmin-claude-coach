@@ -61,7 +61,7 @@
 
 (defn- names [items] (str/join ", " (map food-name items)))
 
-(defn- during [{:keys [parts next low short amounts dropped] :as plan}]
+(defn- during [{:keys [parts next low short amounts dropped extras] :as plan}]
   (section "during" (t "During")
            (figures plan)
            (for [{:keys [name min pack] :as part} parts]
@@ -69,6 +69,7 @@
               (when name [:h4 (t name) [:span.sub (str " " (t "about {0}" (ui/hm (* 60 min))))]])
               (cond pack (packing part)
                     name [:p.sub (t "Nothing to eat or drink here.")])])
+           (when (seq extras) [:p.sub (t "You also take: {0}." (names extras))])
            (when short [:p.sub (t "You sweat more than a stomach can take. Drink the rest afterwards.")])
            (when (and next amounts)
              [:p.sub (if low
@@ -116,6 +117,7 @@
     (list
      (when keto [:p.notice {:replicant/key "keto"} (line keto)])
      (during plan)
+     (warning)
      [:p {:replicant/key "more"}
       [:a.link {:href (str "#/workouts/" id)} (t "Before, afterwards and the weather")]])))
 
@@ -162,7 +164,7 @@
    [:input.fuel-input {:type "text" :inputmode "decimal" :placeholder hint :value (get form k "")
                  :on {:input [[:set-in-ui :fuel-test k :event/target-value]]}}]])
 
-(defn- sweat-form [{:keys [weather] :as form}]
+(defn- sweat-form [{:keys [weather error] :as form}]
   (let [n (fn [k] (number-of (get form k)))]
     [:div
      [:p.sub (t "Weigh yourself without clothes before and after an hour or more of training, dry yourself off first, and note what you drank. Do it in weather like on race day.")]
@@ -178,12 +180,12 @@
                   :on {:click [[:set-in-ui :fuel-test :weather id]]}} label])]
      [:div.plan-footer
       [:button.btn-ink {:disabled (not (and (n :before) (n :after) (n :minutes) weather))
-                        :on {:click (conj (put {:test {:before (n :before) :after (n :after) :drunk (or (n :drunk) 0)
+                        :on {:click [[:fuel-test-save {:before (n :before) :after (n :after) :drunk (or (n :drunk) 0)
                                                        :urine (or (n :urine) 0) :minutes (n :minutes)
-                                                       :weather weather}})
-                                          [:set-ui :fuel-test nil])}}
+                                                       :weather weather}]]}}
        (t "Save")]
-      [:button.pill {:on {:click [[:set-ui :fuel-test nil]]}} (t "Cancel")]]]))
+      [:button.pill {:on {:click [[:set-ui :fuel-test nil]]}} (t "Cancel")]]
+     (when error [:div.error error])]))
 
 (defn- sweat-tests [{:keys [tests]} form]
   (folded "sweat" (t "Sweat test") (if (seq tests) (str (count tests)) (t "none yet")) (some? form)

@@ -343,3 +343,12 @@
                                    (pr-str (eating/supplements a {:days some-days :month 1 :race-in 3}))]))
                       (map :id eating/ways))]
     (is (not-any? #(re-find #"(?i)calorie|kcal|lose weight|eat less|too much food" %) texts))))
+
+(deftest which-sessions-have-a-fuel-plan
+  (let [plans (fn [amounts? & {:as more}]
+                (->> (:meals (eating/day [(merge (run 150) {:id 7} more)] [] (assoc me :amounts? amounts?)))
+                     (keep :session) (map :plan)))]
+    (is (= [[true] [true]] [(plans true) (plans false)]) "also for those who want no g")
+    (is (= [nil] (plans true [:recorded true])) "done: there is nothing left to pack")
+    (is (= [nil] (plans true [:id nil])))
+    (is (= [nil] (plans true [:min 45])) "too short")))

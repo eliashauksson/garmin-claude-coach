@@ -6,6 +6,7 @@
             [coach.athlete :as athlete]
             [coach.db :as db]
             [coach.eating :as eating]
+            [coach.fuel :as fuel]
             [coach.own :as own]
             [coach.plan :as plan]
             [coach.plan-rules :as rules]
@@ -97,9 +98,9 @@
     sessions))
 
 (defn- loading-days
-  "The dates of the two days before a race of more than 90 minutes."
+  "The dates of the two days before a race that is long enough for a fuel plan (coach.fuel)."
   [{:keys [date] :as race}]
-  (when (> (or (:min race) 0) 90) (set (map #(season/add-days date (- %)) [1 2]))))
+  (when (and (:min race) (fuel/plan race {} {:race? true})) (set (map #(season/add-days date (- %)) [1 2]))))
 
 (defn sessions-from
   "The sessions of `n` days from `today`, a vector for each day; the race counts on its day also without a plan."

@@ -64,6 +64,7 @@
   (let [used (fn [logs day] (fuel/practised {:g 30 :day 100} logs day))
         good {:day 105 :stomach "good"} bad {:day 110 :stomach "bad"}]
     (is (nil? (fuel/practised nil [good] 200)) "they never said")
+    (is (= 90 (fuel/practised {:g 90 :day 100} [good] 200)) "90 g is the most that is planned")
     (is (= [30 45 45] [(used [good] 113) (used [good] 114) (used [good] 200)])
         "after 14 days, a step for each good one")
     (is (= 30 (used [] 200)) "time alone is no practice")
@@ -96,7 +97,7 @@
     (is (not-any? has (map eating/avoidable avoid)))
     (is (not-any? #{"gel"} (ids p)))))
 
-(defn- log [date stomach & items] {:date date :stomach stomach :items items})
+(defn- log [date stomach & items] {:date date :at date :stomach stomach :items items})
 
 (deftest learning-from-long-sessions
   (let [verdicts (fn [logs & [restored]] (fuel/verdicts logs restored))
@@ -125,7 +126,7 @@
 (defn- all-plans []
   (for [kind [:run :ride :swim :hike :ski :mountain] minutes (range 95 721 35) used [nil 30 45 75 90]
         weather fuel/weathers
-        fuels [[] [(own "A" "bar" 42)] [(own "A" "drink" 40)]
+        fuels [[] [(own "A" "bar" 42)] [(own "A" "drink" 40)] [(own "A" "drink" 80)] [(own "Salt tablet" "salty" 0)]
                [(own "A" "gel" 22) (own "B" "bread" 33) (own "C" "drink" 0)]]
         :let [p (fuel/plan {:kind kind :min minutes} (assoc me :fuels fuels) {:weather weather :used used})] :when p]
     p))
@@ -153,20 +154,50 @@
         (is (nil? (:pack swim)))
         (is (> (:g (:pack ride)) (:g (:pack run))))
         (is (= 660 (reduce + (map :min parts)))))
-      (is (= [nil [30 60] [30 45]] (map :range (:parts (p {:kind :triathlon :min 160})))) "Olympic: up to 60 g"))
+      (is (= [nil [30 60] nil] (map :range (:parts (p {:kind :triathlon :min 160})))) "Olympic: on the bike")
+      (is (= [[] true] ((juxt :items (comp pos? :bottles)) (:pack (last (:parts (p {:kind :triathlon :min 160}))))))
+          "on foot only to drink")
+      (let [untried (map :id (:untried (p {:kind :triathlon :min 660})))]
+        (is (= untried (distinct untried)) "named once, also when it is packed twice")))
     (is (= ["Run" "Bike" "Run"] (map :name (:parts (p {:kind :duathlon :min 150})))))))
 
 (deftest who-gets-no-amounts
   (let [plan (fn [athlete & [race?]] (fuel/plan (run 200) (merge me athlete) {:race? race?}))]
-    (is (= [:only] (keys (plan {:words-only true :amounts? false}))))
+    (is (= #{:only :title :id :min :race} (into #{:id} (keys (plan {:words-only true :amounts? false})))))
+    (is (true? (:race (plan {:words-only true} true))) "the page knows which one is the race")
     (is (str/includes? (:text (:only (plan {:words-only true :pending true}))) "once the coach has read"))
     (testing "without amounts no g, but still what to pack"
       (let [p (plan {:amounts? false})]
         (is (= [nil nil] ((juxt :g :range) (first (:parts p)))))
         (is (nil? (:next p)))
         (is (seq (items p)))
+        (is (not (re-find #":g |:about" (pr-str p))) "nowhere in what the page gets")
         (is (not-any? #(re-find #"\{0\} to \{1\} g" (:text %)) (concat (:before p) (:after p))))))
     (testing "keto: water in training, carbohydrate as an offer in the race"
       (is (= [[] true] ((juxt items (comp some? :keto)) (plan {:way "keto"}))))
       (is (= [true true nil]
              ((juxt (comp boolean seq items) (comp some? :keto) :loading) (plan {:way "keto"} true)))))))
+
+(deftest own-food-without-carbohydrate
+  (let [p (fuel/plan (run 180) (assoc me :fuels [(own "Salt tablet" "salty" 0) (own "Tea" "drink" 0)]) {})]
+    (is (= ["own:tea" "gel"] (take 2 (ids p))) "their drink, and suggestions for the energy")
+    (is (= [{:id "own:salt tablet" :name "Salt tablet"}] (:extras p)))))
+
+(deftest cold-weather-in-the-mountains-only
+  (let [cold? (fn [kind weather] (some? (:cold (fuel/plan {:kind kind :min 300} me {:weather weather :race? true}))))]
+    (is (= [true true false false false false]
+           (map cold? [:hike :ski :hike :triathlon :duathlon :run] ["cool" "cool" "hot" "cool" "cool" "cool"])))))
+
+(deftest the-example-before
+  (let [example (fn [& {:as athlete}] (some #(when (str/starts-with? (:text %) "For example") (:text %))
+                                            (:before (fuel/plan (run 180) (merge me athlete) {}))))]
+    (is (= "For example white bread with jam and a banana." (example)))
+    (is (= "For example white bread with jam." (example :fuel-avoid ["banana"])))
+    (is (= "For example rice with some jam." (example :fuel-avoid ["banana"] :avoid ["gluten"])))
+    (is (= "For example rice with a banana and some jam." (example :fuel-avoid ["bread-jam"])))))
+
+(deftest with-a-sweat-test-the-bottles-fit
+  (doseq [rate [0.35 0.7 1.4] minutes [100 240 600]
+          :let [p (fuel/plan (run minutes) me {:tests [(sweats rate "mild")]})]]
+    ;; whole bottles, so half a one over at most
+    (is (<= (* 0.5 (:bottles (:pack (first (:parts p))))) (+ 0.25 (* rate (/ minutes 60.0)))) [rate minutes])))

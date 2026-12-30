@@ -17,7 +17,7 @@
 
 (defn- tests [ds] (vec (db/state-json ds :fuel_tests)))
 (defn- usual [ds] (db/state-json ds :fuel_usual))
-(defn- restored "{id date}, the ids as strings: an own fuel's has a colon." [ds]
+(defn- restored "{id time}, the ids as strings: an own fuel's has a colon." [ds]
   (update-keys (db/state-json ds :fuel_restored) #(subs (str %) 1)))
 (defn- weather-of [ds k] (get (db/state-json ds :fuel_weather) (keyword k)))
 
@@ -25,11 +25,11 @@
   "What was eaten in the past year, and how the stomach was."
   [ds today]
   (for [{:keys [fuel_items] :as row}
-        (db/query ds ["SELECT a.date, f.fuel_items, f.stomach FROM activity_feedback f
+        (db/query ds ["SELECT a.date, f.fuel_items, f.stomach, f.updated_at FROM activity_feedback f
                        JOIN activities a ON a.id = f.activity_id
                        WHERE f.stomach IS NOT NULL AND a.date >= ? AND a.date <= ?"
                       (season/add-days today -365) today])]
-    {:date (:date row) :stomach (:stomach row) :items (some-> fuel_items json/read-str)}))
+    {:date (:date row) :at (:updated_at row) :stomach (:stomach row) :items (some-> fuel_items json/read-str)}))
 
 (defn- day-number [date] (.toEpochDay (java.time.LocalDate/parse date)))
 
@@ -73,8 +73,8 @@
         (if (nil? (:min race))
           {:no-time true :title title :date date :race true}
           (some-> (fuel/plan race (eating-data/who ds today)
-                             (assoc (context ds today (weather-of ds "race")) :race? true))
-                  (assoc :key "race" :date date)))))))
+                             (assoc (context ds today (weather-of ds (str "race-" date))) :race? true))
+                  (assoc :key (str "race-" date) :date date)))))))
 
 (defn page
   "What the Eating page adds: the next long session of the week, the race, the sweat tests and the usual g an hour."
@@ -126,10 +126,11 @@
       (db/set-state! ds :fuel_tests (json/write-str (vec (take-last tests-kept (conj all t))))))))
 
 (defn- set-weather! [ds today {:keys [key weather]}]
-  (when-not (and (some #{weather} fuel/weathers) (re-matches #"race|w\d+" (str key)))
+  (when-not (and (some #{weather} fuel/weathers) (re-matches #"race-\d{4}-\d\d-\d\d|w\d+" (str key)))
     (throw (ex-info "Unknown weather or session" {})))
-  (let [open? (fn [k] (or (= "race" k)
-                          (when-let [w (plan/workout ds (parse-long (subs k 1)))] (>= (compare (:date w) today) 0))))
+  (let [open? (fn [k] (let [date (or (second (re-find #"race-(.+)" k))
+                                       (:date (plan/workout ds (parse-long (subs k 1)))))]
+                          (and date (>= (compare date today) 0))))
         saved (update-keys (db/state-json ds :fuel_weather) name)]
     (db/set-state! ds :fuel_weather
                    (json/write-str (into {} (filter (comp open? first)) (assoc saved key weather))))))
@@ -146,4 +147,4 @@
   (when remove_test (db/set-state! ds :fuel_tests (json/write-str (vec (remove #(= remove_test (:id %)) (tests ds))))))
   (when restore
     (when-not (and (string? restore) (<= (count restore) 100)) (throw (ex-info "Unknown food" {})))
-    (db/set-state! ds :fuel_restored (json/write-str (assoc (restored ds) restore today)))))
+    (db/set-state! ds :fuel_restored (json/write-str (assoc (restored ds) restore (str (java.time.Instant/now)))))))

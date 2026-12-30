@@ -74,12 +74,25 @@
              (:args (first (:loading (data/race-plan ds today)))))
           "the day and the race plan say the same: 8 to 10 g for 70 kg")
       (is (= "Eat more today" (level 3)) "the race day counts, also when it isn't in the plan"))
+    (with-athlete {:race (race 3 6000) :sport :cycling}
+      (is (= [nil "A normal day of eating"] [(data/race-plan ds today) (level 2)])
+          "a ride of 100 minutes needs no plan"))
     (with-athlete {:race (race 3 3000)} (is (= "A normal day of eating" (level 2)) "not for a short race"))
     (testing "a session on the race day gets the race's plan, and its time counts without a goal"
       (let [id (plan! ds 4 "RACE_SIM" 240)]
         (with-athlete {:race (race 4 nil)}
-          (is (= [true 240 "race"] ((juxt :race :min :key) (data/session-plan ds today id))))
-          (is (nil? (:next (data/page ds today))) "once on the page"))))))
+          (is (= [true 240 (str "race-" (day 4))] ((juxt :race :min :key) (data/session-plan ds today id))))
+          (is (nil? (:next (data/page ds today))) "once on the page"))
+        (with-athlete {:race (race 4 nil) :eats {:words_only true}}
+          (is (= [nil "City Marathon"] ((juxt :next (comp :title :race)) (data/page ds today)))
+              "also without amounts")))
+      (testing "the weather tapped for one race isn't that of the next"
+        (with-athlete {:race (race 4 12600)}
+          (data/save! ds today {:weather {:key (str "race-" (day 4)) :weather "hot"}})
+          (is (= "hot" (:weather (data/race-plan ds today))))
+          (data/save! ds (day 5) {:weather {:key (str "race-" (day 8)) :weather "cool"}})
+          (is (= [(str "race-" (day 8))] (map name (keys (db/state-json ds :fuel_weather)))) "the past one is dropped"))
+        (with-athlete {:race (race 9 12600)} (is (= "mild" (:weather (data/race-plan ds today)))))))))
 
 (deftest what-is-saved
   (let [ds (temp-ds) id (plan! ds 2 "LONG" 200) save (fn [m] (data/save! ds today m))
@@ -96,6 +109,13 @@
       (is (= [] (:tests (data/page ds today))))
       (save {:usual nil})
       (is (nil? (:usual (data/page ds today))))
+      (testing "through the route, and only in this athlete's own database"
+        (let [put (fn [m] (:status ((:put (second (#'api/fuel-routes ds)))
+                                    {:body (java.io.ByteArrayInputStream. (.getBytes (json/write-str m)))})))]
+          (is (= 200 (put {:test {:before 70 :after 69 :drunk 0 :minutes 60 :weather "mild"} :usual 60})))
+          (is (= [1 60] ((juxt (comp count :tests) :usual) (data/page ds today))))
+          (is (= [0 nil] ((juxt (comp count :tests) :usual) (data/page (temp-ds) today))))
+          (is (<= 400 (put {:usual 1000})))))
       (doseq [bad [{:usual 200} {:weather {:key "w1" :weather "snow"}} {:weather {:key "x" :weather "hot"}} {:restore 5}
                    {:test {:before 70 :after 69 :minutes 20 :weather "hot"}}]]
         (is (thrown? clojure.lang.ExceptionInfo (save bad)) bad)))))
@@ -110,6 +130,10 @@
       (is (not (contains? (ids) "own:rice/ball: big")))
       (data/save! ds today {:restore "own:rice/ball: big"})
       (is (= #{"own:rice/ball: big"} (ids)) "tapped back, also with a colon and a slash in its name")
+      (Thread/sleep 5)
+      (done! ds 1 -3 150 {:fuel_items ["own:rice/ball: big"] :stomach "bad"})
+      (is (not (contains? (ids) "own:rice/ball: big")) "bad again on the same day")
+      (data/save! ds today {:restore "own:rice/ball: big"})
       (testing "and a step more after two weeks with a good one"
         (data/save! ds (day -20) {:usual 30})
         (is (= 30 (:used (data/page ds today))))
