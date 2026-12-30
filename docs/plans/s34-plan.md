@@ -78,4 +78,4 @@ Reminders on the watch, a weather forecast, a database of brands, the food an or
   counts as time without drinking; own fuels follow the way of eating; no gluten in the advice before a race; what was eaten goes to
   Claude only while the suggestions are on. One real talk (made-up athlete, 3 requests, 0.07 USD) worked; porridge before a race was
   missing from the overview, so the prompt now names such meals. That change wasn't tried with real requests.
-- **Where it stopped:** only the user's yes to the merge is open.
+- Merged into main 2026-12-30 on the user's yes.
