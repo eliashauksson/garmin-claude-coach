@@ -116,6 +116,35 @@
       (is (= #{"chicken-rice" "chicken-pasta" "meat-sauce" "beef-stir-fry"}
              (set (take-last 4 (ids "lunch" {} 7 (assoc me :way "mostly-plants")))))))))
 
+(deftest the-list-of-recipes
+  (let [me    {:way "everything" :avoid []}
+        marks {"tortilla" "favourite" "tofu-rice" "hidden"}
+        ids   (fn [asked & [lang who]]
+                (set (map :id (recipes/listing (or who me) marks asked #(i18n/translate (or lang "en") % nil)))))]
+    (is (= 28 (count (ids {}))) "all 36 but the eight for keto")
+    (is (= 8 (count (ids {} "en" {:way "keto" :avoid []}))))
+    (is (contains? (ids {}) "tofu-rice") "what isn't for them is still in the list")
+    (is (= [#{"tortilla"} #{"tofu-rice"}] [(ids {:mark "favourite"}) (ids {:mark "hidden"})]))
+    (is (= #{} (ids {:mark "favourite" :meal "breakfast"})) "both together")
+    (testing "by meal"
+      (is (= #{"overnight-oats" "apple-porridge" "bircher" "rice-pudding" "millet-porridge" "sweet-polenta"
+               "potatoes-eggs" "eggs-on-bread" "tofu-scramble" "buckwheat-pancakes" "chickpea-toast"}
+             (ids {:meal "breakfast"})))
+      (is (= (ids {}) (into (ids {:meal "breakfast"}) (ids {:meal "main"})))))
+    (testing "by name or ingredient, in the language of the page"
+      (is (= #{"salmon-potatoes"} (ids {:q "salmon"}) (ids {:q " LACHS "} "de") (ids {:q "saumon"} "fr")))
+      (is (= #{"lentil-bolognese" "lentil-dal"} (ids {:q "linsen"} "de")))
+      (is (= #{"tofu-rice" "beef-stir-fry" "lentil-dal"} (ids {:q "ginger"})) "in no name")
+      (is (= #{"lentil-dal"} (ids {:q "reis linsen"} "de")) "all the words")
+      (is (= (ids {:q "épinards"} "fr") (ids {:q "epinards"} "fr")) "accents don't matter")
+      (is (= #{} (ids {:q "pizza"})))
+      (is (= (ids {}) (ids {:q "  " :meal nil :mark ""}))))
+    (testing "nothing they leave out, even as a favourite"
+      (is (= #{} (ids {:mark "favourite"} "en" (assoc me :avoid ["eggs"]))))
+      (is (= (set (concat (map :id (recipes/for-meal "breakfast" {:way "vegan" :avoid ["soy"]} {} 0))
+                          (map :id (recipes/for-meal "dinner" {:way "vegan" :avoid ["soy"]} {} 0))))
+             (ids {} "en" {:way "vegan" :avoid ["soy"]}))))))
+
 (deftest for-more-people
   (doseq [way ["everything" "keto"] :let [me {:way way :avoid []}] meal ["breakfast" "dinner"]
           r (recipes/for-meal meal me {} 0)

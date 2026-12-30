@@ -3,7 +3,8 @@
   coach.eating asks for that meal. Fixed recipes and rules, no request to Claude. What an athlete leaves out is ruled
   out by the tags of the foods, never by a text. No calories, on purpose. The sums come from the food values; nobody
   measured the dishes."
-  (:require [coach.eating :as eating]
+  (:require [clojure.string :as str]
+            [coach.eating :as eating]
             [coach.i18n :refer [tk]]))
 
 (def foods
@@ -404,6 +405,31 @@
     (vec (concat (rotate fav) (rotate (remove last? others)) (rotate (filter last? others))))))
 
 ;; ---------------------------------------------------------------------------
+;; The list of them
+
+(defn- plain "Lower case and without accents, so that \"creme\" finds \"Crème\"." [s]
+  (reduce (fn [s [from to]] (str/replace s from to)) (str/lower-case (or s ""))
+          [[#"[àâä]" "a"] [#"[éèêë]" "e"] [#"[îï]" "i"] [#"[ôö]" "o"] [#"[ûùü]" "u"] ["ç" "c"] ["œ" "oe"]]))
+
+(defn listing
+  "The recipes that suit the athlete, fitted, each with its :mark, for the list. `q`: words that all have to be in the
+  name or the ingredients, as `t` translates them; `meal`: \"breakfast\" or \"main\"; `mark`: \"favourite\" or
+  \"hidden\". nil or blank for all."
+  [athlete marks {:keys [q meal mark]} t]
+  (let [asked (remove str/blank? (str/split (plain q) #"\s+"))
+        text  (fn [{:keys [name starch protein fixed season]}]
+                (plain (str/join " " (map t (cons name (map (comp :label foods)
+                                                            (remove nil? (concat [starch protein] (map first fixed)
+                                                                                 season))))))))]
+    (for [r recipes
+          :let [r (some-> (fitted athlete r) (assoc :mark (get marks (:id r))))]
+          :when (and r
+                     (or (str/blank? meal) ((:meals r) (if (= "breakfast" meal) :breakfast :dinner)))
+                     (or (str/blank? mark) (= mark (:mark r)))
+                     (every? #(str/includes? (text r) %) asked))]
+      r)))
+
+;; ---------------------------------------------------------------------------
 ;; How much
 
 (def ^:private limits
@@ -502,6 +528,8 @@
   (4 g of carbohydrate per kg), and the protein of a normal meal. The app's own choice."
   {:carbs 75 :protein 28})
 
+(defn usual-for "The `target` of a usual portion of `r`." [r] (cond-> usual (:keto? r) (dissoc :carbs)))
+
 (defn cook
   "What to weigh for `people` at the table, the athlete among them: {:items [[food g]] :side [[food g]] :share}. :side
   is for the athlete alone, :share the part of the pan (0-1) that is theirs. Without a `target` (amounts are off, or for
@@ -511,7 +539,7 @@
     {:items (mapv (fn [food] [food nil]) (remove nil? (concat [(:starch r) (:protein r)] (map first (:fixed r)))))
      :side [] :share nil}
     (let [own    (portion athlete meal r target)
-          others (:items (portion athlete meal r (cond-> usual (:keto? r) (dissoc :carbs))))
+          others (:items (portion athlete meal r (usual-for r)))
           n      (dec people)
           by     (into {} (:items own))
           by-2   (into {} others)
@@ -533,7 +561,7 @@
   "Up to three nutrients of which a usual portion brings at least 15% of a day. The ones that are easy to miss with this
   way of eating (`eating/nutrients`) come first, then the one it brings the most of."
   [athlete meal r]
-  (let [items (:items (portion athlete meal r (cond-> usual (:keto? r) (dissoc :carbs))))
+  (let [items (:items (portion athlete meal r (usual-for r)))
         easy  (set (map :name (eating/nutrients athlete)))]
     (->> (for [[label i day] reference] [label (/ (sum-of items i) (double day))])
          (filter #(>= (second %) 0.15))

@@ -1,21 +1,16 @@
 (ns coach.views.eating
   "The Eating page (More): how much and what to eat on each of the next days, by the training and the way of eating
   (coach.eating, worked out on the server), the nutrients to look after and supplements. Also its card on Today and its
-  switches for Settings. What to cook for a meal (coach.recipes) is picked and weighed here, so that a favourite or
-  another number of people shows at once."
+  switches for Settings. What to cook for a meal is in coach.views.recipes."
   (:require [clojure.string :as str]
             [coach.i18n :as i18n :refer [t]]
-            [coach.recipes :as recipes]
             [coach.ui :as ui]
-            [coach.views.fuel :as fuel]))
+            [coach.views.fuel :as fuel]
+            [coach.views.recipes :as recipes]))
 
 (def url "/api/eating")
 
 (defn- line [{:keys [text args]}] (apply t text args))
-(defn- inside
-  "A food's name in the middle of a phrase: nouns keep their capital in German only."
-  [label]
-  (let [s (t label)] (if (= "de" @i18n/lang) s (str (str/lower-case (subs s 0 1)) (subs s 1)))))
 (defn- title-of [i day] (t ((if (zero? i) :title :later_title) day)))
 (defn- time-of [minutes] (ui/hm (* 60 minutes)))
 (defn- g-range [[low high]] (str (ui/thousands low) "–" (ui/thousands high) " g"))
@@ -69,78 +64,9 @@
 ;; ---------------------------------------------------------------------------
 ;; A day
 
-(defn- amount-of [{:keys [amount unit]}]
-  (when amount
-    (case unit
-      "slices" (if (= 1 amount) (t "1 slice") (t "{0} slices" amount))
-      "pieces" (str amount)
-      "tbsp"   (t "{0} tbsp" amount)
-      (str amount " " unit))))
-
-(defn- food-row [{:keys [label] :as item}]
-  [:li {:replicant/key label} [:span (t label)] (when-let [a (amount-of item)] [:b a])])
-
 (defn- carb-label [level]
   [:span.eat-carb {:class (nth ["low" "medium" "high"] level)}
    (nth [(t "Low in carbohydrate") (t "Medium in carbohydrate") (t "High in carbohydrate")] level)])
-
-(def ^:private recipes-url "/api/recipes")
-
-(defn- ingredient "A food of a recipe, with its amount when there is one." [[food g]]
-  (let [{:keys [label unit portion]} (recipes/foods food)]
-    (food-row {:label label :unit (clojure.core/name (or unit :g))
-               :amount (when g (if portion (js/Math.round (/ g portion)) g))})))
-
-(defn- people-choice [people]
-  [:div.eat-people
-   [:span.sub (t "For how many people?")]
-   [:div.choice
-    (for [n (range 1 7)]
-      [:button {:replicant/key n :class (when (= n people) "on") :aria-pressed (= n people)
-                :on {:click [[:api "PUT" recipes-url {:people n}]]}} (str n)])]])
-
-(defn- mark-button "`show`: the action that says which recipe to show next." [id mark on? show label]
-  [:button.pill {:replicant/key mark :class (when on? "current") :aria-pressed on?
-                 :on {:click [show [:api "PUT" recipes-url {:id id :mark (when-not on? mark)}]]}} label])
-
-(defn- recipe-block
-  "\"Cook this\" under a meal: the first recipe of the day, or `shown`, the id of the one the athlete went on to; `k`
-  is its place in the state. The first argument is :recipes of the page."
-  [{:keys [people marks way avoid]} turn k shown {:keys [id target name]}]
-  (let [athlete {:way way :avoid avoid}
-        marks   (into {} marks)
-        all     (recipes/for-meal id athlete marks turn)]
-    (if (empty? all)
-      [:p.sub (t "No recipe is left for this meal. Bring some back in Settings.")]
-      (let [i    (max 0 (.indexOf (mapv :id all) shown))
-            r    (nth all i)
-            show (fn [i] [:set-in-ui :eating-recipes k (:id (nth all (mod i (count all))))])
-            {:keys [items side share]} (recipes/cook athlete id r target people)
-            good (recipes/good-for athlete id r)]
-        [:details.eat-recipe {:replicant/key "recipe"}
-         [:summary [:span.sub (t "Cook this")] " " [:b (t (:name r))]
-          [:span.sub (str " · " (t "{0} min" (:minutes r)))]]
-         (when (seq good) [:p.sub (t "Good for: {0}." (str/join ", " (map t good)))])
-         (when target (people-choice people))
-         [:ul.eat-foods (map ingredient items)]
-         (when (seq (:season r))
-           [:p.sub (t "To season: {0}." (str/join ", " (map #(inside (:label (recipes/foods %))) (:season r))))])
-         (when (seq side)
-           (list [:div.lab {:replicant/key "sl"} (if (= 1 people) (t "With it") (t "With it, for you alone"))]
-                 [:ul.eat-foods {:replicant/key "s"} (map ingredient side)]))
-         (when (and share (> people 1))
-           [:p.notice (t "Your part of it is about {0}%, by your training. The others get a usual portion."
-                         (js/Math.round (* 100 share)))])
-         [:ol.eat-steps (for [s (recipes/steps r items)] [:li {:replicant/key s} (t s)])]
-         [:p.sub (t "Pasta, rice and other grains are weighed dry, the rest raw. Drain what comes from a tin first; the tomatoes keep their juice.")]
-         [:div.eat-recipe-buttons
-          ;; a favourite moves to the front: the page stays on it
-          (mark-button (:id r) "favourite" (= "favourite" (get marks (:id r))) (show i) (t "Favourite"))
-          (mark-button (:id r) "hidden" false (show (inc i)) (t "Not for me"))
-          (when (next all)
-            [:button.pill {:replicant/key "next" :on {:click [(show (inc i))]}
-                           :aria-label (str (t "Another recipe") ": " (t name))}
-             (t "Another recipe")])]]))))
 
 (defn- meal
   "`ui`: the page's state: how often \"Another idea\" was pressed (:eating-swaps) and the recipe gone on to
@@ -163,9 +89,9 @@
              (when (:plan session)
                [:a.link {:replicant/key "f" :href (str "#/workouts/" (:id session))}
                 (t "What to pack, and what to drink")]))
-       [:ul.eat-foods {:replicant/key "foods"} (map food-row items)])
+       [:ul.eat-foods {:replicant/key "foods"} (map recipes/food-row items)])
      (when (and cooking (#{"breakfast" "lunch" "dinner"} id))
-       (recipe-block cooking turn k (get-in ui [:eating-recipes k]) m))]))
+       (recipes/block cooking turn k (get-in ui [:eating-recipes k]) m))]))
 
 (defn- figures [{:keys [carbs protein]} {:keys [weight]}]
   (when (or carbs protein)
@@ -194,7 +120,7 @@
                           :right right})
            (when (or known (seq avoid))
              [:div.pills (when known [:span.pill.current (t label)])
-              (for [a avoid] [:span.pill {:replicant/key a} (t "without {0}" (inside a))])])
+              (for [a avoid] [:span.pill {:replicant/key a} (t "without {0}" (recipes/inside a))])])
            (if known
              [:p (t note)]
              [:p (t "The coach doesn't know yet how you eat. Tell it with Edit with Claude: for example that you eat vegetarian, what you don't tolerate and which supplements you take.")])
@@ -311,17 +237,7 @@
      [:p.sub (str (why day true) (when carbs (str " " (t "Carbohydrate: {0}." (g-range carbs)))))]
      [:p (t meaning)]]))
 
-(defn- hidden-recipes
-  "The recipes the athlete doesn't want, to bring them back."
-  [{:keys [marks]}]
-  (when-let [ids (seq (for [[id mark] marks :when (= "hidden" mark)] id))]
-    [:div {:replicant/key "hidden"}
-     [:div.sub {:style {:margin-top "10px"}} (t "Not for you. Tap one to bring it back:")]
-     [:div.pills (for [id ids]
-                   [:button.pill {:replicant/key id :on {:click [[:api "PUT" recipes-url {:id id :mark nil}]]}}
-                    (t (:name (recipes/recipe id)))])]]))
-
-(defn settings-card "The switches, and the recipes to bring back." [{:keys [on grams recipes_on recipes] :as d}]
+(defn settings-card "The switches." [{:keys [on grams recipes_on] :as d}]
   (when d
     (let [switch (fn [k value]
                    [:div.choice
@@ -341,4 +257,5 @@
                   [:div.lab {:replicant/key "rl" :style {:margin-top "14px"}} (t "Recipes")]
                   [:div {:replicant/key "r"} (switch :recipes_on recipes_on)]
                   [:div.sub {:replicant/key "rs"} (t "Something to cook for breakfast, lunch and dinner, weighed for your day.")]
-                  (hidden-recipes recipes)))))))
+                  (when (:recipes d)
+                    [:a.link {:replicant/key "all" :href recipes/page} (t "All recipes")])))))))

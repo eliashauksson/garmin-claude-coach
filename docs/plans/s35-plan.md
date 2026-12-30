@@ -76,4 +76,7 @@ Shopping list (unless chosen), own recipes, pictures, snacks, logging, prices, i
   more than 25 g off; protein at most 10 g short, up to 20 g more; no plate above 900 g. The plan had asked for 10% in every case.
 - While Claude hasn't read the athlete's current file there are no recipes, as nobody knows of a new allergy.
 - All food values were compared with the database's Excel file (7.1). Pea protein powder isn't in it: 78 g protein per 100 g, as in S33.
-- **Where it stopped:** built, waiting for the user's look. Then documents, both reviews, the merge.
+- **Asked for after the first look (2026-12-30):** a page with all recipes (`#/recipes`, from the Wiki, the Eating page and Settings): search by name or
+  ingredient, by meal, favourites, "Not for me"; both marks can be changed there. It takes the place of the list of hidden recipes in Settings. Its
+  amounts are usual portions. Recipes that hold something the athlete leaves out are only counted, not listed.
+- **Where it stopped:** built with the list, waiting for the user's second look. Then documents, both reviews, the merge.
