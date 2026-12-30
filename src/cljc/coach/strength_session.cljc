@@ -25,15 +25,20 @@
 (defn goto [s i]
   (let [s (assoc s :i i)] (assoc s :now (fresh-now (item s)) :rest-until nil)))
 
+(defn- planned-item [{:keys [target] :as e}]
+  (assoc (select-keys e [:exercise :name :last]) :entry (dissoc e :target :last)
+         :plan (select-keys target [:sets :reps :kg]) :sets []))
+
 (defn begin
   "A session of `entries`, each with its :target; one that rests isn't in it. With `after?` every set is filled in as
-  planned."
-  [{:keys [id date session program entries equipment after?]}]
-  (goto {:id id :date date :session session :program program :equipment equipment :after? (boolean after?)
-         :items (vec (for [{:keys [target] :as e} entries :when (not (:rest e))
-                           :let [plan (select-keys target [:sets :reps :kg])]]
-                       (assoc (select-keys e [:exercise :name :last]) :entry (dissoc e :target :last) :plan plan
-                              :sets (if after? (vec (repeat (:sets plan) (select-keys plan [:reps :kg]))) []))))}
+  planned; `short?` is the short version (`strength/short-version`)."
+  [{:keys [id date session program entries equipment after? short?]}]
+  (goto (cond-> {:id id :date date :session session :program program :equipment equipment :after? (boolean after?)
+                 :items (vec (for [e (if short? (strength/short-version entries) (remove :rest entries))
+                                   :let [{:keys [plan] :as it} (planned-item e)]]
+                               (cond-> it
+                                 after? (assoc :sets (vec (repeat (:sets plan) (select-keys plan [:reps :kg])))))))}
+          short? (assoc :short? true))
         0))
 
 (defn reopen
@@ -119,6 +124,48 @@
                             new)
                         (remove #(same new %) mine)))))
 
+;; ---------------------------------------------------------------------------
+;; Only today: the open session changes, the program doesn't
+
+(defn swap-today
+  "`e`, an entry with its :target, in place of the exercise shown, with as many sets. The item keeps the one it stands
+  for in :for."
+  [s e]
+  (let [it (item s)]
+    (goto (assoc-in s [:items (:i s)]
+                    (-> (planned-item e)
+                        (assoc-in [:plan :sets] (get-in it [:plan :sets]))
+                        (assoc :for (or (:for it) it))))
+          (:i s))))
+
+(defn swap-back [s] (goto (update-in s [:items (:i s)] #(or (:for %) %)) (:i s)))
+
+(defn skip-today "Leaves the exercise shown out, and goes on to the next." [s]
+  (goto (assoc-in s [:items (:i s) :skip?] true) (min (inc (:i s)) (dec (count (:items s))))))
+
+(defn unskip [s] (update-in s [:items (:i s)] dissoc :skip?))
+
+(defn swap-entry
+  "Exercise `id` with its :target for one day: as the program has it `today` ({:A [entry] :B [entry]}), else from its
+  own earlier `logs`, the newest first, or without a weight. `ctx` as in `next-time`; `days`: how long ago a day was,
+  as the break counted is the one from this exercise."
+  [id {:keys [today logs ctx days]}]
+  (or (some #(when (and (= id (:exercise %)) (not (:rest %))) %) (mapcat today strength/letters))
+      (let [e  (strength/fresh id)
+            ls (for [l logs, x (:exercises l) :when (strength/same-exercise? e x)]
+                 (assoc (select-keys x [:plan :sets]) :date (:date l)))]
+        (cond-> (assoc e :target (strength/target e (assoc ctx :logs ls :away (some-> (first ls) :date days))))
+          (seq ls) (assoc :last (first ls))))))
+
+(defn warm-up
+  "The warm-up sets to show before the exercise at hand: it is the first heavy one with a weight, and nothing of it is
+  done yet."
+  [{:keys [items i equipment]}]
+  (let [heavy (fn [{:keys [plan skip?] :as it}]
+                (when (and (not skip?) (weighs? it equipment)) (seq (strength/warm-up it (:kg plan)))))
+        first-heavy (first (keep-indexed #(when (heavy %2) %1) items))]
+    (when (and (= i first-heavy) (empty? (:sets (nth items i)))) (heavy (nth items i)))))
+
 (defn- done [it] (vec (keep clean-set (:sets it))))
 
 (defn payload
@@ -141,8 +188,11 @@
           (not-every? #(fits? kg %) (typed :kg))   (t "Enter a weight up to {0} kg." kg)
           (every? (comp empty? done) items)        (t "Write down at least one set."))))
 
-(defn progress "The share of the planned sets that is done, 0 to 1." [{:keys [items]}]
-  (let [planned (reduce + (map #(get-in % [:plan :sets]) items))]
+(defn progress
+  "The share of the planned sets that is done, 0 to 1; what is left out today isn't planned."
+  [{:keys [items]}]
+  (let [items   (remove :skip? items)
+        planned (reduce + (map #(get-in % [:plan :sets]) items))]
     (if (pos? planned) (/ (reduce + (map #(min (count (:sets %)) (get-in % [:plan :sets])) items)) planned) 0)))
 
 (defn moved-kg
@@ -154,11 +204,12 @@
                 (* reps kg (if each 2 1) (if sides 2 1)))))
 
 (defn next-time
-  "What the rule makes of this session: [{:exercise :name :target}], :target nil for an exercise left out. `ctx`: the
+  "What the rule makes of this session: [{:exercise :name :target}], :target nil for an exercise left out, or swapped
+  for today: the program goes on with the one it has. `ctx`: the
   program's :equipment, :reps and :keep? now, and the days since
   (:away). Worked out here too, so that it is there without a connection."
   [{:keys [items]} ctx at]
-  (vec (for [{:keys [entry plan last] :as it} items :let [sets (done it)]]
+  (vec (for [{:keys [entry plan last] :as it} (map #(or (:for %) %) items) :let [sets (done it)]]
          (assoc (select-keys it [:exercise :name])
                 :target (when (seq sets)
                           (strength/target entry (assoc ctx :logs (cons {:at at :plan plan :sets sets}

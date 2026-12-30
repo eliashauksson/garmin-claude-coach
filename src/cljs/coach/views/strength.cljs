@@ -1,10 +1,12 @@
 (ns coach.views.strength
-  "The Strength page (More): the next session, the program with its editor, progress, one exercise with its moving
-  figure, and a session being written down in the gym or afterwards. Which one is in the address (?view=, ?show=)."
+  "The Strength page (of Strength & mobility): the next session, the program with its editor, progress, one exercise
+  with its moving figure, and a session being written down in the gym or afterwards. Which one is in the address
+  (?view=, ?show=)."
   (:require [clojure.string :as str]
             [coach.awake :as awake]
             [coach.exercise-texts :as texts]
             [coach.i18n :refer [t tk]]
+            [coach.sound :as sound]
             [coach.strength :as strength]
             [coach.strength-page :as page]
             [coach.strength-session :as session]
@@ -312,7 +314,10 @@
         entries (get today letter)
         on      (some #(when (= (name letter) (:session %)) (:date %)) planned)
         rests   (filter :rest entries)
-        doing   (remove :rest entries)]
+        all     (remove :rest entries)
+        brief   (strength/short-version entries)
+        short?  (and (:short? u) (> (count all) (count brief)))
+        doing   (if short? brief all)]
     (list
      (when live
        (panel :purple
@@ -329,6 +334,10 @@
                                                         (t "Week {0} of {1}" (:week program) (:weeks program))]))]]
                (ui/seg (name letter) [["A" "A"] ["B" "B"]] [:set-in-ui :strength :session] {:soft? true})]
               (when-not on [:p.sub (t "It isn't in your week plan yet. The coach places it with the next plan; you can also do it any day.")])
+              (when (> (count all) (count brief))
+                (ui/seg short? [[false (t "Full, about {0} min" (strength/minutes all))]
+                                [true (t "Short, about {0} min" (strength/minutes brief))]]
+                        [:set-in-ui :strength :short?] {:soft? true}))
               (for [{:keys [target] :as e} doing]
                 (entry-row nil e (amount e target)
                            (when-let [tag (change-tags (:change target))]
@@ -339,9 +348,14 @@
               (when (seq rests)
                 [:p.sub (t "Left out until your goal, so that your legs are fresh: {0}"
                            (str/join ", " (map exercise-name rests)))])
+              (when short?
+                [:p.sub (t "Left out today, and unchanged next time: {0}"
+                           (str/join ", " (map exercise-name (drop (count brief) all))))])
               (when-not live
-                (list (button {:class "btn-ink big" :disabled (empty? doing) :on {:click [(act :begin letter false)]}} (t "Start in the gym"))
-                      (button {:class "btn-ghost big" :disabled (empty? doing) :on {:click [(act :begin letter true)]}}
+                (list (button {:class "btn-ink big" :disabled (empty? doing)
+                               :on {:click [(act :begin letter false short?)]}} (t "Start in the gym"))
+                      (button {:class "btn-ghost big" :disabled (empty? doing)
+                               :on {:click [(act :begin letter true short?)]}}
                               (t "Write it down afterwards")))))
      (weeks-card program)
      (when (= 1 (:per_week program))
@@ -445,16 +459,22 @@
               nil))}])
 
 (defn- clock
-  "Counts the rest down by itself; the page isn't drawn again for it."
+  "Counts the rest down by itself; the page isn't drawn again for it. At its end the phone sounds and shakes, once, and
+  not when that was a while ago."
   [until]
   [:output.num {:replicant/key until :role "timer"
                 :replicant/on-render
                 (fn [{:replicant/keys [life-cycle node remember memory]}]
                   (case life-cycle
                     :replicant.life-cycle/mount
-                    (let [show  (fn [] (let [s (js/Math.ceil (/ (- until (js/Date.now)) 1000))]
+                    (let [resting? (atom (< (js/Date.now) until))
+                          show  (fn [] (let [s (js/Math.ceil (/ (- until (js/Date.now)) 1000))]
                                          (set! (.-textContent node) (if (pos? s) (ui/hms s) (t "Go!")))
-                                         (when (and (zero? s) (.-vibrate js/navigator)) (.vibrate js/navigator 200))))]
+                                         (when (and @resting? (not (pos? s)))
+                                           (reset! resting? false)
+                                           (when (> s -5)
+                                             (sound/play! :rest)
+                                             (when (.-vibrate js/navigator) (.vibrate js/navigator 200))))))]
                       (show)
                       (remember (js/setInterval show 1000)))
                     :replicant.life-cycle/unmount (js/clearInterval memory)
@@ -466,14 +486,39 @@
     (for [[n label] [[0 "0"] [1 "1"] [2 "2"] [3 "3"] [4 "4+"]]]
       (button {:aria-pressed (str (= n left)) :on {:click [(action n)]}} label))]])
 
+(defn- today-card
+  "Another exercise for today, or none; the program stays. Only while nothing of it is done."
+  [live it]
+  (let [ids (page/swaps live)]
+    (panel nil
+           [:h2.fig-h (t "Only today")]
+           (if-let [was (:for it)]
+             (list [:p.sub (t "In place of {0}. Your program stays as it is." (exercise-name was))]
+                   (button {:class "btn-ghost" :on {:click [(act :live :swap-back)]}}
+                           (t "Do {0} after all" (exercise-name was))))
+             [:p.sub (t "Machine taken, or something hurts? Your program stays as it is.")])
+           (when (seq ids)
+             [:select {:replicant/key (str "today" (:exercise it)) :aria-label (t "Swap for today")
+                       :on {:change [(act :swap-today :event/target-value)]}}
+              [:option {:value "" :selected true} (t "Swap for the same movement…")]
+              (for [id ids] [:option {:replicant/key id :value id} (exercise-name {:exercise id})])])
+           (button {:class "btn-ghost" :on {:click [(act :live :skip) [:set-in-ui :strength :fig nil] [:scroll-top]]}}
+                   (t "Skip today")))))
+
+(defn- warm-up-line [live it]
+  (when-let [sets (session/warm-up live)]
+    [:p.strength-warm-up.num {:replicant/key "warm-up"}
+     [:b (t "Warm up first")] " " (str/join ", " (map #(set-text it %) sets))
+     [:span.sub " " (t "You don't log these.")]]))
+
 (defn- gym-view [{:keys [live fig error]}]
   (let [{:keys [i items now rest-until equipment]} live
-        {:keys [plan sets] :as it} (session/item live)
+        {:keys [plan sets skip?] :as it} (session/item live)
         {:keys [step timed sides each]} (strength/exercise it)
         weighs (session/weighs? it equipment)
         over?  (>= (count sets) (:sets plan))
         last?  (= i (dec (count items)))
-        d      (texts/texts (:exercise it))
+        d      (when-not skip? (texts/texts (:exercise it)))
         m      (some #(when (= (:mistake fig) (:id %)) %) (:mistakes d))
         live*  (fn [& args] (apply act :live args))
         reps-label (if timed (t "Seconds") (t "Repetitions"))]
@@ -481,6 +526,7 @@
      [:div.strength-head {:replicant/key "head"}
       [:a.back {:href "#/strength"} (t "← Leave, keep what I did")]
       (screen-on)
+      (sound/button)
       [:span.sub (t "{0} of {1}" (inc i) (count items))]]
      [:div.strength-bar {:replicant/key "bar" :role "img"
                          :aria-label (t "{0}% done" (js/Math.round (* 100 (session/progress live))))}
@@ -488,16 +534,21 @@
      [:h1 {:replicant/key "h"} (exercise-name it)]
      [:p.num {:replicant/key "plan"} [:b (amount it plan)]
       (when-let [l (:last it)] [:span.sub (str " " (t "Last time: {0}" (sets-text it (:sets l))))])]
-     (when (and weighs step (nil? (:kg plan)))
+     (when-not skip? (warm-up-line live it))
+     (when (and weighs step (nil? (:kg plan)) (not skip?))
        [:p.sub {:replicant/key "find"} (t "Find your weight: start light, and add until about 2 more repetitions would have been possible.")])
      (when rest-until
        [:div.strength-rest {:replicant/key "rest"} [:span (t "Rest")] (clock rest-until)
         (button {:on {:click [(live* :longer)]}} (t "+30 s")) (button {:on {:click [(live* :go-on)]}} (t "Go on"))])
      (when d
-       [:div {:replicant/key (str "fig" i)}
+       [:div {:replicant/key (str "fig" i (:exercise it))}
         (figure/stage (merge fig {:move (:exercise it) :label (exercise-name it) :mistake-label (some-> m :what t)
                                   :height 200}))])
-     (panel nil
+     (if skip?
+       (panel nil
+              [:h2.fig-h (t "Left out today")] [:p.sub (t "Next time it is as it was.")]
+              (button {:class "btn-ghost" :on {:click [(live* :unskip)]}} (t "Do it after all")))
+       (panel nil
               [:h2.fig-h (if over? (t "All sets done") (t "Set {0} of {1}" (inc (count sets)) (:sets plan)))]
               [:div.strength-steppers.big
                (stepper (if sides (t "{0} per side" reps-label) reps-label) (:reps now) (live* :nudge :reps -1)
@@ -516,7 +567,7 @@
                                        {:replicant/key j :type "button" :aria-label (t "Correct set {0}" (inc j))
                                                 :on {:click [(live* :take-back j)]}} (str "✓ " (set-text it s))]) sets)
                (for [j (range (count sets) (:sets plan))] [:span {:replicant/key j} (set-text it plan)])]
-              (when (seq sets) [:p.sub (t "Tap a set to correct it.")]))
+              (when (seq sets) [:p.sub (t "Tap a set to correct it.")])))
      (when error [:p.error {:replicant/key "error"} error])
      [:div.strength-buttons.wide {:replicant/key "nav"}
       (button {:class "btn-ghost big" :disabled (zero? i)
@@ -524,9 +575,10 @@
               (t "Previous"))
       (if last?
         (button {:class "btn-ink big" :on {:click [(act :finish) [:scroll-top]]}} (t "Finish"))
-        (button {:class (if over? "btn-ink big" "btn-ghost big")
+        (button {:class (if (or over? skip?) "btn-ink big" "btn-ghost big")
                  :on {:click [(live* :goto (inc i)) [:set-in-ui :strength :fig nil] [:scroll-top]]}}
                  (t "Next exercise")))]
+     (when-not (or skip? (seq sets)) (today-card live it))
      (when d
        (list [:div {:replicant/key "controls"} (figure/controls fig [:strength :fig])]
              (figure/notes d (:mistake fig) (fn [mid]
@@ -658,7 +710,7 @@
        (and (= view "saved") (:saved u))   (list (saved-view u) (outbox-card u))
        :else
        (list
-        (ui/back-link)
+        (ui/back-link "#/strength-mobility" (t "← Strength & mobility"))
         [:div.page-head {:replicant/key "head"} [:div.title [:h1 (t "Strength")]]]
         (when-let [e (get errors url)] [:div.error {:replicant/key "error"} (t "Could not load: {0}" e)])
         (outbox-card u)

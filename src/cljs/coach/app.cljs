@@ -7,6 +7,7 @@
             [coach.motion-film :as motion-film]
             [coach.own :as own]
             [coach.route-page :as route-page]
+            [coach.sound :as sound]
             [coach.strength-page :as strength-page]
             [coach.stretch-player :as stretch-player]
             [coach.ui :as ui]
@@ -26,6 +27,7 @@
             [coach.views.heatmap :as heatmap]
             [coach.views.looking-back :as looking-back]
             [coach.views.metrics :as metrics]
+            [coach.views.mobility :as mobility]
             [coach.views.more :as more]
             [coach.views.peaks :as peaks]
             [coach.views.plan :as plan]
@@ -73,6 +75,7 @@
       "map"        {:page (if (= "routes" (second segs)) :routes :map) :params params}
       "peaks"      {:page :peaks :params params}
       "gear"       {:page :gear :params {}}
+      "strength-mobility" {:page :strength-mobility :params {}}
       "strength"   {:page :strength :params params}
       "eating"     {:page :eating :params {}}
       "stretching" {:page :stretching :params params}
@@ -113,6 +116,7 @@
     :routes     routes/urls
     :peaks      [peaks/url peaks/squares-url]
     :gear       [gear/url]
+    :strength-mobility (mobility/urls)
     :strength   [strength/url]
     :eating     [eating/url]
     :stretching (stretching/urls route)
@@ -837,6 +841,7 @@
    :send-workout      send-workout!
    :own-save          own-save!
    :stretch-play      stretch-player/command!
+   :sound             (fn [_] (sound/toggle!) (swap! state update-in [:ui :sound] not)) ; draws the switch again
    :own-close         own-close!
    :own-remove        own-remove!
    :sync              (fn [_] (start-sync!))
@@ -980,6 +985,7 @@
              :coach   "today"
              :routes  "map"
              :metrics "wiki"
+             (:strength :stretching) "strength-mobility"
              (name page))]
     (if (some #(= id (first %)) items) id "more")))
 
@@ -1029,6 +1035,7 @@
         :wiki       (wiki/view s)
         :peaks      (peaks/view s)
         :gear       (gear/view s)
+        :strength-mobility (mobility/view s)
         :strength   (strength/view s)
         :eating     (eating/view s)
         :stretching (stretching/view s)

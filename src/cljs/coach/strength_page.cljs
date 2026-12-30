@@ -5,6 +5,7 @@
   (:require [cljs.reader :as reader]
             [clojure.string :as str]
             [coach.i18n :refer [t]]
+            [coach.sound :as sound]
             [coach.strength :as strength]
             [coach.strength-session :as session]
             [coach.ui :as ui]))
@@ -119,11 +120,6 @@
 
 (defn- moved [entries i] (let [e (nth entries i)] (assoc entries i (nth entries (dec i)) (dec i) e)))
 
-(defn- fresh-entry [id name]
-  (let [{:keys [timed]} (strength/exercises id)]
-    (cond-> {:exercise id :sets 3 :reps (cond timed 30 (:step (strength/exercises id)) 10 :else 8) :kg nil}
-      name (assoc :name name))))
-
 (defn- changes-draft [[id what letter i v]]
   (case what
     :pin    (edit! id update-in [letter i :pin] not)
@@ -134,13 +130,13 @@
     :up     (do (edit! id update letter moved i) (set-now! assoc :edit [letter (dec i)]))
     :remove (do (edit! id update letter #(into (subvec % 0 i) (subvec % (inc i)))) (set-now! dissoc :edit))
     :swap   (when-not (str/blank? v)
-              (edit! id update-in [letter i] #(cond-> (fresh-entry v nil) (:pin %) (assoc :pin true))))
+              (edit! id update-in [letter i] #(cond-> (strength/fresh v) (:pin %) (assoc :pin true))))
     :add    (when-not (str/blank? v)
-              (edit! id update letter conj (assoc (fresh-entry v nil) :pin true))
+              (edit! id update letter conj (assoc (strength/fresh v) :pin true))
               (set-now! dissoc :adding))
     :own    (let [name (str/trim (or (:own-name (now)) ""))]
               (when-not (str/blank? name)
-                (edit! id update letter conj (assoc (fresh-entry "own" name) :pin true))
+                (edit! id update letter conj (assoc (strength/fresh "own" name) :pin true))
                 (set-now! dissoc :adding :own-name)))))
 
 (defn- save-draft! [then]
@@ -157,16 +153,28 @@
   (let [{:keys [equipment reps phase]} (:program (data))]
     {:equipment equipment :reps reps :keep? (= "keep" phase)}))
 
-(defn- begin! [letter after?]
+(defn- begin! [letter after? short?]
   (let [{:keys [program today]} (data)]
     (live! (constantly (assoc (session/begin {:id (new-id) :date (ui/iso-today) :session (name letter)
                                               :program (:id program)
-                                              :after? after?
+                                              :after? after? :short? short?
                                               :entries (get today letter) :equipment (:equipment program)})
                               :ctx (context))))
     (go! (if after? "after" "gym"))))
 
 (defn- days-since [date] (quot (- (js/Date.parse (ui/iso-today)) (js/Date.parse date)) 86400000))
+
+(defn swaps
+  "The ids that can stand in today for the exercise shown in the open session `live`."
+  [{:keys [items equipment] :as live}]
+  (strength/swaps (session/item live) (mapcat (juxt identity :for) items) equipment
+                  (some-> (get-in (data) [:program :goal_date]) days-since -)))
+
+(defn- swap-today! [id]
+  (let [{:keys [today logs]} (data)]
+    (when-not (str/blank? id)
+      (live! session/swap-today (session/swap-entry id {:today today :logs logs :ctx (:ctx (:live (now)))
+                                                        :days days-since})))))
 
 (defn- finish! []
   (let [{:keys [id again? ctx date] :as live} (:live (now))
@@ -228,10 +236,13 @@
     :live     (do (set-now! dissoc :error)
                   (apply live! ({:nudge session/nudge :left session/how-many-left :take-back session/take-back
                                  :goto session/goto :longer session/longer :go-on session/go-on
+                                 :skip session/skip-today :unskip session/unskip :swap-back session/swap-back
                                  :left-after session/left-after :write session/write :add-set session/add-set}
                                 (first args))
                          (rest args)))
-    :set-done (do (set-now! dissoc :error) (live! session/set-done (js/Date.now)))
+    :swap-today (do (set-now! dissoc :fig) (swap-today! (first args)))
+    ;; the tap that lets the end of the rest be heard
+    :set-done (do (sound/unlock!) (set-now! dissoc :error) (live! session/set-done (js/Date.now)))
     :day      (on-day! (first args))
     :finish   (finish!)
     :throw-away (when (js/confirm (t "Throw away what you wrote down for this session?"))

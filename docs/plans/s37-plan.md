@@ -57,4 +57,15 @@ Sending exercises to a watch, controls on the lock screen, voice, mobility test,
 
 ## Execute notes
 
-2026-12-29: not started. S31 and S32 are not in `main` yet; S36's page list (`src/cljc/coach/layout.cljc`) is.
+2026-12-30: built on `step/s37-strength-mobility` (pushed as `claude/project-thread-l0hzy9`), after S31 and S32 were merged. Stopped at the user's look; then the two reviews, the records and the merge.
+
+Decided while building:
+
+- **Sounds on or off is kept per device,** not per athlete: the switch must work in a gym without reception, and a laptop may be loud where a phone is quiet. The change time is per athlete, in `stretch_prefs`.
+- **The minutes in the plan** (`duration_min` of a routine) stay those with 10 seconds to change; the pages show the athlete's own.
+- **The barbell** is never lighter than 20 kg in the warm-up, and a warm-up set as heavy as the working set is left out.
+- **A swapped exercise** counts the break from its own last log, not from the last strength session: it may be months ago. It takes as many sets as the one it replaces. Nothing heavy for the legs is offered in the last 10 days before the goal.
+- **The week's goal:** skipped sessions drop out, missed ones stay. Strength without a planned session counts once a day. A routine started without a plan isn't stored anywhere, so it isn't counted.
+- Texts are by Claude: Codex is missing in the cloud.
+
+Not checked: how the sounds are heard on a real phone, Safari.

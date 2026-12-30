@@ -120,3 +120,66 @@
         lefts #(map :left (get-in (session/payload %) [:exercises 0 :sets]))]
     (is (= [nil 1] (lefts s)) "it is about the last set")
     (is (= [nil nil] (lefts (session/left-after s 0 1))) "tapped again")))
+
+;; ---------------------------------------------------------------------------
+;; Only today
+
+(def ^:private pull {:exercise "row" :sets 3 :reps 8 :target {:sets 3 :reps 8 :kg 30 :change :up}})
+
+(deftest a-short-session
+  (let [three (conj entries pull)
+        s     (session/begin {:entries three :equipment "gym" :short? true :after? true})]
+    (is (= [["squat" 3] ["plank" 2]] (map (juxt :exercise (comp count :sets)) (:items s))) "with all their sets")
+    (is (= ["squat" "plank"] (map :exercise (:items (session/on-day s "2027-01-01" three)))) "also on another day")))
+
+(deftest swapped-for-today
+  (let [goblet {:exercise "goblet" :sets 3 :reps 10 :target {:sets 2 :reps 6 :kg 24 :change :up}
+                :last {:at "0" :plan {:sets 3 :reps 6 :kg 22} :sets [{:reps 6 :kg 22}]}}
+        s      (session/swap-today (begun) goblet)
+        done   (session/set-done s 0)]
+    (is (= [["goblet" {:sets 3 :reps 6 :kg 24}] ["plank" {:sets 2 :reps 30 :kg nil}]]
+           (map (juxt :exercise :plan) (:items s))) "as many sets as the one it replaces")
+    (is (= {:reps 6 :kg 24 :left nil} (:now s)))
+    (is (= [["goblet" 24]] (map (juxt :exercise (comp :kg first :sets)) (:exercises (session/payload done))))
+        "it is logged as what was done")
+    (is (= [["squat" nil] ["plank" nil]]
+           (map (juxt :exercise :target) (session/next-time done {:equipment "gym" :reps 6} "2")))
+        "the program's exercise stays as it was")
+    (is (= (begun) (session/swap-back s) (session/swap-back (session/swap-today s pull))) "also after a second swap")
+    (is (= (begun) (session/swap-back (begun))) "nothing to go back to")))
+
+(deftest skipped-for-today
+  (let [s (session/skip-today (begun))]
+    (is (= 1 (:i s)) "on to the next")
+    (is (= 1/2 (session/progress (session/set-done s 0))) "one of the 2 sets that are left")
+    (is (= ["plank"] (map :exercise (:exercises (session/payload (session/set-done s 0))))))
+    (is (nil? (:target (first (session/next-time s {:equipment "gym" :reps 6} "2")))) "its weight stays as it was")
+    (is (= (begun) (session/unskip (session/goto s 0))))
+    (is (= 1 (:i (session/skip-today s))) "after the last there is no next")
+    (is (= 0 (session/progress (session/skip-today s))))))
+
+(deftest what-a-swap-starts-with
+  (let [today {:A entries :B [{:exercise "goblet" :sets 3 :reps 10 :target {:sets 3 :reps 6 :kg 26}}
+                              {:exercise "lunge" :rest true :target {:sets 3 :reps 6 :kg 10}}]}
+        log   (fn [date kg] {:date date :exercises [{:exercise "hipthrust" :plan {:sets 2 :reps 6 :kg kg}
+                                                     :sets [{:reps 6 :kg kg} {:reps 6 :kg kg}]}]})
+        with  (fn [id logs ago] (:target (session/swap-entry id {:today today :logs logs :days {"b" ago}
+                                                                 :ctx {:equipment "gym" :reps 6}})))]
+    (is (= 26 (:kg (with "goblet" [] 0))) "as the program has it in the other session")
+    (is (= [nil :find] ((juxt :kg :change) (with "lunge" [] 0))) "one the goal leaves out isn't taken from there")
+    (is (= [82.5 :up] ((juxt :kg :change) (with "hipthrust" [(log "b" 80) (log "a" 60)] 7))) "from its own newest log")
+    (is (= [70 :back] ((juxt :kg :change) (with "hipthrust" [(log "b" 80)] 60)))
+        "60 days ago: 10% less than the 80 held is 72, in steps of 2.5")))
+
+(deftest warming-up-in-the-session
+  (let [sets (fn [s] (map :kg (session/warm-up s)))
+        s    (begun)]
+    (is (= [35 52.5] (sets s)) "half and three quarters of 70")
+    (is (empty? (sets (session/set-done s 0))) "not once a set is done")
+    (is (empty? (sets (session/goto s 1))) "not before another exercise")
+    (is (empty? (sets (begun {:equipment "none"}))))
+    (testing "only the first heavy one; the next when that is left out"
+      (let [two (session/begin {:equipment "gym" :entries [(first entries)
+                                                            {:exercise "rdl" :target {:sets 3 :reps 6 :kg 80}}]})]
+        (is (empty? (sets (session/goto two 1))))
+        (is (= [40 60] (sets (session/skip-today two))))))))

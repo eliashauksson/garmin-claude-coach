@@ -1,9 +1,10 @@
 (ns coach.views.stretching
-  "The Stretching page (More, and from the plan): the routines with why they were chosen, a routine with its stretches
-  (?r=), one stretch with its moving figure and notes (?s=), and the guided mode. Also a planned or suggested routine's
-  row on the Plan page and its line on Today, a day and the calendar."
+  "The Stretching page (of Strength & mobility, and from the plan): the routines with why they were chosen, a routine
+  with its stretches (?r=), one stretch with its moving figure and notes (?s=), and the guided mode. Also a planned or
+  suggested routine's row on the Plan page and its line on Today, a day and the calendar."
   (:require [clojure.string :as str]
             [coach.i18n :refer [t]]
+            [coach.sound :as sound]
             [coach.stretch-texts :as texts]
             [coach.stretching :as stretching]
             [coach.ui :as ui]
@@ -26,7 +27,7 @@
 ;; Words
 
 (defn- stretch-name [id] (t (:name (texts/stretches id))))
-(defn- routine-name [id] (t (texts/routines id)))
+(defn routine-name [id] (t (texts/routines id)))
 
 (defn- dose
   "How long or how often: \"2 × 35 s each side\"."
@@ -35,7 +36,8 @@
         n (if reps (t "{0} times" reps) (str hold " s"))]
     (str (when (> sets 1) (str sets " × ")) n (when (= 2 sides) (str " " (t "each side"))))))
 
-(defn- minutes-of [routine prefs] (stretching/minutes (stretching/steps routine prefs)))
+(defn- minutes-of [routine prefs]
+  (stretching/minutes (stretching/steps routine prefs) (stretching/change-of prefs)))
 
 (defn- evidence [rows]
   [:ul.stretch-evidence
@@ -61,7 +63,7 @@
 
 (defn- when-text [w] (t (texts/times (if (= "AM" (:slot w)) :morning :evening))))
 
-(defn- page-of [w] (href {:r (stretching/routine-of w) :w (:id w)}))
+(defn page-of "The page of a planned routine." [w] (href {:r (stretching/routine-of w) :w (:id w)}))
 
 (defn line
   "A planned routine as one link, on Today, a day's page and in the calendar. Nothing for one that was skipped."
@@ -161,9 +163,10 @@
   (let [{:keys [why] rows :evidence} (texts/sports (keyword sport))
         offered (stretching/offered (keyword sport))]
     (list
-     [:div.page-head [:div.title (ui/back-link) [:h1 (t "Stretching")]]]
+     [:div.page-head
+      [:div.title (ui/back-link "#/strength-mobility" (t "← Strength & mobility")) [:h1 (t "Stretching")]]]
      (ui/card {}
-              [:p (t "The coach suggests about four short routines a week with your plan. You can also start one at any time.")]
+              [:p (t "The coach suggests about four short routines a week with your plan, two or three in weeks with two strength sessions. You can also start one at any time.")]
               [:div.stretch-routines
                (for [id (distinct (concat offered (keys stretching/routines)))]
                  [:a.stretch-routine (assoc (top {:r id}) :replicant/key id)
@@ -190,9 +193,12 @@
                       (thumb-row id (t (:works (texts/stretches id))) {:s id}))]))))
 
 (defn- routine-page
-  "`waiting?`: the planned routine isn't loaded yet, so starting now couldn't tick it off."
-  [{:keys [prefs]} routine {:keys [id status] :as planned} waiting?]
-  (let [steps (stretching/steps routine prefs)
+  "`waiting?`: the planned routine isn't loaded yet, so starting now couldn't tick it off. `short?`: one round only."
+  [{:keys [prefs]} routine {:keys [id status] :as planned} waiting? short?]
+  (let [full  (stretching/steps routine prefs)
+        brief (stretching/short-version full)
+        steps (if short? (or brief full) full)
+        change (stretching/change-of prefs)
         in    (set (map :stretch steps))
         here  {:r routine :w id}
         props (distinct (mapcat #(:props (stretching/stretches %)) in))]
@@ -202,12 +208,16 @@
        [:h1 (routine-name routine)]
        [:div.sub (str/join " · " (remove nil? [(when planned (ui/date-short (:date planned)))
                                                (t (texts/times (:when (stretching/routines routine))))
-                                               (str (stretching/minutes steps) " min")
+                                               (str (stretching/minutes steps change) " min")
                                                (when (= "done" status) (t "done"))]))]]]
      (when-not (str/blank? (:reason planned)) [:p.stretch-reason (:reason planned)])
+     (when brief
+       (ui/seg (boolean short?) [[false (t "Full, about {0} min" (stretching/minutes full change))]
+                                 [true (t "Short, about {0} min" (stretching/minutes brief change))]]
+               [:set-ui :stretch-short?] {:soft? true}))
      [:button.btn-ink.stretch-start
       {:type "button" :disabled (or waiting? (empty? steps))
-       :on {:click [[:stretch-play :start steps routine (when (= "planned" status) id)]]}}
+       :on {:click [[:stretch-play :start steps change routine (when (= "planned" status) id)]]}}
       (t "Start routine")]
      (when (seq props)
        [:div.sub (t "You need: {0}." (str/join ", " (map #(t (texts/props %)) props)))])
@@ -223,6 +233,15 @@
                                                        :on {:click [(tap "out" stretch {:routine routine})]}}
                                     "✕"]))]
                 [:p (t "No stretches left. Add one below.")]))
+     (ui/card {}
+              [:h2.section-title (t "Time to change side or position")]
+              [:div.stretch-chips
+               (for [secs stretching/change-choices]
+                 [:button.pill {:replicant/key secs :type "button" :aria-pressed (str (= secs change))
+                                :on {:click [(tap "time" secs)]}} (str secs " s")])]
+              [:div.sub (t "This holds for every routine.")]
+              [:div (sound/button)]
+              [:div.sub (t "You hear when to change, when a hold begins and when you are done.")])
      (when-let [more (seq (filter #(and (not (in %)) (stretching/fits? routine %)) (keys texts/stretches)))]
        (ui/card {}
                 [:h2.section-title (t "Add a stretch")]
@@ -271,6 +290,7 @@
        [:div.stretch-bar [:i {:style {:width (str (* 100 (stretching/progress play)) "%")}}]]
        [:div.stretch-top
         [:button.link {:type "button" :on {:click [[:stretch-play :close]]}} (str "✕ " (t "Stop"))]
+        (sound/button)
         [:span.sub (t "{0} of {1}" (inc i) (count parts))]]
        [:h1 (stretch-name stretch)]
        [:div.sub {:aria-live "polite"}
@@ -301,5 +321,6 @@
        (cond
          (:stretch-play ui-state)     (play-page (:stretch-play ui-state) planned (some? flash))
          (texts/stretches s)          (stretch-page d s params (:stretch-fig ui-state))
-         (stretching/routines r)      (routine-page d r planned (and w (nil? row) (nil? (get errors (workout-url w)))))
+         (stretching/routines r)      (routine-page d r planned (and w (nil? row) (nil? (get errors (workout-url w))))
+                                                    (:stretch-short? ui-state))
          :else                        (overview d)))]))

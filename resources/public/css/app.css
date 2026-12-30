@@ -1775,6 +1775,23 @@ button.fig-mistake:hover { border-color: var(--text-2); }
 .fuel-lab { margin-top: 10px; }
 .fuel-input { width: 100%; box-sizing: border-box; padding: 9px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text); font: inherit; font-size: 16px; }
 
+/* The switch for the sounds of both, and the page above them */
+.strength-head > .sub { flex: none; }
+.sound-switch { flex: none; white-space: nowrap; min-height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 20px; background: none; color: var(--text-2); font: 600 14px var(--font); cursor: pointer; }
+.strength-page .sound-switch[aria-pressed="true"], .sound-switch[aria-pressed="true"] { background: var(--surface-2); color: var(--text); }
+.strength-warm-up { padding: 10px 12px; border-radius: var(--radius-sm); background: var(--tint-amber); }
+.mobility { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 560px; }
+.mobility p { margin: 0; line-height: 1.5; }
+.mobility .card { gap: 10px; }
+.mobility h2 { margin: 0; font-size: 18px; color: var(--text); }
+.strength-card > .seg, .stretching > .seg { display: flex; }
+.strength-card > .seg button, .stretching > .seg button { flex: 1; min-height: 44px; }
+.mobility .strength-head .btn-ink { min-height: 44px; font-size: 15px; }
+.mobility-part { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.mobility-goal { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.mobility-goal b { font-size: 24px; font-variant-numeric: tabular-nums; }
+.mobility-goal .track { height: 8px; margin-top: 6px; border-radius: 4px; overflow: hidden; background: var(--surface-2); }
+.mobility-goal .track i { display: block; height: 100%; }
 /* Stretching: routines, stretches, guided mode */
 .chip.stretch { background: var(--chip-swim-bg); color: var(--chip-swim-fg); }
 .stretching { display: flex; flex-direction: column; gap: 16px; max-width: 760px; }
