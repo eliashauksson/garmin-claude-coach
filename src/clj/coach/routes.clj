@@ -117,6 +117,7 @@
 
 (defonce ^:private found (atom {})) ; {question line}: undo, redo and saving ask for the same again
 (def ^:private most-found 60)
+(def ^:private most-points "Of all lines in `found`, and in `loops`: some 50 MB each, and 25 round trips of 300 km." 300000)
 
 (defonce ^:private loops (atom [])) ; [[k line]], newest last: a loop is shown without its dead ends, so it is saved so
 (def ^:private most-loops 40)
@@ -126,9 +127,14 @@
   [{:keys [sport pref flat]} stops]
   [(routing/roads) (:profile (route/sports sport)) (route/setting sport pref flat) stops])
 
+(defn- points-in [lines] (transduce (map count) + lines))
+
 (defn- keep-loop! [settings {:keys [points line]}]
   (let [k (question settings (conj points (first points)))]
-    (swap! loops #(vec (take-last most-loops (conj % [k line]))))))
+    (swap! loops #(loop [kept (conj % [k line])]
+                    (if (and (next kept) (or (> (count kept) most-loops) (> (points-in (map second kept)) most-points)))
+                      (recur (subvec kept 1))
+                      kept)))))
 
 (defn- path-through [settings stops]
   (let [k (question settings stops)]
@@ -136,7 +142,11 @@
         (@found k)
         (let [line (route/line (apply routing/answer (rest k)))]
           (when (< (count line) 2) (wrong (i18n/t "No route through here for your sport. Move the point or undo the last change.")))
-          (swap! found #(assoc (if (>= (count %) most-found) {} %) k line))
+          (swap! found #(assoc (if (or (>= (count %) most-found)
+                                   (> (+ (count line) (points-in (vals %))) most-points))
+                             {}
+                             %)
+                           k line))
           line))))
 
 (def ^:private terrain-wait-ms 10000)
@@ -204,22 +214,29 @@
         [low high] (:km (route/sports (:sport settings)))]
     (when-not (and (number? km) (<= low km high)) (wrong (str "Not a length for this sport: " km)))
     (when-not (and (number? direction) (<= 0 direction 360)) (wrong (str "Not a direction: " direction)))
-    (let [goal (* 1000.0 km)]
-      (if-let [need (seq (routing/missing (route/circle start (/ goal 7) direction)))]
-        {:need (routing/offer need)}
-        (loop [n 1 r (/ goal 8) best nil]
-          (let [l    (try (loop-of settings start r direction goal)
-                          ;; a point in a lake or on a glacier: a smaller circle may do
-                          (catch clojure.lang.ExceptionInfo e (when-not (:kind (ex-data e)) (throw e))))
-                best (if (and l (or (nil? best) (< (:off l) (:off best)))) l best)]
-            (if (and (< n tries) (or (nil? l) (> (:off l) 0.07)))
-              (recur (inc n)
-                     (* r (if l (-> (/ goal (max 1.0 (get-in l [:figures :distance]))) (max 0.5) (min 1.7)) 0.85))
-                     best)
-              {:loop (when (and best (route/fits? goal (get-in best [:figures :distance]) (:twice best)))
-                       (keep-loop! settings best)
-                       (let [d (assoc settings :closed true :points (:points best))]
-                         (merge d (select-keys best [:off :twice]) (shown d (:line best) (:figures best)))))})))))))
+    (let [goal   (* 1000.0 km)
+          answer (fn [best]
+                   {:loop (when best
+                            (keep-loop! settings best)
+                            (let [d (assoc settings :closed true :points (:points best))]
+                              (merge d (select-keys best [:off :twice]) (shown d (:line best) (:figures best)))))})]
+      (loop [n 1 r (/ goal 8) best nil]
+        (let [fits (when (and best (route/fits? goal (get-in best [:figures :distance]) (:twice best))) best)
+              ;; the first look is a little further than the first circle
+              need (when (<= n tries) (seq (routing/missing (route/circle start (if (= n 1) (/ goal 7) r) direction))))]
+          (cond
+            (and need (not fits)) {:need (routing/offer need)}
+            (or need (> n tries) (and best (<= (:off best) 0.07))) (answer fits)
+            :else
+            (let [l (try (loop-of settings start r direction goal)
+                         ;; a point in a lake or on a glacier: a smaller circle may do
+                         (catch clojure.lang.ExceptionInfo e (or (:kind (ex-data e)) (throw e))))]
+              (if (= :too-long l) ; and so would the next ones: 25 seconds each
+                (answer fits)
+                (let [l (when (map? l) l)]
+                  (recur (inc n)
+                         (* r (if l (-> (/ goal (max 1.0 (get-in l [:figures :distance]))) (max 0.5) (min 1.7)) 0.85))
+                         (if (and l (or (nil? best) (< (:off l) (:off best)))) l best)))))))))))
 
 ;; ---------------------------------------------------------------------------
 ;; Saved routes

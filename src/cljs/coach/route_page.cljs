@@ -117,7 +117,8 @@
 
 (defn- live! [d]
   (set-now! assoc :live d)
-  (when (> (count (:points d)) 1) (ask! {:d d :live? true})))
+  (when (and (> (count (:points d)) 1) (route/follows-finger? (:figures (:found (now)))))
+    (ask! {:d d :live? true})))
 
 (defn- bend! [f]
   (change! f)
