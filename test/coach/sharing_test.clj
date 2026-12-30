@@ -130,7 +130,7 @@
             (is (str/includes? page text) text))
           (is (= (str "Tea &amp; &lt;b&gt;&quot;cake&quot;&lt;/b&gt; © OpenStreetMap contributors · OpenFreeMap · Terrain © Mapterhorn Gravel "
                       "Tea &amp; &lt;b&gt;&quot;cake&quot;&lt;/b&gt; Distance 11.1 km Climbing 100 m Descent 40 m Highest point 600 m "
-                      "Paved 50% Gravel 50% Download GPX Open the GPX file in your sports app, or put it on your watch or bike "
+                      "Paved 50% Gravel 50% Download GPX Open the GPX file in your sports app or transfer it to your watch or bike "
                       "computer. Nobody has checked this route. Watch for closures, weather and private property.")
                  (str/trim (str/replace (str/replace page #"<[^>]*>" " ") #"\s+" " ")))
               "every word on it: no athlete, no time, no date")
