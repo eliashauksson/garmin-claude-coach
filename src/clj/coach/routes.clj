@@ -536,7 +536,7 @@
   (learn-soon! ds)
   (explored/prepare! ds)
   {:routes (saved ds) :squares (routing/squares) :services (push/route-services ds)
-   :sharing (some? (sharing/settings))})
+   :sharing (sharing/can-share?)})
 
 (defn save!
   "Saves the draft with the way through it. Returns the overview's list and the new id."

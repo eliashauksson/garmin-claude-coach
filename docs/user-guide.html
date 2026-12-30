@@ -323,7 +323,7 @@ footer { grid-column: 1 / -1; color: var(--muted); font-size: 14px; text-align: 
 
       <div class="note">
         <b>How it stays private</b>
-        The app has no password of its own, so it is never put on the open internet. <a href="https://tailscale.com">Tailscale</a>, free for personal use, links your server, phone and laptop into a private network of their own. Only your devices can open the dashboard, at an address like <code>https://coach.tail1234.ts.net</code>.
+        The app has no password of its own, so its dashboard is never put on the open internet. <a href="https://tailscale.com">Tailscale</a>, free for personal use, links your server, phone and laptop into a private network of their own. Only your devices can open the dashboard, at an address like <code>https://coach.tail1234.ts.net</code>.
       </div>
 
       <h3>What you need</h3>
@@ -413,7 +413,7 @@ cat ~/.ssh/coach.pub</pre>
           <thead><tr><th>What</th><th>Where it goes</th></tr></thead>
           <tbody>
             <tr><td>Training and health data</td><td>The data folder on your laptop. Syncing only reads from Garmin and Coros. The app sends a planned workout to either service only when you press <span class="ui">Send to device</span>.</td></tr>
-            <tr><td>Planned routes</td><td>Routes stay in the data folder. Only the service where you tap <span class="ui">Send</span> gets the whole route, including start and finish (often your home). Claude never gets it.</td></tr>
+            <tr><td>Planned routes</td><td>Routes stay in the data folder. Only the service where you tap <span class="ui">Send</span> and everyone with a link you made (<span class="ui">Share route</span>) get the whole route, including start and finish (often your home). Claude never gets it.</td></tr>
             <tr><td>Garmin password</td><td>Passed to Garmin once to log in, and not stored. Garmin returns a login that lasts about 6 months; it's kept in the <code>.garminconnect</code> folder in your user folder.</td></tr>
             <tr><td>Coros login</td><td>Your Coros password goes only to Coros's own sign-in page. The app keeps the login Coros hands back in <code>.config/coach/coros.json</code> in your user folder, readable only by you. Something is written to Coros only when you press <span class="ui">Send to device</span>.</td></tr>
             <tr><td>Claude API key</td><td>In <code>.config/coach/anthropic-key</code> in your user folder, readable only by you.</td></tr>

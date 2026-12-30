@@ -26,6 +26,12 @@
       (or (try (check-settings (edn/read-string (slurp f))) (catch Exception _ nil))
           (println "sharing.edn can't be used: it needs {:url \"https://…\" :port 8079}")))))
 
+(def site-down?
+  "Whether the pages behind the links couldn't start (coach.share-site/start!), as when another program has their port."
+  (atom false))
+
+(defn can-share? "Whether a link made now would open." [] (and (some? (settings)) (not @site-down?)))
+
 (def code-pattern "What a link's code looks like." #"[A-Za-z0-9_-]{22}")
 
 (defn new-code
@@ -57,6 +63,6 @@
   "Gives the saved route `id` a link, or keeps the one it has with new pictures: `:picture` for the apps it
   is sent with and `:backdrop` for the page, both base64 or nil. Returns the address."
   [ds id {:keys [picture backdrop]}]
-  (let [s (or (settings) (throw (ex-info (i18n/t "Links aren't set up on this computer.") {})))]
+  (let [s (or (when (can-share?) (settings)) (throw (ex-info (i18n/t "Links aren't set up on this computer.") {})))]
     (db/share-route! ds id (new-code) {:picture (picture-bytes picture) :backdrop (picture-bytes backdrop)})
     (url-of s ((db/shared-codes ds) id))))

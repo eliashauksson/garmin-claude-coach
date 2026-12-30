@@ -128,7 +128,13 @@
                         (str "<meta property=\"og:url\" content=\"" url "\">")
                         "11.1 <small>km" "100 <small>m" "40 <small>m" "600 <small>m" "Paved <b>50%" "Gravel <b>50%"]]
             (is (str/includes? page text) text))
-          (is (not (str/includes? page "1234")) "the athlete's time isn't on it")
+          (is (= (str "Tea &amp; &lt;b&gt;&quot;cake&quot;&lt;/b&gt; © OpenStreetMap contributors · OpenFreeMap · Terrain © Mapterhorn Gravel "
+                      "Tea &amp; &lt;b&gt;&quot;cake&quot;&lt;/b&gt; Distance 11.1 km Climbing 100 m Descent 40 m Highest point 600 m "
+                      "Paved 50% Gravel 50% Download GPX Open the GPX file in your sports app, or put it on your watch or bike "
+                      "computer. Nobody has checked this route: watch out for closures, weather and private ground.")
+                 (str/trim (str/replace (str/replace page #"<[^>]*>" " ") #"\s+" " ")))
+              "every word on it: no athlete, no time, no date")
+          (is (not (re-find #"1234|created|points\\?\":" page)) "nor in what isn't seen")
           (testing "in the friend's language"
             (is (str/includes? (:body (get* "" "de-CH,de;q=0.9,en;q=0.8")) "GPX herunterladen"))
             (is (str/includes? (:body (get* "" "it, fr-CH;q=0.8")) "Télécharger le GPX"))
@@ -180,7 +186,8 @@
 (deftest its-scripts-and-styles-travel-gzipped
   (doseq [[asset [path type]] site/files
           :when (re-find #"^text/" type)
-          :let [raw  (with-open [in (io/input-stream (io/resource path))] (.readAllBytes in))
+          :let [found (io/resource path)] :when found ; the build's own files aren't in git
+          :let [raw  (with-open [in (io/input-stream found)] (.readAllBytes in))
                 r    (visit [] (str "/assets/" asset) {:headers {"accept-encoding" "gzip, deflate, br"}})
                 r-as-is (visit [] (str "/assets/" asset))]
           :when (< 1024 (alength raw))]
@@ -231,6 +238,20 @@
           (is (= 404 (fetch "/api/overview")))
           (finally (site/stop!)))
         (is (thrown? java.net.ConnectException (fetch "/")))))))
+
+(deftest no-links-without-their-pages
+  (with-open [other (ServerSocket. 0 1 (java.net.InetAddress/getByName "127.0.0.1"))]
+    (with-sharing (pr-str {:url address :port (.getLocalPort other)})
+      (fn []
+        (let [ds (temp-db) id (save-route! ds "Route") send (api-of ds)]
+          (try
+            (is (str/includes? (with-out-str (site/start! ds (constantly [nil]))) "can't be shown") "the port is taken")
+            (is (not (sharing/can-share?)))
+            (is (= 400 (first (send :post (str "/saved/" id "/share") {}))))
+            (.close other)
+            (with-out-str (site/start! ds (constantly [nil])))
+            (is (= 200 (first (send :post (str "/saved/" id "/share") {}))))
+            (finally (site/stop!) (reset! sharing/site-down? false))))))))
 
 (defn- drawn [svg] (for [[_ way points] (re-seq #"way-(\d)\" points=\"([^\"]+)" svg)]
                      [way (mapv #(mapv parse-double (str/split % #",")) (str/split points #" "))]))

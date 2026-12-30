@@ -392,7 +392,8 @@ Wi-Fi at home.
   tailscale serve reset && tailscale serve --bg 8080      # HTTPS for the new name
   ```
   `tailscale serve status` then shows the new address. The old one stops working: change
-  bookmarks, and add the phone's home-screen icon again.
+  bookmarks, and add the phone's home-screen icon again. If you share routes, do "Switch it on" of
+  [step 12](#12-links-to-planned-routes-optional) again with the new address: links sent before no longer work.
 - **Another address** (e.g. a second Tailscale name): edit
   `~/.config/systemd/user/garmin-coach.service`. Comma-separate the names in the
   `Environment=COACH_ALLOWED_HOSTS=` line. Then run
@@ -574,6 +575,7 @@ dashboard's address as "tailnet only". It counts for all athletes on the server.
 Restoring a backup brings back the links it holds.
 
 **Switch it off for all:** `tailscale funnel --https=10000 off`, then delete `sharing.edn` and restart the app.
+If you switch it on again later, the links you haven't stopped work again.
 
 ---
 

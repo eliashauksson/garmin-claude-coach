@@ -113,6 +113,14 @@ esac
 MEM_MB=$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo)
 [ "$MEM_MB" -ge 1800 ] || note "Only ${MEM_MB} MB of memory: 2 GB or more is recommended."
 
+if [ -n "$SHARE" ]; then
+  # Funnel opens these two to the internet: they must never be a dashboard's
+  [ "$PORT" != "$SHARE_PORT" ] || fail "port $SHARE_PORT is for the shared routes: use another --port."
+  REGISTRY="$(cat "$(getent passwd "$APP_USER" | cut -d: -f6)/.local/share/garmin-coach/athletes.edn" 2>/dev/null || true)"
+  ! grep -Eq ":port $SHARE_PORT([^0-9]|\$)" <<< "$REGISTRY" || fail "port $SHARE_PORT is an athlete's: shared routes need it."
+  ! grep -Eq ":https-port $SHARE_PUBLIC_PORT([^0-9]|\$)" <<< "$REGISTRY" || fail "$SHARE_PUBLIC_PORT is an athlete's address: shared routes need it."
+fi
+
 # A build to install: copied where the app's user can read it
 if [ -n "$JAR" ]; then
   [ -f "$JAR" ] || fail "there is no file $JAR."

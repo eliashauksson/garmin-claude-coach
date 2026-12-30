@@ -247,7 +247,8 @@
 
 (defn start!
   "Remembers the current athlete's database and starts the site, once for all athletes, where sharing is set up.
-  `athletes` gives those the app serves. That it can't start doesn't stop the dashboard."
+  `athletes` gives those the app serves. That it can't start doesn't stop the dashboard,
+  but no links are made then."
   [ds athletes]
   (reset! datasource ds)
   (locking server
@@ -256,8 +257,11 @@
         (reset! server (jetty/run-jetty (handler #(find-shared (athletes) %))
                                         {:port port :host "127.0.0.1" :join? false :max-threads 8
                                          :send-server-version? false}))
+        (reset! sharing/site-down? false)
         (println (str "Shared routes on http://127.0.0.1:" port "/, for everybody at " url))
-        (catch Throwable e (println "Shared routes can't be shown:" (str e)))))))
+        (catch Throwable e
+          (reset! sharing/site-down? true)
+          (println "Shared routes can't be shown:" (str e)))))))
 
 (defn stop! []
   (locking server

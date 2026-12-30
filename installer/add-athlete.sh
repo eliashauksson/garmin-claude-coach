@@ -247,6 +247,8 @@ if [ -z "$HTTPS_PORT" ]; then
 fi
 [[ "$PORT" =~ ^[0-9]+$ && "$HTTPS_PORT" =~ ^[0-9]+$ ]] || fail "ports are numbers."
 [[ " $USED_PORTS " != *" $PORT "* ]] || fail "port $PORT is another athlete's (use --port)."
+# the pages of shared routes, which Tailscale Funnel opens to the internet (server-setup.sh --share)
+[ "$PORT" != 8079 ] && [ "$HTTPS_PORT" != 10000 ] || fail "8079 and 10000 are for shared routes (use other ports)."
 [ "$HTTPS_PORT" != 443 ] || fail "443 is the first athlete's address (use another --https-port)."
 
 COUNT=$(( $(registry_rows | awk -v n="$NAME" '$1 != n' | wc -l) + 1 ))
