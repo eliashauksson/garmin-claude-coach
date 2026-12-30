@@ -289,21 +289,28 @@
 (declare activities)
 
 (defn save-feedback!
-  "RPE 1-10, pain (bool) with location, and a note for one activity.
+  "RPE 1-10, pain (bool) with location, and a note for one activity; for a long one also what was eaten during it
+  (`fuel_items`, ids of coach.fuel) and `stomach` (\"good\", \"so-so\" or \"bad\").
   `skipped` true records that the athlete dismissed the question."
-  [ds activity-id {:keys [rpe pain pain_location note skipped]}]
+  [ds activity-id {:keys [rpe pain pain_location note fuel_items stomach skipped]}]
   (when (and rpe (not (<= 1 rpe 10)))
     (throw (ex-info "RPE must be 1-10" {:rpe rpe})))
+  (when-not (and (contains? #{nil "good" "so-so" "bad"} stomach)
+                 (every? #(and (string? %) (<= (count %) 100)) fuel_items) (<= (count fuel_items) 20))
+    (throw (ex-info "Not something that was eaten" {})))
   (let [note (some-> note str/trim not-empty)
         loc  (when pain (some-> pain_location str/trim not-empty))]
     (next.jdbc/execute! ds
                         ["INSERT INTO activity_feedback
-                            (activity_id, rpe, pain, pain_location, note, skipped, updated_at)
-                          VALUES (?, ?, ?, ?, ?, ?, ?)
+                            (activity_id, rpe, pain, pain_location, note, fuel_items, stomach, skipped, updated_at)
+                          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                           ON CONFLICT(activity_id) DO UPDATE SET rpe = excluded.rpe, pain = excluded.pain,
                             pain_location = excluded.pain_location, note = excluded.note,
+                            fuel_items = excluded.fuel_items, stomach = excluded.stomach,
                             skipped = excluded.skipped, updated_at = excluded.updated_at"
-                            activity-id rpe (if pain 1 0) loc note (if skipped 1 0) (str (java.time.Instant/now))])))
+                            activity-id rpe (if pain 1 0) loc note
+                            (some-> (seq fuel_items) vec json/write-str) stomach (if skipped 1 0)
+                            (str (java.time.Instant/now))])))
 
 (def feedback-days "Activities from this many days back are asked about." 7)
 
@@ -341,7 +348,7 @@
           json_extract(a.raw, '$.detail.avg_ground_contact_time_ms') AS gct_ms,
           json_extract(a.raw, '$.detail.avg_vertical_oscillation_cm') AS vert_osc_cm,
           json_extract(a.raw, '$.detail.avg_stride_length_cm') AS stride_cm,
-          f.rpe, f.pain, f.pain_location, f.note, f.updated_at AS feedback_at
+          f.rpe, f.pain, f.pain_location, f.note, f.fuel_items, f.stomach, f.updated_at AS feedback_at
    FROM activities a
    LEFT JOIN activity_metrics m ON m.activity_id = a.id
    LEFT JOIN activity_feedback f ON f.activity_id = a.id")
@@ -387,7 +394,7 @@
                    (when (seq where) (str " WHERE " (str/join " AND " (map first where))))
                    " ORDER BY a.start_time_local DESC"
                    (when limit (str " LIMIT " (long limit))))]
-    (mapv #(parse-json-cols % [:hr_zones_s :peaks])
+    (mapv #(parse-json-cols % [:hr_zones_s :peaks :fuel_items])
           (db/query ds (into [sql] (map second where))))))
 
 (declare exercises)
@@ -396,7 +403,7 @@
   (when-let [a (first (db/query ds [(str activity-select " WHERE a.id = ?") id]))]
     (let [th (some-> (:inputs (first (db/query ds ["SELECT inputs FROM activity_metrics WHERE activity_id = ?" id])))
                      (json/read-str :key-fn keyword))]
-      (cond-> (assoc (parse-json-cols a [:hr_zones_s :peaks]) :thresholds th
+      (cond-> (assoc (parse-json-cols a [:hr_zones_s :peaks :fuel_items]) :thresholds th
                      :exercises (get (exercises ds [id]) id))
         ;; heart rate borrowed from the watch: shown like the activity's own
         (= "watch" (:hr_source th))

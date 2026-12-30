@@ -1,6 +1,7 @@
 # Eating for training: the research
 
 The evidence behind the page **Eating** (`coach.eating`): how much carbohydrate and protein on a day, food during a session,
+fuel and drink for long sessions and races (`coach.fuel`),
 ways of eating, nutrients and supplements. Collected in December 2026. It is not medical advice: symptoms, medicine,
 pregnancy, diabetes and doubts about health belong with a doctor.
 
@@ -43,6 +44,30 @@ About 1.8 g per kg on training days and 2.0 g on rest days, from a 2025 review f
 The amounts are those of [training-principles.md](../../training-principles.md): 30–60 g an hour in runs over 90 minutes and
 rides from 2 hours, up to 90 g in longer or harder ones when practised [5]. Mountain days get 30–50 g, from the position
 stand on ultras [6]; carrying that over to hiking and skiing is the app's **(own choice)**.
+
+## Fuel and drink for long sessions and races
+
+- **The stomach is trained.** Eight small studies of gut training give mixed results [30]. The plan starts at what the athlete is
+  used to; without that, at the least of the range. It asks for 15 g an hour more after a long
+  session that went well, two weeks or more after the last change; one that went badly takes a step back **(own choice)**.
+- **What works is personal.** Fuels that went well come first and those that went badly drop out **(own choice)**.
+- **The two days before a race over 90 minutes.** Reviews give 10–12 g per kg for 36–48 hours [31]. The app asks for 8–10 g **(own
+  choice)**: 12 g alone is more energy than an easy day uses. In a crossover study with eleven athletes, muscle glycogen rose
+  with the amount up to 10 g, the most that was tested; 10 g stored more than 8 g [32].
+- **Before.** 1–4 g per kg in the last 1 to 4 hours, and 5–10 ml per kg to drink [33]. The app names 1–2 g for training and 1–3 g for
+  a race, about 3 hours before **(own choice)**.
+- **Drinking.** Thirst is enough for short and cool sessions; a plan helps beyond 90 minutes, in heat and for people who sweat a lot.
+  The aim is to lose less than about 2% of body weight and never to gain any [34]. The usual 400–800 ml an hour are split by
+  weather **(own choice)**. Athletes sweat about 0.5 to 2 litres an hour [35], so no range fits all.
+- **Sweat test.** Weight before minus after, plus what was drunk, minus urine, by the hours [36]. The app wants an hour or more,
+  because a scale that is 0.1 kg off each time already moves a one-hour test by 0.2 litres **(own choice)**, and averages tests in the
+  same weather. With one, the plan never asks for more than is sweated, nor for more than 800 ml.
+- **Too much water** is the danger: low sodium in the blood comes from drinking too much, salt doesn't prevent it, and
+  drinking to thirst is the best protection [37]. So the warning always shows.
+- **Triathlon.** Nothing in the water, most on the bike, less on foot [38]. The shares of the time (12, 52 and 36%) are a rough **(own
+  choice)**, as are those of a duathlon.
+- **Afterwards.** 1.25–1.5 litres for each kg lost, with salty food [33]; 1.0–1.2 g per kg an hour only before another session within
+  8 hours [3].
 
 ## Ways of eating
 
@@ -120,3 +145,12 @@ Office (naehrwertdaten.ch). Gluten-free and lactose-free kinds take the values o
 27. [Relative energy deficiency in sport, consensus](https://pubmed.ncbi.nlm.nih.gov/37752011/)
 28. [How well low energy availability is shown, Sports Medicine 2024](https://link.springer.com/article/10.1007/s40279-024-02108-y)
 29. [Tracking apps and disordered eating](https://pmc.ncbi.nlm.nih.gov/articles/PMC12547374/)
+30. [Training the gut, systematic review 2023](https://link.springer.com/article/10.1007/s40279-023-01841-0)
+31. [Carbohydrate strategies for long-distance endurance, Nutrients 2025](https://pmc.ncbi.nlm.nih.gov/articles/PMC11901785/)
+32. [Carbohydrate dose and muscle glycogen, 2026](https://researchonline.ljmu.ac.uk/id/eprint/28875/1/)
+33. [Nutrition and athletic performance, joint position stand](https://www.dietitians.ca/DietitiansOfCanada/media/Documents/Resources/noap-position-paper.pdf?ext=.pdf)
+34. [Drinking by plan or by thirst, review](https://pmc.ncbi.nlm.nih.gov/articles/PMC5790864/)
+35. [Sweat rate and sweat sodium, review](https://pmc.ncbi.nlm.nih.gov/articles/PMC5371639/)
+36. [Sweat rate, how to work it out](https://pmc.ncbi.nlm.nih.gov/articles/PMC5634236)
+37. [Low sodium from exercise, American Family Physician 2021](https://www.aafp.org/pubs/afp/issues/2021/0215/p252.html)
+38. [Nutrition in triathlon, review](https://pmc.ncbi.nlm.nih.gov/articles/PMC12157197)
