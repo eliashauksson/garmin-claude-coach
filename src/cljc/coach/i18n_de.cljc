@@ -4638,7 +4638,7 @@
    "{0} tbsp" "{0} EL"
    "For how many people?" "Für wie viele Personen?"
    "No recipe is left for this meal. Bring some back in Settings." "Für diese Mahlzeit ist kein Rezept mehr übrig. Hol dir in den Einstellungen welche zurück."
-   "Cook this" "Koch das"
+   "Cook this" "Rezept:"
    "Good for: {0}." "Bringt dir: {0}."
    "To season: {0}." "Zum Würzen: {0}."
    "With it" "Dazu"
