@@ -377,6 +377,11 @@
             (if (= v (nth (peek out) 2 ::none)) (conj (pop out) (assoc (peek out) 1 (inc i))) (conj out [i (inc i) v])))
           [] (map-indexed vector values)))
 
+;; The backdrop of a shared route's page is a square picture of the map with the route in its middle. Its longer side
+;; takes three quarters of the square: coach.route-picture makes it so, coach.share-site puts it below the route's line.
+(def backdrop-share "The part of the backdrop's side that the route's longer side takes." 0.75)
+(def backdrop-side "The backdrop's side where the route's longer side is 1000." (/ 1000 backdrop-share))
+
 (defn pieces
   "The line cut where the ground, or knowing it, changes: [{:ground :assumed :points}], each piece starting where the
   one before it ends."

@@ -1,0 +1,65 @@
+/* The page of a shared route (coach.share-site). Its colours are those of app.css and coach.route-style. */
+@font-face { font-family: "Plus Jakarta Sans"; font-weight: 500; font-display: swap; src: url(/assets/font-500.woff2) format("woff2"); }
+@font-face { font-family: "Plus Jakarta Sans"; font-weight: 700; font-display: swap; src: url(/assets/font-700.woff2) format("woff2"); }
+@font-face { font-family: "Plus Jakarta Sans"; font-weight: 800; font-display: swap; src: url(/assets/font-800.woff2) format("woff2"); }
+
+:root {
+  color-scheme: light dark;
+  --font: "Plus Jakarta Sans", system-ui, sans-serif;
+  --page: #eef0f4; --surface: #ffffff; --text: #16181d; --text-2: #4b5160; --text-3: #5b6170; --line: #eef0f4;
+  --ink: #16181d; --on-ink: #ffffff; --paved: #2577d9; --gravel: #e08a12; --natural: #7a4a21; --straight: #a3278f; --on-map: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #0f1115; --surface: #171a21; --text: #f2f3f5; --text-2: #a3a9b5; --text-3: #90969f; --line: #222632;
+    --ink: #f2f3f5; --on-ink: #0f1115; --paved: #4c8dff; --gravel: #ffb547; --natural: #d08a56; --straight: #ee7fd8; --on-map: #0f1115;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--page); color: var(--text); font: 500 15px/1.5 var(--font); }
+main { display: grid; grid-template-columns: minmax(0, 1fr) 400px; height: 100dvh; }
+.map { position: relative; min-height: 0; overflow: hidden; }
+.map .canvas { position: absolute; inset: 0; opacity: 0; }
+.credit { position: absolute; right: 0; bottom: 0; margin: 0; padding: 2px 6px; background: var(--surface); color: var(--text-2); font-size: 11px; }
+.map .canvas.drawn { opacity: 1; }
+/* the route until the map covers it: 40px around it, as the map leaves */
+.sketch { position: absolute; inset: 40px; width: calc(100% - 80px); height: calc(100% - 80px); overflow: visible; }
+.sketch polyline { fill: none; stroke: var(--paved); stroke-width: 5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+@media (prefers-color-scheme: dark) { .sketch image { filter: invert(.92) hue-rotate(180deg); } } /* the picture is a light one */
+.sketch .way-1 { stroke: var(--gravel); }
+.sketch .way-2 { stroke: var(--natural); }
+.sketch .way-3 { stroke: var(--straight); }
+.facts { display: flex; flex-direction: column; gap: 14px; padding: 28px 24px; overflow: auto; background: var(--surface); }
+.facts > * { margin: 0; flex: none; }
+.sport { color: var(--text-2); font-weight: 700; }
+.facts h1 { margin-top: -12px; font-size: 26px; font-weight: 800; line-height: 1.2; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.nums { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.nums span { display: block; color: var(--text-3); font-size: 13px; }
+.nums b { font-size: 22px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.nums small { color: var(--text-2); font-size: 13px; font-weight: 700; letter-spacing: 0; }
+.bar { width: 100%; height: 12px; border-radius: 3px; }
+.keys { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; }
+.keys span { display: inline-flex; align-items: center; gap: 6px; }
+.keys i { width: 9px; height: 9px; border-radius: 50%; }
+.ground-0 { background: var(--paved); fill: var(--paved); }
+.ground-1 { background: var(--gravel); fill: var(--gravel); }
+.ground-2 { background: var(--natural); fill: var(--natural); }
+.ground-3 { background: var(--straight); fill: var(--straight); }
+.route-chart { display: block; width: 100%; height: 130px; }
+.route-chart text { font: 500 11px var(--font); fill: var(--text-3); }
+.route-chart .grid { stroke: var(--line); }
+.route-chart .area { fill: var(--text-3); opacity: .18; }
+.route-chart .line { fill: none; stroke: var(--text); stroke-width: 2; stroke-linejoin: round; }
+.download { display: block; padding: 14px; border-radius: 12px; background: var(--ink); color: var(--on-ink); font-weight: 700; text-align: center; text-decoration: none; }
+.download:focus-visible { outline: 3px solid var(--paved); outline-offset: 2px; }
+.hint { color: var(--text-2); font-size: 13px; }
+.pin { display: grid; place-items: center; width: 26px; height: 26px; border: 3px solid var(--on-map); border-radius: 50%; color: #fff; font: 800 12px var(--font); }
+.pin.start { background: #1a7a43; }
+.pin.end { background: #c63a2e; }
+.maplibregl-ctrl-attrib { font: 500 11px var(--font); }
+.gone { display: grid; grid-template-columns: 1fr; place-items: center; padding: 24px; text-align: center; }
+@media (max-width: 760px) {
+  main { grid-template-columns: minmax(0, 1fr); grid-template-rows: 52dvh auto; height: auto; min-height: 100dvh; }
+  .facts { padding: 20px 16px calc(24px + env(safe-area-inset-bottom)); overflow: visible; }
+}

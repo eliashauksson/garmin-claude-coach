@@ -10,6 +10,7 @@
             [coach.i18n :refer [t tk]]
             [coach.route :as route]
             [coach.route-draft :as draft]
+            [coach.route-picture :as route-picture]
             [coach.ui :as ui]))
 
 (def url "/api/routes")
@@ -324,8 +325,9 @@
                  (set-now! #(cond-> (assoc % :saved routes :naming nil)
                               (and found (= (draft/question d) (draft/question (:now (:history %)))))
                               (assoc :found found)
-                              (not= :send then) (assoc :tab "saved")
+                              (nil? then)       (assoc :tab "saved")
                               (= :send then)    (assoc :sending {:id new-id})
+                              (= :share then)   (assoc :sharing-panel {})
                               (not id)          (update-in [:history :now] assoc
                                                            :name (str/trim value) :as [new-id (draft/question d)])))
                  (keep!)
@@ -337,7 +339,7 @@
       (.then (fn [r]
                (let [d (select-keys r [:name :sport :pref :climbs :explore :closed :points])
                      d (assoc d :as [id (draft/question d)])]
-                 (set-now! #(-> % (dissoc :loops :need :error :here :live :sending)
+                 (set-now! #(-> % (dissoc :loops :need :error :here :live :sending :sharing-panel)
                                 (update :history draft/change (constantly d))
                                 (assoc :found (:found (answered d r)) :worked d :tab "draw" :low? (phone?))
                                 (update :fit inc)))
@@ -350,11 +352,72 @@
         (.then #(set-now! assoc :saved (:routes %)))
         (.catch #(note! (.-message %))))))
 
-(defn- gpx! []
+(defn- gpx! "Saves the route on the map as a GPX file." []
   (let [{:keys [found] :as s} (now)
         route-name (title s)
         file-name  (str (str/trim (str/replace route-name #"[\\/:*?\"<>|\u0000-\u001f]+" "-")) ".gpx")]
     (files/save! (js/File. #js [(route/gpx route-name (:line found))] file-name #js {:type "application/gpx+xml"}))))
+
+;; ---------------------------------------------------------------------------
+;; Sharing: a link for everybody who gets it, the GPX file, and other apps' import pages
+
+(def import-pages
+  "Where other apps take a GPX file. Neither lets an app add a route by itself (looked up 2026-12-30)."
+  {"strava" "https://www.strava.com/maps/create" "komoot" "https://www.komoot.com/upload"})
+
+(defn shared-url "The link of the route on the map, or nil." [{:keys [saved] :as s}]
+  (when-let [id (saved-id s)] (:shared_url (first (filter #(= id (:id %)) saved)))))
+
+(defn- panel! [& kvs] (set-now! update :sharing-panel (fn [p] (when p (apply assoc p kvs)))))
+
+(defn- sharing! []
+  (set-now! #(if (:sharing-panel %) (dissoc % :sharing-panel) (-> % (dissoc :sending) (assoc :sharing-panel {})))))
+
+(defn- linking!
+  "Runs `f`, a promise that makes or ends a link and gives the new list of routes. Closing the panel doesn't forget
+  that it runs: a second one meanwhile could bring back a link just ended."
+  [f]
+  (when-not (:linking? (now))
+    (set-now! assoc :linking? true)
+    (panel! :error nil)
+    (-> (f)
+        (.then (fn [{:keys [routes]}] (set-now! assoc :saved routes)))
+        (.catch #(panel! :error (.-message %)))
+        (.finally #(set-now! assoc :linking? false)))))
+
+(defn- link!
+  "Makes the link of the route on the map, which is saved first. A route without pictures is shared too."
+  []
+  (let [{:keys [found] :as s} (now) id (saved-id s)]
+    (if (nil? id)
+      (set-now! assoc :naming {:id nil :value (title s) :then :share})
+      (linking! #(-> (route-picture/make (:line found) (:figures found))
+                     (.then (fn [pictures] (send! "POST" (str "/saved/" id "/share") pictures))))))))
+
+(defn- unlink! []
+  (when-let [id (saved-id (now))]
+    (when (js/confirm (t "Stop sharing? The link you sent will stop working."))
+      (linking! #(send! "DELETE" (str "/saved/" id "/share") nil)))))
+
+(defn can-share-link? "Whether this browser has a share sheet." [] (some? (.-share js/navigator)))
+
+(defn- copy! []
+  (-> (js/Promise. (fn [ok] (ok (.writeText js/navigator.clipboard (shared-url (now))))))
+      (.then #(note! (t "Link copied.")))
+      ;; the address stands in the panel, to be marked by hand
+      (.catch #(note! (t "Your browser blocked copying. Select the link and copy it yourself.")))))
+
+(defn- share-link! []
+  (let [s (now)]
+    (-> (.share js/navigator #js {:title (title s) :url (shared-url s)})
+        (.catch (fn [^js e] (when-not (#{"AbortError" "InvalidStateError"} (.-name e)) (copy!)))))))
+
+(defn- to-app!
+  "Saves the GPX file and opens the app's page that takes it."
+  [app]
+  (js/window.open (import-pages app) "_blank" "noopener")
+  (gpx!)
+  (panel! :app app))
 
 ;; ---------------------------------------------------------------------------
 ;; Sending to a device
@@ -368,7 +431,7 @@
       (nil? id)            (set-now! assoc :naming {:id nil :value (title s) :then :send})
       (= id (:id sending)) (when-not (:busy sending) (set-now! dissoc :sending))
       (:busy sending)      nil
-      :else                (set-now! assoc :sending {:id id}))))
+      :else                (set-now! #(-> % (dissoc :sharing-panel) (assoc :sending {:id id}))))))
 
 (defn- send-to!
   "Sends the route of the open panel to \"garmin\" or \"coros\". Garmin's `device`: 0 asks for the list, nil takes the
@@ -411,7 +474,8 @@
    :only-new  (fn [v] (wish! assoc :only-new? v))
    :peak      add-peak!
    :tab       (fn [v] (set-now! #(cond-> (assoc % :tab v :naming nil :low? false)
-                                   (not (:busy (:sending %))) (dissoc :sending))))
+                                   (not (:busy (:sending %))) (dissoc :sending)
+                                   true (dissoc :sharing-panel))))
    :low       (fn [v] (set-now! assoc :low? v))
    :km        (fn [v] (wish! #(assoc-in % [:km (:sport (:now (:history %)))] (js/parseInt v 10))))
    :direction (fn [v] (wish! assoc :direction v))
@@ -435,6 +499,12 @@
    :open      open!
    :delete    delete!
    :gpx       gpx!
+   :sharing   sharing!
+   :link      link!
+   :unlink    unlink!
+   :copy-link copy!
+   :share-link share-link!
+   :to-app    to-app!
    :device    device!
    :device-off #(when-not (:busy (:sending (now))) (set-now! dissoc :sending))
    :send      send-to!})
@@ -447,8 +517,8 @@
   []
   (set-now! #(or % (assoc first-state :history (or (stored) draft/fresh) :low? (phone?) :fit-first? true)))
   (-> (send! "GET" "" nil)
-      (.then (fn [{:keys [routes squares services]}]
-               (set-now! assoc :saved routes :squares squares :services services)
+      (.then (fn [{:keys [routes squares services sharing]}]
+               (set-now! assoc :saved routes :squares squares :services services :can-link? sharing)
                (when (some :percent squares) (load-squares!))))
       (.catch #(set-now! assoc :error (.-message %))))
   (find-way!))

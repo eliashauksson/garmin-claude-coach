@@ -9,7 +9,8 @@ app all the time, so:
 internet. It listens only on the server itself (127.0.0.1). [Tailscale](https://tailscale.com)
 connects your server, phone and laptop in a private network (free for personal use).
 `tailscale serve` passes the dashboard on to these devices over HTTPS, at an address like
-`https://coach.tail1234.ts.net`. Nobody outside that network can reach it.
+`https://coach.tail1234.ts.net`. Nobody outside that network can reach it. The only exception is one you switch on
+yourself: [links to planned routes](#12-links-to-planned-routes-optional).
 
 ```
 phone / laptop ──(Tailscale, HTTPS)──▶ server: tailscale serve ──▶ 127.0.0.1:8080 Garmin Coach
@@ -72,6 +73,7 @@ Options, after `sudo bash -s --`:
 - `--user NAME`: run the app as another user.
 - `--no-firewall`: leave the firewall alone.
 - `--port 8080`: a different port.
+- `--share`: links to planned routes that work for everybody (step 12).
 - `--jar FILE`: install your own build instead of the latest release (for developers). Copy the jar
   to the server together with `server-setup.sh` and `install.sh` from `installer/`.
 
@@ -90,6 +92,7 @@ Options, after `sudo bash -s --`:
 9. [Troubleshooting](#9-troubleshooting)
 10. [Removing it](#10-removing-it)
 11. [More athletes (optional)](#11-more-athletes-optional)
+12. [Links to planned routes (optional)](#12-links-to-planned-routes-optional)
 
 ---
 
@@ -389,7 +392,8 @@ Wi-Fi at home.
   tailscale serve reset && tailscale serve --bg 8080      # HTTPS for the new name
   ```
   `tailscale serve status` then shows the new address. The old one stops working: change
-  bookmarks, and add the phone's home-screen icon again.
+  bookmarks, and add the phone's home-screen icon again. If you share routes, do "Switch it on" of
+  [step 12](#12-links-to-planned-routes-optional) again with the new address: links sent before no longer work.
 - **Another address** (e.g. a second Tailscale name): edit
   `~/.config/systemd/user/garmin-coach.service`. Comma-separate the names in the
   `Environment=COACH_ALLOWED_HOSTS=` line. Then run
@@ -544,6 +548,35 @@ curl -fsSL https://raw.githubusercontent.com/eliashauksson/garmin-claude-coach/m
 
 Options, after the name: `--port 8085` (the app's local port), `--https-port 8450` (the port in
 the address), `--user NAME` (when the app runs as another user than `coach`).
+
+---
+
+## 12. Links to planned routes (optional)
+Sharing is off by default. [Tailscale Funnel](https://tailscale.com/docs/features/tailscale-funnel) (beta, all plans)
+opens port 10000 for linked routes. In the builder, **Share route › Create link** publishes a browser page with a map,
+height profile and GPX download. Friends need no account, app or Tailscale.
+
+**What becomes public:** only linked pages. A dedicated server inside the app knows only those pages and listens only on
+`127.0.0.1`, port 8079. The dashboard stays private. Links reveal your server's Tailscale name and resist guessing
+(128 random bits). Anyone with one sees the start (often home), finish, route name, sport, distance, climbing, descent,
+highest point and surfaces.
+
+**Switch it on** for all athletes. Use `ssh coach-admin` and substitute your address:
+```sh
+tailscale funnel --bg --https=10000 8079      # opens a link the first time: allow Funnel there
+echo '{:url "https://coach.tail1234.ts.net:10000" :port 8079}' \
+  > /home/coach/.local/share/garmin-coach/sharing.edn
+chown coach: /home/coach/.local/share/garmin-coach/sharing.edn
+systemctl --user -M coach@ restart garmin-coach
+```
+Or rerun the setup script with `--share`. Check that `tailscale funnel status` shows **10000** as "Funnel on" and the
+dashboard's address as "tailnet only".
+
+**Stop one link** anytime with **Share route › Stop sharing** on that route. Deleting the route also ends its link.
+Restoring a backup reactivates the links it holds, also those you stopped since: stop them again.
+
+**Switch it off for all** with `tailscale funnel --https=10000 off`. Delete `sharing.edn` and restart the app.
+If you switch it on again later, the links you haven't stopped work again.
 
 ---
 

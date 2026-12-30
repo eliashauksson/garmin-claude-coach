@@ -41,6 +41,8 @@ What is accepted as it is, each with its reason. Moved out of `STATUS.md` on 202
   are drawn). Climbing and time were not compared with real rides.
 - Sending a route was tried once for real, to one Garmin watch. Sending the same one again (the earlier course is deleted) and COROS were tried with
   stand-ins only. How a course gets into a device's queue isn't documented by Garmin: if they change it, the course is still in Garmin Connect.
+- Shared routes: Strava and Komoot offer other apps no way to add a route, so the GPX file has to be uploaded there by hand. A link works only while the
+  server runs, and restoring a backup brings back links ended since.
 - Route builder: in deep valleys only some directions give a round trip. A surface OpenStreetMap doesn't name is assumed from the kind of way,
   and shown so. A straight line isn't checked for cliffs, water or private ground, and its time counts it as natural ground, a guess.
 - Route builder, "New places": of a very dense heatmap only the 300 km of known ways nearest to the straight lines between the points are avoided.

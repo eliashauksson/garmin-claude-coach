@@ -116,3 +116,5 @@ Findings outside a step's scope, ideas a review left, measurements for later. Mo
   review of S32, not new; stretching routines keep the day chosen). Send the edits along, or say so?
 - In the two days before a race the text asks for little fibre, but one of the example dinners is rice with beans (`eating/meals`, found in S35's review, from S34). The
   recipes put beans and lentils last on those days. Leave that example out then?
+- S38: if someone types a dashboard's port into the `tailscale funnel` command by hand, the dashboard is open to the internet, and it has no login (the
+  installer refuses its own ports there). Let the dashboard refuse what comes through Funnel? Tailscale is said to mark such requests; not looked up yet.

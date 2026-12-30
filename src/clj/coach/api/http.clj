@@ -85,9 +85,10 @@
   #"(?i)^(application/(json|javascript|manifest\+json)|text/|image/svg\+xml)")
 
 (defn- body-bytes
-  "The response body as bytes (a string, file or stream), or nil for other kinds."
+  "The response body as bytes (a string, bytes, file or stream), or nil for other kinds."
   ^bytes [body]
   (cond
+    (bytes? body)                            body
     (string? body)                           (.getBytes ^String body "UTF-8")
     (instance? java.io.File body)            (with-open [in (io/input-stream body)] (.readAllBytes in))
     (instance? java.io.InputStream body)     (with-open [in ^java.io.InputStream body] (.readAllBytes in))))

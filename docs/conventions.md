@@ -67,10 +67,13 @@ namespace works is in [architecture.md](architecture.md).
 - One app serves several athletes. State that belongs to an athlete uses `context/per-athlete-atom`, never a plain
   global `atom`; work on another thread keeps the athlete (`context/athlete-fn` for executors, futures carry it).
 - Data shared by all athletes lives in shared/peaks.db, the rest in the athlete's own database. No SQL joins across the two.
-  Settings for the whole app are EDN files in the app folder (`claude-limits.edn`, `claude-credit.edn`, `claude-models.edn`).
+  Settings for the whole app are EDN files in the app folder (`claude-limits.edn`, `claude-credit.edn`, `claude-models.edn`, `sharing.edn`).
 - The server listens on 127.0.0.1 only. Which requests may call a route is decided in `api.security`; routes only the
   main athlete may use are wrapped in its `admin-only` in `api.clj`, as is whatever stops or changes the app for
   everyone. A new route that changes something is one of these or on the list in `api_routes_test`.
+- Only `coach.share-site` is reachable from the internet, and only where the owner set it up (`sharing.edn`). It is a server of its own
+  on 127.0.0.1, answers GET alone, reads through `db/shared-route` alone and never uses the dashboard's routes (`sharing_test`,
+  `nothing-else-is-public`). What its page shows is listed in its docstring: no athlete's name, time or activity.
 - What restarts the app for a restore or a move waits for every athlete's sync (`api/when-idle`).
 
 ## Sync and data
@@ -126,7 +129,7 @@ namespace works is in [architecture.md](architecture.md).
 - Change the Overpass query → bump `peaks/osm-query-version`. Change snapping → bump `peaks/snap-version`.
 - Looking back: change which climbs, routes or efforts are found → bump `repeats/version`; what they are called → `naming/version`;
   the query for places → `map-names/query-version`. Times count by the clock, stops included, but for the longest time. A name the athlete gave always wins.
-- GPS tracks never leave the machine. Overpass is asked for whole tiles only, never for a box around a track. A new outside service goes into the README's Privacy table.
+- GPS tracks never leave the machine; a planned route does when the athlete sends or shares it. Overpass is asked for whole tiles only, never for a box around a track. A new outside service goes into the README's Privacy table.
 - The year in review's picture is made in the browser and uploaded nowhere. The tracks are on it only once the athlete
   switches them on, which is page state: never a URL parameter or a stored setting.
 - A flyover is made in the browser too. The first and last 200 m stay out of it until the athlete switches that off (page
@@ -154,7 +157,7 @@ Rules that exist more than once, with no test that holds all the copies together
   (`weeks-card`). The exercises there ↔ `figures/strength.js` ↔ `exercise-texts` are held together by `figures-test`.
 - The route builder: which surfaces are paved, gravel or natural in `route/ground` ↔ in `resources/brouter/bike.brf` and `foot.brf`; the hundreds, tens
   and ones of `route/setting` ↔ the head comments and formulas there; "Seek climbs": the factor 5 and the slopes 8 % and
-  15 % in `coach.hill-loops` ↔ `levelfactor` and `elevationbufferreduce` in both profiles; the ground colours in `route-map`'s `light` and `dark` ↔ `--paved` … `--straight` in app.css.
+  15 % in `coach.hill-loops` ↔ `levelfactor` and `elevationbufferreduce` in both profiles; the ground colours in `route-style`'s `light` and `dark` ↔ `--paved` … `--straight` in app.css and share.css.
 
 `conventions_test` holds the pure namespaces to the lint list, and the files the app reads from the repository root to
 `build.clj` and the stop hook.

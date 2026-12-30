@@ -43,6 +43,7 @@
             [coach.routing :as routing]
             [coach.season :as season]
             [coach.season-plan :as season-plan]
+            [coach.share-site :as share-site]
             [coach.strength-data :as strength-data]
             [coach.strength-plan :as strength-plan]
             [coach.stretching-data :as stretching-data]
@@ -598,7 +599,9 @@
                            :delete (fn [req] (or-404 (planned/delete! ds (id req))))}]
      ["/routes/saved/:id/send/garmin"
       {:post (guarded (fn [req] (or-404 (planned/send! ds (id req) "garmin" (:device (body req))))))}]
-     ["/routes/saved/:id/send/coros" {:post (guarded (fn [req] (or-404 (planned/send! ds (id req) "coros" nil))))}]]))
+     ["/routes/saved/:id/send/coros" {:post (guarded (fn [req] (or-404 (planned/send! ds (id req) "coros" nil))))}]
+     ["/routes/saved/:id/share" {:post   (guarded (fn [req] (or-404 (planned/share! ds (id req) (body req)))))
+                                 :delete (fn [req] (or-404 (planned/stop-sharing! ds (id req))))}]]))
 
 (defn- looking-back-routes
   "Past activities compared: under one activity, and the tabs of More › Looking back."
@@ -1053,6 +1056,7 @@
      (start-batch-poller! ds)
      (when-not @update-checker (start-update-checker!)) ; once, however many athletes
      (swap! started-athletes #(vec (distinct (conj % (context/athlete)))))
+     (share-site/start! ds #(deref started-athletes)) ; one for all athletes, only where sharing is set up
      (when sync?
        (jobs/run-sync! ds)
        (start-background-sync! ds)
@@ -1073,6 +1077,7 @@
   (doseq [a @started-athletes] (context/with-athlete a stop-athlete!))
   (stop-athlete!) ; started without start! (tests)
   (reset! started-athletes [])
+  (share-site/stop!)
   (routing/stop!))
 
 (defn- open-browser!

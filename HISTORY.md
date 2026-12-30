@@ -933,3 +933,16 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - **Checks:** 987 tests, lint and a build without warnings from a clean checkout; the rules broken on purpose, each caught; all 40 figures looked at; the fixes tried in Chromium.
   - **Not checked:** the sounds on a real phone, and Safari; no automatic test for the sounds, as the project has none for browser code; which muscles help rests on general anatomy.
     Claude wrote the texts, not Codex.
+- S38 (sharing a planned route): approved and merged 2026-12-30. One new table (`shared_routes`), no new library. The first pages of the app that are open to the internet.
+  - **Built:** "Create link" makes a page of a saved route that friends open without an account: map, height profile, figures and GPX file. A small server of its own inside the app
+    (`coach.share-site`, port 8079) serves only those pages, Tailscale Funnel makes them public on port 10000, the dashboards stay private. The panel also has "Send to device", the
+    GPX file, and Strava and Komoot (saves the file and opens their upload page). Plan: `docs/plans/s38-plan.md`.
+  - **Decided** (user): a web page with the GPX file rather than only the file; on their own server; port 10000 there for a trial with a made-up route.
+  - **Figures:** on 4 Mbit/s and 60 ms the map's picture is there after about 1 s, the live map after 3.4 s; the first version took 6 s, which the user found slow. On their phone,
+    on mobile data: "its rather quick".
+  - **Reviews:** the `reviewer` 7 findings, Codex 10, two of them the same; all fixed or written down. The most important: "Stop sharing" could be undone by a link still being made;
+    the pages stayed open when `sharing.edn` was removed; the setup script could take a port in use. Known limit: a restored backup brings back links stopped since. The fixes were
+    tested, not reviewed again.
+  - **Checks:** 1002 tests, with S37 merged in, lint and a build without warnings from a clean checkout; rules broken on purpose, each
+    caught; the panel in Chromium, desktop and phone; on the user's server only the shared page answered from outside.
+  - **Not checked:** WhatsApp's picture, Safari, a real upload to Strava or Komoot, the setup script's `--share` on a real server, the German and French texts by a native speaker.

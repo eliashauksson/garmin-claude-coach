@@ -1,7 +1,12 @@
 {:source-paths ["src/cljs" "src/cljc"]
  :dependencies [[no.cjohansen/replicant "2026.07.1"]]
  :builds
- {:app {:target     :browser
-        :output-dir "resources/public/js"
-        :asset-path "/js"
-        :modules    {:main {:init-fn coach.app/init}}}}}
+ {:app   {:target     :browser
+          :output-dir "resources/public/js"
+          :asset-path "/js"
+          :modules    {:main {:init-fn coach.app/init}}}
+  ;; the page of a shared route (coach.share-site), small and without anything of the dashboard
+  :share {:target     :browser
+          :output-dir "resources/public/share/js"
+          :asset-path "/assets"
+          :modules    {:share {:init-fn coach.shared-page/init}}}}}
