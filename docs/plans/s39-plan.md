@@ -1,7 +1,6 @@
-**Draft, not approved.**
-
 # S39 plan: Suggested loops to new places, and over many peaks
 
+Approved by user: 2026-12-30 ("Approve, also when drawing")
 Planned by: Opus 5.6, 2026-12-30. Follows S26 (route builder).
 
 ## Goal
@@ -69,3 +68,5 @@ tracks and summits. A saved route stays as it was shown.
 ## Out of scope
 
 Routes over several days, "tiles" or squares to collect, other athletes' heatmaps, new regions far away from the start.
+
+## Execute notes
