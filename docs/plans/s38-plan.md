@@ -102,4 +102,4 @@ a route straight to the north had no sketch; `COACH_SHARE=0` switched sharing on
 Kept and written down in the server guide: a restored backup brings back links stopped since. In Codex's texts two facts were put right (links don't expire; the README had
 lost Strava and Komoot).
 
-**Stopped at:** the last full check, then the user's yes for the merge. Open: whether WhatsApp shows the picture.
+**Done:** merged 2026-12-30 on the user's yes. Open: whether WhatsApp shows the picture.
