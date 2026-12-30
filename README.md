@@ -206,7 +206,7 @@ recoveries, cool-down) with its targets, and four mornings with what the app sug
 - Explore new places: let a round trip prefer roads and paths that aren’t on your heatmap yet. Or go for
   peaks: as many as the length allows. Both also work for routes you draw yourself.
 - Choose traffic levels for road cycling, gravel content for gravel, signed trails for hiking or mostly trails
-  for trail running. Avoid climbs in any sport.
+  for trail running. In any sport, avoid climbs or seek them for as much up and down as possible.
 - Explore 3D, satellite and swisstopo maps. See distance, climbing, surfaces, elevation profile and estimated
   time. General estimates become personal once you’ve recorded 5 activities
   longer than 3 km in that sport within the past year.

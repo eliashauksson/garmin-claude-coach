@@ -18,9 +18,10 @@
    "trail"  {:profile "foot" :setting 100 :km [4 160 14 1] :types #{"trail_running"}         :ground [2]}})
 
 (defn setting
-  "The number a profile gets for its three settings: sport, preference (0 to 2) and \"avoid climbs\"."
-  [sport pref flat?]
-  (+ (:setting (sports sport)) (* 10 pref) (if flat? 1 0)))
+  "The number a profile gets for its three settings: sport, preference (0 to 2) and climbs (0 as they come, 1 avoided,
+  2 sought)."
+  [sport pref climbs]
+  (+ (:setting (sports sport)) (* 10 pref) climbs))
 
 ;; ---------------------------------------------------------------------------
 ;; Ground, from OpenStreetMap's tags. The profiles hold the same rules (`ground`), as they choose by them.
@@ -341,11 +342,14 @@
 (defn pick-loops
   "Up to three of the `loops` ({:line :off :twice :distance :main_roads}), the best first and each unlike
   those before it. With `purpose` \"new\" those with the most new ways (`:new`) are the best, with \"peaks\" those with
-  the most summits (`:peaks`)."
-  [loops purpose]
+  the most summits (`:peaks`). With `climbs` (see `setting`) also those that climb the least or the most for
+  their length (`:up`)."
+  [loops purpose climbs]
   (let [score (fn [{:keys [off twice distance main_roads peaks] :as l}]
                 (- (+ (* 2.5 off) (/ (+ (* 2 twice) main_roads) distance))
-                   (case purpose "new" (* 5 (:new l 0)) "peaks" (* 5 (count peaks)) 0)))]
+                   (case purpose "new" (* 5 (:new l 0)) "peaks" (* 5 (count peaks)) 0)
+                   ;; 10 m of climbing in a kilometre count as much as a loop a fifth too long or short
+                   (* (case (int climbs) 1 -50 2 50 0) (/ (:up l 0) distance))))]
     (reduce (fn [picked l]
               (if (and (< (count picked) 3) (every? #(< (shared-with (:line l) (:line %)) 0.6) picked))
                 (conj picked l)

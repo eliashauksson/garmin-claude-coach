@@ -3008,6 +3008,7 @@
    "{0}% new" "{0} % neu"
    "1 peak" "1 Gipfel"
    "Avoid climbs" "Anstiege meiden"
+   "Seek climbs" "Anstiege suchen"
    "BRouter couldn't calculate the route. Move the point or undo the last change." "BRouter konnte die Route nicht berechnen. Verschiebe den Punkt oder mach die letzte Änderung rückgängig."
    "BRouter didn't start. Try again or restart the app." "BRouter ist nicht gestartet. Versuche es nochmals oder starte die App neu."
    "BRouter stopped. Try again or restart the app." "BRouter wurde beendet. Versuche es nochmals oder starte die App neu."

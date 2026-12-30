@@ -45,6 +45,8 @@ What is accepted as it is, each with its reason. Moved out of `STATUS.md` on 202
 - Route builder, "New places": of a very dense heatmap only the 300 km of known ways nearest to the straight lines between the points are avoided.
   A gravel loop of 40 km from a start with very many tracks took 27 s for all directions. A way beside a known road, within 40 m, counts as known.
 - Route builder, "Peaks": a good choice of summits, not always the best. A summit without a mapped way within 75 m is left out.
+- Route builder, "Seek climbs": the engine takes detours of up to a quarter for climbs, it doesn't look for the hilliest way of all. It may choose steeper
+  and rougher ways than "Normal", but nothing "Normal" would never take.
 - Route builder: a route across the date line (180° longitude, some islands of Fiji) is measured the wrong way round the earth.
 - Restoring a backup needs a browser that sends `Sec-Fetch-Site` (Safari from 16.4, 2023): only such a page gets the token.
 - The 3D map was checked without terrain tiles and with software graphics; how the snapped summits sit on the terrain was not.

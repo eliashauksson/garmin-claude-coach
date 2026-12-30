@@ -3010,6 +3010,7 @@
    "{0}% new" "{0} % de nouveau"
    "1 peak" "1 sommet"
    "Avoid climbs" "Éviter les montées"
+   "Seek climbs" "Chercher les montées"
    "BRouter couldn't calculate the route. Move the point or undo the last change." "BRouter n'a pas pu calculer l'itinéraire. Déplace le point ou annule la dernière modification."
    "BRouter didn't start. Try again or restart the app." "BRouter n'a pas démarré. Réessaie ou redémarre l'app."
    "BRouter stopped. Try again or restart the app." "BRouter s'est arrêté. Réessaie ou redémarre l'app."

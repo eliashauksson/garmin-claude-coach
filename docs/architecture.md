@@ -189,7 +189,8 @@ later step could break are in [conventions.md](conventions.md); the decisions an
 - peak-loops (S39): pure, which summits fit into a round trip, by straight lines: always the one with the least detour, order untangled (2-opt)
 - routing: the engine, BRouter 1.7.10 as a process of its own on 127.0.0.1 (128 MB for its work, about 320 MB in all, two routes at a time, one for
   each running app, stops after 10 idle minutes). Program and 5° squares of roads in shared/brouter/, fetched at the first use and after the
-  athlete agreed (`offer`, `load-squares!`). The rules for the ways are ours: resources/brouter/bike.brf and foot.brf. Three quirks: it caches a
+  athlete agreed (`offer`, `load-squares!`). The rules for the ways are ours: resources/brouter/bike.brf and foot.brf. Climbs
+  are sought by making level metres feel five times as long, as the engine can't reward anything. Three quirks: it caches a
   profile by the *sum* of its parameters, so they get one number, `setting`; some pairs of points find no way until the end is nudged some 20 m
   (`nudged`); its log holds coordinates and is thrown away
   - privacy: brouter.de sees which square a route needs (its size is asked for before the athlete is) and downloads, OpenFreeMap (vector map, in the browser) and the other grounds the area looked at,

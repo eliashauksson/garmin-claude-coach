@@ -36,13 +36,14 @@
   [p]
   (cond-> (check-place! p) (draft/straight? p) (conj true)))
 
-(defn- check-settings [{:keys [sport pref flat explore]}]
+(defn- check-settings [{:keys [sport pref climbs explore]}]
   (when-not (route/sports sport) (wrong (str "Unknown sport: " sport)))
   (when-not (#{0 1 2} pref) (wrong (str "Unknown preference: " pref)))
-  {:sport sport :pref pref :flat (true? flat) :explore (true? explore)})
+  (when-not (#{0 1 2} climbs) (wrong (str "Unknown climbs: " climbs)))
+  {:sport sport :pref pref :climbs climbs :explore (true? explore)})
 
 (defn check
-  "The draft the page sent, checked: {:sport :pref :flat :explore :closed :points}."
+  "The draft the page sent, checked: {:sport :pref :climbs :explore :closed :points}."
   [{:keys [points closed] :as body}]
   (when-not (and (sequential? points) (<= 2 (count points)))
     (wrong (i18n/t "A route needs at least two points.")))
@@ -128,8 +129,8 @@
 (defn- question
   "What a way along paths depends on. Roads loaded again can give another one; with `:explore` so do the athlete's own
   tracks, `been` (coach.explored/version)."
-  [{:keys [sport pref flat explore]} stops been]
-  [(routing/roads) (:profile (route/sports sport)) (route/setting sport pref flat) stops (when explore been)])
+  [{:keys [sport pref climbs explore]} stops been]
+  [(routing/roads) (:profile (route/sports sport)) (route/setting sport pref climbs) stops (when explore been)])
 
 (defn- points-in [lines] (transduce (map count) + lines))
 
@@ -436,7 +437,7 @@
 
 (defn- in-list [{:keys [line sport] :as r}]
   (let [every (max 1 (quot (count line) shape-points))]
-    (-> (select-keys r [:id :name :sport :pref :flat :explore :closed :points :created_at :garmin_sent_at
+    (-> (select-keys r [:id :name :sport :pref :climbs :explore :closed :points :created_at :garmin_sent_at
                          :coros_sent_at])
         (assoc :figures (with-time sport (:figures r))
                :shape (mapv #(vec (take 2 %)) (concat (take-nth every line) [(peek line)]))))))
@@ -463,7 +464,7 @@
   "A saved route with its line; nil when this athlete has none with this id."
   [ds id]
   (when-let [{:keys [line figures] :as r} (when id (first (db/routes ds id)))]
-    (merge (select-keys r [:id :name :sport :pref :flat :explore :closed :points]) (shown ds r line figures))))
+    (merge (select-keys r [:id :name :sport :pref :climbs :explore :closed :points]) (shown ds r line figures))))
 
 (defn rename! [ds id new-name]
   (when (open ds id)

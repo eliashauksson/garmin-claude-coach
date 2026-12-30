@@ -56,7 +56,7 @@
                         :body (io/input-stream (.getBytes (json/write-str body) "UTF-8"))})]
         [(:status r) (json/read-str (:body r) :key-fn keyword)]))))
 
-(def ^:private draft {:sport "gravel" :pref 1 :flat false :closed false :points [[7.0 46.0] [7.0 46.1]]})
+(def ^:private draft {:sport "gravel" :pref 1 :climbs 0 :closed false :points [[7.0 46.0] [7.0 46.1]]})
 
 (deftest finding-a-way
   (let [send (app (temp-db)) [status answer] (send :post "/find" draft)]
@@ -86,7 +86,8 @@
                          "a point too many"      {:points (repeat 51 [7 46])}
                          "one point only"        {:points [[7 46]]}
                          "unknown sport"         {:sport "sail"}
-                         "unknown preference"    {:pref 7}}
+                         "unknown preference"    {:pref 7}
+                         "unknown climbs"        {:climbs true}}
             path ["/find" ""]]
       (is (= 400 (first (send :post path (merge draft {:name "x"} wrong)))) (str why " " path)))
     (is (= 200 (first (send :post "/find" (assoc draft :points (map #(vector 7 (+ 46 (/ % 1000.0))) (range 50)))))))
@@ -126,6 +127,16 @@
     (is (= ["Berg"] (map :name (:routes (second (send :get ""))))))
     (is (= [] (:routes (second (send :delete (str "/saved/" id))))))
     (is (= 404 (first (send :get (str "/saved/" id)))))))
+
+(deftest three-levels-of-climbing
+  (let [send (app (temp-db))]
+    (doseq [climbs [0 1 2]]
+      (send :post "/find" (assoc draft :climbs climbs))
+      (is (= (+ 110 climbs) (second (peek @asked))) "the last digit of the profile's setting")
+      (let [{:keys [id routes]} (second (send :post "" (assoc draft :name "x" :climbs climbs)))]
+        (is (= climbs (:climbs (first routes)) (:climbs (second (send :get (str "/saved/" id))))))))
+    (is (= 2 (get-in (second (send :post "/loop" (merge draft {:start [7.0 46.0] :km 40 :direction 0 :climbs 2})))
+                     [:loop :climbs])))))
 
 (deftest straight-parts
   (let [ds (temp-db) send (app ds)
@@ -188,7 +199,7 @@
       (let [spur (fn [p s [a b & more]] (straight p s (into [a b (update b 1 + 0.01) b] more)))] ; 1.1 km out and back
         (with-redefs [routing/answer spur]
           (let [l       (ask 39 90)
-                question (select-keys l [:sport :pref :flat :closed :points])
+                question (select-keys l [:sport :pref :climbs :closed :points])
                 again   (second (send :post "/find" question))
                 {:keys [id]} (second (send :post "" (assoc question :name "Loop")))]
             (is (= (:line l) (:line again) (:line (second (send :get (str "/saved/" id))))))
@@ -334,7 +345,7 @@
       (testing "saved after a sync has brought new tracks, it is still the way that was shown"
         (reset! avoided [])
         (been! ds 2 "running" [[46.0 7.0] [46.0 7.3]])
-        (send :post "" (assoc (select-keys l [:sport :pref :flat :explore :closed :points]) :name "x"))
+        (send :post "" (assoc (select-keys l [:sport :pref :climbs :explore :closed :points]) :name "x"))
         (is (empty? @avoided))
         (is (= (map #(map double (take 2 %)) (:line l)) (map #(take 2 %) (:line (first (db/routes ds))))))))))
 

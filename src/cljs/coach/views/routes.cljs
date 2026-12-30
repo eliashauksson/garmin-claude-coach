@@ -139,8 +139,10 @@
      [:p (t "The peaks of this area haven't been downloaded yet.") " "
       [:a {:href "#/peaks"} (t "Choose areas on the Peaks page")]]]))
 
+(def ^:private climb-levels [[1 (tk "Avoid climbs")] [0 (tk "Normal")] [2 (tk "Seek climbs")]])
+
 (defn- draw-tab [{:keys [history need error climbing?] :as s}]
-  (let [{:keys [sport pref flat explore]} (:now history) [label steps] (preferences sport)]
+  (let [{:keys [sport pref climbs explore]} (:now history) [label steps] (preferences sport)]
     [:div.route-tab {:replicant/key "draw"}
      (need-card s)
      (problem s)
@@ -152,7 +154,7 @@
         (ui/nav-icon :mountain) (if climbing? (t "Looking for a peak…") (t "Add the nearest peak"))])
      [:div.route-prefs
       (pick (t label) pref (map-indexed vector steps) [:route :pref])
-      (pick (t "Climbing") flat [[false (tk "Normal")] [true (tk "Avoid climbs")]] [:route :flat])
+      (pick (t "Climbing") climbs climb-levels [:route :climbs])
       (pick (t "Roads and paths you know") (boolean explore) [[false (tk "Any")] [true (tk "Prefer new ones")]]
             [:route :explore])]]))
 
@@ -192,7 +194,7 @@
    "peaks" (tk "Takes in as many peaks as the length allows. The loop can be up to a quarter longer and use some paths twice.")})
 
 (defn- loop-tab [{:keys [history km direction loops need error purpose only-new? no-peaks?] :as s}]
-  (let [{:keys [sport points pref flat]} (:now history)
+  (let [{:keys [sport points pref climbs]} (:now history)
         [low high _ step] (:km (route/sports sport))
         [label steps] (preferences sport)
         {:keys [shown busy? on]} loops]
@@ -208,7 +210,7 @@
      (pick (t "Direction") (or direction "any") page/directions [:route :direction])
      [:div.route-more
       (pick (t label) pref (map-indexed vector steps) [:route :pref])
-      (pick (t "Climbing") flat [[false (tk "Normal")] [true (tk "Avoid climbs")]] [:route :flat])]
+      (pick (t "Climbing") climbs climb-levels [:route :climbs])]
      [:p.sub (if (seq points)
                (t "The loop starts at the green S. Tap the map to move the start.")
                (t "Tap the map to set the start of the loop."))]

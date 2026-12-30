@@ -8,7 +8,7 @@
 ---context:global
 
 # One number for all three settings (why: bike.brf). Hundreds: 0 hiking, 1 trail running. Tens: 0 direct, 1 balanced,
-# 2 signed trails (hiking) or mostly trails (running). Ones: 1 avoids climbs.
+# 2 signed trails (hiking) or mostly trails (running). Ones: 1 avoids climbs, 2 seeks them.
 assign setting = 10 # %setting% | sport, preference and climbing, see above | number
 
 assign validForFoot = true
@@ -19,15 +19,21 @@ assign rest     sub setting multiply running 100
 assign direct   lesser rest 10
 assign balanced and greater rest 9 lesser rest 20
 assign flat     equal 1 sub rest switch direct 0 switch balanced 10 20
+assign hilly    equal 2 sub rest switch direct 0 switch balanced 10 20
 
 assign scale
     switch running switch direct 1.0 switch balanced 1.57 2.43
                    switch direct 1.0 switch balanced 1.47 2.46
 
-assign uphillcost multiply scale switch flat 14 4
-assign uphillcutoff 1.5
+assign uphillcost multiply scale switch flat 14 switch hilly 0 4
+assign uphillcutoff switch hilly 0 1.5
 assign downhillcost 0
-assign downhillcutoff 1.5
+assign downhillcutoff switch hilly 0 1.5
+
+# Who seeks climbs: a level metre feels `levelfactor` as long as one that goes up or down by `elevationbufferreduce`
+# percent or more, and in between it is in between.
+assign levelfactor switch hilly 5 1
+assign elevationbufferreduce switch hilly 15 0
 
 ---context:way
 
@@ -102,7 +108,7 @@ assign hardfactor
     switch sac_scale=demanding_mountain_hiking switch running 2 1.5
            1
 
-assign costfactor
+assign hillcost
     switch or motorroad=yes not footaccess 10000
     max 1
     multiply scale
@@ -110,6 +116,10 @@ assign costfactor
     multiply surfacefactor
     multiply hardfactor
              switch and signed not or running direct switch balanced 0.8 0.6 1
+
+assign costfactor         multiply hillcost levelfactor
+assign uphillcostfactor   hillcost
+assign downhillcostfactor hillcost
 
 ---context:node
 

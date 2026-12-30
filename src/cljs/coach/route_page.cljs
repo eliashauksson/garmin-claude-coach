@@ -25,7 +25,8 @@
 
 (defn- stored []
   (try (let [h (reader/read-string (.getItem js/localStorage storage-key))]
-         (when (and (map? (:now h)) (route/sports (:sport (:now h))) (vector? (:points (:now h)))) h))
+         (when (and (map? (:now h)) (route/sports (:sport (:now h))) (vector? (:points (:now h))))
+           (reduce (fn [h k] (update h k #(mapv draft/renewed %))) (update h :now draft/renewed) [:past :future])))
        (catch :default _ nil)))
 
 (defn- keep! []
@@ -214,22 +215,22 @@
 
 (defn- with-loop
   "The suggestions with one more loop found: the best three, and the one the athlete picked."
-  [{:keys [found on picked? purpose] :as l} new]
+  [{:keys [found on picked? purpose climbs] :as l} new]
   (let [found  (cond-> found new (conj new))
-        best   (route/pick-loops found purpose)
+        best   (route/pick-loops found purpose climbs)
         chosen (when picked? (first (filter #(= on (:direction %)) found)))]
     (assoc l :found found
            :shown (if (or (nil? chosen) (some #(= on (:direction %)) best)) best (conj (vec (take 2 best)) chosen)))))
 
 (defn- suggest! []
   (let [{:keys [history km direction purpose only-new?]} (now)
-        {:keys [points sport pref flat]} (:now history)
+        {:keys [points sport pref climbs]} (:now history)
         run  (random-uuid)
         same? #(= run (:run (:loops (now))))
         ask  (fn ask [left]
                (when (same?)
                  (if-let [[d & more] (seq left)]
-                   (-> (send! "POST" "/loop" {:sport sport :pref pref :flat flat :start (first points)
+                   (-> (send! "POST" "/loop" {:sport sport :pref pref :climbs climbs :start (first points)
                                               :km (get km sport) :direction d
                                               :purpose purpose :only_new (boolean only-new?)})
                        (.then (fn [{:keys [need loop no_peaks]}]
@@ -255,7 +256,7 @@
         all  (route/towards (when-not (= "any" (or direction "any")) (js/parseInt direction 10)))]
     (set-now! #(-> % (dissoc :need :error :no-peaks?)
                    (assoc :low? (phone?)
-                          :loops {:run run :purpose purpose :base history :found [] :shown []
+                          :loops {:run run :purpose purpose :climbs climbs :base history :found [] :shown []
                                   :busy? true :open at-once})))
     ;; every second one each, so that the first two lead to different sides
     (doseq [i (range at-once)] (ask (take-nth at-once (drop i all))))))
@@ -326,7 +327,7 @@
 (defn- open! [id]
   (-> (send! "GET" (str "/saved/" id) nil)
       (.then (fn [r]
-               (let [d (select-keys r [:name :sport :pref :flat :explore :closed :points])
+               (let [d (select-keys r [:name :sport :pref :climbs :explore :closed :points])
                      d (assoc d :as [id (draft/question d)])]
                  (set-now! #(-> % (dissoc :loops :need :error :here :live :sending)
                                 (update :history draft/change (constantly d))
@@ -396,7 +397,7 @@
    :clear     #(do (drop-loops!) (change! draft/clear))
    :sport     sport!
    :pref      (fn [v] (change! #(assoc % :pref v)))
-   :flat      (fn [v] (change! #(assoc % :flat v)))
+   :climbs    (fn [v] (change! #(assoc % :climbs v)))
    :explore   (fn [v] (change! #(assoc % :explore v)))
    :purpose   (fn [v] (set-now! #(-> % (dissoc :no-peaks?) (assoc :purpose v))))
    :only-new  (fn [v] (set-now! assoc :only-new? v))
