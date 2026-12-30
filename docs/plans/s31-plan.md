@@ -81,4 +81,4 @@ Sending exercises to Garmin, videos, counting repetitions, maximum tests, stretc
   enough for one step up (a choice; the plan says only "2 or more left"). While Claude's change waits for a yes, the program can't be edited.
 - After a break (`break-days`, asked on the merge card): from 15 days after the last strength training no weight grows, from 28 days they start 10%
   lower, at least one step. The numbers are judgement, not from a study. In a commit of its own, as is the screen that stays on in the gym.
-- **Where it stopped (2026-12-29):** finished. The user approved the look and the merge, and one paid trial of a proposal, which needs their computer.
+- **Where it stopped (2026-12-29):** finished. The user approved the look and the merge, and one paid trial of a proposal, which gave a usable program.

@@ -74,7 +74,7 @@ Claude, after the release:
   on a phone.
 - S36: the edit lists on a real phone and in Safari; the German and French texts by a native speaker. The README's pictures of Today
   (`today.png`, `phone.png`) lack the Edit button and `arrange.png` lacks Eating: retake them on the user's computer.
-- S31: a real program from Claude and a real change of it (the user agreed to one paid trial; it needs their computer); the gym view on a real phone and in Safari: the
+- S31: a real change of a program by Claude (a new one was tried once, by Claude, for a made-up runner); the gym view on a real phone and in Safari: the
   figures, the screen that stays on, a session without a connection; a session that the watch recorded too. The README has no picture of the page.
 - S32: a real weekly suggestion with stretching routines (the user agreed to one paid trial on made-up data; it needs their computer); the guided mode on a
   real phone and in Safari: the screen staying on; the notes by a physiotherapist.
