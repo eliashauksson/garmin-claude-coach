@@ -172,6 +172,11 @@
         (is (:closed l))
         (is (< 7.0 (apply min (map first (rest (:points l))))) "all of it east of the start")
         (is (zero? (:twice l)))))
+    (testing "the longest of each sport, and not a step more"
+      (doseq [[sport {[_ high] :km}] route/sports
+              :let [loop-of #(send :post "/loop" (merge draft {:sport sport :start [7.0 46.0] :km % :direction 90}))]]
+        (is (< 0.9 (/ (get-in (second (loop-of high)) [:loop :figures :distance]) (* 1000 high)) 1.1) sport)
+        (is (= 400 (first (loop-of (inc high)))) sport)))
     (testing "saved as it was shown: its dead ends stay cut off"
       (let [spur (fn [p s [a b & more]] (straight p s (into [a b (update b 1 + 0.01) b] more)))] ; 1.1 km out and back
         (with-redefs [routing/answer spur]
@@ -187,6 +192,35 @@
       ;; a third of it: 5 km out, the loop, 5 km back
       (with-redefs [routing/answer (fn [p s [a b c d _]] (let [x [7.0 46.045]] (straight p s [a x b c d x a])))]
         (is (nil? (ask 25 0)))))
+    (testing "a search that takes too long isn't tried twice more"
+      (let [n (atom 0)]
+        (with-redefs [routing/answer (fn [& _] (swap! n inc) (throw (ex-info "slow" {:kind :too-long})))]
+          (is (nil? (ask 43 0)))
+          (is (= 1 @n)))))
+    (testing "what is kept of long ones is limited by their points"
+      (let [size #(transduce (map count) + (if (map? %) (vals %) (map second %)))]
+        (with-redefs-fn {#'routes/most-points 12}
+          (fn []
+            (doseq [km [31 32 33 34 35 36]] (ask km 90))
+            (is (= [10 10] (map #(size @@%) [#'routes/loops #'routes/found]))
+                "two of five points: a third would be too much")))))
+    (testing "roads missing for a larger second circle are offered, unless the first one will do"
+      (let [asked (atom 0)
+            ;; straight lines through a circle's points are 0.71 of the length asked for
+            scaled (fn [part]
+                     (fn [p s ps]
+                       (swap! asked inc)
+                       (straight p s (mapv (fn [[x y]] [(+ 7.0 (* part (- x 7.0))) (+ 46.0 (* part (- y 46.0)))]) ps))))
+            answer #(second (send :post "/loop" (merge draft {:start [7.0 46.0] :km % :direction 0})))
+            ;; the far point is two radii away: 0.0899 degrees at 40/8 km, 0.103 at 40/7
+            far?   (fn [ps] (if (> (apply max (map second ps)) 46.104) ["E5_N50"] []))]
+        (with-redefs [routing/missing far? routing/offer vec routing/answer (scaled 0.5)]
+          (is (= {:need ["E5_N50"]} (answer 40)))
+          (is (= 1 @asked)))
+        (reset! asked 0)
+        (with-redefs [routing/missing far? routing/offer vec routing/answer (scaled 1.216)]
+          (is (some? (:loop (answer 39.9))))
+          (is (= 1 @asked)))))
     (testing "nor where there is no road at all"
       (with-redefs [routing/answer (fn [& _] (throw (ex-info "no road" {:kind :no-road})))]
         (is (nil? (ask 42 0)))))))

@@ -10,12 +10,12 @@
 
 (def sports
   "What the builder plans for. `:setting` is the hundreds of the profile's `setting` (resources/brouter/*.brf);
-  `:km` the shortest, longest and first proposed round trip; `:types` the recorded activities its time learns from;
-  `:ground` the ground those are taken to be on."
-  {"road"   {:profile "bike" :setting 0   :km [15 100 50] :types #{"road_biking" "cycling"} :ground [0]}
-   "gravel" {:profile "bike" :setting 100 :km [10 80 35]  :types #{"gravel_cycling"}        :ground [0 1]}
-   "hike"   {:profile "foot" :setting 0   :km [4 30 12]   :types #{"hiking"}                :ground [2]}
-   "trail"  {:profile "foot" :setting 100 :km [4 40 14]   :types #{"trail_running"}         :ground [2]}})
+  `:km` the shortest, longest and first proposed round trip and the slider's step; `:types` the recorded activities its
+  time learns from; `:ground` the ground those are taken to be on."
+  {"road"   {:profile "bike" :setting 0   :km [15 300 50 5] :types #{"road_biking" "cycling"} :ground [0]}
+   "gravel" {:profile "bike" :setting 100 :km [10 250 35 5] :types #{"gravel_cycling"}        :ground [0 1]}
+   "hike"   {:profile "foot" :setting 0   :km [4 80 12 1] :types #{"hiking"}                :ground [2]}
+   "trail"  {:profile "foot" :setting 100 :km [4 160 14 1] :types #{"trail_running"}         :ground [2]}})
 
 (defn setting
   "The number a profile gets for its three settings: sport, preference (0 to 2) and \"avoid climbs\"."
@@ -252,6 +252,12 @@
 (def directions "Where a round trip can lead, in degrees." (vec (range 0 360 45)))
 (def ^:private max-off "A loop may miss the asked length by this share." 0.15)
 (def ^:private max-twice "This share of a loop may be ridden twice." 0.15)
+
+(defn follows-finger?
+  "Whether the way is looked for again while a point is still dragged: a long one takes seconds each time, and the
+  search for where the point is let go would wait for the last of them."
+  [figures]
+  (<= (:distance figures 0) 100000))
 
 (defn circle
   "The start and three points of a circle of radius `r` metres that leads towards `direction` (degrees from north)."
