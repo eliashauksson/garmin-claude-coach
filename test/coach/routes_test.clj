@@ -428,7 +428,8 @@
       (testing "a sync while the engine still works"
         (let [during (assoc wish :points [[7.0 46.0] [7.0 46.102]])
               before (with-redefs [routing/answer (fn [& xs]
-                                                    (when-not (first (db/query ds ["SELECT id FROM activities WHERE id=9"]))
+                                                    (when-not (first
+                                                                 (db/query ds ["SELECT id FROM activities WHERE id=9"]))
                                                       (been! ds 9 "running" [[46.092 7.0] [46.1 7.0]]))
                                                     (apply aside xs))]
                        (shown during))]
