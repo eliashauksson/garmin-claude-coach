@@ -314,11 +314,12 @@
     (max 0 (dec (count (take-while #(<= % i) vias))))))
 
 (defn fits?
-  "Whether a loop is worth showing: near the asked length, and hardly the same way twice."
-  [goal-m distance twice-m]
-  (and (pos? distance)
-       (<= (abs (- distance goal-m)) (* max-off goal-m))
-       (<= twice-m (* max-twice distance))))
+  "Whether a loop is worth showing: near the asked length, and hardly the same way twice (at most this `share`)."
+  ([goal-m distance twice-m] (fits? goal-m distance twice-m max-twice))
+  ([goal-m distance twice-m share]
+   (and (pos? distance)
+        (<= (abs (- distance goal-m)) (* max-off goal-m))
+        (<= twice-m (* share distance)))))
 
 (defn via-indices
   "Where on the line each of the route's points lies, in their order: the first place not before the one of the

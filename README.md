@@ -369,7 +369,7 @@ The guide also covers more athletes on one server.
 | brouter.de | which 5° square of roads you need. The app requests its download size first and downloads the square only after you approve that size |
 | GitHub, Overpass, Nominatim | the peak dataset blocks, summit names and place search. To name the climbs and routes you repeat, Overpass is also asked, by itself, for the names of places on whole map tiles of about 20 × 28 km; it learns roughly which area you train in, never your tracks |
 | GitHub, by the installed app only | whether there is a newer version |
-| Mapterhorn | the elevation tiles of downloaded peak squares, to put summits on the top of the terrain, and terrain for the map area you look at in 3D or fly over, plus elevation tiles roughly 7 km wide crossed by straight route segments |
+| Mapterhorn | the elevation tiles of downloaded peak squares, to put summits on the top of the terrain, and terrain for the map area you look at in 3D or fly over, plus elevation tiles roughly 7 km wide crossed by straight route segments, and the terrain around the start when you ask for a loop that avoids or seeks climbs |
 
 Your GPS tracks, health data and plans **never leave your machine** except as summaries sent to
 Claude. Only the service where you press *Send* gets your planned route.

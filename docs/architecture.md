@@ -193,6 +193,8 @@ later step could break are in [conventions.md](conventions.md); the decisions an
 - explored (S39): where the athlete has been, from the heatmap's tracks: `hurdles`, zigzag lines across known roads that cost the engine
   2,000 m to cross, worked out once per sync (`prepare!`) (a line's cost counts per crossing, so along a road it has to be crossed again and again), and `new-share` of a way
 - peak-loops (S39): pure, which summits fit into a round trip, by straight lines: always the one with the least detour, order untangled (2-opt)
+- hill-loops (S39): pure, where a round trip should lead that avoids or seeks climbs: Dijkstra over 80 × 80 heights around the start, without knowing
+  any road; `routes/hill-loop` tries up to 7 of its proposals on real ways and takes the flattest (or hilliest) of the first two good ones
 - routing: the engine, BRouter 1.7.10 as a process of its own on 127.0.0.1 (128 MB for its work, about 320 MB in all, two routes at a time, one for
   each running app, stops after 10 idle minutes). Program and 5° squares of roads in shared/brouter/, fetched at the first use and after the
   athlete agreed (`offer`, `load-squares!`). The rules for the ways are ours: resources/brouter/bike.brf and foot.brf. Climbs

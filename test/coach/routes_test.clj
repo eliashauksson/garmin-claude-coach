@@ -138,6 +138,48 @@
     (is (= 2 (get-in (second (send :post "/loop" (merge draft {:start [7.0 46.0] :km 40 :direction 0 :climbs 2})))
                      [:loop :climbs])))))
 
+(deftest loops-along-flat-ground
+  (let [send   (app (temp-db))
+        ;; a valley of 2 km to the east and west that rises by 0.25 % (level, it would be a lake), slopes of 20 % beside it
+        beside (fn [[_ lat]] (abs (* 111195 (- lat 46.0))))
+        n      (atom 0)
+        valley (fn [places]
+                 (swap! n inc)
+                 (mapv #(+ (* 200 (first %)) (* 0.2 (max 0 (- (beside %) 1000)))) places))
+        ask    (fn [& [more]]
+                 (:loop (second (send :post "/loop" (merge draft {:start [7.0 46.0] :km 40 :direction 90 :climbs 1}
+                                                           more)))))]
+    (with-redefs [peaks/heights valley]
+      (testing "avoiding climbs, all of a loop's points lie in the valley"
+        (let [{:keys [points figures climbs]} (ask)]
+          (is (= 1 climbs))
+          (is (every? #(<= (beside %) 1000) points))
+          (is (< 34000 (:distance figures) 46000))))
+      (testing "seeking them, they don't"
+        (is (some #(> (beside %) 2000) (:points (ask {:climbs 2})))))
+      (testing "the terrain isn't asked for otherwise"
+        (reset! n 0)
+        (is (some #(> (beside %) 2000) (:points (ask {:climbs 0}))))
+        (is (some? (ask {:purpose "new"})))
+        (is (= 0 @n)))
+      (testing "in a valley up to a quarter may be the same way back, elsewhere 15 %"
+        ;; 8 km out from the start and back on the same road
+        (let [spur  (fn [p s [a b c d _]] (straight p s [a b c d a [7.0 45.928] a]))
+              share (fn [l] (/ (:twice l) (:distance (:figures l))))]
+          (with-redefs [routing/answer spur route/cut-spurs identity]
+            (is (< 0.15 (share (ask {:km 42})) 0.25))
+            (is (nil? (ask {:km 42 :climbs 2})))))))
+    (testing "without the terrain, the ordinary loop"
+      (with-redefs [peaks/heights (fn [_] (throw (ex-info "offline" {})))]
+        (let [ordinary (:points (ask {:climbs 0 :pref 0}))]
+          (is (some? ordinary))
+          (is (= ordinary (:points (ask {:pref 0})))))))
+    (testing "nor a loop where roads are missing"
+      (with-redefs [peaks/heights valley
+                    routing/missing (fn [ps] (when (some #(> (first %) 7.05) ps) ["E5_N45"])) routing/offer vec]
+        (is (= {:need ["E5_N45"]}
+               (second (send :post "/loop" (merge draft {:start [7.0 46.0] :km 41 :direction 90 :climbs 1})))))))))
+
 (deftest straight-parts
   (let [ds (temp-db) send (app ds)
         way  {:points [[7.0 46.0] [7.0 46.1] [7.0 46.11 true]]}
