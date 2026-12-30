@@ -9,8 +9,9 @@
 
 (defn- pin! [^js ml m letter class-name [lon lat]]
   (let [el (js/document.createElement "div")
+        ;; before the marker is made, which adds a class of its own that places it
+        _  (set! (.-className el) (str "pin " class-name))
         ^js marker (new (.-Marker ml) #js {:element el})]
-    (set! (.-className el) (str "pin " class-name))
     (set! (.-textContent el) letter)
     (.setLngLat marker #js [lon lat])
     (.addTo marker m)))

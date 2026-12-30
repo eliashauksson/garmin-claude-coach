@@ -950,3 +950,4 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   `-wiki`, `-routes`, `-eating`); the merged dictionaries are the same as before, text for text. `i18n-test` stops at 3,700 per part and at a text in two parts. Found before v1.32.0.
 - Stretching, guided mode (direct, 2026-12-30): when "Next" ended the last stretch, "Close" did nothing and no other routine started until a reload, as the stopped clock was made
   anew without its timer. Found by the smoke test before v1.32.0; browser code, so without an automatic test.
+- Shared routes (direct, 2026-12-30): the pin of the start stood one pin's height too low on the friends' page, as the map's own class was overwritten. Found by the same smoke test.
