@@ -7,11 +7,12 @@
   (:require [clojure.data.json :as json]
             [coach.context :as context]
             [coach.db :as db]
-            [coach.summits :as summits]
+            [coach.sport :as sport]
             [coach.track :as track]))
 
 (def ^:private piece-m "Tracks are cut into pieces of about this length: the engine passes over far ones at once." 1000)
 (def ^:private shortest-m "A shorter piece that no other track covers is only the GPS's error." 40)
+(def ^:private again-m "Further back a track may pass the same road again: more than a bend is wide." 160)
 (def ^:private side-m "How far a hurdle reaches to each side of a track." 35)
 (def ^:private hurdle-m "How far apart the hurdles are along a track." 200)
 (def hurdle-cost "What crossing one costs the engine, in metres of ordinary way: a known way counts some 10 times." 2000)
@@ -33,6 +34,23 @@
                       [(+ x1 (* u (- x2 x1))) (+ y1 (* u (- y2 y1)))])))
                 (partition 2 1 line))))
 
+(defn- apart "Metres between two places near each other." [[x1 y1] [x2 y2]]
+  (Math/hypot (* (lon-m y1) (- x2 x1)) (* deg-m (- y2 y1))))
+
+(defn evenly
+  "The places along the [lon lat] line every `step` metres, with its last point: as many as the line is long, however
+  many points it has."
+  [line step]
+  (let [places (map #(vec (take 2 %)) line)]
+    (loop [out [(first places)] [[x1 y1 :as a] & [[x2 y2 :as b] :as more]] places left (double step)]
+      (if (nil? b)
+        (cond-> out (not= (peek out) a) (conj a))
+        (let [m  (apart a b)
+              ds (take-while #(<= % m) (iterate #(+ % step) left))]
+          (recur (into out (map #(let [u (/ % m)] [(+ x1 (* u (- x2 x1))) (+ y1 (* u (- y2 y1)))])) ds)
+                 more
+                 (- (+ left (* step (count ds))) m)))))))
+
 (defn- cell-of
   "The square of `size` metres a place is in; `k`: metres in a degree of longitude."
   [size k [lon lat]]
@@ -51,25 +69,31 @@
 
 (defn pieces-of
   "The `tracks` ([lon lat] lines) as pieces of at most `piece-m`, each road once however often it was taken: what runs
-  within `side-m` of a piece that is there already is left out."
+  within `side-m` of a piece that is there already, or of the same track more than `again-m` before, is left out."
   [tracks]
   (let [;; squares as wide as the next full degree asks for, so that they are nowhere too narrow
         cell   (fn [[_ y :as p]] (cell-of side-m (lon-m (min 85.0 (Math/ceil (abs y)))) p))
-        there? (fn [seen [x y :as p]]
-                 (let [k (lon-m y)]
-                   (some (fn [c] (some (fn [[a b]] (<= (Math/hypot (* k (- x a)) (* deg-m (- y b))) side-m)) (seen c)))
-                         (squares-around (cell p)))))
+        there? (fn [seen p] (some (fn [c] (some #(<= (apart p %) side-m) (seen c))) (squares-around (cell p))))
+        add    (fn [seen p] (update seen (cell p) conj p))
+        ;; which of a track's places are known, by the tracks before it and by itself
+        known  (fn [seen spots]
+                 (loop [i 0 seen seen out []]
+                   (if (= i (count spots))
+                     out
+                     (let [before (- i (quot again-m sample-m))
+                           seen   (if (and (nat-int? before) (not (out before))) (add seen (spots before)) seen)]
+                       (recur (inc i) seen (conj out (boolean (there? seen (spots i)))))))))
         most   (quot piece-m sample-m)
         fewest (inc (quot shortest-m sample-m))]
     (first
      (reduce (fn [[out seen] track]
-               (let [spots (vec (between track sample-m))
-                     kept  (->> (partition-by #(boolean (there? seen %)) spots)
-                                (remove #(there? seen (first %)))
-                                (mapcat #(partition most (dec most) nil %))
+               (let [spots (evenly track sample-m)
+                     kept  (->> (map vector (known seen spots) spots)
+                                (partition-by first)
+                                (remove ffirst)
+                                (mapcat #(partition most (dec most) nil (map second %)))
                                 (filterv #(>= (count %) fewest)))]
-                 [(into out kept)
-                  (reduce (fn [seen p] (update seen (cell p) conj p)) seen (apply concat kept))]))
+                 [(into out kept) (reduce add seen (apply concat kept))]))
              [[] {}] tracks))))
 
 (defn zigzag
@@ -102,16 +126,14 @@
   "The share of the `line` that is further than `known-m` from all of the `tracks`, 0 to 1."
   [tracks line]
   (let [k      (lon-m (second (first line)))
-        spots  (vec (rest (between line sample-m)))
+        spots  (vec (rest (evenly line sample-m)))
         by     (persistent! (reduce (fn [out i]
                                       (reduce (fn [out c] (assoc! out c (conj (get out c []) i)))
                                               out (squares-around (cell-of known-m k (spots i)))))
                                     (transient {}) (range (count spots))))
         known? (boolean-array (count spots))]
-    (doseq [t tracks [x y :as p] (between t sample-m) i (by (cell-of known-m k p))
-            :when (not (aget known? (int i)))
-            :let [[a b] (spots i)]]
-      (when (<= (Math/hypot (* (lon-m y) (- x a)) (* deg-m (- y b))) known-m) (aset known? (int i) true)))
+    (doseq [t tracks p (between t sample-m) i (by (cell-of known-m k p)) :when (not (aget known? (int i)))]
+      (when (<= (apart p (spots i)) known-m) (aset known? (int i) true)))
     (if (empty? spots) 1.0 (/ (count (remove true? known?)) (double (count spots))))))
 
 ;; ---------------------------------------------------------------------------
@@ -121,11 +143,13 @@
 ;; {:version :segments [{:box [west south east north] :text}] :hurdles (a delay) [{:box :line}]}
 
 (defn version
-  "Whose tracks these are and which: another value once there are other ones."
+  "Whose tracks these are and which: another value once there are other ones, or an activity has become a virtual one."
   [ds]
   [(context/athlete)
-   (first (db/query ds ["SELECT count(*) AS n, max(activity_id) AS last, sum(length(track)) AS size
-                         FROM activity_metrics WHERE track IS NOT NULL"]))])
+   (first (db/query ds ["SELECT count(*) AS n, max(m.activity_id) AS last, sum(length(m.track)) AS size,
+                                max(m.computed_at) AS computed, sum(length(a.sport)) AS sports
+                         FROM activity_metrics m JOIN activities a ON a.id = m.activity_id
+                         WHERE m.track IS NOT NULL"]))])
 
 (defn- box-of [line]
   [(reduce min (map first line)) (reduce min (map second line))
@@ -133,26 +157,29 @@
 
 (defn- decoded [text] (mapv (fn [[lat lon]] [lon lat]) (track/decode text)))
 
+(def ^:private all-at-once (Object.))
+
 (defn- all-tracks
   "Every segment with its box, still encoded: years of tracks as numbers would take much memory. And the hurdles on all
   of them, worked out once, when they are first needed: some seconds for years of tracks."
   [ds]
-  (let [v (version ds)]
-    (when (not= v (:version @tracks))
-      (let [segments (vec (for [{:keys [track sport]}
-                                (db/query ds ["SELECT m.track, a.sport FROM activity_metrics m
-                                               JOIN activities a ON a.id = m.activity_id
-                                               WHERE m.track IS NOT NULL AND m.track <> '[]'"])
-                                :when (summits/eligible? sport)
-                                text (json/read-str track)
-                                :let [line (decoded text)]
-                                :when (> (count line) 1)]
-                            {:box (box-of line) :text text}))]
-        (reset! tracks {:version  v
-                        :segments segments
-                        :hurdles  (delay (vec (for [piece (pieces-of (map (comp decoded :text) segments))]
-                                                {:box (box-of piece) :line (zigzag piece)})))})))
-    @tracks))
+  (locking all-at-once ; two questions at the same time would work it out twice
+    (let [v (version ds)]
+      (when (not= v (:version @tracks))
+        (let [segments (vec (for [{:keys [track sport]}
+                                  (db/query ds ["SELECT m.track, a.sport FROM activity_metrics m
+                                                 JOIN activities a ON a.id = m.activity_id
+                                                 WHERE m.track IS NOT NULL AND m.track <> '[]'"])
+                                  :when (sport/real-place? sport)
+                                  text (json/read-str track)
+                                  :let [line (decoded text)]
+                                  :when (> (count line) 1)]
+                              {:box (box-of line) :text text}))]
+          (reset! tracks {:version  v
+                          :segments segments
+                          :hurdles  (delay (vec (for [piece (pieces-of (map (comp decoded :text) segments))]
+                                                  {:box (box-of piece) :line (zigzag piece)})))})))
+      @tracks)))
 
 (defn prepare!
   "Works out the hurdles in the background, for the first loop to new places."

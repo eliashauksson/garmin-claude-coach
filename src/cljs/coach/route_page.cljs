@@ -196,6 +196,11 @@
 (def directions
   [["any" (tk "Any")] ["0" (tk "North")] ["90" (tk "East")] ["180" (tk "South")] ["270" (tk "West")]])
 
+(defn- wish!
+  "Another wish for the loops: those suggested, or still looked for, are for the last one."
+  [f & args]
+  (set-now! #(apply f (dissoc % :loops :no-peaks?) args)))
+
 (defn- show-loop! [i]
   (let [{:keys [loops]} (now) {:keys [base shown]} loops
         {:keys [figures] :as l} (nth shown i)
@@ -241,7 +246,9 @@
                                     :else
                                     (do
                                       (set-now! update :loops with-loop
-                                                (when loop (merge loop (:figures loop) {:direction d})))
+                                                (when loop
+                                                  (-> (merge loop (:figures loop) {:direction d})
+                                                      (update :peaks route/wanted-peaks only-new?))))
                                       (let [{:keys [shown on]} (:loops (now))]
                                         ;; the one on the map is always one of the list
                                         (when (and (seq shown) (not-any? #(= on (:direction %)) shown)) (show-loop! 0)))
@@ -256,7 +263,8 @@
         all  (route/towards (when-not (= "any" (or direction "any")) (js/parseInt direction 10)))]
     (set-now! #(-> % (dissoc :need :error :no-peaks?)
                    (assoc :low? (phone?)
-                          :loops {:run run :purpose purpose :climbs climbs :base history :found [] :shown []
+                          :loops {:run run :purpose purpose :only-new? only-new? :climbs climbs
+                                  :base history :found [] :shown []
                                   :busy? true :open at-once})))
     ;; every second one each, so that the first two lead to different sides
     (doseq [i (range at-once)] (ask (take-nth at-once (drop i all))))))
@@ -399,14 +407,14 @@
    :pref      (fn [v] (change! #(assoc % :pref v)))
    :climbs    (fn [v] (change! #(assoc % :climbs v)))
    :explore   (fn [v] (change! #(assoc % :explore v)))
-   :purpose   (fn [v] (set-now! #(-> % (dissoc :no-peaks?) (assoc :purpose v))))
-   :only-new  (fn [v] (set-now! assoc :only-new? v))
+   :purpose   (fn [v] (wish! assoc :purpose v))
+   :only-new  (fn [v] (wish! assoc :only-new? v))
    :peak      add-peak!
    :tab       (fn [v] (set-now! #(cond-> (assoc % :tab v :naming nil :low? false)
                                    (not (:busy (:sending %))) (dissoc :sending))))
    :low       (fn [v] (set-now! assoc :low? v))
-   :km        (fn [v] (set-now! #(assoc-in % [:km (:sport (:now (:history %)))] (js/parseInt v 10))))
-   :direction (fn [v] (set-now! assoc :direction v))
+   :km        (fn [v] (wish! #(assoc-in % [:km (:sport (:now (:history %)))] (js/parseInt v 10))))
+   :direction (fn [v] (wish! assoc :direction v))
    :suggest   suggest!
    :loop      pick-loop!
    :here      (fn [i] (when (not= i (:here (now))) (set-now! assoc :here i)))

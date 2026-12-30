@@ -162,7 +162,9 @@
         (is (= [0.12 0.05 0.01]
                (map :off (route/pick-loops (map #(assoc %1 :new %2) four [0.1 0.3 0.2 0.5 0.9]) "new" 0))))
         (is (= [0.05 0.1 0.12]
-               (map :off (route/pick-loops (map #(assoc %1 :peaks (range %2)) four [2 0 0 3 1]) "peaks" 0)))))
+               (map :off (route/pick-loops (map #(assoc %1 :peaks (range %2)) four [2 0 0 3 1]) "peaks" 0))))
+      (is (= [{:name "b"}] (route/wanted-peaks [{:name "a" :reached true} {:name "b"}] true)))
+      (is (= 2 (count (route/wanted-peaks [{:name "a" :reached true} {:name "b"}] nil)))))
       (testing "the most climbing first where climbs are sought, the least where they are avoided"
         (let [hilly (map #(assoc %1 :up %2) four [10 20 0 40 5])]
           (is (= [0.05 0.01 0.1] (map :off (route/pick-loops hilly "any" 2))))

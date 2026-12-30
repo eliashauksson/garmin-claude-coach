@@ -1188,9 +1188,9 @@
          (visible-peaks ds opts))))
 
 (defn known-at?
-  "Whether the summits around a place are here."
+  "Whether the summits around a place are here, with their names."
   [lat lon]
-  (contains? (loaded-blocks) (summits/square-block (summits/square-key lat lon))))
+  (square-ready? (summits/square-key lat lon) (loaded-blocks) (fetched-tiles)))
 
 (defn in-box
   "The summits in a box, with both places of a moved one (coach.summits/detect): :id :name :near_name :ele :prominence

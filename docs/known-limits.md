@@ -45,6 +45,8 @@ What is accepted as it is, each with its reason. Moved out of `STATUS.md` on 202
 - Route builder, "New places": of a very dense heatmap only the 300 km of known ways nearest to the straight lines between the points are avoided.
   A gravel loop of 40 km from a start with very many tracks took 27 s for all directions. A way beside a known road, within 40 m, counts as known.
 - Route builder, "Peaks": a good choice of summits, not always the best. A summit without a mapped way within 75 m is left out.
+  Only the square of the start is checked for downloaded summits: beyond it a loop finds those that are there. "Add the nearest peak" tries one summit
+  after the other for 20 s at most. With thousands of summits in reach (road loops of hundreds of km) a loop can take many seconds.
 - Route builder, "Avoid climbs" and "Seek climbs": good loops, not the best there are. The terrain is read every 0.9 % of the length (20 km: 230 m), so a
   narrow gorge is missed on long loops. In a valley up to a quarter of a flat loop may be the same way back. "Seek climbs" may choose steeper and
   rougher ways than "Normal". Together with "New places" only the ways between the points are chosen so, not the points (each try takes seconds).

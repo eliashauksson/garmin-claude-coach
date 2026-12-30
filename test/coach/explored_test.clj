@@ -16,7 +16,10 @@
     (is (zero? (explored/share-of [track] [(at 1000 39) (at 0 39)])) "the other side of the road, the other way")
     (is (= 1.0 (explored/share-of [track] [(at 0 60) (at 1000 60)])) "a road beside it")
     (is (= 1.0 (explored/share-of [] [(at 0 0) (at 1000 0)])))
-    (is (near? 0.92 0.011 (explored/share-of [track] [(at 500 500) (at 500 -500)])) "crossing it: 80 of 1,000 m")))
+    (is (near? 0.92 0.011 (explored/share-of [track] [(at 500 500) (at 500 -500)])) "crossing it: 80 of 1,000 m")
+    (is (near? 0.48 0.011 (explored/share-of [track]
+                                               (concat (for [x (range 1000)] (at x 0)) [(at 1000 0) (at 2000 0)])))
+        "by length, however many points the known part has")))
 
 (deftest a-road-taken-often-is-there-once
   (let [track [(at 0 0) (at 3000 0)]
@@ -34,7 +37,18 @@
             beside   (fn [x] [[(north 0 0) (north 0 900)] [(north x 0) (north x 900)]])]
         (is (= 2 (count-of (beside 30))) "30 m beside it: the same road")
         (is (= 3 (count-of (beside 60))) "60 m: another one")))
+    (testing "nor how often within one activity"
+      (is (near? 3000 200 (total [[(at 0 0) (at 3000 0) (at 0 0)]])) "out and back")
+      (let [lap [(at 0 0) (at 100 0) (at 100 100) (at 0 100)]]
+        (is (near? 400 200 (total [(conj (vec (apply concat (repeat 25 lap))) (at 0 0))])) "25 laps of 400 m")))
+    (testing "but a bend is no second time"
+      (is (near? 2100 60 (total [[(at 0 0) (at 1000 0) (at 1000 100) (at 0 100)]]))))
     (is (empty? (explored/pieces-of [])))))
+
+(deftest places-along-a-line
+  (is (= [0 20 40 60 65] (map #(Math/round (* 111195 (first %))) (explored/evenly [(at 0 0) (at 50 0) (at 65 0)] 20))))
+  (is (= [(at 0 0) (at 40 0)] (explored/evenly [(at 0 0) (at 1 0) (at 2 0) (at 40 0)] 40)))
+  (is (= [(at 5 5)] (explored/evenly [(at 5 5)] 20))))
 
 (defn- crossings "How often the line changes the side of the x axis." [line]
   (count (filter (fn [[[_ a] [_ b]]] (neg? (* a b))) (partition 2 1 line))))

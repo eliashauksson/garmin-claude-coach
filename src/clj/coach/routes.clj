@@ -122,10 +122,11 @@
 
 (defonce ^:private found (atom {})) ; {question line}: undo, redo and saving ask for the same again
 (def ^:private most-found 60)
-(def ^:private most-points "Of all lines in `found`, and in `loops`: some 50 MB each, and 25 round trips of 300 km." 300000)
+(def ^:private most-points "Of all lines in each of the three: some 50 MB each, and 25 round trips of 300 km." 300000)
 
 (defonce ^:private loops (atom [])) ; [[k line]], newest last: a loop is shown without its dead ends, so it is saved so
-(def ^:private most-loops 40)
+(defonce ^:private drawn (atom [])) ; the same for ways to new places through the athlete's own points, only for saving
+(def ^:private most-kept "In each of the two." 40)
 
 (defn- question
   "What a way along paths depends on. Roads loaded again can give another one; with `:explore` so do the athlete's own
@@ -135,27 +136,35 @@
 
 (defn- points-in [lines] (transduce (map count) + lines))
 
-(defn- loop-question
-  "A shown loop stays as it was shown, also when a sync has brought new tracks since."
-  [settings stops]
-  (question settings stops (context/athlete)))
+(defn- shown-question
+  "What was shown stays as it was shown, also when a sync has brought new tracks since. It is the athlete's own."
+  [{:keys [explore] :as settings} stops]
+  [(context/athlete) (boolean explore) (question settings stops nil)])
 
-(defn- keep-loop! [settings {:keys [points line]}]
-  (let [k (loop-question settings (conj points (first points)))]
-    (swap! loops #(loop [kept (conj % [k line])]
-                    (if (and (next kept) (or (> (count kept) most-loops) (> (points-in (map second kept)) most-points)))
+(defn- keep-shown! [store settings stops line]
+  (let [k (shown-question settings stops)]
+    (swap! store #(loop [kept (conj (filterv (fn [[k2]] (not= k k2)) %) [k line])]
+                    (if (and (next kept) (or (> (count kept) most-kept) (> (points-in (map second kept)) most-points)))
                       (recur (subvec kept 1))
                       kept)))))
+
+(defn- was-shown [store settings stops]
+  (let [k (shown-question settings stops)] (some (fn [[k2 line]] (when (= k k2) line)) @store)))
+
+(defn- keep-loop! [settings {:keys [points line]}]
+  (keep-shown! loops settings (conj points (first points)) line))
 
 (defn- ask-engine [ds [_ profile setting stops been]]
   (if-let [lines (when been (seq (explored/hurdles ds stops)))]
     (routing/answer profile setting stops {:lines lines :cost explored/hurdle-cost})
     (routing/answer profile setting stops)))
 
-(defn- path-through [ds settings stops]
-  (let [k     (question settings stops (when (:explore settings) (explored/version ds)))
-        shown (loop-question settings stops)]
-    (or (some (fn [[loop-k line]] (when (= shown loop-k) line)) (rseq @loops))
+(defn- path-through
+  "The way along paths through the stops, for a loop as it was shown. `:as-shown?` in the settings, for saving: any way."
+  [ds {:keys [explore as-shown?] :as settings} stops]
+  (let [k (question settings stops (when explore (explored/version ds)))]
+    (or (was-shown loops settings stops)
+        (when as-shown? (was-shown drawn settings stops))
         (@found k)
         (let [line (route/line (ask-engine ds k))]
           (when (< (count line) 2) (wrong (i18n/t "No route through here for your sport. Move the point or undo the last change.")))
@@ -223,8 +232,8 @@
                                            :t (vec (range (count line)))}
                                           peaks)))))
 
-(defn- for-page [{:keys [name near_name ele]}]
-  {:name (or name near_name) :ele (some-> ele Math/round)})
+(defn- for-page [{:keys [name near_name ele reached?]}]
+  (cond-> {:name (or name near_name) :ele (some-> ele Math/round)} reached? (assoc :reached true)))
 
 (defn- shown
   "The way for the page: its line, where the points are on it, its figures, the summits on it, and with `:explore` the
@@ -242,7 +251,11 @@
         stops (draft/stops d)]
     (if-let [need (roads-missing stops)]
       {:need (routing/offer need)}
-      (let [[line figures] (line-through ds d stops)] (shown ds d line figures)))))
+      (let [[line figures] (line-through ds d stops)]
+        (when (:explore d)
+          (doseq [{:keys [straight points]} (route/stretches stops) :when (not straight)]
+            (keep-shown! drawn d points (path-through ds d points))))
+        (shown ds d line figures)))))
 
 (def ^:private tries "How often a loop's circle is made larger or smaller to reach the length." 3)
 
@@ -322,7 +335,7 @@
         hs      (heights (constantly nil) places)
         terrain (when (some some? hs) (hill-loops/terrain places hs goal (when-not avoid? sport)))
         fits?   #(route/fits? goal (get-in % [:figures :distance]) (:twice %) (if avoid? valley-twice 0.15))
-        up      #(get-in % [:figures :up])]
+        up      (fn [{{:keys [up distance]} :figures}] (/ up (max 1.0 distance)))]
     ;; `winding`: how much longer real ways are than those over the terrain; `apart`: how far out and back should be
     (loop [n 1 winding 1.25 apart 0.12 tried #{} good []]
       (let [points (when (and terrain (<= n hill-tries) (< (count good) 2))
@@ -354,7 +367,7 @@
 
 (def ^:private peak-tries "How often other summits are chosen, once the engine has shown the way through the first." 6)
 (def ^:private winding "How much longer a way is than the straight lines, before the engine has shown one." 1.45)
-(def ^:private hardly-winding "The same where not even one summit seems to fit." 1.1)
+(def ^:private hardly-winding "The same where not one summit seems to fit any more." 1.1)
 (def ^:private shortest-share "A loop over summits is at least this much of the length asked for …" 0.7)
 (def ^:private longest-share "… and at most this much: the way there and back is what it is." 1.25)
 
@@ -403,28 +416,35 @@
           wanted (peak-loops/towards start direction (cond->> around only-new? (remove :reached?)))
           rank   (juxt (comp - count :up) :off)
           better (fn [a b] (if (and b (<= (compare (rank b) (rank a)) 0)) b a))]
-      (loop [n 1 f winding out #{} before nil best nil short nil]
+      ;; metres of straight lines: `limit`, what fits by the ways found so far, and `most`, what may still fit
+      (loop [n 1 limit (/ goal winding) most (/ goal hardly-winding) out #{} before nil best nil short nil]
         (let [{:keys [tour] chosen :summits} (when (<= n peak-tries)
-                                               (peak-loops/choose start (remove out wanted) (/ goal f)))
+                                               (peak-loops/choose start (remove out wanted) limit))
               need (when tour (seq (routing/missing tour)))
               done #(suggestion ds settings (or best (when short (longer ds settings short wanted goal))))]
           (cond
             (and need (not best)) {:need (routing/offer need)}
-            (and (nil? tour) (not best) (<= n peak-tries) (> f hardly-winding))
-            (recur (inc n) hardly-winding out before best short)
+            (and (nil? tour) (not best) (<= n peak-tries) (< limit most))
+            (recur (inc n) most most out before best short)
             (or need (nil? tour) (= tour before)) (done)
             :else
             (let [l (over-peaks ds settings tour wanted goal)]
               (cond
                 (= :too-long l) (done)
-                (keyword? l)    (recur (inc n) f (into out (unreachable ds settings start chosen)) tour best short)
+                (keyword? l)
+                (recur (inc n) limit most (into out (unreachable ds settings start chosen)) tour best short)
                 :else
-                (recur (inc n)
-                       (-> (/ (:distance (:figures l)) (max 1.0 (peak-loops/length tour))) (max 1.05) (min 4.0))
-                       (into out (remove (comp (:up l) :id) chosen))
-                       tour
-                       (if (worth-it? l) (better l best) best)
-                       (if (and (seq (:up l)) (< (:share l) shortest-share)) (better l short) short))))))))))
+                (let [straight (peak-loops/length tour)
+                      f        (-> (/ (:distance (:figures l)) (max 1.0 straight)) (max 1.05) (min 4.0))
+                      ;; this round trip was too long: from now on only shorter ones
+                      most     (if (> (:share l) longest-share) (min most (- straight 1)) most)]
+                  (recur (inc n)
+                         (min (/ goal f) most)
+                         most
+                         (into out (remove (comp (:up l) :id) chosen))
+                         tour
+                         (if (worth-it? l) (better l best) best)
+                         (if (and (seq (:up l)) (< (:share l) shortest-share)) (better l short) short)))))))))))
 
 (defn find-loop!
   "One round trip of about `km` from `start` towards `direction` (degrees): the draft with its way, {:loop nil} when
@@ -447,7 +467,23 @@
           (if need {:need (routing/offer need)} (suggestion ds settings l)))))))
 
 (def ^:private peak-near-m "How far from a drawn way \"Add a peak\" looks." 5000)
-(def ^:private peak-candidates "How many summits it tries, the nearest first." 4)
+(def ^:private peak-wait-ms "How long it tries one summit after the other, the nearest first." 20000)
+
+(defn- with-peak
+  "The draft with `summit` between the points `leg` and `leg` + 1, along paths there and on, also where a straight line
+  led; nil when there is no way up."
+  [ds draft leg summit]
+  (let [{:keys [points] :as longer} (draft/insert-point draft leg (place-of summit))
+        at     #(mod % (count points))
+        longer (reduce #(draft/straighten %1 %2 false) longer [(inc leg) (at (+ leg 2))])
+        up?    (fn [stops]
+                 (when-not (roads-missing stops)
+                   (let [line (unless-refused #(first (line-through ds longer stops)))]
+                     (and (vector? line) (seq (reached line [summit]))))))]
+    ;; the way up alone first: it is found much sooner than a long route
+    (when (and (up? (mapv #(vec (take 2 (points (at %)))) [leg (inc leg) (+ leg 2)]))
+               (up? (draft/stops longer)))
+      longer)))
 
 (defn add-peak
   "The draft's points with one more: the nearest summit the way doesn't pass yet and that has a way up. {:points :peak},
@@ -467,17 +503,13 @@
             spots  (vec (explored/between line 100))
             vias   (route/via-indices line points)
             near   #(let [at (place-of %) spot (spots (route/nearest spots at))] [(route/metres at spot) spot %])]
-        (or (some (fn [[_ spot p]]
-                    (let [longer (draft/insert-point d (route/leg-at line vias spot) (place-of p))
-                          way    (unless-refused #(first (line-through ds longer (draft/stops longer))))]
-                      (when (and (vector? way) (seq (reached way [p])))
-                        {:points (:points longer) :peak (for-page p)})))
-                  (->> (remove (comp up :id) all)
-                       (map near)
-                       (filter #(<= (first %) far))
-                       (sort-by first)
-                       (take peak-candidates)))
-            {:peak nil})))))
+        (loop [left (->> (remove (comp up :id) all) (map near) (filter #(<= (first %) far)) (sort-by first))
+               until (+ (System/currentTimeMillis) peak-wait-ms)]
+          (if-let [[_ spot p] (when (< (System/currentTimeMillis) until) (first left))]
+            (if-let [longer (with-peak ds d (route/leg-at line vias spot) p)]
+              {:points (:points longer) :peak (for-page p)}
+              (recur (rest left) until))
+            {:peak nil}))))))
 
 ;; ---------------------------------------------------------------------------
 ;; Saved routes
@@ -505,7 +537,7 @@
   [ds body]
   (let [route-name (check-name! (:name body))
         d          (check body)
-        [line figures] (line-through ds d (draft/stops d))
+        [line figures] (line-through ds (assoc d :as-shown? true) (draft/stops d))
         id         (db/save-route! ds (assoc d :name route-name :line line :figures figures))]
     {:id id :routes (saved ds)}))
 

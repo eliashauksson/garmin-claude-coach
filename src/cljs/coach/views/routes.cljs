@@ -7,6 +7,7 @@
             [coach.route :as route]
             [coach.route-map :as route-map]
             [coach.route-page :as page]
+            [coach.sport :as sport]
             [coach.track :as track]
             [coach.ui :as ui]
             [coach.views.heatmap :as heatmap]))
@@ -54,10 +55,13 @@
      (for [[i m] (map-indexed vector (:ground figures)) :when (> (/ m total) 0.004)]
        [:i {:replicant/key i :class (str "ground-" i) :style {:width (str (* 100 (/ m total)) "%")}}])]))
 
-(defn- peaks-line [{:keys [peaks]}]
+(defn- peaks-line [peaks & [only-new?]]
   (when (seq peaks)
     [:span.route-peaks {:replicant/key "peaks"}
-     [:b (if (= 1 (count peaks)) (t "1 peak") (t "{0} peaks" (count peaks)))] " "
+     [:b (cond (= [1 true] [(count peaks) only-new?]) (t "1 new peak")
+               only-new?           (t "{0} new peaks" (count peaks))
+               (= 1 (count peaks)) (t "1 peak")
+               :else               (t "{0} peaks" (count peaks)))] " "
      (str/join " · " (map page/peak-text peaks))]))
 
 (defn- numbers [{:keys [found finding? history straight?]}]
@@ -81,7 +85,7 @@
           (t "The map has no surface information for {0} km. Dashed lines show where the app estimates the surface from the type of road or path."
              (km assumed))])
        (when (:new figures) [:div.route-extra [:b (js/Math.round (* 100 (:new figures))) "%"] " " (t "new to you")])
-       (when (seq (:peaks figures)) [:div.route-extra (peaks-line figures)])])
+       (when (seq (:peaks figures)) [:div.route-extra (peaks-line (:peaks figures))])])
     (let [started? (seq (:points (:now history)))]
       [:div.route-empty {:replicant/key "empty"}
        [:b (cond finding? (t "Finding a route…") started? (t "Now tap where you want to go.")
@@ -190,7 +194,7 @@
 
 (def ^:private purposes [["any" (tk "Any")] ["new" (tk "New places")] ["peaks" (tk "Peaks")]])
 (def ^:private purpose-texts
-  {"new"   (tk "Prefers roads and paths that aren't on your heatmap yet. It takes a little longer.")
+  {"new"   (tk "Prefers roads and paths that aren't on your heatmap yet. The search takes a little longer.")
    "peaks" (tk "Takes in as many peaks as the length allows. The loop can be up to a quarter longer and use some paths twice.")})
 
 (defn- loop-tab [{:keys [history km direction loops need error purpose only-new? no-peaks?] :as s}]
@@ -199,10 +203,11 @@
         [label steps] (preferences sport)
         {:keys [shown busy? on]} loops]
     [:div.route-tab {:replicant/key "loop"}
-     (pick (t "Loop for") purpose purposes [:route :purpose])
+     (pick (t "Loop goal") purpose purposes [:route :purpose])
      (when-let [text (purpose-texts purpose)] [:p.sub {:replicant/key "purpose"} (t text)])
      (when (= "peaks" purpose)
-       (pick (t "Which peaks") (boolean only-new?) [[false (tk "All")] [true (tk "Only new ones")]] [:route :only-new]))
+       (pick (t "Which peaks") (boolean only-new?) [[false (tk "All peaks")] [true (tk "Only new ones")]]
+             [:route :only-new]))
      [:div.route-pref
       [:label.route-lab {:for "route-km"} (t "Length") [:output (get km sport) " km"]]
       [:input#route-km {:type "range" :min low :max high :step step :value (get km sport)
@@ -220,7 +225,7 @@
      (peaks-card s)
      (problem s)
      [:div.route-cards {:aria-live "polite"}
-      (for [[i {:keys [line figures] d :direction}] (map-indexed vector shown)]
+      (for [[i {:keys [line figures peaks] d :direction}] (map-indexed vector shown)]
         [:div {:replicant/key d}
          (card {:points line :figures figures :on? (= d on) :action [:route :loop i]
                 :title (t "{0} km · {1} m up" (km-text (:distance figures)) (climb (:up figures)))
@@ -229,7 +234,7 @@
                                                 (js/Math.round (* 100 (/ (+ b c) (max 1 (+ a b c)))))))
                             (when-let [share (:new figures)]
                               (str " · " (t "{0}% new" (js/Math.round (* 100 share))))))
-                :more  (when (= "peaks" (:purpose loops)) (peaks-line figures))})])
+                :more  (when (= "peaks" (:purpose loops)) (peaks-line peaks (:only-new? loops)))})])
       (when (and loops (not busy?) (not need) (not error) (not no-peaks?) (< (count shown) 3))
         [:p.sub {:replicant/key "few"}
          (if (empty? shown)
@@ -511,9 +516,10 @@
 (def ^:private last-start-once (memoize last-start))
 
 (defn- known-lines
-  "The heatmap's tracks as [lon lat] lines."
+  "The heatmap's tracks as [lon lat] lines, without virtual rides, as the server counts what is known."
   [items]
-  (vec (for [{:keys [track]} items segment track] (mapv (fn [[lat lon]] [lon lat]) (track/decode segment)))))
+  (vec (for [{:keys [track sport]} items :when (sport/real-place? sport) segment track]
+         (mapv (fn [[lat lon]] [lon lat]) (track/decode segment)))))
 
 (defonce ^:private known (atom nil)) ; [items lines] of the last time: decoding years of tracks takes a moment
 

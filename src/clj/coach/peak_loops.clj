@@ -54,17 +54,32 @@
                        (- (/ (+ y1 y2) 2) (/ (* away (/ dx n)) 111195))]]
     (into (conj (subvec tour 0 i) beside) (subvec tour i))))
 
+(defn- pieces [tour] (map vector tour (rest tour)))
+
+(defn- cheapest
+  "[metres piece]: the least detour over `s` on one of the `pieces` of a round trip."
+  [s pieces]
+  (reduce (fn [best [a b :as piece]]
+            (let [m (detour a (:at s) b)] (if (or (nil? best) (< m (best 0))) [m piece] best)))
+          nil pieces))
+
 (defn- fill
-  "From the summit `one` on, always the one that costs the least detour, while the round trip stays within `limit`."
+  "From the summit `one` on, always the one that costs the least detour, while the round trip stays within `limit`.
+  Only the detours over pieces that have changed are worked out again: there can be thousands of summits."
   [start summits limit one]
-  (loop [tour [start (:at one) start] in #{one}]
-    (let [left  (when (< (count in) most) (remove in summits))
-          cost  (fn [s] (reduce min (map #(detour %1 (:at s) %2) tour (rest tour))))
-          next  (when (seq left) (apply min-key cost left))
-          wider (when next (untangled (insert tour (:at next))))]
-      (if (and wider (<= (length wider) limit))
-        (recur wider (conj in next))
-        {:tour tour :summits in}))))
+  (let [tour [start (:at one) start]]
+    (loop [tour tour in #{one} left (for [s summits :when (not= s one)] [s (cheapest s (pieces tour))])]
+      (let [[next]  (when (and (seq left) (< (count in) most)) (apply min-key (comp first second) left))
+            wider   (when next (untangled (insert tour (:at next))))]
+        (if (and wider (<= (length wider) limit))
+          (let [before (set (pieces tour)) now (set (pieces wider)) new (remove before now)]
+            (recur wider (conj in next)
+                   (doall (for [[s [_ piece :as cost]] left :when (not= s next)]
+                            [s (if (now piece)
+                                 (let [other (cheapest s new)]
+                                   (if (and other (< (other 0) (cost 0))) other cost))
+                                 (cheapest s now))]))))
+          {:tour tour :summits in})))))
 
 (defn- bearing [[lon lat] [lon2 lat2]]
   (mod (Math/toDegrees (Math/atan2 (* (- lon2 lon) (Math/cos (Math/toRadians lat))) (- lat2 lat))) 360))

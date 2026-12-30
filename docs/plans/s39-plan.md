@@ -74,7 +74,7 @@ Routes over several days, "tiles" or squares to collect, other athletes' heatmap
   2,000 m to cross, every 200 m: faster and better at avoiding (15 km: 86 % new instead of 79 %). At most 300 such lines of 1 km, those nearest to
   the straight lines between the points. They are worked out once for all tracks, in the background when the page opens. A quick ordinary loop first
   shows how large the circle should be, and a loop within 12 % of the length is taken instead of 7 %.
-- First try on a real heatmap of some 600 activities, 12 km on foot: 2 s where the athlete had hardly been, but 60 s at the usual start, because the known
+- First try on a large real heatmap, 12 km on foot: 2 s where the athlete had hardly been, but 60 s at the usual start, because the known
   roads were sorted anew for each question. With made-up tracks as dense, the version with the change above takes 5 s for four directions, and a
   40 km gravel loop 27 s for all eight; the first loops show earlier.
 - Peaks: over a town in the hills 15 km gave 3 and 4 peaks, 25 km 7, a 50 km gravel loop up to 17; all directions together in 1 to 6 s. Where the only
@@ -89,3 +89,12 @@ Routes over several days, "tiles" or squares to collect, other athletes' heatmap
   on foot: 43 to 124 m in the eight directions (before 113 to 407), gravel 40 km 117 to 326 m, road 200 km 750 to 830 m where "Normal" climbs 2,800 to
   3,300. "Seek climbs", gravel 40 km: 940 to 1,710 m. A direction takes 1 to 5 s, up to 9 for gravel, 15 for 200 km of road. In the list the climbing
   counts much more than the exact length.
+- Other than planned: summits are chosen up to six times, not three drops, each time with what the engine has shown. "Add the nearest peak" takes the nearest
+  summit with a way up, not the "best". `coach.explored` isn't pure: it reads the tracks from the database.
+- Final review (Codex and a second reader, on 3588e88): 14 findings, all looked at. Fixed, each with a test: "Prefer new ones" did nothing on a suggested loop;
+  a drawn route could be saved with another line than the shown one after a sync; "Add the nearest peak" beside a straight line gave a summit without a way;
+  a loop over peaks gave up after one that was too long; "Only new ones" counted old ones too; roads ridden twice in one activity, and the share of new ways
+  by points instead of metres; peaks of a square not loaded yet; a fifth summit never tried; loops of one direction compared by climbing instead of
+  climbing per kilometre. Left: how long loops over thousands of summits take (known limits).
+- "Done when", honestly: the 12 loops of the trial were 86 % new on average with the zigzag lines. Three suggestions within 20 s held at the usual start (4 to 10 s per
+  direction, two at a time), not for every length: a 40 km gravel loop took 27 s for all eight directions, the first ones earlier.

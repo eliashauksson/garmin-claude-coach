@@ -1,7 +1,8 @@
 (ns coach.peak-loops-test
   "Which summits a round trip takes in, compared with trying out every choice."
   (:require [clojure.test :refer [deftest is testing]]
-            [coach.peak-loops :as peak-loops]))
+            [coach.peak-loops :as peak-loops]
+            [coach.route :as route]))
 
 (def ^:private start [7.0 46.0])
 
@@ -35,6 +36,22 @@
                   (= most (count in))))]
     (is (<= 9 (count (filter true? found))) "and mostly as many"))
   (is (nil? (peak-loops/choose start [{:id 1 :at [7.0 46.05]}] 11000)) "11.1 km there and back"))
+
+(defn- plainly
+  "The same choice from one first summit, every detour worked out anew."
+  [start summits limit one]
+  (loop [tour [start (:at one) start] in #{one}]
+    (let [wider (some->> (remove in summits) seq
+                         (apply min-key (fn [{p :at}]
+                                          (reduce min (map (fn [a b] (- (+ (route/metres a p) (route/metres p b))
+                                                                        (route/metres a b)))
+                                                           tour (rest tour))))))
+          trip  (when wider (#'peak-loops/untangled (#'peak-loops/insert tour (:at wider))))]
+      (if (and trip (<= (peak-loops/length trip) limit)) (recur trip (conj in wider)) {:tour tour :summits in}))))
+
+(deftest among-many-summits
+  (doseq [seed (range 4) :let [ps (summits seed 60)]]
+    (is (= (plainly start ps 25000 (first ps)) (#'peak-loops/fill start ps 25000 (first ps))))))
 
 (deftest no-more-than-a-route-has-points
   (let [row (for [i (range 60)] {:id i :at [7.0 (+ 46.0 (* 0.0002 (inc i)))]})]

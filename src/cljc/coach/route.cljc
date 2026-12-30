@@ -340,11 +340,16 @@
   (let [points #(set (map (fn [[x y]] [x y]) %)) pa (points a) pb (points b)]
     (/ (count (filter pb pa)) (max 1.0 (count pa)))))
 
+(defn wanted-peaks
+  "The summits a loop is suggested for: all of them, or those the athlete hasn't reached yet."
+  [peaks only-new?]
+  (vec (cond->> peaks only-new? (remove :reached))))
+
 (defn pick-loops
   "Up to three of the `loops` ({:line :off :twice :distance :main_roads}), the best first and each unlike
   those before it. With `purpose` \"new\" those with the most new ways (`:new`) are the best, with \"peaks\" those with
-  the most summits (`:peaks`). With `climbs` (see `setting`) also those that climb the least or the most for
-  their length (`:up`)."
+  the most summits (`:peaks`, see `wanted-peaks`). With `climbs` (see `setting`) also those that climb the
+  least or the most for their length (`:up`)."
   [loops purpose climbs]
   (let [score (fn [{:keys [off twice distance main_roads peaks] :as l}]
                 (- (+ (* 2.5 off) (/ (+ (* 2 twice) main_roads) distance))
