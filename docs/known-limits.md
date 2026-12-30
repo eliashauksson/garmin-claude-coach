@@ -43,7 +43,7 @@ What is accepted as it is, each with its reason. Moved out of `STATUS.md` on 202
 - Route builder: in deep valleys only some directions give a round trip. A surface OpenStreetMap doesn't name is assumed from the kind of way,
   and shown so. A straight line isn't checked for cliffs, water or private ground, and its time counts it as natural ground, a guess.
 - Route builder, "New places": of a very dense heatmap only the 300 km of known ways nearest to the straight lines between the points are avoided.
-  A gravel loop of 40 km from a start with very many tracks took 27 s for all directions. A way beside a known road, within 40 m, counts as known.
+  A gravel loop of 40 km from a start with very many tracks took 27 to 50 s for all directions, the first ones earlier. A way beside a known road, within 40 m, counts as known.
 - Route builder, "Peaks": a good choice of summits, not always the best. A summit without a mapped way within 75 m is left out.
   Only the square of the start is checked for downloaded summits: beyond it a loop finds those that are there. "Add the nearest peak" tries one summit
   after the other for 20 s at most. With thousands of summits in reach (road loops of hundreds of km) a loop can take many seconds.

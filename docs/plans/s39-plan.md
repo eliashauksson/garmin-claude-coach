@@ -97,4 +97,5 @@ Routes over several days, "tiles" or squares to collect, other athletes' heatmap
   by points instead of metres; peaks of a square not loaded yet; a fifth summit never tried; loops of one direction compared by climbing instead of
   climbing per kilometre. Left: how long loops over thousands of summits take (known limits).
 - "Done when", honestly: the 12 loops of the trial were 86 % new on average with the zigzag lines. Three suggestions within 20 s held at the usual start (4 to 10 s per
-  direction, two at a time), not for every length: a 40 km gravel loop took 27 s for all eight directions, the first ones earlier.
+  direction, two at a time), not for every length: a 40 km gravel loop from a start
+  with very many tracks took 27 to 50 s for all eight directions, the first ones earlier.
