@@ -99,19 +99,22 @@
       [:button {:replicant/key n :class (when (= n people) "on") :aria-pressed (= n people)
                 :on {:click [[:api "PUT" recipes-url {:people n}]]}} (str n)])]])
 
-(defn- mark-button [id mark on? label]
+(defn- mark-button "`show`: the action that says which recipe to show next." [id mark on? show label]
   [:button.pill {:replicant/key mark :class (when on? "current") :aria-pressed on?
-                 :on {:click [[:api "PUT" recipes-url {:id id :mark (when-not on? mark)}]]}} label])
+                 :on {:click [show [:api "PUT" recipes-url {:id id :mark (when-not on? mark)}]]}} label])
 
 (defn- recipe-block
-  "\"Cook this\" under a meal: the recipe of the day, or another one after `n` presses. `r`: :recipes of the page."
-  [{:keys [people marks way avoid]} turn k n {:keys [id target name]}]
+  "\"Cook this\" under a meal: the first recipe of the day, or `shown`, the id of the one the athlete went on to; `k`
+  is its place in the state. The first argument is :recipes of the page."
+  [{:keys [people marks way avoid]} turn k shown {:keys [id target name]}]
   (let [athlete {:way way :avoid avoid}
         marks   (into {} marks)
         all     (recipes/for-meal id athlete marks turn)]
     (if (empty? all)
       [:p.sub (t "No recipe is left for this meal. Bring some back in Settings.")]
-      (let [r (nth all (mod n (count all)))
+      (let [i    (max 0 (.indexOf (mapv :id all) shown))
+            r    (nth all i)
+            show (fn [i] [:set-in-ui :eating-recipes k (:id (nth all (mod i (count all))))])
             {:keys [items side share]} (recipes/cook athlete id r target people)
             good (recipes/good-for athlete id r)]
         [:details.eat-recipe {:replicant/key "recipe"}
@@ -131,19 +134,20 @@
          [:ol.eat-steps (for [s (recipes/steps r items)] [:li {:replicant/key s} (t s)])]
          [:p.sub (t "Pasta, rice and other grains are weighed dry, the rest raw. Drain what comes from a tin first; the tomatoes keep their juice.")]
          [:div.eat-recipe-buttons
-          (mark-button (:id r) "favourite" (= "favourite" (get marks (:id r))) (t "Favourite"))
-          (mark-button (:id r) "hidden" false (t "Not for me"))
+          ;; a favourite moves to the front: the page stays on it
+          (mark-button (:id r) "favourite" (= "favourite" (get marks (:id r))) (show i) (t "Favourite"))
+          (mark-button (:id r) "hidden" false (show (inc i)) (t "Not for me"))
           (when (next all)
-            [:button.pill {:replicant/key "next" :on {:click [[:set-in-ui :eating-recipes k (inc n)]]}
+            [:button.pill {:replicant/key "next" :on {:click [(show (inc i))]}
                            :aria-label (str (t "Another recipe") ": " (t name))}
              (t "Another recipe")])]]))))
 
 (defn- meal
-  "`presses`: how often \"Another idea\" (:eating-swaps) and \"Another recipe\" (:eating-recipes) were pressed,
-  by date and meal. `cooking`: :recipes of the page, nil when there are none."
-  [{:keys [date turn]} presses cooking i {:keys [id name carb ideas lines session] :as m}]
+  "`ui`: the page's state: how often \"Another idea\" was pressed (:eating-swaps) and the recipe gone on to
+  (:eating-recipes), by date and meal. `cooking`: :recipes of the page, nil when there are none."
+  [{:keys [date turn]} ui cooking i {:keys [id name carb ideas lines session] :as m}]
   (let [k     (str date " " id)
-        n     (get-in presses [:eating-swaps k] 0)
+        n     (get-in ui [:eating-swaps k] 0)
         items (when (seq ideas) (nth ideas (mod (+ turn n) (count ideas))))]
     [:div.eat-meal {:replicant/key i :class (when lines "during")}
      [:h3 (t name)
@@ -161,7 +165,7 @@
                 (t "What to pack, and what to drink")]))
        [:ul.eat-foods {:replicant/key "foods"} (map food-row items)])
      (when (and cooking (#{"breakfast" "lunch" "dinner"} id))
-       (recipe-block cooking turn k (get-in presses [:eating-recipes k] 0) m))]))
+       (recipe-block cooking turn k (get-in ui [:eating-recipes k]) m))]))
 
 (defn- figures [{:keys [carbs protein]} {:keys [weight]}]
   (when (or carbs protein)

@@ -435,8 +435,8 @@
 
 (defn- balance
   "The starch and the protein food for what `fixed` leaves of the goals. Each brings a bit of the other's nutrient, so
-  the two are weighed in turns until nothing moves."
-  [{:keys [starch protein]} fixed carbs protein-goal]
+  the two are weighed in turns until nothing moves. `kept`: the g of the protein food when that is settled."
+  [{:keys [starch protein kept]} fixed carbs protein-goal]
   (loop [s 0 p 0 n 0]
     (let [p' (weigh protein (- protein-goal (sum-of fixed 1) (if starch (g-of starch s 1) 0)) 1)
           ;; beans and the like bring at most 60% of the carbohydrate, so that they don't push the main one
@@ -446,6 +446,7 @@
                     (min p' (eating/round-to (step-of protein)
                                              (/ (* 60 (- carbs (sum-of fixed 0))) (get-in foods [protein :per 0])))))
                p')
+          p' (or kept p')
           s' (if starch (weigh starch (- carbs (sum-of fixed 0) (g-of protein p' 0)) 0) 0)]
       (if (or (= [s p] [s' p']) (= n 12))
         (into (if starch [[starch s']] []) [[protein p']])
@@ -459,13 +460,15 @@
 
 (defn- starchy-side
   "What to eat beside it for `missing` g of carbohydrate, [[food g]]: the first that covers it, a second one for the
-  rest. A bread recipe gets no more bread."
+  rest; nothing for less than half a slice of bread. A bread recipe gets no more bread."
   [athlete meal starch missing]
   (loop [missing missing [[food most] & more] (side-limits (if (= "breakfast" meal) :breakfast :main)) out []]
     (if-not food
       out
       (let [kind (kind-of athlete false food)
-            g    (if (= kind starch) 0 (max 0 (min most (eating/round-to (step-of kind) (/ missing (g-of kind 1 0))))))]
+            g    (if (or (= kind starch) (< missing 10))
+                   0
+                   (min most (eating/round-to (step-of kind) (/ missing (g-of kind 1 0)))))]
         (recur (- missing (g-of kind g 0)) more (cond-> out (pos? g) (conj [kind g])))))))
 
 (defn- protein-side [athlete]
@@ -477,19 +480,22 @@
   [athlete meal {:keys [starch protein fixed fruit] :as r} target]
   (let [goal   (:protein target)
         carbs  (:carbs target)
-        whole  (fn [fixed side]
-                 (into fixed (balance r fixed (when carbs (- carbs (sum-of side 0))) (- goal (sum-of side 1)))))
+        whole  (fn [fixed side & [r']]
+                 (into (balance (or r' r) fixed (when carbs (- carbs (sum-of side 0))) (- goal (sum-of side 1))) fixed))
         miss   (fn [items side] (if starch (- carbs (sum-of items 0) (sum-of side 0)) 0))
         fruit? (and fruit (>= (miss (whole fixed []) []) (/ (g-of fruit (step-of fruit) 0) 2)))
         fixed  (cond-> fixed fruit? (conj [fruit (step-of fruit)]))
-        short  (- goal (sum-of (whole fixed []) 1))
+        base   (whole fixed [])
+        short  (- goal (sum-of base 1))
+        ;; a bean stew stays one, whatever the side brings
+        r'     (cond-> r (> (get-in foods [protein :per 0]) 10) (assoc :kept (get (into {} base) protein)))
         more   (when (>= short 8) (if (poor-in-protein protein) :pea-protein (protein-side athlete)))
         more   (when more [more (weigh more short 1)])
         in-it? (and more (poor-in-protein protein))
         fixed' (cond-> fixed in-it? (conj more))
         side   (if (and more (not in-it?)) [more] [])
-        side   (into side (starchy-side athlete meal starch (miss (whole fixed' side) side)))]
-    {:items (whole fixed' side) :side side}))
+        side   (into side (starchy-side athlete meal starch (miss (whole fixed' side r') side)))]
+    {:items (whole fixed' side r') :side side}))
 
 (def usual
   "A usual portion, for the others at the table: about a third of what an adult of 65 kg eats on a day with little sport
@@ -510,10 +516,10 @@
           by     (into {} (:items own))
           by-2   (into {} others)
           order  (distinct (map first (concat (:items own) (when (pos? n) others))))
-          main   (or (:starch r) (:protein r))]
+          size   #(sum-of % (if (:starch r) 0 1))] ; by the carbohydrate, on keto by the protein
       {:items (mapv (fn [food] [food (+ (by food 0) (* n (by-2 food 0)))]) order)
        :side  (:side own)
-       :share (/ (by main) (+ (by main) (* n (by-2 main))))})))
+       :share (/ (size (:items own)) (+ (size (:items own)) (* n (size others))))})))
 
 ;; ---------------------------------------------------------------------------
 ;; What it is good for

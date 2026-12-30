@@ -124,7 +124,9 @@
                 pan    #(into {} (:items (cook %)))
                 [one two four] (map pan [1 2 4])]]
     (is (= one (into {} (:items (recipes/portion me meal r target)))))
-    (is (= 1 (:share (cook 1))))
+    (is (== 1 (:share (cook 1))))
+    (let [size #(nth (sums (:items (cook %))) (if (= "keto" way) 1 0))]
+      (is (< (abs (- (:share (cook 4)) (/ (size 1) (size 4)))) 0.001) "the athlete's part of what gives the amount"))
     (doseq [food (keys four)]
       (is (= (* 3 (- (two food) (one food 0))) (- (four food) (one food 0))) "each of the others gets the same"))
     (is (= (:side (cook 1)) (:side (cook 4))) "the side is for the athlete alone")
