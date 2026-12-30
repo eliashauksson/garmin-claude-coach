@@ -4,7 +4,8 @@ One person, drawn on a canvas from a small 3D skeleton. The drawing is our own: 
 
 - `resources/public/figures/figure.js`: the figure itself, and `MOVES`, the empty list of moves.
 - `resources/public/figures/strength.js`: the moves of the strength exercises. Another set of moves is another file that adds to `MOVES`.
-- `coach.exercise-texts`: the words for each move. `coach.views.figure` shows both.
+- `resources/public/figures/stretches.js`: the stretches.
+- `coach.exercise-texts` and `coach.stretch-texts`: the words for each move. `coach.views.figure` shows both.
 - `test/figures.mjs`, called by `coach.figures-test`: no limb changes its length, hands and feet reach their places, nothing is in the floor. It checks every move that a file imported there adds.
 
 ```js

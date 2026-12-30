@@ -21,6 +21,8 @@
             [coach.season :as season]
             [coach.sport :as sport]
             [coach.strength-data :as strength-data]
+            [coach.stretching :as stretching]
+            [coach.stretching-data :as stretching-data]
             [coach.translate :as translate]
             [coach.workout :as workout]
             [malli.core :as m]
@@ -143,7 +145,7 @@ or repeat them; plan around them. Extra training that was recorded is done and c
   [ds monday]
   (let [p (plan/latest-proposal ds monday)]
     (when (= "open" (:status p))
-      (not-empty (vec (for [i (:items p) :when (= "pending" (:decision i))]
+      (not-empty (vec (for [i (:items p) :when (and (= "pending" (:decision i)) (not (stretching/stretch? i)))]
                         (select-keys i [:date :slot :session_id :title :distance_km :duration_min :ascent_m])))))))
 
 (defn- done-lengths
@@ -476,7 +478,7 @@ distance_km 0 when distance doesn't apply. Keep the text short - the athlete rea
         required #(cond-> % climbing? (conj "ascent_m"))]
     {"type" "object"
      "additionalProperties" false
-     "required" ["summary" "targets" "workouts" "warnings"]
+     "required" ["summary" "targets" "workouts" "stretching" "warnings"]
      "properties"
      {"summary"  {"type" "string"}
       "targets"  {"type" "object" "additionalProperties" false
@@ -485,6 +487,7 @@ distance_km 0 when distance doesn't apply. Keep the text short - the athlete rea
                                                               (for [k [longest "quality"]] [k {"type" "string"}])])
                                  climbing? (assoc "ascent_m" {"type" "integer"}))}
       "warnings" {"type" "array" "items" {"type" "string"}}
+      "stretching" (stretching-data/schema main)
       "workouts" {"type" "array"
                   "items" {"type" "object" "additionalProperties" false
                            "required" (required ["date" "slot" "session_id" "title" "duration_min" "distance_km"
@@ -520,11 +523,14 @@ distance_km 0 when distance doesn't apply. Keep the text short - the athlete rea
                    (into (for [k (target-minutes main)] [(keyword k) int?]))
                    (into (ascent-field main)))]
      [:warnings [:vector :string]]
-     [:workouts [:vector (into [:map] (session-entries main))]]]))
+     [:workouts [:vector (into [:map] (session-entries main))]]
+     ;; missing in the answer to a batch sent before the app knew routines
+     [:stretching {:optional true} [:vector [:map [:date :string] [:routine :string] [:reason :string]]]]]))
 
 (defn user-message [ctx]
   (with-own-rules
-   (str "Propose the sessions for the target week. Here is the athlete's current data as JSON:\n\n"
+   (str "Propose the sessions for the target week." (stretching-data/guide (main-sport/of-request ctx))
+        "\n\nHere is the athlete's current data as JSON:\n\n"
         (json/write-str ctx))
    ctx (:planned_previous_and_target_weeks ctx) nil))
 
@@ -628,7 +634,9 @@ Menstrual cycle (heading \"Menstrual cycle\"): the data has `menstrual_cycle` be
                  (:climbing? (main-sport/of sport))
                  (assoc :ascent_m (when after (rules/week-before-ascent before after))
                         :peak_ascent (apply max 0 (keep :ascent_m weeks))))]
-    {:response (assoc response :workouts ws)
+    {:response (-> (dissoc response :stretching)
+                   ;; the rules below see the sessions only: a routine is none
+                   (assoc :workouts (into ws (stretching-data/rows monday sport (:stretching response)))))
      :warnings (rules/check-week monday (into ws own) (merge (rule-opts (:target_week ctx)) before
                                                   {:prev prev :full-week? true}))}))
 
@@ -983,14 +991,16 @@ Menstrual cycle (heading \"Menstrual cycle\"): the data has `menstrual_cycle` be
   proposal `p`: none yet, withdrawn, failed a while ago, or reviewed with
   something accepted whose sessions were cancelled since (a new season plan,
   an adjustment). Not while one is running or still has items to review, and
-  not when the athlete turned the last one down (nothing accepted)."
+  not when the athlete turned the last one down (nothing accepted). Stretching
+  routines don't count: they aren't sessions."
   [p]
-  (or (nil? p)
-      (= "withdrawn" (:status p))
-      (retry? p)
-      (and (#{"open" "closed"} (:status p))
-           (not-any? #(= "pending" (:decision %)) (:items p))
-           (some #(#{"accepted" "edited"} (:decision %)) (:items p)))))
+  (let [decisions (map :decision (remove stretching/stretch? (:items p)))]
+    (or (nil? p)
+        (= "withdrawn" (:status p))
+        (retry? p)
+        (and (#{"open" "closed"} (:status p))
+             (not-any? #{"pending"} decisions)
+             (some #{"accepted" "edited"} decisions)))))
 
 (defn weeks-to-plan
   "The next `horizon-weeks` weeks after the current one (up to race week,

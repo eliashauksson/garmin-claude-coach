@@ -8,6 +8,7 @@
             [coach.own :as own]
             [coach.route-page :as route-page]
             [coach.strength-page :as strength-page]
+            [coach.stretch-player :as stretch-player]
             [coach.ui :as ui]
             [coach.views.activity :as activity]
             [coach.views.animations :as animations]
@@ -33,6 +34,7 @@
             [coach.views.settings :as settings]
             [coach.views.status :as status]
             [coach.views.strength :as strength]
+            [coach.views.stretching :as stretching]
             [coach.views.today :as today]
             [coach.views.trends :as trends]
             [coach.views.wiki :as wiki]
@@ -73,6 +75,7 @@
       "gear"       {:page :gear :params {}}
       "strength"   {:page :strength :params params}
       "eating"     {:page :eating :params {}}
+      "stretching" {:page :stretching :params params}
       "year"       {:page :year :params params}
       "looking-back" {:page :looking-back :params params}
       "animations" {:page :animations :params params}
@@ -112,6 +115,7 @@
     :gear       [gear/url]
     :strength   [strength/url]
     :eating     [eating/url]
+    :stretching (stretching/urls route)
     :year       (year/urls route)
     :looking-back (looking-back/urls route)
     :animations (animations/urls route)
@@ -832,6 +836,7 @@
    :api               api-action!
    :send-workout      send-workout!
    :own-save          own-save!
+   :stretch-play      stretch-player/command!
    :own-close         own-close!
    :own-remove        own-remove!
    :sync              (fn [_] (start-sync!))
@@ -1026,6 +1031,7 @@
         :gear       (gear/view s)
         :strength   (strength/view s)
         :eating     (eating/view s)
+        :stretching (stretching/view s)
         :year       (year/view s)
         :looking-back (looking-back/view s)
         :animations (animations/view s))]]))
@@ -1038,8 +1044,9 @@
   their defaults, plus what the link there asked for (`:heat-next`). A flyover begins with its own, and a film of an
   animation is of what was on the page."
   [s route]
-  ;; an open gear dialog, too, doesn't wait elsewhere
-  (cond-> (-> (assoc s :route route) (update :ui dissoc :flyover :film :gear :eating-day :fuel-test)
+  ;; an open gear dialog and a guided stretching routine, too, don't wait elsewhere
+  (cond-> (-> (assoc s :route route) (update :ui dissoc :flyover :film :gear :eating-day :fuel-test :stretch-play
+                                                     :stretch-fig)
               ;; nor the mistake a figure shows, an old error or an exercise being edited
               (update-in [:ui :strength] dissoc :fig :error :edit :adding))
     ;; a planned session opens the one it is; what was chosen on the Strength page holds while the athlete is on it
@@ -1075,6 +1082,7 @@
   (calendar/install! state fetch!)
   (route-page/install! state)
   (strength-page/install! state {:refresh! refresh! :go! set-hash!})
+  (stretch-player/install! state api!)
   (apply-theme!)
   (set! (.. js/document -documentElement -lang) @i18n/lang)
   (load-lang!)
