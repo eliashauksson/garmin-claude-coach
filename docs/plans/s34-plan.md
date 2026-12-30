@@ -70,3 +70,7 @@ Reminders on the watch, a weather forecast, a database of brands, the food an or
 - Built 2026-12-29 on `step/s34-fuel`, all tests pass. Open: the user's look, a real talk with Claude, then documents, both reviews and the merge.
 - Changed from the plan: a step of 15 g an hour also needs a long session that went well behind it, as time alone is no practice. The
   packing list may be off by up to half a piece on short sessions. The coach's chat also gets the plan in short.
+- 2026-12-30: the user agreed to the look. Documents written. First review (reviewer subagent): 15 findings, fixed with tests. Those a user
+  notices: in a race of several sports of up to 4 hours the carbohydrate is all on the bike; the drinking warning also shows on the
+  Eating page; own food without carbohydrate stands apart; the weather tapped belongs to one race date.
+- **Where it stopped:** open are the review with Codex and one short real talk with Claude, both on the user's computer, then the merge.
