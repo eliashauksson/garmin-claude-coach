@@ -140,7 +140,7 @@
 
 (deftest loops-along-flat-ground
   (let [send   (app (temp-db))
-        ;; a valley of 2 km to the east and west that rises by 0.25 % (level, it would be a lake), slopes of 20 % beside it
+        ;; a valley of 2 km to the east and west that rises by 0.25 % (level, it would be a lake), slopes of 20 %
         beside (fn [[_ lat]] (abs (* 111195 (- lat 46.0))))
         n      (atom 0)
         valley (fn [places]
@@ -169,6 +169,14 @@
           (with-redefs [routing/answer spur route/cut-spurs identity]
             (is (< 0.15 (share (ask {:km 42})) 0.25))
             (is (nil? (ask {:km 42 :climbs 2})))))))
+      (testing "the ordinary loop where the real ways to it climb less"
+        (let [hilly (fn [p s points]
+                      (cond-> (straight p s points)
+                        (every? #(<= (beside %) 1000) points) ; through the valley, up and down by 100 m at each point
+                        (update-in ["features" 0 "geometry" "coordinates"]
+                                   (fn [ps] (map-indexed (fn [i [x y z]] [x y (if (odd? i) (+ z 100) z)]) ps)))))]
+          (with-redefs [routing/answer hilly]
+            (is (some #(> (beside %) 2000) (:points (ask {:km 44})))))))
     (testing "without the terrain, the ordinary loop"
       (with-redefs [peaks/heights (fn [_] (throw (ex-info "offline" {})))]
         (let [ordinary (:points (ask {:climbs 0 :pref 0}))]

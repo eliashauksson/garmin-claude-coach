@@ -285,20 +285,21 @@
     (if (map? l) (/ (larger-or-smaller r l goal) around-known) r)))
 
 (defn- circle-loop
-  "A loop through three points of a circle. Where new ways are looked for, an earlier try does."
+  "A loop through three points of a circle, nil when none fits; {:need squares} while roads are missing. Where new ways
+  are looked for, an earlier try does."
   [ds {:keys [explore] :as settings} start goal direction]
   (loop [n 1 r nil best nil]
     (let [fits (when (and best (route/fits? goal (get-in best [:figures :distance]) (:twice best))) best)
           ;; the first look is a little further than the first circle
           need (when (<= n tries) (seq (routing/missing (route/circle start (or r (/ goal 7)) direction))))]
       (cond
-        (and need (not fits)) {:need (routing/offer need)}
-        (or need (> n tries) (and best (<= (:off best) (if explore 0.12 0.07)))) (suggestion ds settings fits)
+        (and need (not fits)) {:need need}
+        (or need (> n tries) (and best (<= (:off best) (if explore 0.12 0.07)))) fits
         :else
         (let [r (or r (first-radius ds settings start goal direction))
               l (unless-refused #(loop-of ds settings (route/circle start r direction) goal))]
           (if (= :too-long l) ; and so would the next ones: 25 seconds each
-            (suggestion ds settings fits)
+            fits
             (let [l (when (map? l) l)]
               (recur (inc n)
                      (larger-or-smaller r l goal)
@@ -307,12 +308,14 @@
 ;; ---------------------------------------------------------------------------
 ;; Along flat ground, or hilly ground
 
-(def ^:private hill-tries "How many loops the terrain suggests are tried on real ways, until two are good." 7)
+(def ^:private hill-tries "How many loops the terrain suggests are tried on real ways, until two are good." 12)
+(def ^:private first-round "After so many without a good one, their far ends may come again." 9)
+(def ^:private other-place "Two far ends are the same when they are nearer than this share of the length." 0.04)
 (def ^:private valley-twice "In a narrow valley more of a flat loop may be the same way back." 0.25)
 
 (defn- hill-loop
-  "The loop that climbs the least, or the most, of those the terrain suggests (coach.hill-loops). Without heights, or
-  where none of them is any good, the ordinary one."
+  "The loop that climbs the least, or the most, of those the terrain suggests (coach.hill-loops) and the ordinary one;
+  as `circle-loop`."
   [ds {:keys [sport climbs] :as settings} start goal direction]
   (let [avoid?  (= 1 climbs)
         places  (hill-loops/places start goal)
@@ -325,24 +328,26 @@
       (let [points (when (and terrain (<= n hill-tries) (< (count good) 2))
                      (->> (hill-loops/choose terrain (/ goal winding) direction apart)
                           (map #(into [start] %))
-                          (remove tried)
+                          (remove (fn [[_ _ far]] (some #(< (route/metres far %) (* other-place goal)) tried)))
                           (remove #(seq (routing/missing %)))
                           first))]
         (if points
-          (let [l (unless-refused #(loop-of ds settings points goal))
-                tried (conj tried points)]
+          (let [l      (unless-refused #(loop-of ds settings points goal))
+                tried  (conj tried (nth points 2))
+                twice? (and (map? l) (> (:twice l) (* 0.15 (:distance (:figures l)))))]
             (cond
               (= :too-long l) (recur (inc hill-tries) winding apart tried good)
               (not (map? l))  (recur (inc n) winding apart tried good)
               :else
               (recur (inc n)
                      (* winding (Math/sqrt (-> (/ (:distance (:figures l)) goal) (max 0.6) (min 1.6))))
-                     (if (> (:twice l) (* 0.15 (:distance (:figures l)))) (min 0.45 (+ apart 0.12)) apart)
-                     tried
+                     (if twice? (min 0.45 (+ apart 0.12)) apart)
+                     ;; at last the same far ends again: they may do with other ways there and back
+                     (if (and (= n first-round) (empty? good)) #{} tried)
                      (cond-> good (fits? l) (conj l)))))
-          (if (seq good)
-            (suggestion ds settings (apply (if avoid? min-key max-key) up good))
-            (circle-loop ds settings start goal direction)))))))
+          (let [ordinary (circle-loop ds settings start goal direction)
+                good     (if (:line ordinary) (into [ordinary] good) good)] ; of equals the last wins
+            (if (seq good) (apply (if avoid? min-key max-key) up good) ordinary)))))))
 
 ;; ---------------------------------------------------------------------------
 ;; Over the summits
@@ -434,11 +439,12 @@
     (when-not (and (number? km) (<= low km high)) (wrong (str "Not a length for this sport: " km)))
     (when-not (and (number? direction) (<= 0 direction 360)) (wrong (str "Not a direction: " direction)))
     (let [goal (* 1000.0 km)]
-      (cond
-        (= "peaks" purpose) (peak-loop ds settings start goal direction (true? only_new))
+      (if (= "peaks" purpose)
+        (peak-loop ds settings start goal direction (true? only_new))
         ;; to new places each try takes seconds, too long for as many
-        (or (= "new" purpose) (zero? (:climbs settings))) (circle-loop ds settings start goal direction)
-        :else (hill-loop ds settings start goal direction)))))
+        (let [by-hills? (and (not= "new" purpose) (pos? (:climbs settings)))
+              {:keys [need] :as l} ((if by-hills? hill-loop circle-loop) ds settings start goal direction)]
+          (if need {:need (routing/offer need)} (suggestion ds settings l)))))))
 
 (def ^:private peak-near-m "How far from a drawn way \"Add a peak\" looks." 5000)
 (def ^:private peak-candidates "How many summits it tries, the nearest first." 4)

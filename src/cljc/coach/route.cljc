@@ -349,8 +349,8 @@
   (let [score (fn [{:keys [off twice distance main_roads peaks] :as l}]
                 (- (+ (* 2.5 off) (/ (+ (* 2 twice) main_roads) distance))
                    (case purpose "new" (* 5 (:new l 0)) "peaks" (* 5 (count peaks)) 0)
-                   ;; 10 m of climbing in a kilometre count as much as a loop a fifth too long or short
-                   (* (case (int climbs) 1 -50 2 50 0) (/ (:up l 0) distance))))]
+                   ;; 1 m of climbing in a kilometre counts as much as a loop 8 % too long or short
+                   (* (case (int climbs) 1 -200 2 200 0) (/ (:up l 0) distance))))]
     (reduce (fn [picked l]
               (if (and (< (count picked) 3) (every? #(< (shared-with (:line l) (:line %)) 0.6) picked))
                 (conj picked l)

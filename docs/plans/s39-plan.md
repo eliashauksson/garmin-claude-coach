@@ -86,5 +86,6 @@ Routes over several days, "tiles" or squares to collect, other athletes' heatmap
   sorted by climbing per kilometre when it is sought or avoided. The column `routes.flat` holds the level, so no migration: 1 was "avoid" already.
 - The athlete's try: a hike with "Avoid climbs" still climbed 400 m though a flat river is close. The engine chose the ways well, but the loop's three
   points lay on a circle, whatever was there: on hills. Now `coach.hill-loops` chooses them by the terrain. From a start in a river valley, 20 km
-  on foot: 43 to 218 m in the eight directions (before 113 to 407), gravel 40 km 117 to 539 m, road 200 km 750 to 830 m where "Normal" climbs 2,800 to 3,300.
-  "Seek climbs", gravel 40 km: 940 to 1,570 m. A direction takes 0.3 to 4 s, 40 km gravel up to 7, 200 km of road up to 15.
+  on foot: 43 to 124 m in the eight directions (before 113 to 407), gravel 40 km 117 to 326 m, road 200 km 750 to 830 m where "Normal" climbs 2,800 to
+  3,300. "Seek climbs", gravel 40 km: 940 to 1,710 m. A direction takes 1 to 5 s, up to 9 for gravel, 15 for 200 km of road. In the list the climbing
+  counts much more than the exact length.
