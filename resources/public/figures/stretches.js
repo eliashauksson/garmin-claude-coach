@@ -253,7 +253,7 @@ Object.assign(MOVES, {
     }),
   },
   shoulder_cross: {
-    yaw: 62,
+    yaw: 40,
     beat: [1.8, 8, 1.6, 0.6],
     hold: 1,
     sides: 1,

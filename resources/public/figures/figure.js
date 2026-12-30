@@ -361,7 +361,7 @@ export class Figure {
     const { H, W } = this.corner(),
       r = devicePixelRatio || 1,
       works = M.sides ? n % 2 : 0,
-      key = [this.move, works, H, r, C.css.hot, C.css.shorts].join();
+      key = [this.move, works, H, r, C.css.hot, C.css.muscle].join();
     if (this.mapped != key) {
       this.mapped = key;
       this.small ??= document.createElement('canvas');
@@ -440,8 +440,8 @@ function scene(mesh, M, p, j, n = 0) {
     [works, ...M.mus].join(),
   );
   const Z = [0, 0, 1],
-    steel = { name: 'steel', a: 'iron2', b: 'iron2' },
-    iron = { name: 'iron', a: 'iron', b: 'iron' },
+    steel = { name: 'steel', colour: 'iron2' },
+    iron = { name: 'iron', colour: 'iron' },
     dumbbell = (c, ax) => {
       rod(mesh, steel, V.at(c, ax, -0.09), V.at(c, ax, 0.09), 0.016);
       for (const k of [-1, 1]) rod(mesh, iron, V.at(c, ax, k * 0.06), V.at(c, ax, k * 0.13), 0.052, 20);
@@ -461,9 +461,9 @@ function scene(mesh, M, p, j, n = 0) {
   }
   // a band, strap or post
   const pt = (x) => (typeof x == 'string' ? j[x.slice(0, -1)][+x.slice(-1)] : x);
-  for (const [a, b] of p.lines || []) rod(mesh, { name: 'band', a: 'band', b: 'band' }, pt(a), pt(b), 0.009, 8);
+  for (const [a, b] of p.lines || []) rod(mesh, { name: 'band', colour: 'band' }, pt(a), pt(b), 0.009, 8);
   if (p.post)
-    rod(mesh, { name: 'post', a: 'box2', b: 'box2' }, [p.post[0], 0, p.post[1]], [p.post[0], 1.35, p.post[1]], 0.022);
+    rod(mesh, { name: 'post', colour: 'box2' }, [p.post[0], 0, p.post[1]], [p.post[0], 1.35, p.post[1]], 0.022);
   for (const b of p.boxes || (p.box ? [p.box] : [])) block(mesh, b);
 }
 
@@ -523,7 +523,7 @@ function paint(g, C, P, yaw, w, h, r, pitch) {
   if (h >= 200 && took <= 26) took += (performance.now() - began - took) * 0.05;
 }
 
-const COLOURS = 'floor mat shadow skin hair shirt shorts shoe sole hot iron iron2 box1 box2 box3 band bad'.split(' ');
+const COLOURS = 'floor mat shadow muscle bone hot iron iron2 box1 box2 box3 band bad'.split(' ');
 /* The colours --fig-* of app.css, as written and as numbers. */
 function palette(cv) {
   const css = getComputedStyle(cv),

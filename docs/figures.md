@@ -3,11 +3,11 @@
 One person, drawn on a canvas from a small 3D skeleton. The drawing is our own: no library, no pictures from others.
 
 - `resources/public/figures/figure.js`: the skeleton, the canvas, the timing, and `MOVES`, the empty list of moves.
-- `resources/public/figures/body.js`: the body around the skeleton, its clothes and muscles, and how they are drawn.
+- `resources/public/figures/body.js`: the body around the skeleton with its muscles, and how it is drawn.
 - `resources/public/figures/strength.js`: the moves of the strength exercises. Another set of moves is another file that adds to `MOVES`.
 - `resources/public/figures/stretches.js`: the stretches.
 - `coach.exercise-texts` and `coach.stretch-texts`: the words for each move. `coach.views.figure` shows both.
-- `test/figures.mjs`, called by `coach.figures-test`: no limb changes its length, hands and feet reach their places, nothing is in the floor, what is in front hides what is behind, and the trousers and muscles are where they belong. It checks every move that a file imported there adds.
+- `test/figures.mjs`, called by `coach.figures-test`: no limb changes its length, hands and feet reach their places, nothing is in the floor, what is in front hides what is behind, and all muscles are there and in their place. It checks every move that a file imported there adds.
 
 ```js
 import { Figure } from '/figures/figure.js';
@@ -22,11 +22,12 @@ The canvas needs a size in CSS and the colours `--fig-*` (`app.css`), as plain c
 
 ## The body
 
-`person` in `body.js` puts a closed skin around the joints: the trunk along the spine, the limbs along their bones. `Picture` draws it with a depth for every pixel, so nothing that lies behind can show in front, from any side.
+The figure is a muscle figure: no clothes, all muscles white, the working ones red. `person` in `body.js` puts a closed skin around the joints: the trunk along the spine, the limbs along their bones. `Picture` draws it with a depth for every pixel, so nothing that lies behind can show in front, from any side.
 
-- **Clothes** are regions of that skin, not shapes of their own: the trousers end 0.2 m below the hip, the sleeve 0.135 m below the shoulder.
-- **Muscles** are regions too, with their fibres. On a limb each is a spindle in a list (`THIGH_M`, `SHIN_M`, `UPPER_M`, `DELT_M`): from where to where along the bone, round which angle, how wide. Those of the trunk are in `trunkMuscles`. They follow anatomy pictures by eye, not measurements. All of them shape the body; those of the move are red.
-- **The small body** in the corner shows the same muscles from the front and from behind, because in many moves they are turned away. The figure makes room for it. While a mistake is shown there is no red muscle, only the ring.
+- **Muscles** are lists and functions: on a limb each is a spindle (`THIGH_M`, `SHIN_M`, `UPPER_M`, `FORE_M`, `DELT_M`, `NECK_M`): from where to where along the bone, round which angle, how wide. Those of the trunk are in `trunk`. They follow anatomy pictures by eye, not measurements. Where two overlap, the one that is further inside its own shape wins, and a dark line is drawn between them.
+- **`Skin`** turns such a list into a small picture that is wound round the part: which muscle is where, and its fibres. It is made once, when the first figure is shown.
+- **`AREAS`** says which muscles turn red for an area of a move (`mus`). Muscles in no area, such as the forearm's, always stay white.
+- **The small body** in the corner shows the same muscles from the front and from behind, because in many moves they are turned away. The figure makes room for it. While a mistake is shown nothing is red but the ring.
 - A device that takes more than 26 ms for a picture gets a coarser one. A figure is drawn at most about 30 times a second.
 
 ## A move

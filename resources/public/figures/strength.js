@@ -640,7 +640,14 @@ Object.assign(MOVES, {
     bad: ['sag', 'flare'],
   },
   pullup: { pose: pullUp, yaw: -34, beat: [1.2, 0.4, 2, 0.6], mus: ['back', 'biceps'], bad: ['half', 'swing'] },
-  rotate: { pose: rotateOut, yaw: 72, beat: [1.2, 0.5, 1.8, 0.4], mus: ['cuff1'], bad: ['elbow', 'turn'] },
+  rotate: {
+    pose: rotateOut,
+    yaw: -60,
+    view: { elbow: 72, turn: 72 },
+    beat: [1.2, 0.5, 1.8, 0.4],
+    mus: ['cuff1'],
+    bad: ['elbow', 'turn'],
+  },
   airsquat: {
     pose: airSquat,
     yaw: 38,
