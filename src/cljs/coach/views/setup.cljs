@@ -178,7 +178,7 @@
         [:div {:replicant/key "file" :style {:display "contents"}}
          (athlete/card a (dissoc (:athlete ui-state) :ready?) sync (href "claude"))]))
      ;; only where Garmin doesn't say it: it decides if the cycle step is offered
-     (when (and profile (not (:garmin_sex profile)))
+     (when (and profile (not (#{"MALE" "FEMALE"} (:garmin_sex profile))))
        (ui/card {}
                 [:div.lab (t "Profile")]
                 (settings/put-choice (:sex profile) [["MALE" (t "Male") {:sex "MALE"}]

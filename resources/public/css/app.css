@@ -1885,6 +1885,7 @@ button.fig-mistake:hover { border-color: var(--text-2); }
 .gs-dot { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--text-3); font-size: 11px; font-weight: 800; }
 .gs-steps a.done .gs-dot { background: var(--green-ink); border-color: var(--green-ink); color: var(--page); }
 .gs-steps a.later .gs-dot { border-style: dashed; border-color: var(--amber); }
+.gs-loading .pill { justify-self: start; }
 .gs-loading { display: grid; gap: 8px; padding: 12px; border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-card); font-size: 13px; }
 .gs-bar { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
 .gs-bar i { display: block; height: 100%; background: var(--blue); transition: width .5s; }

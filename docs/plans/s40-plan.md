@@ -96,3 +96,5 @@ Notifications, a tour with arrows over the pages, changes to the interview's que
 - The welcome page names no duration: how long the setup takes against real Garmin and Claude is not measured.
 - Pictures of the gallery: copies, made smaller, of pictures of made-up data taken for earlier steps.
 - The hint "only the last 4 weeks are loaded" on the Athlete page now goes once the 18 weeks are there.
+- `/api/setup` has only PUT: the page reads the setup from `/api/sync`, which it polls anyway.
+- A season plan made on another page while one waits ends the wish: no second plan replaces it.
