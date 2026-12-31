@@ -482,8 +482,8 @@
   :complete)
 
 (defn history-loaded?
-  "Whether `load-history!` has once come to its end. `history-complete?` is true earlier, after the backfill, when VO2 max
-  and the load trend of the older years are still to come."
+  "Whether `load-history!` has once come to its end. `history-complete?` is true earlier, after the backfill, when the
+  older years' VO2 max and weigh-ins are still to come."
   [ds]
   (= "true" (db/get-state ds :history_loaded)))
 

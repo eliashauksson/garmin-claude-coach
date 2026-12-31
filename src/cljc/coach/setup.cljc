@@ -66,8 +66,8 @@
   (or (= "open" status) (and (nil? status) (not athlete) (not season) (not season_running))))
 
 (defn before
-  "The ids of the steps this athlete sees before `id`, which needn't be one of them: the page may still be on a step that
-  has just gone (Claude, once the main athlete has added the key)."
+  "The ids of the steps this athlete sees before `id`, which needn't be one of them: the page may still be on a step
+  that has just gone (Claude, once the main athlete has added the key)."
   [s id]
   (let [earlier (set (take-while #(not= id %) ids))]
     (filterv earlier (map :id (shown s)))))

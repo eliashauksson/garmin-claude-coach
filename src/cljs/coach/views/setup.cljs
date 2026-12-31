@@ -59,8 +59,8 @@
 (defn- answer "The action that saves `changes` and goes to `to`." [changes to] [:setup-answer changes to])
 
 (defn- leaving
-  "The change with which the setup ends. None for an athlete from before it who only looks: a status would offer them all
-  steps on Today and load their history."
+  "The change with which the setup ends. None for an athlete from before it who only looks: a status would offer them
+  all steps on Today and load their history."
   [{:keys [status]}]
   (when (= "open" status) [{:status "left"}]))
 

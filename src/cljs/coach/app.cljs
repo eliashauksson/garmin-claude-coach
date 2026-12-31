@@ -205,11 +205,12 @@
 (defonce sync-timer (atom nil))
 
 (defn- kept-urls
-  "The data that stays when everything is loaded again: the sidebar's backup status, and a flyover's activity
-  and the routes of an animation, as the film that is playing or being saved would end without them."
+  "The data that stays when everything is loaded again: the sidebar's backup status, a flyover's activity
+  and the routes of an animation, as the film that is playing or being saved would end without them, and what a step of the
+  setup shows, as the chat would lose the field someone is typing in."
   []
   (cond-> [status/backup-url]
-    (#{:flyover :animations :year} (:page (:route @state))) (into (urls (:route @state)))))
+    (#{:flyover :animations :year :setup} (:page (:route @state))) (into (urls (:route @state)))))
 
 (defn- sync-state! [s]
   (let [{was :running done :finished_at translating :translating setup-was :setup} (:sync @state)]

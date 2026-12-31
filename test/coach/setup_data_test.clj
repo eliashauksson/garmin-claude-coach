@@ -28,6 +28,7 @@
                   claude/principles            (constantly "principles")
                   athlete/content              (constantly "made up")
                   athlete/race                 (constantly {:ongoing true})
+                  athlete/summary              (constantly {:ongoing true})
                   athlete-chat/await-summary!  (constantly nil)
                   season-plan/draft!           (fn [_ & _] (swap! drafted inc))]
       (f (temp-ds) drafted))))
@@ -138,11 +139,30 @@
         (with-redefs [athlete-chat/await-summary! #(throw (Error. "stopped"))]
           (is (thrown? Error (setup-data/weeks-arrived! ds))))
         (is (true? (:plan_waits (setup-data/overview ds)))))
+      (testing "Claude couldn't write it: the file may well name the goal"
+        (with-redefs [athlete/summary     (constantly nil)
+                      season-plan/target! #(throw (ex-info "no race date" {}))]
+          (setup-data/weeks-arrived! ds)
+          (is (= [true nil] ((juxt :plan_waits :plan_error) (setup-data/overview ds))))))
       (testing "the goal is gone: the page says why"
         (with-redefs [season-plan/target! #(throw (ex-info "no race date" {}))]
           (setup-data/weeks-arrived! ds))
         (is (= 0 @drafted))
         (is (= [false "no race date"] ((juxt :plan_waits :plan_error) (setup-data/overview ds)))))
+      (testing "until one is asked for on another page"
+        (setup-data/plan-asked-elsewhere! ds)
+        (is (nil? (:plan_error (setup-data/overview ds)))))
+      (testing "without a file there is nothing to wait for"
+        (setup-data/request-plan! ds true)
+        (reset! drafted 0)
+        (db/set-state! ds :backfill_before (season/today))
+        (setup-data/request-plan! ds false)
+        (db/set-state! ds :backfill_before (season/add-days (season/today) -126))
+        (with-redefs [athlete/content     (constantly nil)
+                      athlete/summary     (constantly nil)
+                      season-plan/target! #(throw (ex-info "no race date" {}))]
+          (setup-data/weeks-arrived! ds)
+          (is (= [false "no race date"] ((juxt :plan_waits :plan_error) (setup-data/overview ds))))))
       (testing "until the next try"
         (db/set-state! ds :backfill_before (season/today))
         (is (= [true nil] ((juxt :plan_waits :plan_error) (setup-data/request-plan! ds false))))

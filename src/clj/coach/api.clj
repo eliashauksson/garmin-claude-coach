@@ -153,6 +153,7 @@
                             (claude/api-key) ; fail fast with a clear message
                             (claude/principles)
                             (season-plan/target!)
+                            (setup-data/plan-asked-elsewhere! ds)
                             (json-response 202 {:id (season-plan/draft! ds)})))
          :delete (guarded (fn [_]
                             (season-plan/delete! ds (season/today))

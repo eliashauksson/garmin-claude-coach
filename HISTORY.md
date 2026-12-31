@@ -957,3 +957,15 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - **Before it:** the full smoke test in Chromium and the update from v1.31.0 on a copy of the made-up data. It found the three faults above; the jar had not been built since v1.31.0.
 - Branches (direct, 2026-12-31): 19 merged `claude/project-thread-...` branches had stayed on GitHub, as cloud sessions pushed under the assigned name and are refused deletions. Branches are now
   pushed under a name that says what the work is, and the clean-up after a merge covers GitHub and looks for leftovers. Rules in `CLAUDE.md` and the skill `step`.
+- S40 (a guided setup for new athletes): approved and merged 2026-12-31. No new table (sync_state `setup`, `history_loaded`), no new library, nothing new leaves the machine.
+  - **Built:** `#/setup`, eleven steps from the watch to the training plan and the Today page, each to be done, left for later or, if optional, declined; at the end a gallery of
+    everything the app can do. Today lists what is still to set up, More leads back. The last 18 weeks load first, complete with scores, and a plan asked for earlier waits for them;
+    older years follow by themselves. Stretching routines can be switched off. `coach.setup`, `coach.setup-data`, `coach.features`, `views/setup`. Plan: `docs/plans/s40-plan.md`.
+  - **Decided** (user): every step can be skipped or done later; no pictures on the welcome page; the rest as in the clickable draft ("I like it"), and the built version: "Looks good".
+  - **Figures:** a plan reads 12 weeks and today's fitness, whose time constant is 42 days: 18 weeks bring it to 95 %. Before, a first plan was built on 4 weeks.
+  - **Reviews:** the `reviewer` 6 faults, `/code-review high` 8 in place of Codex (the user's choice), and the `reviewer` again on the fixes, 4 small ones. All fixed but one: an install from
+    before with the full history, no athlete file and no plan fetches the older VO2 max once more. The most important: a waiting plan never started for athletes from before the setup;
+    pages stayed empty until the whole history was loaded; a second plan could replace one made meanwhile.
+  - **Checks:** all tests, lint and a build without warnings from a clean checkout; rules broken on purpose, each caught; the whole way in Chromium, desktop and phone, three languages,
+    light and dark, with a made-up watch and coach: everything later, stopped and resumed, without Claude, a second athlete, slow loading.
+  - **Not checked:** real Garmin and real Claude, the time it takes, Safari, a real phone. Claude wrote the texts, not Codex.

@@ -85,20 +85,27 @@
 
 (defn- waits? [ds] (= "waits" (:plan (kept ds))))
 
+(defn plan-asked-elsewhere!
+  "The athlete has a season plan drafted on another page: nothing waits any more, and an earlier refusal is past."
+  [ds]
+  (locking change-lock
+    (when (some (kept ds) [:plan :plan_error]) (keep! ds (dissoc (kept ds) :plan :plan_error)))))
+
 (defn weeks-arrived!
   "Called by the history load and after a sync: drafts the season plan that waits, once the weeks of `sync/plan-weeks`
   are there. The wish stays until then, also over a restart; what keeps the plan from being made is kept for the page.
-  A plan made meanwhile on another page stays, and the wish ends."
+  A plan that exists by then stays, and the wish ends."
   [ds]
   (when (and (waits? ds) (weeks-loaded? ds))
     (try (athlete-chat/await-summary!)
          (locking change-lock
-           (when (waits? ds)
+           ;; without Claude's overview the goal isn't known, though the file may name it: again after the next sync
+           (when (and (waits? ds) (or (athlete/summary) (not (athlete/content))))
              (when-not (some #(plan/latest-season-plan ds %) ["ready" "running"])
                (season-plan/target!)
                (season-plan/draft! ds))
              (keep! ds (dissoc (kept ds) :plan))))
-         (catch clojure.lang.ExceptionInfo e ; the goal was removed from the file meanwhile
+         (catch clojure.lang.ExceptionInfo e ; the file or the goal in it was removed meanwhile
            (locking change-lock
              (keep! ds (-> (kept ds) (dissoc :plan) (assoc :plan_error (ex-message e)))))))))
 
