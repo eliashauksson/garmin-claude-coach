@@ -34,7 +34,9 @@ It runs only on the user's computer (`codex login status`). If it fails there or
 
 ## Always
 
-- **Branch first,** from an up-to-date `main`: `step/`, `fix/`, `docs/`, `chore/` or `plan/`. A hook refuses edits on `main` and `claude/...`. Another session's unsaved work: use a worktree. Commit each working stage. Before starting or resuming a step, look for its branch, here and on GitHub: an unfinished step says at the end of its plan where it stopped. Only `main` is pushed; a cloud session also pushes its own branch, or the work is lost with it.
+- **Branch first,** from an up-to-date `main`: `step/`, `fix/`, `docs/`, `chore/` or `plan/`. A hook refuses edits on `main` and `claude/...`. Another session's unsaved work: use a worktree. Commit each working stage. Before starting or resuming a step, look for its branch, here and on GitHub: an unfinished step says at the end of its plan where it stopped. Only `main` is pushed; a cloud session also pushes its branch, or the work is lost with it.
+- **Branch names say what the work is,** on GitHub too: `step/s41-race-calendar`, `fix/share-pin`. The user allows cloud sessions to push under that name instead of the assigned `claude/...` one; only if GitHub refuses it, the assigned name.
+- **A merged branch is deleted at once,** here and on GitHub (skill `step`, "Merge", also for direct work). An unmerged one stays until the user says otherwise.
 - **Every code change has tests.** Expected values come from a formula, a second definition or real data, never from the new code's own output. See each new test fail once with its rule broken.
 - **Build only what is asked.** Other findings go into `docs/open-questions.md`.
 - **Report the result first,** in plain sentences, then what the user has to decide and what was not checked. Give a rough time with a plan or a long run.

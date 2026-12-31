@@ -955,3 +955,5 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   It answered with the new version after 12 s, the installed file is the released one, and no activity, workout or feedback was lost. The trial page of S38 was taken off; links to planned
   routes are on for all three athletes (port 10000). From outside, only that port answers, with "not found" for the start page and the dashboard's addresses. No real route was shared for the check.
   - **Before it:** the full smoke test in Chromium and the update from v1.31.0 on a copy of the made-up data. It found the three faults above; the jar had not been built since v1.31.0.
+- Branches (direct, 2026-12-31): 19 merged `claude/project-thread-...` branches had stayed on GitHub, as cloud sessions pushed under the assigned name and are refused deletions. Branches are now
+  pushed under a name that says what the work is, and the clean-up after a merge covers GitHub and looks for leftovers. Rules in `CLAUDE.md` and the skill `step`.
