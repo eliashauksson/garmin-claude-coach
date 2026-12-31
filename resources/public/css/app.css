@@ -1909,6 +1909,7 @@ main.gs-main { flex: none; width: 100%; max-width: 860px; margin: 0; padding: 22
 .gs-text:hover { color: var(--text); }
 .gs-talk { display: flex; align-items: center; gap: 12px; }
 .gs-talk .gs-bar { flex: 1; background: var(--surface); }
+.gs-move b, .gs .more-text b { hyphens: auto; overflow-wrap: anywhere; } /* long German words */
 .gs-moves { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .gs-move { display: grid; gap: 2px; align-content: start; line-height: 1.3; }
 .gs-move .fig-still { width: 100%; height: auto; aspect-ratio: 44 / 37; margin-bottom: 6px; }
@@ -1943,6 +1944,7 @@ h2.gs-group { margin: 8px 0 12px; font-size: 18px; font-weight: 700; color: var(
   .gs-top .gs-bar i { background: var(--ink); }
   .gs-rail { position: static; max-height: none; padding: 8px 16px 0; }
   .gs-rail:not(.open) .gs-steps { display: none; }
+  .gs-rail:not(.open) :is(.gs-loading.there, .gs-loading .sub) { display: none; }
   main.gs-main { padding: 14px 16px 40px; }
   .gs-head h1 { font-size: 26px; }
   .gs-points { grid-template-columns: 1fr; }

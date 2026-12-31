@@ -1,7 +1,7 @@
 (ns coach.features
-  "Pure. What the app can do, as the gallery at the end of the guided setup shows it: every page of coach.layout, and what
-  is easily missed on them. `:pages`: the pages an entry stands for. The pictures (resources/public/img/features/<id>.jpg)
-  show made-up data."
+  "Pure. What the app can do, as the gallery at the end of the guided setup shows it: every page of coach.layout, and
+  what is easily missed on them. `:pages`: the pages an entry stands for. The pictures
+  (resources/public/img/features/<id>.jpg) show made-up data."
   (:require [coach.i18n :refer [tk]]))
 
 (def groups

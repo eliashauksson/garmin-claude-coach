@@ -1,9 +1,8 @@
 (ns coach.views.setup
   "The guided setup (#/setup): one step after the other with a list of all of them beside it, each to be done, left for
-  later or declined, and at the end a gallery of what the app can do. It has its own frame instead of the menu. The rules
-  are in coach.setup; what a step shows is mostly the card of its own page. Also the card on Today with what is left."
-  (:require [clojure.string :as str]
-            [coach.charts :as c]
+  later or declined, and at the end a gallery of what the app can do. It has its own frame instead of the menu. The
+  rules are in coach.setup; what a step shows is mostly the card of its own page. Also the card on Today with what is left."
+  (:require [coach.charts :as c]
             [coach.features :as features]
             [coach.gear :as gear-rules]
             [coach.i18n :refer [t tk]]
@@ -59,8 +58,8 @@
 (defn- answer "The action that saves `changes` and goes to `to`." [changes to] [:setup-answer changes to])
 
 (defn- foot
-  "Back, and the ways on. `next`: {:label :changes} for a step that is done by saying so; without it Continue waits until
-  the step is done or `ready?`."
+  "Back, and the ways on. `next`: {:label :changes} for a step that is done by saying so; without it Continue waits
+  until the step is done or `ready?`."
   [s id & [{:keys [ready? next]}]]
   (let [done?     (setup/done? s id)
         optional? (:optional? (setup/by-id id))
@@ -98,7 +97,7 @@
   (when (:garmin setup)
     (let [{:keys [weeks]} setup
           all? (and (:history setup) (zero? (or (:streams_missing history) 0)))]
-      [:div.gs-loading {:replicant/key "loading" :role "status"}
+      [:div.gs-loading {:replicant/key "loading" :role "status" :class (when weeks "there")}
        (cond
          all?    [:b (t "Your whole history is here.")]
          weeks   (list [:b (t "Your last 18 weeks are here.")]
@@ -194,7 +193,8 @@
 
 (defn- sessions-block [sport sessions]
   (for [[letter entries] (sort-by key sessions)]
-    [:div {:replicant/key (name letter)} [:h3.gs-h3 (t "Session {0}" (name letter))] (exercises sport entries)]))
+    [:div {:replicant/key (name letter)} [:h3.gs-h3 (t "Session {0}, about {1} minutes" (name letter) (strength-rules/minutes entries))]
+      (exercises sport entries)]))
 
 (defn- strength-step [{:keys [data sync] ui-state :ui}]
   (let [{:keys [program proposal sport] :as d} (get data strength/url)
@@ -225,7 +225,8 @@
                 [:h2.section-title (t "Your program is ready to look at")]
                 (sessions-block sport (:sessions proposal))
                 [:div.gs-buttons
-                 [:button.btn-ink {:type "button" :disabled busy? :on {:click [[:strength :accept-here (:id proposal)]]}}
+                 [:button.btn-ink {:type "button" :disabled busy?
+                                    :on {:click [[:strength :accept-here (:id proposal)]]}}
                   (t "Add to my plan")]
                  (link (t "Look closer or change it"))])
 
@@ -240,7 +241,7 @@
                               :aria-pressed (str (= id equipment))
                               :on {:click [[:set-in-ui :strength :equipment id]]}} (t label)])])
         (ui/card {:replicant/key "suggestion"}
-                 [:h2.section-title (t "Two sessions, about 40 minutes each")]
+                 [:h2.section-title (t "Two sessions for you")]
                  (sessions-block sport (strength-sports/suggestion (keyword sport) equipment))
                  [:p.sub (if claude?
                            (t "This is the usual program for your sport, and free. Claude can fit it to your body and wishes for a few cents, now or later.")
@@ -258,7 +259,7 @@
   (let [{:keys [sport prefs] :as d} (get data stretching/url)
         routine (first (stretching-rules/offered (keyword sport)))]
     (list
-     (head (t "Stretching, 5 to 10 minutes")
+     (head (t "Short stretching routines")
            (t "The coach suggests short routines that fit your training. Tell it where you feel stiff."))
      (when d
        (list
@@ -275,7 +276,8 @@
                                        (stretching-rules/minutes (stretching-rules/steps routine prefs)))]
                  [:div.gs-moves
                   (for [{:keys [stretch] :as step} (take 4 (stretching-rules/steps routine prefs))]
-                    [:div.gs-move {:replicant/key stretch} (figure/still stretch "") [:b (stretching/stretch-name stretch)]
+                    [:div.gs-move {:replicant/key stretch} (figure/still stretch "")
+                      [:b (stretching/stretch-name stretch)]
                      [:span.sub (stretching/dose step)]])]
                  [:p.sub (t "A timer and sounds lead you through, so you can put the phone down.")])))
      (foot (:setup sync) "stretching"
@@ -332,7 +334,7 @@
    (known-row (t "Your goal and time") (if athlete (t "In your athlete file") (t "Not told yet")))
    (known-row (t "Your watch") (cond (and garmin weeks) (t "Your last 18 weeks")
                                      garmin             (t "Your last 18 weeks, still loading")
-                                     coros              (t "Your rides from COROS")
+                                     coros              (t "Your rides from Coros")
                                      :else              (t "Not connected")))
    (known-row (t "Strength") (if strength (t "Two sessions a week") (t "Not set up")) (when-not strength "strength"))
    (let [on? (= "done" (:stretching marks))]
@@ -362,7 +364,8 @@
                 (cond
                   running?
                   (list
-                   [:b {:replicant/key "r"} [:span.spinner-inline {:aria-hidden "true"}] (t "The coach is writing your plan…")]
+                   [:b {:replicant/key "r"} [:span.spinner-inline {:aria-hidden "true"}]
+                     (t "The coach is writing your plan…")]
                    [:p.sub {:replicant/key "rs"} (t "This takes a minute or two. Go on meanwhile; you find it here and on the Plan page.")])
 
                   plan_waits
@@ -497,7 +500,8 @@
         shown  (when facts (setup/shown facts))
         n      (inc (count (take-while #(not= step (:id %)) shown)))
         menu?  (get-in ui-state [:setup :menu?])
-        leave  [:button.gs-text {:type "button" :on {:click [(answer (when (= "open" status) [{:status "left"}]) "#/")]}}
+        leave  [:button.gs-text {:type "button"
+                                   :on {:click [(answer (when (= "open" status) [{:status "left"}]) "#/")]}}
                 (if (= "open" status) (t "Finish later") (t "Close"))]]
     [:div.gs
      [:header.gs-top
@@ -538,8 +542,8 @@
 ;; What is left, on Today
 
 (defn today-card
-  "What is still to set up. An athlete from before the guided setup is also offered the full history, which only loads by
-  itself for whoever came through it."
+  "What is still to set up. An athlete from before the guided setup is also offered the full history, which only loads
+  by itself for whoever came through it."
   [{:keys [setup running job]}]
   (when (and setup (not (:hidden setup)))
     (let [left     (setup/left setup)
@@ -560,4 +564,4 @@
                            (t "Loading… you can use the dashboard meanwhile.")
                            (t "Everything before the first sync, for the long-term charts and the coach."))]]
              [:button.pill {:type "button" :disabled running :on {:click [[:load-history]]}} (t "Load")]])]
-         [:p.sub (str/join " " [(t "The setup and all features stay under More.")])]]))))
+         [:p.sub (t "The setup and all features stay under More.")]]))))

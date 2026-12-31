@@ -71,6 +71,8 @@
   [ds now?]
   (claude/api-key)
   (claude/principles)
+  ;; the goal of a file that was just uploaded or written is in its overview, which Claude may still be writing
+  (athlete-chat/await-summary!)
   (season-plan/target!)
   (locking change-lock
     (if (or now? (weeks-loaded? ds))

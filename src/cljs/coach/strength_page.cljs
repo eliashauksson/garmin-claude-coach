@@ -226,7 +226,8 @@
 (defn handle [[op & args]]
   (case op
     :suggest  (request! "POST" "/proposals" {:equipment (first args) :suggested true} nil)
-    :ask      (request! "POST" "/proposals" {:equipment (first args) :note (:wish (now))} (fn [_] (set-now! dissoc :wish)))
+    :ask      (request! "POST" "/proposals" {:equipment (first args) :note (:wish (now))}
+                        (fn [_] (set-now! dissoc :wish)))
     ;; the app's suggestion taken as it is, in the guided setup
     :take     (request! "POST" "/proposals" {:equipment (first args) :suggested true}
                         (fn [answer]

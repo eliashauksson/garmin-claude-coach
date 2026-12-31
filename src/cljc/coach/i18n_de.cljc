@@ -7,6 +7,7 @@
   each in a namespace of its own; the test keeps every part below 3,700."
   (:require [coach.i18n-de-eating :as eating]
             [coach.i18n-de-routes :as routes]
+            [coach.i18n-de-setup :as setup]
             [coach.i18n-de-wiki :as wiki]))
 
 (def ^:private core
@@ -2200,6 +2201,6 @@
 
 (def parts
   "The texts by area. No text is in two parts."
-  [core wiki/texts routes/texts eating/texts])
+  [core wiki/texts routes/texts eating/texts setup/texts])
 
 (def de (into {} parts))
