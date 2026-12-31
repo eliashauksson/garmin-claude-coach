@@ -322,6 +322,8 @@ or repeat them; plan around them. Extra training that was recorded is done and c
       cycle (assoc :menstrual_cycle cycle)
       ;; only with an accepted strength program (coach.strength-data)
       program (assoc :strength_program program)
+      ;; only when the athlete wants no stretching routines in their weeks (coach.stretching)
+      (:off (stretching-data/prefs ds)) (assoc :stretching_routines "off")
       ;; only where there is data: weigh-ins, sessions of the last 30 days, heat or altitude acclimation
       body   (assoc :body body)
       true   (into (filter second) longest)
@@ -529,7 +531,10 @@ distance_km 0 when distance doesn't apply. Keep the text short - the athlete rea
 
 (defn user-message [ctx]
   (with-own-rules
-   (str "Propose the sessions for the target week." (stretching-data/guide (main-sport/of-request ctx))
+   (str "Propose the sessions for the target week."
+        (if (= "off" (:stretching_routines ctx))
+          " The athlete wants no stretching routines: leave `stretching` empty."
+          (stretching-data/guide (main-sport/of-request ctx)))
         "\n\nHere is the athlete's current data as JSON:\n\n"
         (json/write-str ctx))
    ctx (:planned_previous_and_target_weeks ctx) nil))
@@ -636,7 +641,8 @@ Menstrual cycle (heading \"Menstrual cycle\"): the data has `menstrual_cycle` be
                         :peak_ascent (apply max 0 (keep :ascent_m weeks))))]
     {:response (-> (dissoc response :stretching)
                    ;; the rules below see the sessions only: a routine is none
-                   (assoc :workouts (into ws (stretching-data/rows monday sport (:stretching response)))))
+                   (assoc :workouts (into ws (when (not= "off" (:stretching_routines ctx))
+                                               (stretching-data/rows monday sport (:stretching response))))))
      :warnings (rules/check-week monday (into ws own) (merge (rule-opts (:target_week ctx)) before
                                                   {:prev prev :full-week? true}))}))
 

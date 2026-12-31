@@ -80,8 +80,9 @@
      (rows (t "None") (map #(row :hidden %) (:hidden choice)))
      (reset :pages)]))
 
-(defn cards-view
-  "`listed?` says of a card if it can ever show for this athlete; the others aren't offered."
+(defn cards-lists
+  "The cards of Today to arrange. `listed?` says of a card if it can ever show for this athlete; the others aren't
+  offered."
   [{{choice :cards} :layout} listed?]
   (let [shown  (filterv listed? (:shown choice))
         hidden (filterv listed? (:hidden choice))
@@ -94,9 +95,11 @@
                                               :on {:click [[:arrange :cards :put id (if on? :hidden :shown) :switch]]}}
                           [:span]])))]
     [:div {:style {:display "contents"}}
-     (head (t "Edit Today") "#/")
      (heading (t "Shown") nil)
      (rows (t "None") (map #(row true %) shown))
      (heading (t "Not shown") nil)
      (rows (t "None") (map #(row false %) hidden))
      (reset :cards)]))
+
+(defn cards-view [s listed?]
+  [:div {:style {:display "contents"}} (head (t "Edit Today") "#/") (cards-lists s listed?)])

@@ -341,3 +341,26 @@
           (is (string? (:error body))))
         (is (= 1 (count (get-in (page) [:program :sessions :A])))))
       (is (nil? (:program (send :delete (str "/programs/" id) nil)))))))
+
+(deftest guided-setup-test
+  (let [ds   (temp-ds)
+        app  (api/app ds)
+        runs (atom 0)
+        put  #(send-json app :put "/api/setup" %)]
+    (with-redefs [auth/connected?     (constantly false)
+                  claude/api-key?     (constantly false)
+                  jobs/run-history!   (fn [_] (swap! runs inc))]
+      (is (= [200 "open" {}] ((juxt first (comp :status second) (comp :marks second)) (put {:status "open"}))))
+      (is (= 0 @runs) "nothing synced yet: nothing to go on with")
+      (is (= {:gear "later"} (:marks (second (put {:step "gear" :mark "later"})))))
+      (is (= {:gear "later"} (get-in (get-json app "/api/sync") [1 :setup :marks])) "and the page polls it from there")
+      (is (= 400 (first (put {:step "watch" :mark "no"}))))
+      (testing "a plan needs Claude, which is said at once"
+        (with-redefs [claude/api-key #(throw (ex-info "no key" {}))]
+          (is (= [400 {:error "no key"}] (put {:plan "wait"})))))
+      (testing "what was synced before the setup was opened: the older weeks follow"
+        (db/set-state! ds :synced_through (season/today))
+        (put {:step "gear" :mark "no"})
+        (is (= 0 @runs) "not with every answer")
+        (put {:status "open"})
+        (is (= 1 @runs))))))

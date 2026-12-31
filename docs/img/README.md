@@ -1,6 +1,7 @@
 # Pictures
 
-All pictures here appear in `README.md`. `docs/user-guide.html` also uses `year.jpg` and `animations.jpg`. The repository is public.
+All pictures here appear in `README.md`. The guided setup's gallery has its own small ones (720 × 450) in
+`resources/public/img/features/`, under the same rules; they ship with the app. `docs/user-guide.html` also uses `year.jpg` and `animations.jpg`. The repository is public.
 **Never use real athlete data.**
 Extend the made-up data to show each new visible feature. If the README shows that view, retake it with the feature
 visible. Otherwise add a picture with alt text to the README and list it below. Retake any other picture whose contents
@@ -26,6 +27,7 @@ change. Finish in the same step, before its merge.
 
 | Picture | Shows | Taken |
 |---|---|---|
+| `setup.png` | The guided setup at the strength step, with the first steps done | 2026-12-31 |
 | `onboarding.png` | The first interview, after two answers | 2026-12-24 |
 | `today.png`, `phone.png` | Today, on a desktop and a phone | 2026-12-24 |
 | `plan-season.png`, `plan-week.png` | Plan: the season and one week | 2026-12-24 |

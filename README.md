@@ -355,11 +355,14 @@ powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/eli
 curl -fsSL https://raw.githubusercontent.com/eliashauksson/garmin-claude-coach/main/installer/install.sh | bash
 ```
 
-Then follow the **Getting started** checklist on the dashboard:
-1. Log in to Garmin (Settings › General) and let the first sync run.
-2. Paste a [Claude API key](https://platform.claude.com/), which you need for the coach.
-3. Load your full history.
-4. Answer the coach's questions about yourself (More › Athlete), then create the season plan.
+The first time you open it, a **guided setup** takes you through everything, one step at a time: your watch, a
+[Claude API key](https://platform.claude.com/) for the coach, you and your goal, strength, stretching, eating, your training plan,
+your bikes and shoes, and your Today page. At the end it shows what else the app can do. You can leave any step for later, and
+**Today** keeps a short list of what is still open. Your last 18 weeks load first, so that the plan can start from them; older
+years follow by themselves.
+
+<img src="docs/img/setup.png" alt="The guided setup at the strength step: a list of all steps on the left, what you can train with to tap,
+and two suggested sessions with figures that show each exercise (made-up data)">
 
 New to all this? The [step-by-step user guide](https://eliashauksson.github.io/garmin-claude-coach/user-guide.html) covers installing, costs and
 backups. Day-to-day use, file locations and fixes for common problems are in

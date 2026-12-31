@@ -54,7 +54,8 @@
     [:put "/api/eating"] [:put "/api/recipes"] [:put "/api/fuel"] [:put "/api/profile"]
     [:delete "/api/cycle"] [:put "/api/cycle/log/:date"] [:put "/api/stretching"]
     [:post "/api/claude/check"] [:post "/api/claude/test"]
-    [:put "/api/map-keys"] [:put "/api/lang"] [:put "/api/layout"] [:post "/api/history"] [:post "/api/sync"]
+    [:put "/api/map-keys"] [:put "/api/lang"] [:put "/api/layout"] [:put "/api/setup"]
+    [:post "/api/history"] [:post "/api/sync"]
     [:post "/api/backup"] [:post "/api/backup/restore"] [:post "/api/backup/restore-upload"]})
 
 (defn- temp-dir []

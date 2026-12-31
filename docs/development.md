@@ -19,16 +19,12 @@ npm install
 npm run release                       # builds resources/public/js/main.js
 make run                              # http://127.0.0.1:8081/
 ```
-The Dashboard then shows a **Getting started** checklist until everything is set up:
-1. **Connect Garmin**: log in with your Garmin email and password (and the code, with two-step
-   verification) in Settings › General. In a terminal: `clojure -M -m coach.auth login`.
-2. **First sync**: loads the last 4 weeks (starts by itself after logging in).
-3. **Claude**: paste your API key in Settings › General. It's saved in
-   `~/.config/coach/anthropic-key`, readable only by you; `ANTHROPIC_API_KEY` works too.
-4. **Load full history**: everything before the first sync, then the per-second data of each
-   activity (an hour or two, in the background; resumes after a restart). It stops where Garmin
-   has nothing older. In a terminal: `clojure -M -m coach.sync history`.
-5. **Athlete information** on the Athlete page (under More), then the **season plan** (Plan › Season).
+The first time, the app opens a guided setup (`#/setup`, `coach.setup`). In a terminal:
+- **Garmin login** (with the code, with two-step verification): `clojure -M -m coach.auth login`.
+- **Claude key**: it's saved in `~/.config/coach/anthropic-key`, readable only by you; `ANTHROPIC_API_KEY` works too.
+- **Full history**: `clojure -M -m coach.sync history`. Everything before the first sync: first the 18 weeks a plan builds on, then
+  the rest, then the per-second data of each activity (an hour or two; resumes after a restart). It stops where Garmin has
+  nothing older. After the guided setup it starts by itself.
 
 ## Run
 | Command | What it does |

@@ -7,6 +7,7 @@
   each in a namespace of its own; the test keeps every part below 3,700."
   (:require [coach.i18n-fr-eating :as eating]
             [coach.i18n-fr-routes :as routes]
+            [coach.i18n-fr-setup :as setup]
             [coach.i18n-fr-wiki :as wiki]))
 
 (def ^:private core
@@ -1152,7 +1153,7 @@
    "Remove key" "Supprimer la clé"
    "Replace key" "Remplacer la clé"
    "Save and test" "Enregistrer et tester"
-   "So far only the weeks since the first sync. Load full history fetches every activity and health day Garmin has before that, then each activity's per-second data. It can take an hour or two; the dashboard stays usable, and if the app stops it carries on next time." "Pour l'instant seulement les semaines depuis la première synchronisation. « Charger tout l'historique » récupère chaque activité et chaque journée de santé que Garmin a avant, puis les données à la seconde de chaque activité. Cela peut prendre une à deux heures ; le tableau de bord reste utilisable, et si l'app s'arrête, ça reprend la fois suivante."
+   "Not everything is loaded yet. Load full history fetches every activity and health day Garmin has, then each activity's per-second data. It can take an hour or two; the dashboard stays usable, and if the app stops it carries on next time." "Tout n'est pas encore chargé. « Charger tout l'historique » récupère chaque activité et chaque journée de santé que Garmin possède, puis les données à la seconde de chaque activité. Cela peut prendre une à deux heures ; le tableau de bord reste utilisable, et si l'app s'arrête, ça reprend la fois suivante."
    "Tell the coach about yourself" "Présente-toi au coach"
    "Test" "Tester"
    "That doesn't look like a Claude API key. It starts with sk-ant- (Claude Console → API keys)." "Ça ne ressemble pas à une clé API Claude. Elle commence par sk-ant- (Claude Console → API keys)."
@@ -2202,6 +2203,6 @@
 
 (def parts
   "The texts by area. No text is in two parts."
-  [core wiki/texts routes/texts eating/texts])
+  [core wiki/texts routes/texts eating/texts setup/texts])
 
 (def fr (into {} parts))

@@ -42,7 +42,7 @@
                      attrs)
       label])])
 
-(defn- put-choice
+(defn put-choice
   "Like `choice`, but each button saves its own body to the profile."
   [current options]
   [:div.choice
@@ -79,7 +79,7 @@
                    [:button.btn-ink {:on {:click [[:api "DELETE" cycle-url nil]]}}
                     (t "Yes, delete all cycle data and turn tracking off")]]]))))))
 
-(defn- language-card [admin]
+(defn language-card [admin]
   (ui/card {:flex "1 1 320px"}
            [:div.lab (t "Language")]
            (choice @i18n/lang (for [{:keys [id label]} i18n/languages] [id label {:lang id}]) [:set-lang])
@@ -130,11 +130,12 @@
     (ui/status-pill :warn (t "Not connected"))))
 
 (defn- history-section
-  "Loading everything before the first sync, and how far it has got."
-  [{:keys [history running job setup]}]
+  "Loading everything before the first sync, and how far it has got. Not `in-setup?`: there it has its own box, and
+  follows by itself."
+  [{:keys [history running job setup in-setup?]}]
   (let [{:keys [complete loaded_from activities streams_missing]} history
         loading? (and running (= "history" job))]
-    (when (and (:garmin setup) (:synced setup))
+    (when (and (:garmin setup) (:synced setup) (not in-setup?))
       [:div.connect-part
        [:div.lab (t "History")]
        (cond
@@ -148,7 +149,7 @@
          :else
          (list
           [:div.sub {:replicant/key "x"}
-           (t "So far only the weeks since the first sync. Load full history fetches every activity and health day Garmin has before that, then each activity's per-second data. It can take an hour or two; the dashboard stays usable, and if the app stops it carries on next time.")]
+           (t "Not everything is loaded yet. Load full history fetches every activity and health day Garmin has, then each activity's per-second data. It can take an hour or two; the dashboard stays usable, and if the app stops it carries on next time.")]
           [:div {:replicant/key "b"}
            [:button.btn-ink {:disabled running :on {:click [[:load-history]]}} (t "Load full history")]]))])))
 
@@ -189,7 +190,7 @@
            (t "This can take a minute; the very first time a bit longer.")])))
      (when error [:div.error {:replicant/key "x"} error])]))
 
-(defn- garmin-card [{:keys [auth last_ok setup] :as sync} login]
+(defn garmin-card [{:keys [auth last_ok setup] :as sync} login]
   (ui/card {:flex "1 1 360px" :class "connect"}
            [:div.lab "Garmin" [:span.sp] (connected-pill (not (false? (:garmin setup))))]
            (if (false? (:garmin setup))
@@ -224,7 +225,7 @@
   [:button.btn-ink {:disabled busy :on {:click [[:coros-login]]}}
    (if busy (t "Opening Coros…") label)])
 
-(defn- coros-card
+(defn coros-card
   "Rides from a Coros bike computer, laid out like the Garmin card: signing in
   happens on Coros's own page, which sends the browser back here."
   [{:keys [coros running] :as sync} {:keys [busy error]}]
@@ -341,7 +342,7 @@
                   [:button.pill {:on {:click [[:data-dir-cancel]]}} (t "Cancel")]]])
               (when error [:div.error error])])))
 
-(defn- claude-card [{:keys [connected source hint file]} {:keys [input busy result]}]
+(defn claude-card [{:keys [connected source hint file]} {:keys [input busy result]}]
   (let [save [:button.btn-ink {:disabled (or busy (empty? input)) :on {:click [[:claude-key :save]]}}
               (if busy (t "Checking…") (t "Save and test"))]
         field [:input.note {:type "password" :autocomplete "off" :spellcheck "false"

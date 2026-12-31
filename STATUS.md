@@ -8,6 +8,8 @@ The app is at v1.32.0, released and on the server since 2026-12-30, with links t
 
 M1, the year in review (S1 to S8), is built and released. Its checks on the phone are open, so `m1` is not tagged yet. S9 to S17 came after it without a milestone of their own: training rules and plans for every main sport, the first interview, triathlon, the wiki. The next milestone is not drafted.
 
+In `main` since then, not in a release yet: the guided setup for new athletes (S40).
+
 ## Next action
 
 1. The checks below, on the server's v1.32.0. Then the user approves, and `m1` is tagged.
@@ -77,6 +79,9 @@ Claude, after the release:
 - S34: a talk in which the athlete names a meal like porridge (the one real talk left it out, and the prompt was changed after it); the plans with a real athlete's data and before a real race; the pages in Safari
   and on a phone. The README has no picture of them.
 - S35: the user cooks two or three of the recipes (the release didn't wait for it); the pages with a real athlete's data, in Safari and on a phone.
+- S40: the setup with a real new athlete: how long the last 18 weeks take from Garmin, whether Garmin limits the requests, a real plan
+  from them; on a real phone and in Safari; the German and French texts by a native speaker. All was tried with a made-up watch and coach.
+- S40 had no Codex review (the user's choice, their computer was off), and the last small fixes were tested but not reviewed again.
 - S36: the edit lists on a real phone and in Safari; the German and French texts by a native speaker. The README's pictures of Today
   (`today.png`, `phone.png`) lack the Edit button and `arrange.png` lacks Eating: retake them on the user's computer.
 - S31: a real change of a program by Claude (a new one was tried once, by Claude, for a made-up runner); the gym view on a real phone and in Safari: the

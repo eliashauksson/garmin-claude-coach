@@ -12,6 +12,7 @@
             [coach.paths :as paths]
             [coach.planner :as planner]
             [coach.readiness-estimate :as readiness-estimate]
+            [coach.setup-data :as setup-data]
             [coach.sync :as sync]
             [coach.test-helpers :refer [until]]))
 
@@ -63,7 +64,7 @@
         looks (atom 0)
         after (atom nil)]
     (with-redefs [auth/connected?              (constantly true)
-                  jobs/run-job!                (fn [_ _ _ after!] (reset! after after!))
+                  jobs/run-job!                (fn [_ _ _ after! & _] (reset! after after!))
                   jobs/peaks-soon!             (constantly nil)
                   jobs/looking-back-soon!      (fn [_] (swap! looks inc))
                   jobs/notes-soon!             (constantly nil)
@@ -94,3 +95,44 @@
                   jobs/looking-back-soon! (fn [_] (swap! looks inc))]
       (jobs/run-coros-sync! nil)
       (is (= 1 @looks)))))
+
+(deftest the-guided-setup-loads-the-history-by-itself
+  (let [ran (atom [])
+        ds  :ds]
+    (with-redefs [auth/connected?             (constantly true)
+                  jobs/run-job!               (fn [_ job _ & [_ then]] (swap! ran conj job) (when then (then)))
+                  setup-data/load-history?    (constantly true)
+                  setup-data/weeks-arrived!   (fn [_] (swap! ran conj :plan))]
+      (jobs/run-sync! ds)
+      (is (= ["sync" "history"] @ran) "the older weeks follow the sync")
+      (testing "nothing left to load: only a plan that still waits is looked at"
+        (reset! ran [])
+        (with-redefs [setup-data/load-history? (constantly false)]
+          (jobs/run-sync! ds)
+          (is (= ["sync" :plan] @ran)))))))
+
+(deftest what-follows-a-job-starts-once-it-has-ended
+  (let [dir (.toFile (java.nio.file.Files/createTempDirectory
+                      "coach-jobs" (make-array java.nio.file.attribute.FileAttribute 0)))
+        ran (atom [])
+        run (fn [f] (context/with-athlete "cleo"
+                      #(jobs/run-job! nil "sync" f nil
+                                      (fn [] (swap! ran conj (:running @jobs/sync-state))
+                                        (jobs/run-job! nil "history" (fn [_] (swap! ran conj :history)))))))
+        ended? (fn [] (context/with-athlete "cleo" #(not (:running @jobs/sync-state))))]
+    (with-redefs [paths/app-dir         (constantly dir)
+                  auth/connected?       (constantly true)
+                  coros-auth/connected? (constantly false)
+                  backup/daily!         (constantly nil)
+                  sync/record-result!   (constantly nil)
+                  garmin/start!         (constantly :client)
+                  garmin/stop!          (constantly nil)]
+      (binding [*out* (java.io.StringWriter.)]
+        (run (fn [_] (throw (ex-info "made-up failure" {}))))
+        (is (until ended?))
+        (Thread/sleep 100)
+        (is (= [] @ran) "nothing follows a job that failed")
+        (run (fn [_] nil))
+        (is (until #(= 2 (count @ran))))
+        (is (= [false :history] @ran) "the next job isn't turned away as one that comes while another runs")
+        (is (until ended?))))))

@@ -27,7 +27,7 @@
        (partition-by :phase)
        (map (fn [ws] {:phase (:phase (first ws)) :weeks ws}))))
 
-(defn- chart-option [weeks current]
+(defn chart-option [weeks current]
   (let [labels  (mapv #(day-month (:monday %)) weeks)
         past?   #(<= (compare (:monday %) current) 0)
         ink     (c/css-var "--ink")
@@ -63,7 +63,7 @@
                         (vec (for [w weeks] (when (past? w) (or (:actual_tss w) 0))))
                         :showSymbol true :symbol "circle" :symbolSize 7 :z 3)]))))
 
-(defn- phase-summary [weeks current]
+(defn phase-summary [weeks current]
   [:div.season-phases
    (for [{:keys [phase weeks]} (phase-blocks weeks)
          :let [f (first weeks) l (last weeks) tss (map :tss weeks)

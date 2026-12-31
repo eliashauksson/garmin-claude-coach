@@ -56,7 +56,7 @@
         (when-not (str/blank? sport) (main-sport-chip sport))
         (when-not (str/blank? athlete) [:span.sub athlete])])]))
 
-(defn- summary-block [{:keys [summary summarising summary_error]} busy?]
+(defn summary-block [{:keys [summary summarising summary_error]} busy?]
   (cond
     (map? summary) (overview summary)
     (or summarising busy?) [:div.athlete-chat [:div.typing [:span.spinner] (t "Claude is writing a summary…")]]
@@ -148,8 +148,9 @@
                       (t "Claude then writes the summary."))]]]))
 
 (defn card
-  "`sync` is the polled /api/sync state: what a new install still needs (:setup)."
-  [{:keys [exists] :as athlete} ui-state sync]
+  "`sync` is the polled /api/sync state: what a new install still needs (:setup). `claude-href`: where Claude is
+  connected, for the interview."
+  [{:keys [exists] :as athlete} ui-state sync & [claude-href]]
   (let [{:keys [chat editor confirm-delete? summarising? upload ready?]} ui-state
         open? (or (and exists (some? chat)) (some? editor))]
     (ui/card {}
@@ -182,7 +183,7 @@
                   [:button.pill {:on {:click [[:set-in-ui :athlete :confirm-delete? false]]}} (t "Cancel")]]]])
              (cond
                exists                    (when chat (chat-block chat))
-               (not (or editor upload)) (interview/block chat sync))
+               (not (or editor upload)) (interview/block chat sync claude-href))
              (when editor (editor-block editor exists))
              (backups-block athlete))))
 

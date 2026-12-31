@@ -26,10 +26,10 @@
 ;; ---------------------------------------------------------------------------
 ;; Words
 
-(defn- stretch-name [id] (t (:name (texts/stretches id))))
+(defn stretch-name [id] (t (:name (texts/stretches id))))
 (defn routine-name [id] (t (texts/routines id)))
 
-(defn- dose
+(defn dose
   "How long or how often: \"2 × 35 s each side\"."
   [{:keys [stretch hold sets]}]
   (let [{:keys [sides reps]} (stretching/stretches stretch)
@@ -157,7 +157,7 @@
     [:span [:b (stretch-name id)] [:span.sub sub]]]
    button])
 
-(defn- tap [change id & [more]] [:api "PUT" url (merge {:change change :id id} more)])
+(defn tap [change id & [more]] [:api "PUT" url (merge {:change change :id id} more)])
 
 (defn- overview [{:keys [sport prefs]}]
   (let [{:keys [why] rows :evidence} (texts/sports (keyword sport))
@@ -184,6 +184,15 @@
                                 :on {:click [(tap "stiff" k {:on (not on?)})]}}
                   (t label)])]
               [:div.sub (t "These areas get more time in every evening routine. People who are stiff gain the most from stretching.")])
+     (ui/card {}
+              [:h2.section-title (t "Routines in your plan")]
+              [:div.choice
+               (for [[off? label] [[false (t "On")] [true (t "Off")]]
+                     :let [now? (= off? (boolean (:off prefs)))]]
+                 [:button {:replicant/key label :type "button" :class (when now? "on") :aria-pressed (str now?)
+                           :on {:click [[:api "PUT" url {:change "off" :on off?}]]}}
+                  label])]
+              [:div.sub (t "When it is off, the coach plans your weeks without stretching. This page stays as it is.")])
      (ui/card {} [:h2.section-title (t "Why these stretches")] [:p (t why)] (evidence rows))
      (ui/card {} [:h2.section-title (t "What stretching does, and what it doesn't")] (evidence texts/general)
               [:p.sub (t "A physiotherapist has not checked these stretches and notes.")])

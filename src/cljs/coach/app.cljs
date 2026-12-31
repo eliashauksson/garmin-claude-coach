@@ -7,6 +7,7 @@
             [coach.motion-film :as motion-film]
             [coach.own :as own]
             [coach.route-page :as route-page]
+            [coach.setup :as setup-rules]
             [coach.sound :as sound]
             [coach.strength-page :as strength-page]
             [coach.stretch-player :as stretch-player]
@@ -35,6 +36,7 @@
             [coach.views.routes :as routes]
             [coach.views.season :as season]
             [coach.views.settings :as settings]
+            [coach.views.setup :as setup]
             [coach.views.status :as status]
             [coach.views.strength :as strength]
             [coach.views.stretching :as stretching]
@@ -93,6 +95,7 @@
       "coach"      {:page :coach :params {}}
       "day"        {:page :day :date (second segs)}
       "settings"   {:page :settings :params params}
+      "setup"      {:page :setup :params params}
       "metrics"    {:page :metrics :params params}
       "wiki"       {:page :wiki :params params}
       ;; old links: the costs now live in Settings
@@ -131,12 +134,13 @@
     :trends     (trends/urls route)
     :athlete    [athlete/url]
     :settings   (settings/urls route (:sync @state))
+    :setup      (setup/urls route (:sync @state))
     []))
 
 ;; ---------------------------------------------------------------------------
 ;; Data
 
-(declare load-route! on-hash! refresh! load-layout!)
+(declare load-route! on-hash! refresh! load-layout! poll-sync! enter-setup! begin-with-setup!)
 
 (defn fetch! [url & [{:keys [force]}]]
   (when (or force (not (contains? (:data @state) url)))
@@ -181,7 +185,9 @@
   show there too (a session removed on the Plan page is on Today and in the year in review)."
   []
   (swap! state update :data select-keys (conj (vec (urls (:route @state))) status/backup-url))
-  (load-route! {:force true}))
+  (load-route! {:force true})
+  ;; the guided setup shows what is done from there
+  (when (= :setup (:page (:route @state))) (poll-sync!)))
 
 (defn api!
   "Sends a write request (JSON body), then reloads the data."
@@ -199,21 +205,28 @@
 (defonce sync-timer (atom nil))
 
 (defn- kept-urls
-  "The data that stays when everything is loaded again: the sidebar's backup status, and a flyover's activity
-  and the routes of an animation, as the film that is playing or being saved would end without them."
+  "The data that stays when everything is loaded again: the sidebar's backup status, a flyover's activity
+  and the routes of an animation, as the film that is playing or being saved would end without them, and what a step of
+  the setup shows, as the chat would lose the field someone is typing in."
   []
   (cond-> [status/backup-url]
-    (#{:flyover :animations :year} (:page (:route @state))) (into (urls (:route @state)))))
+    (#{:flyover :animations :year :setup} (:page (:route @state))) (into (urls (:route @state)))))
 
 (defn- sync-state! [s]
-  (let [{was :running done :finished_at translating :translating} (:sync @state)]
+  (let [{was :running done :finished_at translating :translating setup-was :setup} (:sync @state)]
     (swap! state assoc :sync s)
+    (begin-with-setup!)
+    (enter-setup!)
+    ;; the season plan that waited is being written now, or a step was done elsewhere
+    (when (and (= :setup (:page (:route @state))) setup-was (not= setup-was (:setup s)))
+      (load-route! {:force true}))
     ;; Claude's texts were just translated: show them, in place
     (when (and translating (not (:translating s)))
       (refresh!))
     ;; a sync ended since the last poll (also one shorter than the interval)
-    (when (and (not (:running s))
-               (or was (and done (not= done (:finished_at s)))))
+    ;; (after a new athlete's first sync the history load follows at once, so `:running` may never be seen false)
+    (when (or (and was (not (:running s)))
+              (and (or was done) (:finished_at s) (not= done (:finished_at s))))
       ;; new data: drop the cache and reload this page. The sidebar's backup
       ;; status isn't page data: keep it, and refresh it (a sync can make the
       ;; day's backup)
@@ -777,6 +790,63 @@
   (-> (js/fetch "/api/quit" #js {:method "POST"})
       (.then #(swap! state assoc :quit true :server-down true))))
 
+;; ---------------------------------------------------------------------------
+;; The guided setup (coach.views.setup)
+
+(defn- setup-answer!
+  "Saves the `changes` (coach.setup/after, or the wish for the season plan) one after the other and goes to `hash`, if
+  any."
+  [[changes hash]]
+  (swap! state update-in [:ui :setup] assoc :busy? true :error nil)
+  (when hash
+    (js/window.scrollTo 0 0)
+    (set-hash! hash))
+  (-> (reduce (fn [before change]
+                (.then before (fn [_] (-> (send-json "PUT" "/api/setup" change)
+                                          (.then #(swap! state assoc-in [:sync :setup] %))))))
+              (js/Promise.resolve) changes)
+      (.catch #(swap! state assoc-in [:ui :setup :error] (t "Error: {0}" (.-message %))))
+      (.then (fn [_]
+               (swap! state assoc-in [:ui :setup :busy?] false)
+               (when (seq changes)
+                 (load-route! {:force true})
+                 (poll-sync!))))))
+
+(defn- setup-gear!
+  "Adds each of `gears` ([choice gear]), one after the other. What is saved is no longer chosen, so that trying again
+  after an error adds nothing twice."
+  [[gears]]
+  (swap! state update-in [:ui :setup] assoc :busy? true :error nil)
+  (-> (reduce (fn [before [choice g]]
+                (.then before (fn [_] (-> (post-json gear/url g)
+                                          (.then #(swap! state update-in [:ui :setup :gear] disj choice))))))
+              (js/Promise.resolve) gears)
+      (.catch #(swap! state assoc-in [:ui :setup :error] (t "Error: {0}" (.-message %))))
+      (.then (fn [_] (swap! state assoc-in [:ui :setup :busy?] false) (refresh!)))))
+
+(defonce ^:private setup-begun (atom {}))
+
+(defn- begin-with-setup!
+  "Once after the app was opened on Today: on to the setup when it is under way or the athlete is new."
+  []
+  (let [{:keys [route sync]} @state]
+    (when (and (:setup sync) (not (:looked? @setup-begun)))
+      (swap! setup-begun assoc :looked? true)
+      (when (and (= :today (:page route)) (empty? (:params route)) (setup-rules/opens? (:setup sync)))
+        (.replace js/location "#/setup")))))
+
+(defn- enter-setup!
+  "On the setup page, once it is known what is done: chooses the step when the address has none, and notes that a new
+  athlete has seen it."
+  []
+  (let [{:keys [route] {facts :setup} :sync} @state]
+    (when (and facts (= :setup (:page route)))
+      (when (and (nil? (:status facts)) (setup-rules/opens? facts) (not (:open? @setup-begun)))
+        (swap! setup-begun assoc :open? true)
+        (setup-answer! [[{:status "open"}] nil]))
+      (when-not (setup/step-of route)
+        (.replace js/location (setup/href (setup/begin facts)))))))
+
 (defn- load-history! [_]
   (-> (js/fetch "/api/history" #js {:method "POST"})
       (.then (fn [_] (poll-sync!)))))
@@ -869,6 +939,8 @@
    :restore-file      restore-file!
    :quit              quit!
    :load-history      load-history!
+   :setup-answer      setup-answer!
+   :setup-gear        setup-gear!
    :backup-started    backup-started!
    :set-theme         (fn [[choice]] (set-theme! choice))
    :heat-show         (heat-setting :heat-show)
@@ -995,7 +1067,7 @@
 (defn- calendar-view? [{:keys [route]}]
   (and (= :plan (:page route)) (= "calendar" (plan/view-of route))))
 
-(defn view [{:keys [route loading] :as s}]
+(defn- shell "Every page but the guided setup: the menu and the page." [{:keys [route loading] :as s}]
   (let [page (:page route)
         items  (nav-items s)
         active (menu-page page items)
@@ -1028,7 +1100,7 @@
         :map        (heatmap/view s)
         :routes     (routes/view s)
         :plan       (plan/view s (urls route))
-        :today      (today/view s)
+        :today      (today/view s (setup/today-card (:sync s)))
         :trends     (trends/view s)
         :athlete    (athlete/view s)
         :coach      (coach/view s)
@@ -1047,6 +1119,9 @@
         :looking-back (looking-back/view s)
         :animations (animations/view s))]]))
 
+(defn view [{:keys [route] :as s}]
+  (if (= :setup (:page route)) (setup/view s) (shell s)))
+
 (defn render! []
   (r/render (js/document.getElementById "app") (view @state)))
 
@@ -1057,7 +1132,7 @@
   [s route]
   ;; an open gear dialog and a guided stretching routine, too, don't wait elsewhere
   (cond-> (-> (assoc s :route route) (update :ui dissoc :flyover :film :gear :eating-day :fuel-test :stretch-play
-                                                     :stretch-fig :stretch-short?)
+                                                     :stretch-fig :stretch-short? :setup)
               ;; nor the mistake a figure shows, an old error or an exercise being edited
               (update-in [:ui :strength] dissoc :fig :error :edit :adding))
     ;; a planned session opens the one it is; what was chosen on the Strength page holds while the athlete is on it
@@ -1075,9 +1150,14 @@
         route  (parse-route (.-hash js/location))]
     (swap! state enter-route route)
     (when (and (= :routes (:page route)) (not= :routes before)) (route-page/enter!))
+    (when (= :setup (:page route))
+      (enter-setup!)
+      ;; what was done on another page since the last look
+      (when (not= :setup before) (poll-sync!)))
     (when (= :strength (:page route)) (strength-page/enter!))
     ;; a tap saves the whole list, so it begins from what the other devices saved
-    (when (arrange/editing? route) (load-layout!)))
+    (when (or (arrange/editing? route) (and (= :setup (:page route)) (= "today" (setup/step-of route))))
+      (load-layout!)))
   (load-route!))
 
 (defn ^:dev/after-load reload! [] (render!))
@@ -1091,6 +1171,7 @@
   (.addEventListener js/window "keydown"
                      #(when (= "Escape" (.-key %))
                         (cond (get-in @state [:ui :gear])              (handle [:set-in-ui :gear nil])
+                              (get-in @state [:ui :setup :feature])   (handle setup/close-feature)
                               (get-in @state [:route :params :vital]) (handle [:set-param :vital nil]))))
   (calendar/install! state fetch!)
   (route-page/install! state)

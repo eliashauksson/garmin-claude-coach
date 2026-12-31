@@ -52,7 +52,7 @@
   "Before Garmin or Claude is connected. Not on Today or Settings,
   whose setup checklist and connect cards say the same."
   [{:keys [setup admin admin_name]} page]
-  (when (and setup (not (#{:today :settings} page)))
+  (when (and setup (not (#{:today :settings :setup} page)))
     (list
      (when (false? (:garmin setup))
        (banner "warn" (t "Garmin isn't connected yet")
@@ -126,7 +126,8 @@
       (banner "critical" (t "Can't reach the coach server")
               (t "It may have stopped. Open the app again from its shortcut (or run make run); this page reconnects by itself.")))
     :else
-    (list (when (:translating sync)
+    ;; not in the guided setup: whoever starts has no texts of Claude yet
+    (list (when (and (:translating sync) (not= :setup (:page route)))
             [:div.sub.translating {:role "status"} [:span.spinner {:aria-hidden "true"}] " "
              (t "Claude's texts are being translated; they appear here when done.")])
           (connect-banners sync (:page route))

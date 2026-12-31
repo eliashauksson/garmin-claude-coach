@@ -19,6 +19,7 @@
             [coach.planner :as planner]
             [coach.readiness-estimate :as readiness-estimate]
             [coach.season :as season]
+            [coach.setup-data :as setup-data]
             [coach.sync :as sync]
             [coach.sync.sources :as sources]))
 
@@ -123,9 +124,9 @@
   "Runs `f` with a Garmin source in the background unless a sync or history
   load is already running (one Garmin session at a time), and records the
   result like a sync. `job` names it (\"sync\" or \"history\"); `after` runs
-  on success and may add to the result. Nothing starts before Garmin is
+  on success and may add to the result, `then` once a successful job has ended. Nothing starts before Garmin is
   connected. Returns the state."
-  [ds job f & [after]]
+  [ds job f & [after then]]
   (if-not (auth/connected?)
     @sync-state
     (let [[old _] (swap-vals! sync-state #(if (:running %) % (assoc % :running true :job job
@@ -153,7 +154,8 @@
                  result (assoc result :finished_at done)]
              (try (sync/record-result! ds result) (catch Throwable _))
              (swap! sync-state assoc :running false :job nil :finished_at done :last_result result
-                    :last_ok (if (:ok result) done (:last_ok @sync-state)))))))
+                    :last_ok (if (:ok result) done (:last_ok @sync-state)))
+             (when (and then (:ok result)) (then))))))
       @sync-state)))
 
 (defn run-coros-sync!
@@ -180,6 +182,12 @@
              (notes-soon! ds)))))
       @sync-state)))
 
+(defn run-history!
+  "Loads everything before the first sync (coach.sync/load-history!)."
+  [ds]
+  (run-job! ds "history" #(sync/load-history! % ds {:on-plan-weeks (fn [] (setup-data/weeks-arrived! ds))})
+            (fn [result] (looking-back-soon! ds) result)))
+
 (defn run-sync!
   "Starts an incremental sync unless one is running. Returns the state.
   Without a Garmin login only the Coros rides sync (when connected)."
@@ -204,13 +212,9 @@
                   (costs/limit-reached ds) (assoc result :plan_check_skipped "Claude spending limit reached")
                   :else (try (athlete-chat/await-summary!)
                              (assoc result :proposals (:proposed (planner/check! ds)))
-                             (catch Throwable e (assoc result :plan_check_error (ex-message e)))))))))
-
-(defn run-history!
-  "Loads everything before the first sync (coach.sync/load-history!)."
-  [ds]
-  (run-job! ds "history" #(sync/load-history! % ds)
-            (fn [result] (looking-back-soon! ds) result)))
+                             (catch Throwable e (assoc result :plan_check_error (ex-message e))))))
+              ;; the guided setup promises the older weeks without a click
+              #(if (setup-data/load-history? ds) (run-history! ds) (setup-data/weeks-arrived! ds)))))
 
 (defn load-sync-state!
   "After a restart: the last recorded result, so a failure is still shown."

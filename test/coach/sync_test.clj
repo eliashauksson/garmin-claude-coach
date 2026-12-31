@@ -1,9 +1,11 @@
 (ns coach.sync-test
   (:require [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
+            [coach.analysis :as analysis]
             [coach.db :as db]
             [coach.garmin-mcp :as gm]
             [coach.mcp :as mcp]
+            [coach.season :as season]
             [coach.source :as source]
             [coach.sync :as sync]
             [coach.sync.sources :as sources]
@@ -318,3 +320,100 @@
       (db/save-laps! ds 1 {:laps lap :raw {}})
       (sources/drop-activity! ds 1)
       (is (nil? (db/load-laps ds 1))))))
+
+;; ---------------------------------------------------------------------------
+;; A new athlete's first load: the weeks a plan builds on come first
+
+;; an hour's run every 7th day and a resting heart rate, from `first-day` on
+(defrecord WholeSource [first-day]
+  source/DataSource
+  (fetch-activities [_ start end]
+    (for [a (source/fetch-activities (->HistorySource first-day) start end)]
+      (assoc a :avg_hr 140 :max_hr 160 :duration_s 3600 :moving_s 3600 :distance_m 10000)))
+  (fetch-activity [_ id] {:id id})
+  (fetch-wellness [_ start end] (source/fetch-wellness (->HistorySource first-day) start end))
+  (fetch-streams [_ _] {:t (vec (range 0 3601 5)) :hr (vec (repeat 721 140))})
+  (fetch-thresholds [_]
+    {:thresholds [{:sport "all" :kind "lthr" :value 170 :measured_on "2020-01-01"}
+                  {:sport "all" :kind "max_hr" :value 190 :measured_on "2020-01-01"}] :sex "MALE"})
+  (fetch-intraday [_ date] {:date date :raw {}})
+  (fetch-vo2max [_ _ _] [])
+  (fetch-load-trend [_ _ _] [])
+  (fetch-training-status [_ _] nil)
+  (fetch-race-predictions [_] nil)
+  (fetch-endurance [_ _] nil)
+  (fetch-sleep-need [_ _] nil))
+
+(defn- load-in-steps!
+  "Loads a history of 40 weeks with (load! source ds); returns [ds stages]: what was there each time `on-plan-weeks` was
+  called."
+  [load!]
+  (let [ds     (temp-ds)
+        today  (season/today)
+        src    (->WholeSource (season/add-days today (* -7 40)))
+        stages (atom [])]
+    (binding [*out* (java.io.StringWriter.)]
+      (sync/incremental! src ds)
+      (load! src ds #(swap! stages conj {:from    (db/get-state ds :backfill_before)
+                                         :ready   (sync/plan-weeks-loaded? ds)
+                                         :without-seconds
+                                         (count (db/query ds ["SELECT id FROM activities WHERE id NOT IN
+                                                               (SELECT activity_id FROM activity_streams)"]))
+                                         :history (sync/history-complete? ds)})))
+    [ds @stages]))
+
+(defn- what-is-stored [ds]
+  [(db/query ds ["SELECT id, date FROM activities ORDER BY id"])
+   (db/query ds ["SELECT activity_id, tss FROM activity_metrics ORDER BY activity_id"])
+   (db/query ds ["SELECT date FROM daily_wellness WHERE rhr = 50 ORDER BY date"])])
+
+(deftest the-weeks-a-plan-builds-on-come-first
+  (is (= 0.95 (/ (Math/round (* 100 (- 1 (Math/exp (/ (* -7.0 sync/plan-weeks) 42))))) 100.0))
+      "today's fitness is at 95 % of its value")
+  (let [today        (season/today)
+        load!        (fn [src ds f] (sync/load-history! src ds {:on-plan-weeks f}))
+        [ds stages]  (load-in-steps! load!)
+        [{:keys [from ready history without-seconds]}] stages]
+    (is (= 1 (count stages)))
+    (is (true? ready) "loaded and scored")
+    (is (= 0 without-seconds) "from their per-second data")
+    (is (false? history) "the older years are still to come")
+    (is (<= 126 (season/days-between from today) (+ 126 28)) "18 weeks, and no more than one piece of 28 days on top")
+    (is (= (season/add-days today -280) (sync/earliest-date ds)) "then all 40")
+    (is (true? (sync/history-loaded? ds)))
+    (testing "Garmin refuses after the last activity: not at its end, though every activity is there"
+      (let [stopped (temp-ds)
+            src     (->WholeSource (season/add-days today -30))]
+        (binding [*out* (java.io.StringWriter.)]
+          (sync/incremental! src stopped)
+          (with-redefs [sync/sync-vo2max! (fn [& _] (throw (ex-info "too many requests" {})))]
+            (is (thrown? clojure.lang.ExceptionInfo (sync/load-history! src stopped))))
+          (is (= [true false] [(sync/history-complete? stopped) (sync/history-loaded? stopped)])))))
+    (testing "the same in the end as loading everything first and scoring it after"
+      (let [[whole] (load-in-steps! (fn [src ds _]
+                                      (sync/backfill! src ds)
+                                      (sync/sync-streams! src ds)
+                                      (analysis/compute-metrics! ds)))]
+        (is (= (what-is-stored whole) (what-is-stored ds)))))
+    (testing "stopped in between and resumed: the same in the end"
+      (let [[resumed stages] (load-in-steps! (fn [src ds f]
+                                               (sync/backfill! src ds {:max-chunks 2})
+                                               (is (false? (sync/plan-weeks-loaded? ds)))
+                                               (is (thrown? clojure.lang.ExceptionInfo
+                                                            (sync/load-history! src ds {:on-plan-weeks
+                                                                                        #(throw (ex-info "stop" {}))})))
+                                               (load! src ds f)))]
+        (is (= 1 (count stages)))
+        (is (= 40 (count (second (what-is-stored ds)))) "one run a week, each scored")
+        (is (every? :tss (second (what-is-stored ds))))
+        (is (= (what-is-stored ds) (what-is-stored resumed)))))))
+
+(deftest a-week-without-scores-is-not-ready
+  (let [ds (temp-ds)
+        t  (season/today)]
+    (db/set-state! ds :history_complete "true")
+    (is (true? (sync/plan-weeks-loaded? ds)))
+    (db/upsert-activities! ds [{:id 1 :date (season/add-days t -127) :sport "running" :raw {}}])
+    (is (true? (sync/plan-weeks-loaded? ds)) "older than the 126 days")
+    (db/upsert-activities! ds [{:id 2 :date (season/add-days t -126) :sport "running" :raw {}}])
+    (is (false? (sync/plan-weeks-loaded? ds)))))
