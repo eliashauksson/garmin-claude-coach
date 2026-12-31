@@ -1,7 +1,6 @@
-**Draft, not approved.**
-
 # S40 plan: A guided setup for every new user
 
+Approved by user: 2026-12-31 ("the rest is actually good. I like it"), without the three pictures on the welcome page.
 Planned by: Opus 5.6, 2026-12-30. Follows S14 (first interview), S36 (own menu and Today).
 
 ## Goal
