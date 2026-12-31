@@ -38,7 +38,7 @@
       (let [s (setup-data/overview ds)]
         (is (= {:garmin true :coros false :claude true :synced false :history false :weeks false :athlete true
                 :season false :season_running false :plan_waits false :strength false :eating false :woman false
-                :cycle false :gear false :no_stretching false :status nil :marks {} :hidden false}
+                :cycle false :gear false :no_stretching false :plan_error nil :status nil :marks {} :hidden false}
                (dissoc s :admin))))
       (db/set-state! ds :sex_override "FEMALE")
       (db/set-state! ds :eating "true")
@@ -115,6 +115,8 @@
       (setup-data/change! ds {:status "open"})
       (is (true? (setup-data/load-history? ds)))
       (db/set-state! ds :history_complete "true")
+      (is (true? (setup-data/load-history? ds)) "all activities, but not yet the older VO2 max")
+      (db/set-state! ds :history_loaded "true")
       (is (false? (setup-data/load-history? ds))))))
 
 (deftest a-plan-made-elsewhere-meanwhile-stays
@@ -126,6 +128,27 @@
       (setup-data/weeks-arrived! ds)
       (is (= 0 @drafted) "no second one in its place")
       (is (false? (:plan_waits (setup-data/overview ds))) "and the wish has ended"))))
+
+(deftest a-waiting-plan-is-not-lost-without-a-word
+  (with-athlete-of
+    (fn [ds drafted]
+      (setup-data/request-plan! ds false)
+      (db/set-state! ds :backfill_before (season/add-days (season/today) -126))
+      (testing "stopped while Claude still writes the overview: the wish is there at the next start"
+        (with-redefs [athlete-chat/await-summary! #(throw (Error. "stopped"))]
+          (is (thrown? Error (setup-data/weeks-arrived! ds))))
+        (is (true? (:plan_waits (setup-data/overview ds)))))
+      (testing "the goal is gone: the page says why"
+        (with-redefs [season-plan/target! #(throw (ex-info "no race date" {}))]
+          (setup-data/weeks-arrived! ds))
+        (is (= 0 @drafted))
+        (is (= [false "no race date"] ((juxt :plan_waits :plan_error) (setup-data/overview ds)))))
+      (testing "until the next try"
+        (db/set-state! ds :backfill_before (season/today))
+        (is (= [true nil] ((juxt :plan_waits :plan_error) (setup-data/request-plan! ds false))))
+        (db/set-state! ds :backfill_before (season/add-days (season/today) -126))
+        (is (nil? (:plan_error (setup-data/request-plan! ds false))))
+        (is (= 1 @drafted))))))
 
 (deftest each-athlete-has-their-own-answers
   (with-athlete-of

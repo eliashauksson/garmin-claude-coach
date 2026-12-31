@@ -31,7 +31,7 @@
 
 (defn urls [route sync]
   (case (step-of route)
-    "claude"     (when (settings/admin? sync) [settings/key-url])
+    "claude"     (when-not (false? (:admin sync)) [settings/key-url]) ; `sync` is nil until its first answer
     "you"        [athlete/url settings/profile-url]
     "strength"   [strength/url]
     "stretching" [stretching/url]
@@ -57,6 +57,12 @@
 (defn- head [title lead] [:div.gs-head {:replicant/key "head"} [:h1 title] [:p.gs-lead lead]])
 
 (defn- answer "The action that saves `changes` and goes to `to`." [changes to] [:setup-answer changes to])
+
+(defn- leaving
+  "The change with which the setup ends. None for an athlete from before it who only looks: a status would offer them all
+  steps on Today and load their history."
+  [{:keys [status]}]
+  (when (= "open" status) [{:status "left"}]))
 
 (defn- foot
   "Back, and the ways on. `next`: {:label :changes} for a step that is done by saying so; without it Continue waits
@@ -130,7 +136,7 @@
                      (t "With a plan that includes strength, stretching and eating")))
      (settings/language-card (settings/admin? sync))
      [:div.gs-foot {:replicant/key "foot"}
-      [:button.gs-text {:type "button" :on {:click [(answer [{:status "left"}] "#/")]}} (t "Look around first")]
+      [:button.gs-text {:type "button" :on {:click [(answer (leaving (:setup sync)) "#/")]}} (t "Look around first")]
       [:span.sp]
       [:a.btn-ink.inline.gs-go {:href (href "watch") :on {:click [[:scroll-top]]}} (t "Start")]])))
 
@@ -219,7 +225,7 @@
                 (sessions-block sport (:sessions program))
                 [:div.gs-buttons (link (t "Change the program"))])
 
-       (= "running" status)
+       (= "writing" status)
        (ui/card {:replicant/key "waits"}
                 [:b [:span.spinner-inline {:aria-hidden "true"}] (t "Claude is working on your program")]
                 [:p.sub (t "This takes about a minute. Go on meanwhile; you find it here afterwards.")])
@@ -257,7 +263,7 @@
                     [:button.btn-ghost {:type "button" :disabled busy? :on {:click [[:strength :ask equipment]]}}
                      (t "Let Claude fit it")])])))
      (when error [:div.error {:replicant/key "error"} error])
-     (foot (:setup sync) "strength" {:ready? (= "running" status)}))))
+     (foot (:setup sync) "strength" {:ready? (= "writing" status)}))))
 
 (defn- stretching-step [{:keys [data sync]}]
   (let [{:keys [sport prefs] :as d} (get data stretching/url)
@@ -346,7 +352,7 @@
                                        :else (t "Short routines, unless you switch them off"))))])
 
 (defn- plan-step [{:keys [data sync] ui-state :ui}]
-  (let [{:keys [athlete claude weeks plan_waits season_running] :as s} (:setup sync)
+  (let [{:keys [athlete claude weeks plan_waits plan_error season_running] :as s} (:setup sync)
         {:keys [status error plan] :as d} (get data season/url)
         {:keys [busy?]} (:setup ui-state)
         ready?   (seq (:weeks (:response plan)))
@@ -364,7 +370,8 @@
        (ui/card {:replicant/key "create"}
                 [:h2.section-title (t "What the coach knows")]
                 (plan-knows s)
-                (when (and (= "failed" status) (not running?)) [:div.error (t "Drafting failed: {0}" error)])
+                (when-let [why (when-not (or running? plan_waits) (or plan_error (when (= "failed" status) error)))]
+                  [:div.error (t "Drafting failed: {0}" why)])
                 (cond
                   running?
                   (list
@@ -466,7 +473,7 @@
       [:a.btn-ghost {:href (href (setup/neighbour s "features" -1)) :on {:click [[:scroll-top]]}} (t "Back")]
       [:span.sp]
       [:button.btn-ink.gs-go {:type "button"
-                              :on {:click [(answer [{:step "features" :mark "done"} {:status "left"}] "#/")]}}
+                              :on {:click [(answer (into [{:step "features" :mark "done"}] (leaving s)) "#/")]}}
        (t "Finish")]])))
 
 (def close-feature [:set-in-ui :setup :feature nil])
@@ -503,10 +510,10 @@
   (let [{:keys [status] :as facts} (:setup sync)
         step   (step-of route)
         shown  (when facts (setup/shown facts))
-        n      (inc (count (take-while #(not= step (:id %)) shown)))
+        n      (inc (count (setup/before facts step)))
         menu?  (get-in ui-state [:setup :menu?])
         leave  [:button.gs-text {:type "button"
-                                   :on {:click [(answer (when (= "open" status) [{:status "left"}]) "#/")]}}
+                                   :on {:click [(answer (leaving facts) "#/")]}}
                 (if (= "open" status) (t "Finish later") (t "Close"))]]
     [:div.gs
      [:header.gs-top

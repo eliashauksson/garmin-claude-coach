@@ -380,6 +380,15 @@
     (is (false? history) "the older years are still to come")
     (is (<= 126 (season/days-between from today) (+ 126 28)) "18 weeks, and no more than one piece of 28 days on top")
     (is (= (season/add-days today -280) (sync/earliest-date ds)) "then all 40")
+    (is (true? (sync/history-loaded? ds)))
+    (testing "Garmin refuses after the last activity: not at its end, though every activity is there"
+      (let [stopped (temp-ds)
+            src     (->WholeSource (season/add-days today -30))]
+        (binding [*out* (java.io.StringWriter.)]
+          (sync/incremental! src stopped)
+          (with-redefs [sync/sync-vo2max! (fn [& _] (throw (ex-info "too many requests" {})))]
+            (is (thrown? clojure.lang.ExceptionInfo (sync/load-history! src stopped))))
+          (is (= [true false] [(sync/history-complete? stopped) (sync/history-loaded? stopped)])))))
     (testing "the same in the end as loading everything first and scoring it after"
       (let [[whole] (load-in-steps! (fn [src ds _]
                                       (sync/backfill! src ds)

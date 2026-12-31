@@ -34,7 +34,7 @@
 (defn overview
   "The :setup of /api/sync: what exists already and what the athlete answered (coach.setup)."
   [ds]
-  (let [{:keys [status marks hidden plan]} (kept ds)
+  (let [{:keys [status marks hidden plan plan_error]} (kept ds)
         {:keys [sex cycle_tracking]} (cycle-data/profile ds)]
     {:garmin  (auth/connected?)
      :coros   (coros-auth/connected?)
@@ -47,6 +47,7 @@
      :season  (some? (plan/latest-season-plan ds "ready"))
      :season_running (some? (plan/latest-season-plan ds "running"))
      :plan_waits (= "waits" plan)
+     :plan_error plan_error
      :strength (some? (strength-data/active ds))
      :eating  (eating-data/on? ds)
      :woman   (= "FEMALE" sex)
@@ -78,26 +79,31 @@
   (season-plan/target!)
   (locking change-lock
     (if (or now? (weeks-loaded? ds))
-      (do (keep! ds (dissoc (kept ds) :plan)) (season-plan/draft! ds))
-      (keep! ds (assoc (kept ds) :plan "waits"))))
+      (do (keep! ds (dissoc (kept ds) :plan :plan_error)) (season-plan/draft! ds))
+      (keep! ds (-> (kept ds) (dissoc :plan_error) (assoc :plan "waits")))))
   (overview ds))
+
+(defn- waits? [ds] (= "waits" (:plan (kept ds))))
 
 (defn weeks-arrived!
   "Called by the history load and after a sync: drafts the season plan that waits, once the weeks of `sync/plan-weeks`
-  are there. A plan made meanwhile on another page stays, and the wish ends."
+  are there. The wish stays until then, also over a restart; what keeps the plan from being made is kept for the page.
+  A plan made meanwhile on another page stays, and the wish ends."
   [ds]
-  (when (locking change-lock
-          (when (and (= "waits" (:plan (kept ds))) (weeks-loaded? ds))
-            (keep! ds (dissoc (kept ds) :plan))
-            (not (some #(plan/latest-season-plan ds %) ["ready" "running"]))))
+  (when (and (waits? ds) (weeks-loaded? ds))
     (try (athlete-chat/await-summary!)
-         (season-plan/target!)
-         (season-plan/draft! ds)
-         ;; the athlete file was removed meanwhile: the page offers the button again
-         (catch clojure.lang.ExceptionInfo e (println "The waiting season plan can't be drafted:" (ex-message e))))))
+         (locking change-lock
+           (when (waits? ds)
+             (when-not (some #(plan/latest-season-plan ds %) ["ready" "running"])
+               (season-plan/target!)
+               (season-plan/draft! ds))
+             (keep! ds (dissoc (kept ds) :plan))))
+         (catch clojure.lang.ExceptionInfo e ; the goal was removed from the file meanwhile
+           (locking change-lock
+             (keep! ds (-> (kept ds) (dissoc :plan) (assoc :plan_error (ex-message e)))))))))
 
 (defn load-history?
   "Whether to go on with the history after a sync, without a click: for whoever came through the guided setup, or whose
   season plan waits for it."
   [ds]
-  (and (or (status ds) (= "waits" (:plan (kept ds)))) (not (sync/history-complete? ds))))
+  (and (or (status ds) (waits? ds)) (not (sync/history-loaded? ds))))

@@ -98,3 +98,6 @@ Notifications, a tour with arrows over the pages, changes to the interview's que
 - The hint "only the last 4 weeks are loaded" on the Athlete page now goes once the 18 weeks are there.
 - `/api/setup` has only PUT: the page reads the setup from `/api/sync`, which it polls anyway.
 - A season plan made on another page while one waits ends the wish: no second plan replaces it.
+- The older years count as loaded only at the end of `load-history!` (`history-loaded?`), not after the backfill, so that a refusal by Garmin in
+  between is made up for after the next sync.
+- An athlete from before the setup may look through it without getting a status: only that switches on the optional steps on Today and the history load.

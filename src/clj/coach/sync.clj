@@ -478,7 +478,14 @@
   (sync-streams! src ds)
   (analysis/compute-metrics! ds)
   (analysis/update-eftp! ds)
+  (db/set-state! ds :history_loaded "true")
   :complete)
+
+(defn history-loaded?
+  "Whether `load-history!` has once come to its end. `history-complete?` is true earlier, after the backfill, when VO2 max
+  and the load trend of the older years are still to come."
+  [ds]
+  (= "true" (db/get-state ds :history_loaded)))
 
 (defn history-status
   "For the dashboard: how far the history goes back and what's left."

@@ -223,8 +223,9 @@
     (when (and translating (not (:translating s)))
       (refresh!))
     ;; a sync ended since the last poll (also one shorter than the interval)
-    (when (and (not (:running s))
-               (or was (and done (not= done (:finished_at s)))))
+    ;; (after a new athlete's first sync the history load follows at once, so `:running` may never be seen false)
+    (when (or (and was (not (:running s)))
+              (and (or was done) (:finished_at s) (not= done (:finished_at s))))
       ;; new data: drop the cache and reload this page. The sidebar's backup
       ;; status isn't page data: keep it, and refresh it (a sync can make the
       ;; day's backup)
@@ -1154,7 +1155,8 @@
       (when (not= :setup before) (poll-sync!)))
     (when (= :strength (:page route)) (strength-page/enter!))
     ;; a tap saves the whole list, so it begins from what the other devices saved
-    (when (arrange/editing? route) (load-layout!)))
+    (when (or (arrange/editing? route) (and (= :setup (:page route)) (= "today" (setup/step-of route))))
+      (load-layout!)))
   (load-route!))
 
 (defn ^:dev/after-load reload! [] (render!))

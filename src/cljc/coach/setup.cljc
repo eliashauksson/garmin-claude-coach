@@ -65,10 +65,18 @@
   [{:keys [status athlete season season_running]}]
   (or (= "open" status) (and (nil? status) (not athlete) (not season) (not season_running))))
 
-(defn neighbour "The id of the step `n` places from `id`, nil past the ends." [s id n]
-  (let [all (mapv :id (shown s))
-        i   (count (take-while #(not= id %) all))]
-    (get all (+ i n))))
+(defn before
+  "The ids of the steps this athlete sees before `id`, which needn't be one of them: the page may still be on a step that
+  has just gone (Claude, once the main athlete has added the key)."
+  [s id]
+  (let [earlier (set (take-while #(not= id %) ids))]
+    (filterv earlier (map :id (shown s)))))
+
+(defn neighbour "The id of the step after `id` (`n` 1) or before it (-1), nil past the ends." [s id n]
+  (let [earlier (before s id)]
+    (if (neg? n)
+      (peek earlier)
+      (first (remove (conj (set earlier) id) (map :id (shown s)))))))
 
 (defn first-open "Where to go on: the first step that is neither done nor answered, else the features." [s]
   (or (some #(when-not (state-of s (:id %)) (:id %)) (shown s)) "features"))

@@ -58,7 +58,11 @@
   (is (= "plan" (setup/neighbour new-athlete "eating" 1)) "no cycle step for a man")
   (is (= "cycle" (setup/neighbour (assoc new-athlete :woman true) "eating" 1)))
   (is (nil? (setup/neighbour new-athlete "watch" -1)))
-  (is (nil? (setup/neighbour new-athlete "features" 1))))
+  (is (nil? (setup/neighbour new-athlete "features" 1)))
+  (testing "from a step that has just gone: another athlete's Claude, once the main athlete has added the key"
+    (let [s (assoc new-athlete :admin false :claude true)]
+      (is (= ["watch" "you"] [(setup/neighbour s "claude" -1) (setup/neighbour s "claude" 1)]))
+      (is (= ["watch"] (setup/before s "claude"))))))
 
 (deftest the-answers
   (let [kept {:status "open" :marks {:strength "later"}}]
