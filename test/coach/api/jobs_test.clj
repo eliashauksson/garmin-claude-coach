@@ -110,3 +110,29 @@
         (with-redefs [setup-data/load-history? (constantly false)]
           (jobs/run-sync! ds)
           (is (= ["sync" :plan] @ran)))))))
+
+(deftest what-follows-a-job-starts-once-it-has-ended
+  (let [dir (.toFile (java.nio.file.Files/createTempDirectory
+                      "coach-jobs" (make-array java.nio.file.attribute.FileAttribute 0)))
+        ran (atom [])
+        run (fn [f] (context/with-athlete "cleo"
+                      #(jobs/run-job! nil "sync" f nil
+                                      (fn [] (swap! ran conj (:running @jobs/sync-state))
+                                        (jobs/run-job! nil "history" (fn [_] (swap! ran conj :history)))))))
+        ended? (fn [] (context/with-athlete "cleo" #(not (:running @jobs/sync-state))))]
+    (with-redefs [paths/app-dir         (constantly dir)
+                  auth/connected?       (constantly true)
+                  coros-auth/connected? (constantly false)
+                  backup/daily!         (constantly nil)
+                  sync/record-result!   (constantly nil)
+                  garmin/start!         (constantly :client)
+                  garmin/stop!          (constantly nil)]
+      (binding [*out* (java.io.StringWriter.)]
+        (run (fn [_] (throw (ex-info "made-up failure" {}))))
+        (is (until ended?))
+        (Thread/sleep 100)
+        (is (= [] @ran) "nothing follows a job that failed")
+        (run (fn [_] nil))
+        (is (until #(= 2 (count @ran))))
+        (is (= [false :history] @ran) "the next job isn't turned away as one that comes while another runs")
+        (is (until ended?))))))

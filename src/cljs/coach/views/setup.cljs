@@ -139,7 +139,7 @@
    (head (t "Connect your watch")
          (t "The coach plans from what you really do: your training, sleep and recovery."))
    [:div.gs-stack {:replicant/key "cards"}
-    (settings/garmin-card sync (get-in s [:ui :garmin-login]))
+    (settings/garmin-card (assoc sync :in-setup? true) (get-in s [:ui :garmin-login]))
     (settings/coros-card sync (get-in s [:ui :coros]))]
    (foot (:setup sync) "watch")))
 
@@ -178,7 +178,7 @@
         [:div {:replicant/key "file" :style {:display "contents"}}
          (athlete/card a (dissoc (:athlete ui-state) :ready?) sync (href "claude"))]))
      ;; only where Garmin doesn't say it: it decides if the cycle step is offered
-     (when (and profile (not= "garmin" (:sex_source profile)))
+     (when (and profile (not (:garmin_sex profile)))
        (ui/card {}
                 [:div.lab (t "Profile")]
                 (settings/put-choice (:sex profile) [["MALE" (t "Male") {:sex "MALE"}]
@@ -333,7 +333,7 @@
              [:p.sub (t "Next, the coach plans your first two weeks. They wait for your yes on the Plan page.")]
              [:div.gs-buttons [:a.btn-ghost {:href "#/plan"} (t "Open the Plan page")]])))
 
-(defn- plan-knows [{:keys [garmin coros weeks athlete strength marks]}]
+(defn- plan-knows [{:keys [garmin coros weeks athlete strength marks no_stretching]}]
   [:dl.gs-known
    (known-row (t "Your goal and time") (if athlete (t "In your athlete file") (t "Not told yet")))
    (known-row (t "Your watch") (cond (and garmin weeks) (t "Your last 18 weeks")
@@ -342,7 +342,7 @@
                                      :else              (t "Not connected")))
    (known-row (t "Strength") (if strength (t "Two sessions a week") (t "Not set up")) (when-not strength "strength"))
    (let [on? (= "done" (:stretching marks))]
-     (known-row (t "Stretching") (cond on? (t "Short routines") (= "no" (:stretching marks)) (t "Not for me")
+     (known-row (t "Stretching") (cond no_stretching (t "Not for me") on? (t "Short routines")
                                        :else (t "Short routines, unless you switch them off"))))])
 
 (defn- plan-step [{:keys [data sync] ui-state :ui}]
@@ -405,13 +405,14 @@
 
 (defn- gear-step [{:keys [data sync] ui-state :ui}]
   (let [d      (get data gear/url)
-        there  (remove :retired_at (:gear d))
+        there  (remove :retired (:gear d))
         chosen (or (get-in ui-state [:setup :gear]) #{})
         bodies (for [[i [kind use label unit]] (map-indexed vector gear-choices) :when (chosen i)]
-                 {:kind kind :use use :name (t label) :unit unit :km 0
-                  ;; the first of its kind gets the new activities
-                  :default (and (not-any? #(= kind (:kind %)) there)
-                                (= i (first (filter #(= kind (first (gear-choices %))) (sort chosen)))))})]
+                 [i
+                  {:kind kind :use use :name (t label) :unit unit :km 0
+                   ;; the first of its kind gets the new activities
+                   :default (and (not-any? #(= kind (:kind %)) there)
+                                 (= i (first (filter #(= kind (first (gear-choices %))) (sort chosen)))))}])]
     (list
      (head (t "Bikes and shoes")
            (t "The app counts the kilometres and tells you when a chain or a pair of shoes is due."))

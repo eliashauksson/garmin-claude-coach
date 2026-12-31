@@ -6,6 +6,7 @@
             [coach.claude :as claude]
             [coach.coros-auth :as coros-auth]
             [coach.db :as db]
+            [coach.plan :as plan]
             [coach.season :as season]
             [coach.season-plan :as season-plan]
             [coach.setup-data :as setup-data]
@@ -37,7 +38,7 @@
       (let [s (setup-data/overview ds)]
         (is (= {:garmin true :coros false :claude true :synced false :history false :weeks false :athlete true
                 :season false :season_running false :plan_waits false :strength false :eating false :woman false
-                :cycle false :gear false :status nil :marks {} :hidden false}
+                :cycle false :gear false :no_stretching false :status nil :marks {} :hidden false}
                (dissoc s :admin))))
       (db/set-state! ds :sex_override "FEMALE")
       (db/set-state! ds :eating "true")
@@ -64,8 +65,15 @@
       (setup-data/change! ds {:step "stretching" :mark "no"})
       (is (true? (:off (stretching-data/prefs ds))))
       (is (= ["calves"] (:stiff (stretching-data/prefs ds))) "what was chosen stays")
+      (is (true? (:no_stretching (setup-data/overview ds))))
       (setup-data/change! ds {:step "stretching" :mark "later"})
-      (is (nil? (:off (stretching-data/prefs ds)))))))
+      (is (nil? (:off (stretching-data/prefs ds))) "the refusal is taken back")
+      (testing "switched off on the Stretching page"
+        (stretching-data/change! ds {:change "off" :on true})
+        (setup-data/change! ds {:step "stretching" :mark "later"})
+        (is (true? (:off (stretching-data/prefs ds))) "later leaves it")
+        (is (false? (:no_stretching (setup-data/change! ds {:step "stretching" :mark "done"})))
+            "wanting them doesn't")))))
 
 (deftest the-season-plan-waits-for-the-weeks
   (with-athlete-of
@@ -100,7 +108,29 @@
   (with-athlete-of
     (fn [ds _]
       (is (false? (setup-data/load-history? ds)) "an athlete from before it still presses Load")
+      (setup-data/request-plan! ds false)
+      (is (true? (setup-data/load-history? ds)) "unless their season plan waits for the weeks")
+      (setup-data/request-plan! ds true)
+      (is (false? (setup-data/load-history? ds)))
       (setup-data/change! ds {:status "open"})
       (is (true? (setup-data/load-history? ds)))
       (db/set-state! ds :history_complete "true")
       (is (false? (setup-data/load-history? ds))))))
+
+(deftest a-plan-made-elsewhere-meanwhile-stays
+  (with-athlete-of
+    (fn [ds drafted]
+      (is (true? (:plan_waits (setup-data/request-plan! ds false))))
+      (plan/create-season-plan! ds nil (season/monday (season/today)) "made-up model" nil)
+      (db/set-state! ds :backfill_before (season/add-days (season/today) -126))
+      (setup-data/weeks-arrived! ds)
+      (is (= 0 @drafted) "no second one in its place")
+      (is (false? (:plan_waits (setup-data/overview ds))) "and the wish has ended"))))
+
+(deftest each-athlete-has-their-own-answers
+  (with-athlete-of
+    (fn [anna _]
+      (let [ben (temp-ds)]
+        (setup-data/change! anna {:status "left"})
+        (setup-data/change! anna {:step "gear" :mark "no"})
+        (is (= [nil {}] ((juxt :status :marks) (setup-data/overview ben))))))))

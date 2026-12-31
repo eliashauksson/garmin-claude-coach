@@ -1151,7 +1151,7 @@
    "Remove key" "Schlüssel entfernen"
    "Replace key" "Schlüssel ersetzen"
    "Save and test" "Speichern und testen"
-   "So far only the weeks since the first sync. Load full history fetches every activity and health day Garmin has before that, then each activity's per-second data. It can take an hour or two; the dashboard stays usable, and if the app stops it carries on next time." "Bisher nur die Wochen seit der ersten Synchronisierung. «Ganzen Verlauf laden» holt jede Aktivität und jeden Gesundheitstag, die Garmin davor hat, und danach die Sekundendaten jeder Aktivität. Das kann ein bis zwei Stunden dauern; das Dashboard bleibt nutzbar, und wenn die App stoppt, geht es beim nächsten Mal weiter."
+   "Not everything is loaded yet. Load full history fetches every activity and health day Garmin has, then each activity's per-second data. It can take an hour or two; the dashboard stays usable, and if the app stops it carries on next time." "Noch ist nicht alles geladen. «Ganzen Verlauf laden» holt jede Aktivität und jeden Gesundheitstag, die Garmin hat, und danach die Sekundendaten jeder Aktivität. Das kann ein bis zwei Stunden dauern; das Dashboard bleibt nutzbar, und wenn die App stoppt, geht es beim nächsten Mal weiter."
    "Tell the coach about yourself" "Erzähl dem Coach von dir"
    "Test" "Testen"
    "That doesn't look like a Claude API key. It starts with sk-ant- (Claude Console → API keys)." "Das sieht nicht nach einem Claude-API-Schlüssel aus. Er beginnt mit sk-ant- (Claude Console → API keys)."

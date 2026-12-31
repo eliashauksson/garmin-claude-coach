@@ -95,7 +95,7 @@
    "In your athlete file"
    "In deiner Athletendatei"
    "It is only used to offer cycle tracking."
-   "Die Angabe dient nur dazu, dir die Zyklus-Tracking anzubieten."
+   "Die Angabe dient nur dazu, dir das Zyklus-Tracking anzubieten."
    "It makes you stronger for your sport. The coach puts it on days that fit your other training."
    "Es macht dich stärker für deinen Sport. Der Coach legt es auf Tage, die zu deinem übrigen Training passen."
    "Later"

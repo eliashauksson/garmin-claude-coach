@@ -1,6 +1,7 @@
 (ns coach.sync-test
   (:require [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
+            [coach.analysis :as analysis]
             [coach.db :as db]
             [coach.garmin-mcp :as gm]
             [coach.mcp :as mcp]
@@ -355,6 +356,9 @@
       (sync/incremental! src ds)
       (load! src ds #(swap! stages conj {:from    (db/get-state ds :backfill_before)
                                          :ready   (sync/plan-weeks-loaded? ds)
+                                         :without-seconds
+                                         (count (db/query ds ["SELECT id FROM activities WHERE id NOT IN
+                                                               (SELECT activity_id FROM activity_streams)"]))
                                          :history (sync/history-complete? ds)})))
     [ds @stages]))
 
@@ -369,12 +373,19 @@
   (let [today        (season/today)
         load!        (fn [src ds f] (sync/load-history! src ds {:on-plan-weeks f}))
         [ds stages]  (load-in-steps! load!)
-        [{:keys [from ready history]}] stages]
+        [{:keys [from ready history without-seconds]}] stages]
     (is (= 1 (count stages)))
     (is (true? ready) "loaded and scored")
+    (is (= 0 without-seconds) "from their per-second data")
     (is (false? history) "the older years are still to come")
     (is (<= 126 (season/days-between from today) (+ 126 28)) "18 weeks, and no more than one piece of 28 days on top")
     (is (= (season/add-days today -280) (sync/earliest-date ds)) "then all 40")
+    (testing "the same in the end as loading everything first and scoring it after"
+      (let [[whole] (load-in-steps! (fn [src ds _]
+                                      (sync/backfill! src ds)
+                                      (sync/sync-streams! src ds)
+                                      (analysis/compute-metrics! ds)))]
+        (is (= (what-is-stored whole) (what-is-stored ds)))))
     (testing "stopped in between and resumed: the same in the end"
       (let [[resumed stages] (load-in-steps! (fn [src ds f]
                                                (sync/backfill! src ds {:max-chunks 2})

@@ -51,16 +51,18 @@
      :eating  (eating-data/on? ds)
      :woman   (= "FEMALE" sex)
      :cycle   (boolean cycle_tracking)
+     :no_stretching (boolean (:off (stretching-data/prefs ds)))
      :gear    (some? (first (db/query ds ["SELECT 1 AS x FROM gear LIMIT 1"])))
      :status status :marks (or marks {}) :hidden (boolean hidden)}))
 
 (defn change!
-  "One answer of the page (`setup/after`). Declining stretching also keeps routines out of the planned weeks, and any
-  other answer to it lets them in again."
+  "One answer of the page (`setup/after`). Declining stretching also keeps routines out of the planned weeks. Wanting
+  them, or taking the refusal back, lets them in again; \"later\" leaves what was chosen on the Stretching page."
   [ds {:keys [step mark] :as change}]
   (locking change-lock
-    (let [after (or (setup/after (kept ds) change) (throw (ex-info (t "Unknown answer.") {:change change})))]
-      (when (= "stretching" step)
+    (let [before (kept ds)
+          after  (or (setup/after before change) (throw (ex-info (t "Unknown answer.") {:change change})))]
+      (when (and (= "stretching" step) (or (#{"no" "done"} mark) (= "no" (setup/mark before step))))
         (stretching-data/change! ds {:change "off" :on (= "no" mark)}))
       (keep! ds after)))
   (overview ds))
@@ -82,12 +84,12 @@
 
 (defn weeks-arrived!
   "Called by the history load and after a sync: drafts the season plan that waits, once the weeks of `sync/plan-weeks`
-  are there."
+  are there. A plan made meanwhile on another page stays, and the wish ends."
   [ds]
   (when (locking change-lock
           (when (and (= "waits" (:plan (kept ds))) (weeks-loaded? ds))
             (keep! ds (dissoc (kept ds) :plan))
-            true))
+            (not (some #(plan/latest-season-plan ds %) ["ready" "running"]))))
     (try (athlete-chat/await-summary!)
          (season-plan/target!)
          (season-plan/draft! ds)
@@ -95,6 +97,7 @@
          (catch clojure.lang.ExceptionInfo e (println "The waiting season plan can't be drafted:" (ex-message e))))))
 
 (defn load-history?
-  "Whether to go on with the history after a sync, without a click: for whoever came through the guided setup."
+  "Whether to go on with the history after a sync, without a click: for whoever came through the guided setup, or whose
+  season plan waits for it."
   [ds]
-  (and (some? (status ds)) (not (sync/history-complete? ds))))
+  (and (or (status ds) (= "waits" (:plan (kept ds)))) (not (sync/history-complete? ds))))

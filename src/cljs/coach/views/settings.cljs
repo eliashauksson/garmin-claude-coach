@@ -130,11 +130,12 @@
     (ui/status-pill :warn (t "Not connected"))))
 
 (defn- history-section
-  "Loading everything before the first sync, and how far it has got."
-  [{:keys [history running job setup]}]
+  "Loading everything before the first sync, and how far it has got. Not `in-setup?`: there it has its own box, and
+  follows by itself."
+  [{:keys [history running job setup in-setup?]}]
   (let [{:keys [complete loaded_from activities streams_missing]} history
         loading? (and running (= "history" job))]
-    (when (and (:garmin setup) (:synced setup))
+    (when (and (:garmin setup) (:synced setup) (not in-setup?))
       [:div.connect-part
        [:div.lab (t "History")]
        (cond
@@ -148,7 +149,7 @@
          :else
          (list
           [:div.sub {:replicant/key "x"}
-           (t "So far only the weeks since the first sync. Load full history fetches every activity and health day Garmin has before that, then each activity's per-second data. It can take an hour or two; the dashboard stays usable, and if the app stops it carries on next time.")]
+           (t "Not everything is loaded yet. Load full history fetches every activity and health day Garmin has, then each activity's per-second data. It can take an hour or two; the dashboard stays usable, and if the app stops it carries on next time.")]
           [:div {:replicant/key "b"}
            [:button.btn-ink {:disabled running :on {:click [[:load-history]]}} (t "Load full history")]]))])))
 

@@ -810,10 +810,15 @@
                  (load-route! {:force true})
                  (poll-sync!))))))
 
-(defn- setup-gear! "Adds each of `gears`, one after the other." [[gears]]
+(defn- setup-gear!
+  "Adds each of `gears` ([choice gear]), one after the other. What is saved is no longer chosen, so that trying again
+  after an error adds nothing twice."
+  [[gears]]
   (swap! state update-in [:ui :setup] assoc :busy? true :error nil)
-  (-> (reduce (fn [before g] (.then before (fn [_] (post-json gear/url g)))) (js/Promise.resolve) gears)
-      (.then #(swap! state assoc-in [:ui :setup :gear] #{}))
+  (-> (reduce (fn [before [choice g]]
+                (.then before (fn [_] (-> (post-json gear/url g)
+                                          (.then #(swap! state update-in [:ui :setup :gear] disj choice))))))
+              (js/Promise.resolve) gears)
       (.catch #(swap! state assoc-in [:ui :setup :error] (t "Error: {0}" (.-message %))))
       (.then (fn [_] (swap! state assoc-in [:ui :setup :busy?] false) (refresh!)))))
 
