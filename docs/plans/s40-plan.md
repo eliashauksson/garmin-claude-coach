@@ -86,3 +86,13 @@ from the made-up data, in the app itself.
 ## Out of scope
 
 Notifications, a tour with arrows over the pages, changes to the interview's questions, a setup for athletes who are already there beyond the row under More.
+
+## Execute notes
+
+- Three steps can't be read from facts and keep a mark once gone through: stretching, the Today page and the gallery.
+- When Garmin doesn't say whether the athlete is a man or a woman, "You and your goal" asks, so that the cycle step can appear.
+- "Create my plan" right after a file was saved waits for Claude's short overview of it, as the plan reads the race date there.
+- Athletes from before the setup are not led into it. Today shows them only what the app can't do without: watch, Claude, file, plan.
+- The welcome page names no duration: how long the setup takes against real Garmin and Claude is not measured.
+- Pictures of the gallery: copies, made smaller, of pictures of made-up data taken for earlier steps.
+- The hint "only the last 4 weeks are loaded" on the Athlete page now goes once the 18 weeks are there.

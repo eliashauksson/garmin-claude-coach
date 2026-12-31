@@ -1,7 +1,8 @@
 (ns coach.views.setup
   "The guided setup (#/setup): one step after the other with a list of all of them beside it, each to be done, left for
-  later or declined, and at the end a gallery of what the app can do. It has its own frame instead of the menu. The
-  rules are in coach.setup; what a step shows is mostly the card of its own page. Also the card on Today with what is left."
+  later or declined, and at the end a gallery of what the app can do. It has its own frame instead of the
+  menu. The rules are in coach.setup; what a step shows is mostly the card of its own page. Also the card on Today with
+  what is left."
   (:require [coach.charts :as c]
             [coach.features :as features]
             [coach.gear :as gear-rules]
@@ -95,21 +96,23 @@
   "What is being loaded from Garmin; nil before the login."
   [{:keys [setup running history last_result] :as sync}]
   (when (:garmin setup)
-    (let [{:keys [weeks]} setup
+    (let [{:keys [weeks synced status]} setup
+          ;; the history follows by itself only for whoever was led through the setup
+          load! [:button.pill {:type "button" :on {:click [[:load-history]]}} (t "Load full history")]
           all? (and (:history setup) (zero? (or (:streams_missing history) 0)))]
       [:div.gs-loading {:replicant/key "loading" :role "status" :class (when weeks "there")}
        (cond
          all?    [:b (t "Your whole history is here.")]
          weeks   (list [:b (t "Your last 18 weeks are here.")]
-                       [:div.sub (if running
-                                   (t "Older years follow by themselves. You don't have to wait for them.")
-                                   (t "Older years follow with the next sync."))])
+                       (cond running [:div.sub (t "Older years follow by themselves. You don't have to wait for them.")]
+                             status  [:div.sub (t "Older years follow with the next sync.")]
+                             :else   load!))
          running (list [:b (t "Loading your last 18 weeks…")]
                        [:div.gs-bar [:i {:style {:width (str (* 100 (loading-part sync)) "%")}}]]
                        [:div.sub (t "You don't have to wait. Go on with the next step.")])
          :else   (list [:b (t "Your last 18 weeks aren't loaded yet.")]
                        (when (false? (:ok last_result)) [:div.error (:message last_result)])
-                       (status/sync-button sync)))])))
+                       (if (and synced (not status)) load! (status/sync-button sync))))])))
 
 ;; ---------------------------------------------------------------------------
 ;; The steps
@@ -193,7 +196,8 @@
 
 (defn- sessions-block [sport sessions]
   (for [[letter entries] (sort-by key sessions)]
-    [:div {:replicant/key (name letter)} [:h3.gs-h3 (t "Session {0}, about {1} minutes" (name letter) (strength-rules/minutes entries))]
+    [:div {:replicant/key (name letter)}
+      [:h3.gs-h3 (t "Session {0}, about {1} minutes" (name letter) (strength-rules/minutes entries))]
       (exercises sport entries)]))
 
 (defn- strength-step [{:keys [data sync] ui-state :ui}]

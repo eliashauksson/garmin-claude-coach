@@ -7,7 +7,7 @@ later step could break are in [conventions.md](conventions.md); the decisions an
 ## Namespaces (src/clj)
 - api: JSON API under /api + static files, 127.0.0.1 only: the route table (`routes`, a function per group: `plan-routes`, `peak-routes`, …),
   server start/stop, `-main` entry point
-  - api.jobs: the background sync/Coros/history jobs and their state (`sync-state`) · api.security: which requests may
+  - api.jobs: the background sync/Coros/history jobs and their state (`sync-state`); after the guided setup the history follows the sync by itself · api.security: which requests may
     call the API (other websites, dashboard token, main athlete only) · api.http: JSON responses, request body, 400/500 handling
 - app: installed app: version/updates, autostart, restart, :pending actions in config.edn
 - paths: app/data folder resolution, lock file, server mode + allowed hosts (docs/server.md);
@@ -31,7 +31,8 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   `LapSource` (the laps of one activity), `ActivitySource` for activity-only sources · garmin-mcp: DataSource over a local garmin_mcp server · mcp: minimal MCP client (stdio, Streamable HTTP)
 - coros-mcp: ActivitySource over COROS's official remote MCP server (rides from FIT files) · coros-auth: Coros OAuth (PKCE, token in ~/.config/coach/coros.json) · fit: FIT file decoding (Garmin FIT SDK)
 - sync: incremental + backfill from a DataSource into the DB (upserts; tables `weigh_ins`, `acclimation`, `exercise_sets`: 20
-  strength activities a round, "[]" = checked, none; `activity_laps`: 40 a sync, last of all, newest first; COROS laps come with the FIT file, and go to the same ride on Garmin if that has none but automatic ones) · sync.sources: rides from activity-only sources (`activities-only!`, `coros!`), merged with the same ride on Garmin
+  strength activities a round, "[]" = checked, none; `activity_laps`: 40 a sync, last of all, newest first; COROS laps come with the FIT file, and go to the same ride on Garmin if that has none but automatic ones). `load-history!` loads the
+  `plan-weeks` (18, S40) before the first sync completely, scores included, then calls `on-plan-weeks`, then the rest · sync.sources: rides from activity-only sources (`activities-only!`, `coros!`), merged with the same ride on Garmin
 - db: SQLite schema/queries; raw source JSON kept on every row
 - metrics: pure TSS/NP/IF/CTL/ATL/TSB, power curve/eFTP/cycling VO2 max etc. · analysis: glue between db and metrics, API queries, eFTP stored as bike FTP (source "estimate")
 - overview: everything behind the dashboard start page (/api/overview)
@@ -278,7 +279,7 @@ later step could break are in [conventions.md](conventions.md); the decisions an
 - motion-globe: the globe under One way: land, borders and countries' names from resources/public/world.json
   (`dev/world_data.mjs`), so without a map service. An outline that reaches the far side is moved out to the globe's rim
 - cljc i18n: `t`/`tk`, language from server · i18n-de / i18n-fr: dictionaries keyed by English text, put together from
-  parts by area (`-wiki`, `-routes`, `-eating`; the rest in the namespace itself), as the jar can't hold one map of all
+  parts by area (`-wiki`, `-routes`, `-eating`, `-setup`; the rest in the namespace itself), as the jar can't hold one map of all
 - cljc sky: pure, the night sky behind the 3D globe (sidereal time, precession, camera frame, galactic coords); data in resources/public/sky/ (`make sky`)
 - cljc peak-density: pure, which peaks the map draws at a zoom (prominence bands: 1500 m at the world view, 1000 m from zoom 3, 500 m at 5 … all at zoom 10); the 3D
   map's layers are made from its `tiers`
@@ -293,6 +294,12 @@ later step could break are in [conventions.md](conventions.md); the decisions an
 - layout (cljc): pure, the one list of the menu's and More's `pages` and of Today's `cards` (S36), and the rules for the athlete's choice (`arrange`:
   every item exactly once, a new one at its default place, one that replaces others (`:was`) where the first of them was) · layout-data: keeps it in sync_state `layout_pages` and `layout_cards`, null while it is the default; `/api/layout`
   · views/arrange: the edit lists (`#/more?edit=1`, `#/?edit=1`); `app/arrange!` saves each tap, `views/today`'s `card` draws a card by its id
+- setup (cljc): pure, the guided setup (S40): its `steps`, who sees which (`shown`), a step's state from facts and the athlete's marks
+  (`state-of`), what is left on Today (`left`), and who is led into it (`opens?`: nobody with an athlete file or a season plan) · setup-data: its glue. The facts
+  are read anew each time, only the marks, the status and a waiting plan are kept (sync_state `setup`); `/api/sync` `:setup`, `PUT /api/setup`.
+  `request-plan!` drafts the season plan, or keeps the wish until the 18 weeks are loaded (`weeks-arrived!`) · features (cljc): the gallery, every page of
+  `layout/pages` at least once; pictures in resources/public/img/features/ · views/setup: the pages (`#/setup?step=…`), with a frame of their own
+  instead of the menu; most steps show the card of the page they stand for. Also `today-card`, "Still to set up"
 - views/gear: the Gear page (`#/gear`, under More) with its dialogs (`[:ui :gear]`), `today-card` when something is due, and `chooser`, the bike or
   shoes of an activity, inside `views/feedback`
 - views/eating: the Eating page (`#/eating`, under More), `today-card`, `settings-card` and `way-card` (on the Athlete page) · views/fuel: the plan's `card` (session page, Eating page), `habits-card` (usual g, sweat tests) and

@@ -104,7 +104,8 @@ namespace works is in [architecture.md](architecture.md).
   data follows the same rule. The year in review doesn't use `:has`: `/api/year/:year` leaves out every section and
   number the year has no data for (`coach.year`), and the page shows what is there.
 - A new page goes into `coach.layout/pages`, a new card of Today into `coach.layout/cards` and `views/today`'s `card`; the menu, More and the edit
-  lists follow from there. What needs the athlete's attention whatever they chose (setup, errors, the next block's offer) isn't a card.
+  lists follow from there. A new page also goes into the setup's gallery (`coach.features`, with a picture of made-up data; `features_test`), and what has to be set up
+  once into `coach.setup/steps`. What needs the athlete's attention whatever they chose (setup, errors, the next block's offer) isn't a card.
 - English is the dictionary key; German is Swiss ("ss", never "ß", "du"), French is Swiss ("tu"). Wrap text in `t`
   (`tk` in data) and add both translations (`i18n_test`).
 - Every shown metric has an entry in `coach.wiki.metrics-daily` or `coach.wiki.metrics-training`, linked with `:info "<id>"` or

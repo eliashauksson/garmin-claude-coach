@@ -46,9 +46,9 @@
      (when cost [:div.sub {:replicant/key "cost"} (t "This chat so far: about CHF {0}" (.toFixed cost 3))])]))
 
 (defn- history-offer
-  "Until the whole history is loaded: a season plan made now would know four weeks only."
+  "Until the weeks a season plan builds on are loaded: one made now would know four weeks only."
   [{:keys [setup running job]}]
-  (when (and (:synced setup) (not (:history setup)))
+  (when (and (:synced setup) (not (:weeks setup)))
     (if (and running (= "history" job))
       [:div.sub (t "Your history is loading. Wait until it is done before you create the season plan, or older weeks will be missing.")]
       (list
