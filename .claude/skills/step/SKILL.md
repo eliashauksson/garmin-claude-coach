@@ -50,7 +50,6 @@ After approval: the records, then the merge (`git merge --no-ff`, "Merge sNN: ..
 2. On GitHub, under the name it was pushed as: `git push origin --delete <branch>`. A cloud session is refused this (403, seen 2026-12-31): then do it in a session on the user's computer, or give the user the name and the link to the repository's branches page.
 3. `git fetch --prune origin`, then `git branch -r --merged origin/main`: only `origin/main` should be left. Delete other leftovers too, unless a session still works on them.
 
-
 - `HISTORY.md`, at the end, about ten lines: what was built, what the user decided, the figures that matter, what the reviews found, what wasn't checked.
 - `STATUS.md`: rewritten, not added to. What a later step must know goes into conventions, a header comment or `docs/step-notes.md`.
 - `PLAN.md`'s decision log, if the user decided something that changes the plan.
