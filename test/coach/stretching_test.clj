@@ -367,6 +367,23 @@
   (is (not (str/includes? (planner/adjust-message {} today today) "stretching")))
   (is (some #{"stretching"} (get (planner/response-schema :running) "required"))))
 
+(deftest who-wants-no-routines-gets-none
+  (let [ds      (temp-ds)
+        context #(planner/context ds monday)
+        before  (planner/user-message (context))]
+    (is (not (str/includes? before "stretching_routines")) "a request with them is as it always was")
+    (data/change! ds {:change "off" :on true})
+    (let [message (planner/user-message (context))]
+      (is (= "off" (:stretching_routines (context))))
+      (is (str/includes? message "leave `stretching` empty"))
+      (is (not (str/includes? message "\n- legs: ")) "none of them is offered"))
+    (testing "and one that Claude suggests all the same isn't planned"
+      (let [answer (response [] [{:routine "legs" :date monday :reason "r"}])
+            rows   #(count (get-in (planner/validate monday answer % {:sport :running}) [:response :workouts]))]
+        (is (= [1 0] [(rows (dissoc (context) :stretching_routines)) (rows (context))]))))
+    (data/change! ds {:change "off" :on false})
+    (is (= before (planner/user-message (context))) "switched on again: letter by letter the same")))
+
 (deftest routes
   (let [ds   (temp-ds)
         app  (ring/ring-handler (ring/router (into ["/api"] (conj (#'api/stretching-routes ds) (api/plan-routes ds)))))

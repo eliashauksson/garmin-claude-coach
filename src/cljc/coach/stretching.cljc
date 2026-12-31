@@ -96,7 +96,7 @@
 
 ;; ---------------------------------------------------------------------------
 ;; The athlete's own choices: {:stiff [area] :always [stretch] :routines {:legs {:out [stretch] :in [stretch]}}} and,
-;; when it isn't the usual one, :change, the seconds to change side or position
+;; when it isn't the usual one, :change, the seconds to change side or position; :off, no routines in the planned weeks
 
 (def stiff-areas
   "Where an athlete may feel stiff -> the stretch that gets one more set, or comes in, in every evening routine."
@@ -150,7 +150,8 @@
 
 (defn change-prefs
   "`prefs` after one tap on the page: {:change \"stiff\" or \"always\", :id, :on}, {:change \"in\" or \"out\", :id,
-  :routine} or {:change \"time\", :id seconds}. The page sends the tap, not all it knows, so that two quick ones don't overwrite each other."
+  :routine}, {:change \"time\", :id seconds} or {:change \"off\", :on} (no routines in the planned weeks). The page
+  sends the tap, not all it knows, so that two quick ones don't overwrite each other."
   [prefs {id :id routine :routine on :on what :change}]
   (case what
     "stiff"  (choose prefs :stiff id on)
@@ -158,6 +159,7 @@
     "in"     (put-in prefs routine id)
     "out"    (take-out prefs routine id)
     "time"   (assoc prefs :change id)
+    "off"    (assoc prefs :off (boolean on))
     prefs))
 
 (def change-s "Seconds to change side or position (d), unless the athlete chose others." 10)
@@ -179,6 +181,7 @@
                                     r {:out (known stretches out) :in (known stretches in)}]
                               :when (or (seq (:out r)) (seq (:in r)))]
                           [k r]))}
+      (true? (:off prefs)) (assoc :off true)
       (not= change-s (change-of prefs)) (assoc :change (change-of prefs)))))
 
 ;; ---------------------------------------------------------------------------

@@ -38,7 +38,7 @@
 (defn- kilos [entry kg]
   (if (:each (strength/exercise entry)) (t "{0} kg each" (number kg)) (str (number kg) " kg")))
 
-(defn- amount
+(defn amount
   "\"3 × 10 per side · 60 kg\" for an entry and its {:sets :reps :kg}."
   [entry {:keys [sets reps kg]}]
   (let [{:keys [timed sides]} (strength/exercise entry)

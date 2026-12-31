@@ -91,45 +91,6 @@
        (ui/rich (t "Readiness is {0} at {1} and HRV is {2}. You are ready for quality work today.") lvl score hrv))]))
 
 ;; ---------------------------------------------------------------------------
-;; Getting started (a new install)
-
-(defn- setup-card
-  "The steps a new install still needs; gone once all are done."
-  [{:keys [setup running job] :as sync}]
-  (let [{:keys [garmin synced claude history athlete season]} setup
-        step (fn [k done? title body]
-               [:li.setup-step {:replicant/key k :class (when done? "done")}
-                [:span.setup-check {:aria-hidden "true"} (if done? "✓" "")]
-                [:div [:div.setup-title title (when done? [:span.visually-hidden (str " " (t "done"))])]
-                 (when-not done? [:div.sub body])]])]
-    (when (and setup (not (and garmin synced claude history athlete season)))
-      [:section.card.setup {:replicant/key "setup"}
-       (ui/label-row {:icon :bolt :accent "--blue" :tint "--tint-blue" :soft? true :label (t "Getting started")})
-       [:ol.setup-steps
-        (step "garmin" garmin (t "Connect Garmin")
-              [:span (t "Log in with your Garmin account once.") " " [:a {:href "#/settings"} (t "Connect")]])
-        (step "sync" synced (t "First sync")
-              (if garmin
-                [:span (t "Loads the last 4 weeks (a few minutes).") " " (status/sync-button sync)]
-                (t "After Garmin is connected.")))
-        (step "claude" claude (t "Connect Claude")
-              (if (false? (:admin sync))
-                (t "Ask {0} to add the Claude key." (or (:admin_name sync) (t "the main athlete")))
-                [:span (t "With your own API key.") " " [:a {:href "#/settings"} (t "How to connect")]]))
-        (step "history" history (t "Load your full history")
-              (cond
-                (and running (= "history" job)) (t "Loading… you can use the dashboard meanwhile.")
-                synced [:span (t "Everything before the first sync, for the long-term charts and the coach.") " "
-                        [:button.pill {:disabled running :on {:click [[:load-history]]}} (t "Load full history")]]
-                :else (t "After the first sync.")))
-        (step "athlete" athlete (t "Tell the coach about yourself")
-              [:span (t "A chat with a few questions: your goal, experience, time and preferences.") " "
-               [:a {:href "#/athlete"} (t "Open your athlete profile")]])
-        (step "season" season (t "Create the season plan")
-              [:span (t "From then on the coach keeps the next two weeks planned.") " "
-               [:a {:href "#/plan?view=season"} (t "Open the season plan")]])]])))
-
-;; ---------------------------------------------------------------------------
 
 (defn- skeleton []
   [:div.skeleton {:aria-hidden "true"}
@@ -137,7 +98,7 @@
    [:div.row [:div.skel {:style {:flex "1 1 360px" :height "300px"}}]
     [:div.skel {:style {:flex "1 1 360px" :height "300px"}}]]])
 
-(defn- listed?
+(defn listed?
   "Whether \"Edit\" offers the card `id`: not one that can never show for this athlete."
   [d id]
   (let [has (some #(when (= id (:id %)) (:has %)) layout/cards)]
@@ -186,7 +147,9 @@
               (drawn part)
               [:div.vitals {:replicant/key (str "vitals-" (first part))} (map drawn part)]))])))))
 
-(defn view [{:keys [data errors sync route] :as s}]
+(defn view
+  "`setup-card`: what is still to set up (coach.views.setup), or nil."
+  [{:keys [data errors sync route] :as s} setup-card]
   (let [d     (get data url)
         today (or (:date d) (ui/iso-today))]
     (if (and d (arrange/editing? route))
@@ -201,7 +164,7 @@
          (ui/icon-chip :chat "--blue" "--tint-blue" {:soft? true}) (t "Ask the coach")]
         (status/auth-pill (:auth sync))
         (status/sync-button sync)]
-       (setup-card sync)
+       setup-card
        (when-let [e (get errors url)] [:div.error (t "Could not load: {0}" e)])
        (when-not (or d (get errors url)) (skeleton))
        (when d (cards s d today))

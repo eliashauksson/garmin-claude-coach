@@ -12,6 +12,7 @@
             [coach.paths :as paths]
             [coach.planner :as planner]
             [coach.readiness-estimate :as readiness-estimate]
+            [coach.setup-data :as setup-data]
             [coach.sync :as sync]
             [coach.test-helpers :refer [until]]))
 
@@ -63,7 +64,7 @@
         looks (atom 0)
         after (atom nil)]
     (with-redefs [auth/connected?              (constantly true)
-                  jobs/run-job!                (fn [_ _ _ after!] (reset! after after!))
+                  jobs/run-job!                (fn [_ _ _ after! & _] (reset! after after!))
                   jobs/peaks-soon!             (constantly nil)
                   jobs/looking-back-soon!      (fn [_] (swap! looks inc))
                   jobs/notes-soon!             (constantly nil)
@@ -94,3 +95,18 @@
                   jobs/looking-back-soon! (fn [_] (swap! looks inc))]
       (jobs/run-coros-sync! nil)
       (is (= 1 @looks)))))
+
+(deftest the-guided-setup-loads-the-history-by-itself
+  (let [ran (atom [])
+        ds  :ds]
+    (with-redefs [auth/connected?             (constantly true)
+                  jobs/run-job!               (fn [_ job _ & [_ then]] (swap! ran conj job) (when then (then)))
+                  setup-data/load-history?    (constantly true)
+                  setup-data/weeks-arrived!   (fn [_] (swap! ran conj :plan))]
+      (jobs/run-sync! ds)
+      (is (= ["sync" "history"] @ran) "the older weeks follow the sync")
+      (testing "nothing left to load: only a plan that still waits is looked at"
+        (reset! ran [])
+        (with-redefs [setup-data/load-history? (constantly false)]
+          (jobs/run-sync! ds)
+          (is (= ["sync" :plan] @ran)))))))

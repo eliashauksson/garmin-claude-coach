@@ -32,6 +32,8 @@
       (when-let [ids (seq (drop layout/phone-room menu))]
         [:div.more-list.phone-only {:replicant/key "menu"} (map page-row ids)])
       (map page-row more)
+      (row {:href "#/setup" :icon :bolt :accent "--blue" :tint "--tint-blue" :title (t "Setup and features")
+            :sub (t "Go through the setup again, and see everything the app can do")})
       (row {:href "#/settings" :icon :nav-settings :accent "--text-2" :tint "--surface-2" :title (t "Settings")
             :sub (t "Language, appearance, Garmin, Coros and backups")})
       (when (settings/admin? sync)

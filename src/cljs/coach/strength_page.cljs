@@ -80,13 +80,16 @@
 ;; Requests
 
 (defn- request!
-  "A change of the program or a proposal. The answer is the page's data."
+  "A change of the program or a proposal. The answer is the page's data, for `then`."
   [method path body then]
   (set-now! assoc :busy? true :error nil)
   (-> (js/fetch (str url path) #js {:method method :headers #js {"Content-Type" "application/json"}
                                     :body (when body (js/JSON.stringify (clj->js body)))})
       (.then (fn [res] (.then (.json res) #(if (.-ok res) % (throw (js/Error. (.-error %)))))))
-      (.then (fn [_] (set-now! assoc :busy? false) (when then (then)) ((:refresh! @app))))
+      (.then (fn [answer]
+               (set-now! assoc :busy? false)
+               (when then (then (js->clj answer :keywordize-keys true)))
+               ((:refresh! @app))))
       (.catch (fn [e] (set-now! assoc :busy? false :error (.-message e))))))
 
 ;; ---------------------------------------------------------------------------
@@ -223,16 +226,22 @@
 (defn handle [[op & args]]
   (case op
     :suggest  (request! "POST" "/proposals" {:equipment (first args) :suggested true} nil)
-    :ask      (request! "POST" "/proposals" {:equipment (first args) :note (:wish (now))} #(set-now! dissoc :wish))
+    :ask      (request! "POST" "/proposals" {:equipment (first args) :note (:wish (now))} (fn [_] (set-now! dissoc :wish)))
+    ;; the app's suggestion taken as it is, in the guided setup
+    :take     (request! "POST" "/proposals" {:equipment (first args) :suggested true}
+                        (fn [answer]
+                          (request! "POST" (str "/programs/" (:id (:proposal answer)) "/accept") {} nil)))
+    ;; the same with one that is there
+    :accept-here (request! "POST" (str "/programs/" (first args) "/accept") {} nil)
     ;; what is edited but not saved goes into the program first, so that Claude sees it
     :change   (save-draft! (fn [] (request! "POST" "/proposals" {:change true :note (:wish (now))}
-                                            #(set-now! dissoc :wish))))
+                                            (fn [_] (set-now! dissoc :wish)))))
     ;; an edit of the proposal comes along; one of the running program, made in another tab, can't
     :accept   ((if (= (first args) (:id (:draft (now)))) save-draft! (fn [then] (set-now! dissoc :draft) (then)))
-               (fn [] (request! "POST" (str "/programs/" (first args) "/accept") {} #(go! nil))))
-    :drop     (request! "DELETE" (str "/programs/" (first args)) nil #(set-now! dissoc :draft))
+               (fn [] (request! "POST" (str "/programs/" (first args) "/accept") {} (fn [_] (go! nil)))))
+    :drop     (request! "DELETE" (str "/programs/" (first args)) nil (fn [_] (set-now! dissoc :draft)))
     :end      (when (js/confirm (t "End this program? What you logged stays."))
-                (request! "DELETE" (str "/programs/" (first args)) nil #(set-now! dissoc :draft)))
+                (request! "DELETE" (str "/programs/" (first args)) nil (fn [_] (set-now! dissoc :draft))))
     :weeks    (request! "POST" (str "/programs/" (first args) "/weeks") {} nil)
     :edit     (changes-draft args)
     :equipment (let [[id v] args] (edit! id identity) (set-now! assoc-in [:draft :equipment] v))

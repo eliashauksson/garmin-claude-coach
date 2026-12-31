@@ -1,0 +1,98 @@
+(ns coach.setup-data
+  "The DB glue of coach.setup: what is set up already, the athlete's answers (JSON in their `state`), and a season plan
+  that waits until the weeks it builds on are loaded."
+  (:require [clojure.data.json :as json]
+            [coach.athlete :as athlete]
+            [coach.athlete-chat :as athlete-chat]
+            [coach.auth :as auth]
+            [coach.claude :as claude]
+            [coach.coros-auth :as coros-auth]
+            [coach.cycle-data :as cycle-data]
+            [coach.db :as db]
+            [coach.eating-data :as eating-data]
+            [coach.i18n :refer [t]]
+            [coach.paths :as paths]
+            [coach.plan :as plan]
+            [coach.season-plan :as season-plan]
+            [coach.setup :as setup]
+            [coach.strength-data :as strength-data]
+            [coach.stretching-data :as stretching-data]
+            [coach.sync :as sync]))
+
+(defonce ^:private change-lock (Object.))
+
+(defn- kept [ds] (db/state-json ds :setup))
+(defn- keep! [ds m] (db/set-state! ds :setup (json/write-str m)))
+
+(defn status "nil while the athlete never saw the setup." [ds] (:status (kept ds)))
+
+(defn- weeks-loaded?
+  "Whether the weeks a season plan builds on are there. Without Garmin nothing more will come."
+  [ds]
+  (or (not (auth/connected?)) (sync/plan-weeks-loaded? ds)))
+
+(defn overview
+  "The :setup of /api/sync: what exists already and what the athlete answered (coach.setup)."
+  [ds]
+  (let [{:keys [status marks hidden plan]} (kept ds)
+        {:keys [sex cycle_tracking]} (cycle-data/profile ds)]
+    {:garmin  (auth/connected?)
+     :coros   (coros-auth/connected?)
+     :claude  (claude/api-key?)
+     :admin   (nil? (paths/instance))
+     :synced  (some? (db/get-state ds :synced_through))
+     :history (sync/history-complete? ds)
+     :weeks   (weeks-loaded? ds)
+     :athlete (some? (athlete/content))
+     :season  (some? (plan/latest-season-plan ds "ready"))
+     :season_running (some? (plan/latest-season-plan ds "running"))
+     :plan_waits (= "waits" plan)
+     :strength (some? (strength-data/active ds))
+     :eating  (eating-data/on? ds)
+     :woman   (= "FEMALE" sex)
+     :cycle   (boolean cycle_tracking)
+     :gear    (some? (first (db/query ds ["SELECT 1 AS x FROM gear LIMIT 1"])))
+     :status status :marks (or marks {}) :hidden (boolean hidden)}))
+
+(defn change!
+  "One answer of the page (`setup/after`). Declining stretching also keeps routines out of the planned weeks, and any
+  other answer to it lets them in again."
+  [ds {:keys [step mark] :as change}]
+  (locking change-lock
+    (let [after (or (setup/after (kept ds) change) (throw (ex-info (t "Unknown answer.") {:change change})))]
+      (when (= "stretching" step)
+        (stretching-data/change! ds {:change "off" :on (= "no" mark)}))
+      (keep! ds after)))
+  (overview ds))
+
+(defn request-plan!
+  "The athlete wants the season plan: drafted now if the weeks it builds on are loaded or they don't want to wait
+  (`now?`), else by `weeks-arrived!`. What would keep Claude from drafting is said at once."
+  [ds now?]
+  (claude/api-key)
+  (claude/principles)
+  (season-plan/target!)
+  (locking change-lock
+    (if (or now? (weeks-loaded? ds))
+      (do (keep! ds (dissoc (kept ds) :plan)) (season-plan/draft! ds))
+      (keep! ds (assoc (kept ds) :plan "waits"))))
+  (overview ds))
+
+(defn weeks-arrived!
+  "Called by the history load and after a sync: drafts the season plan that waits, once the weeks of `sync/plan-weeks`
+  are there."
+  [ds]
+  (when (locking change-lock
+          (when (and (= "waits" (:plan (kept ds))) (weeks-loaded? ds))
+            (keep! ds (dissoc (kept ds) :plan))
+            true))
+    (try (athlete-chat/await-summary!)
+         (season-plan/target!)
+         (season-plan/draft! ds)
+         ;; the athlete file was removed meanwhile: the page offers the button again
+         (catch clojure.lang.ExceptionInfo e (println "The waiting season plan can't be drafted:" (ex-message e))))))
+
+(defn load-history?
+  "Whether to go on with the history after a sync, without a click: for whoever came through the guided setup."
+  [ds]
+  (and (some? (status ds)) (not (sync/history-complete? ds))))

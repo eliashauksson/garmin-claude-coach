@@ -52,7 +52,7 @@
   "Before Garmin or Claude is connected. Not on Today or Settings,
   whose setup checklist and connect cards say the same."
   [{:keys [setup admin admin_name]} page]
-  (when (and setup (not (#{:today :settings} page)))
+  (when (and setup (not (#{:today :settings :setup} page)))
     (list
      (when (false? (:garmin setup))
        (banner "warn" (t "Garmin isn't connected yet")

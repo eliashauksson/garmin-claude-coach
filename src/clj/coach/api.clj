@@ -43,6 +43,7 @@
             [coach.routing :as routing]
             [coach.season :as season]
             [coach.season-plan :as season-plan]
+            [coach.setup-data :as setup-data]
             [coach.share-site :as share-site]
             [coach.strength-data :as strength-data]
             [coach.strength-plan :as strength-plan]
@@ -56,18 +57,6 @@
             [ring.adapter.jetty :as jetty]
             [ring.middleware.not-modified :refer [wrap-not-modified]]
             [ring.middleware.params :refer [wrap-params]]))
-
-(defn- setup
-  "What a new install still needs, for the Dashboard's checklist and the
-  banners: Garmin and Claude connected, the history loaded, the athlete
-  document and a season plan."
-  [ds]
-  {:garmin  (auth/connected?)
-   :claude  (claude/api-key?)
-   :synced  (some? (db/get-state ds :synced_through))
-   :history (sync/history-complete? ds)
-   :athlete (some? (athlete/content))
-   :season  (some? (plan/latest-season-plan ds "ready"))})
 
 (declare claude-check!)
 
@@ -468,10 +457,11 @@
                                      (println "Coros login failed:" (ex-message e))))
                               ;; not a redirect: the browser would still count the next page as
                               ;; coming from Coros (wrap-local-only); a page of our own moving on is ours
-                              {:status 200 :headers {"Content-Type" "text/html; charset=utf-8"}
-                               :body (str "<!DOCTYPE html><meta charset=\"utf-8\">"
-                                          "<meta http-equiv=\"refresh\" content=\"0;url=/#/settings\">"
-                                          "<a href=\"/#/settings\">Settings</a>")})}]])
+                              (let [to (if (= "open" (setup-data/status ds)) "/#/setup?step=watch" "/#/settings")]
+                                {:status 200 :headers {"Content-Type" "text/html; charset=utf-8"}
+                                 :body (str "<!DOCTYPE html><meta charset=\"utf-8\">"
+                                            "<meta http-equiv=\"refresh\" content=\"0;url=" to "\">"
+                                            "<a href=\"" to "\">Garmin Coach</a>")}))}]])
 
 (defn- activity-routes
   "The activities, what the athlete and the coach say about them, and the coach's chat."
@@ -825,13 +815,24 @@
    ;; which pages the menu shows and which cards Today shows; a `choice` of null is back to the default
    ["/layout"      {:get (fn [_] (ok (layout-data/current ds)))
                     :put (guarded (fn [req] (ok (layout-data/save! ds (body req)))))}]
+   ;; the guided setup: one answer of the athlete, or the wish for the season plan ({:plan "wait" or "now"})
+   ["/setup"       {:put (guarded (fn [req]
+                                    (let [{:keys [plan] :as change} (body req)]
+                                      (if plan
+                                        (setup-data/request-plan! ds (= "now" plan))
+                                        (setup-data/change! ds change))
+                                      ;; what was synced before the setup was opened, or a load that had failed
+                                      (when (and (or plan (:status change))
+                                                 (db/get-state ds :synced_through) (setup-data/load-history? ds))
+                                        (jobs/run-history! ds))
+                                      (ok (setup-data/overview ds)))))}]
    ["/sync"        {:get  (fn [_] (ok (assoc @jobs/sync-state :auth (auth-status ds) :claude (claude-status ds)
                                          :coros (jobs/coros-status ds)
                                          :admin (nil? (paths/instance)) :admin_name (paths/main-name)
                                          :started_at started-at ; the page notices a restart by this
                                          :update (coach-app/update-status)
                                          :translating (translate/running?)
-                                         :setup (setup ds) :history (sync/history-status ds))))
+                                         :setup (setup-data/overview ds) :history (sync/history-status ds))))
                     :post (fn [_] (json-response 202 (assoc (jobs/run-sync! ds) :auth (auth-status ds))))}]])
 
 (def restore-upload-max-bytes

@@ -407,9 +407,9 @@
 (defn backfill!
   "Walks backwards one chunk at a time until `empty-chunks-to-stop` chunks in
   a row had nothing, or `epoch`. Resumable. Pass :max-chunks to stop early
-  (e.g. to try one chunk)."
+  (e.g. to try one chunk), or :until, a day that is far enough back for now."
   ([src ds] (backfill! src ds {}))
-  ([src ds {:keys [max-chunks]}]
+  ([src ds {:keys [max-chunks until]}]
    (when-not (db/get-state ds :synced_through)
      (incremental! src ds))
    (loop [n 0 empty-run 0]
@@ -422,7 +422,7 @@
          (>= empty-run empty-chunks-to-stop)
          (do (println "Nothing older than" before "- that's the start of the history.") (done!))
 
-         (and max-chunks (>= n max-chunks))
+         (or (and max-chunks (>= n max-chunks)) (and until (<= (compare before until) 0)))
          (do (println "Backfill paused before" before) :paused)
 
          :else
@@ -440,10 +440,36 @@
                                  UNION SELECT min(date) FROM daily_wellness WHERE NOT ("
                                 (str/join " AND " (map #(str (name %) " IS NULL") wellness-values)) "))")]))))
 
-(defn load-history!
-  "Everything before the first sync: the backfill, VO2 max history,
-  per-second data for every activity, then the metrics. Resumable."
+(def plan-weeks
+  "How many weeks a new athlete's season plan should build on: it is shown the last 12, and today's fitness is an
+  average with a time constant of 42 days, which 18 weeks of training bring to 1 − e^(−126/42) = 95 % of its value." 18)
+
+(defn- plan-weeks-start [] (season/add-days (season/today) (* -7 plan-weeks)))
+
+(defn plan-weeks-loaded?
+  "Whether the last `plan-weeks` weeks are loaded and every activity in them is scored."
+  [ds]
+  (let [start (plan-weeks-start)]
+    (and (or (history-complete? ds)
+             (boolean (some-> (db/get-state ds :backfill_before) (compare start) pos? not)))
+         (empty? (db/query ds ["SELECT 1 AS x FROM activities a LEFT JOIN activity_metrics m ON m.activity_id = a.id
+                                WHERE m.activity_id IS NULL AND a.date >= ? LIMIT 1" start])))))
+
+(defn- load-plan-weeks!
+  "The first part of the history: the last `plan-weeks` weeks, complete with per-second data and scores, so that a new
+  athlete's plan needn't wait for the older years."
   [src ds]
+  (backfill! src ds {:until (plan-weeks-start)})
+  (sync-streams! src ds)
+  (analysis/compute-metrics! ds)
+  (analysis/update-eftp! ds))
+
+(defn load-history!
+  "Everything before the first sync: first the weeks a plan builds on (then `on-plan-weeks` is called), then the rest of
+  the backfill, VO2 max history, per-second data for every activity, and the metrics. Resumable."
+  [src ds & [{:keys [on-plan-weeks]}]]
+  (when-not (plan-weeks-loaded? ds) (load-plan-weeks! src ds))
+  (when on-plan-weeks (on-plan-weeks))
   (backfill! src ds)
   (when-let [from (earliest-date ds)]
     (sync-vo2max! src ds from (season/today))
