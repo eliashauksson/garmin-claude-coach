@@ -119,3 +119,4 @@ Findings outside a step's scope, ideas a review left, measurements for later. Mo
 - S38: if someone types a dashboard's port into the `tailscale funnel` command by hand, the dashboard is open to the internet, and it has no login (the
   installer refuses its own ports there). Let the dashboard refuse what comes through Funnel? Tailscale is said to mark such requests; not looked up yet.
 - The jar is built only by the Release workflow and `make app`, so a build that fails is found only at a release (v1.32.0: too large dictionaries). Build it in the check at a step's end too?
+- S40: without Claude, the setup's step "You and your goal" promises "A short talk. Tap an answer or write your own", but only offers writing or uploading a file (smoke test of v1.33.0). Another text then?
