@@ -170,3 +170,12 @@
       (is (= by-default (layout-data/current one)))
       (db/set-state! one :layout_pages "[1]")
       (is (= by-default (layout-data/current one))))))
+
+(deftest the-strip-covers-nothing-on-the-map
+  ;; on a wide screen the menu is a strip at the map's left edge, as tall as the menu is long; 12 + 56 px wide
+  (let [css  (slurp (io/resource "public/css/app.css"))
+        left (fn [control]
+               (some (fn [[_ selector px]] (when (str/includes? selector control) (parse-long px)))
+                     (re-seq #"(?m)^  (\.shell:has\(main\.full\) [^{\n]*)\{ left: (\d+)px; \}" css)))]
+    (doseq [control [".map-overlay" ".map-sides" ".map-peaks"]]
+      (is (< (+ 12 56) (or (left control) 0)) control))))

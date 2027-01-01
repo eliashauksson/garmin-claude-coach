@@ -969,3 +969,4 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - **Checks:** all tests, lint and a build without warnings from a clean checkout; rules broken on purpose, each caught; the whole way in Chromium, desktop and phone, three languages,
     light and dark, with a made-up watch and coach: everything later, stopped and resumed, without Claude, a second athlete, slow loading.
   - **Not checked:** real Garmin and real Claude, the time it takes, Safari, a real phone. Claude wrote the texts, not Codex.
+- Fix (2027-01-01): on the Map tab of a wide, low screen (a small laptop, a phone on its side) a long menu covered the left part of the peaks switch; it now stands beside the menu, like the other controls. Checked in Chromium with 3, 6 and 12 pages in the menu.
