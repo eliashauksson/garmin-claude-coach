@@ -130,6 +130,21 @@
       (is (= 0 @drafted) "no second one in its place")
       (is (false? (:plan_waits (setup-data/overview ds))) "and the wish has ended"))))
 
+(deftest a-second-plan-is-not-drafted-from-a-page-out-of-date
+  (with-athlete-of
+    (fn [ds drafted]
+      (plan/create-season-plan! ds nil (season/monday (season/today)) "made-up model" nil)
+      (testing "the weeks aren't there, or are, or nobody waits for them"
+        (is (false? (:plan_waits (setup-data/request-plan! ds false))))
+        (setup-data/request-plan! ds true)
+        (db/set-state! ds :backfill_before (season/add-days (season/today) -126))
+        (is (true? (:season_running (setup-data/request-plan! ds false)))))
+      (is (= 0 @drafted))
+      (testing "one that failed doesn't count"
+        (db/query ds ["UPDATE season_plans SET status = 'failed' RETURNING id"])
+        (setup-data/request-plan! ds false)
+        (is (= 1 @drafted))))))
+
 (deftest a-waiting-plan-is-not-lost-without-a-word
   (with-athlete-of
     (fn [ds drafted]

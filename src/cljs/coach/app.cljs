@@ -212,13 +212,17 @@
   (cond-> [status/backup-url]
     (#{:flyover :animations :year :setup} (:page (:route @state))) (into (urls (:route @state)))))
 
-(defn- sync-state! [s]
-  (let [{was :running done :finished_at translating :translating setup-was :setup} (:sync @state)]
+(defn- sync-state! [answer]
+  (let [{was :running done :finished_at translating :translating setup-was :setup} (:sync @state)
+        ;; what starts a sync answers without the setup's facts: the last known stay
+        s (merge (when setup-was {:setup setup-was}) answer)]
     (swap! state assoc :sync s)
     (begin-with-setup!)
     (enter-setup!)
-    ;; the season plan that waited is being written now, or a step was done elsewhere
-    (when (and (= :setup (:page (:route @state))) setup-was (not= setup-was (:setup s)))
+    ;; the season plan that waited is being written now or is finished, or a step was done elsewhere: what other steps
+    ;; and pages have loaded is from before it. The open page stays while it loads again: someone may be typing there
+    (when (and setup-was (not= setup-was (:setup s)))
+      (swap! state update :data select-keys (conj (vec (urls (:route @state))) status/backup-url))
       (load-route! {:force true}))
     ;; Claude's texts were just translated: show them, in place
     (when (and translating (not (:translating s)))
