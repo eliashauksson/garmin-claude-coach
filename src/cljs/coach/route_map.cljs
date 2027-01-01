@@ -43,6 +43,25 @@
 (defn- props [^js node] (.-__props node))
 (defn- act! [^js node & action] ((:act (props node)) (vec action)))
 
+(defn- draw-offer!
+  "A route the athlete is asked about: its way, dashed, and the summit it is for."
+  [^js node]
+  (let [{{:keys [line at label]} :offer} (props node) ^js m (.-__map node) ^js mark (.-__summit node)]
+    (when-let [^js offer (.getSource m "offer")]
+      (.setData offer (route-style/collection (when line [(route-style/line-feature line {})]))))
+    (if at
+      (do (set! (.-textContent (.getElement mark)) (str "▲ " label))
+          (doto mark (.setLngLat (clj->js at)) (.addTo m)))
+      (.remove mark))))
+
+(defn- names-below-peaks!
+  "The own map writes its summits' names where the triangles are: they move down for them."
+  [^js node]
+  (let [^js m (.-__map node) on? (:peaks? (props node))]
+    (when (.getLayer m "peak")
+      (.setLayoutProperty m "peak" "text-anchor" (if on? "top" "center"))
+      (.setLayoutProperty m "peak" "text-offset" (if on? #js [0 0.9] #js [0 0])))))
+
 (defn- close-popup!
   "Closes the open popup; whether there was one."
   [^js node]
@@ -50,21 +69,52 @@
     (set! (.-__popup node) nil)
     (let [open? (.isOpen p)] (.remove p) open?)))
 
+(defn- new-popup! [^js node]
+  (close-popup! node)
+  (new (.-Popup ^js (.-__ml node)) #js {:closeButton false :offset 18 :className "map-popup"}))
+
+(defn- popup-row!
+  "A button in the popup's `box`: closes it and does `f`."
+  [^js node ^js box text f]
+  (let [b (dom "button" "")]
+    (set! (.-type b) "button")
+    (set! (.-textContent b) text)
+    (.addEventListener b "click" (fn [_] (close-popup! node) (f)))
+    (.appendChild box b)))
+
+(defn- show-popup! [^js node ^js p ^js box at]
+  (.setLngLat p at)
+  (.setDOMContent p box)
+  (.addTo p (.-__map node))
+  (set! (.-__popup node) p)
+  ;; the buttons at the right lie over the map: move a popup out from under them
+  (when-let [^js views (.querySelector (.closest node ".heat-base") ".route-views")]
+    (let [over (- (.-right (.getBoundingClientRect (.getElement p))) (- (.-left (.getBoundingClientRect views)) 8))]
+      (when (pos? over) (.panBy ^js (.-__map node) #js [over 0])))))
+
+(defn- open-peak!
+  "Which summit it is, and the way there."
+  [^js node {:keys [lat lon] :as peak}]
+  (let [p    (new-popup! node)
+        box  (dom "div" "route-popup")
+        text (fn [class-name s] (.appendChild box (doto (dom "div" class-name) (set! -textContent s))))]
+    (text "map-popup-head" (heat/peak-title peak))
+    (text "sub" (heat/peak-facts peak))
+    (when (heat/bagged? peak) (text "sub" (heat/bagged-text peak)))
+    (popup-row! node box (if (or (:loop? (props node)) (empty? (:points (:draft (props node)))))
+                           (t "Start here")
+                           (t "Add to the route"))
+                #(act! node :tap [lon lat]))
+    (show-popup! node p box #js [lon lat])))
+
 (defn- open-popup!
   "What can be done with the route's point `i`."
   [^js node i]
-  (close-popup! node)
   (let [{:keys [draft straight?]} (props node)
-        ^js ml (.-__ml node)
-        ^js p  (new (.-Popup ml) #js {:closeButton false :offset 18 :className "map-popup"})
+        p    (new-popup! node)
         n    (count (:points draft))
         box  (dom "div" "route-popup")
-        row  (fn [text action]
-               (let [b (dom "button" "")]
-                 (set! (.-type b) "button")
-                 (set! (.-textContent b) text)
-                 (.addEventListener b "click" (fn [_] (close-popup! node) (act! node :change action)))
-                 (.appendChild box b)))]
+        row  (fn [text action] (popup-row! node box text #(act! node :change action)))]
     (row (t "Remove this point") #(draft/remove-point % i))
     (when (and (> n 1) (or (pos? i) (:closed draft)))
       (if (draft/straight? (nth (:points draft) i))
@@ -73,14 +123,7 @@
     (when (and (zero? i) (> n 1) (not (:closed draft))) 
       (row (t "Close loop here") #(draft/close % straight?)))
     (when (and (pos? i) (:closed draft)) (row (t "Start here") #(draft/start-at % i)))
-    (.setLngLat p (.getLngLat ^js (nth (.-__pins node) i)))
-    (.setDOMContent p box)
-    (.addTo p (.-__map node))
-    (set! (.-__popup node) p)
-    ;; the buttons at the right lie over the map: move a popup out from under them
-    (when-let [^js views (.querySelector (.closest node ".heat-base") ".route-views")]
-      (let [over (- (.-right (.getBoundingClientRect (.getElement p))) (- (.-left (.getBoundingClientRect views)) 8))]
-        (when (pos? over) (.panBy ^js (.-__map node) #js [over 0]))))))
+    (show-popup! node p box (.getLngLat ^js (nth (.-__pins node) i)))))
 
 (defn- new-pin!
   "The marker of the route's point `i`: drag it to move the point, tap it for what else can be done with it."
@@ -142,10 +185,10 @@
 (defn- fit!
   "The whole route in what the panels leave free of the map."
   [^js node slow?]
-  (let [{:keys [line draft]} (props node)
+  (let [{:keys [line draft offer]} (props node)
         ^js ml  (.-__ml node)
         ^js m   (.-__map node)
-        points  (or (seq line) (:points draft))
+        points  (concat (or (seq line) (:points draft)) (:line offer))
         box     (.getBoundingClientRect node)
         ;; the free part: right of a panel at the side, above one at the bottom
         [left bottom]
@@ -199,7 +242,8 @@
                  (vswap! held assoc :to p)
                  (act! node :live (inserted h p))))
              (let [on? (and (on-line? node e) (not (on-pin? e)))]
-               (set! (.. m getCanvas -style -cursor) (if on? "grab" "crosshair"))
+               (set! (.. m getCanvas -style -cursor)
+                     (cond (heat/peak-at node e) "pointer" on? "grab" :else "crosshair"))
                (if on? (doto ghost (.setLngLat (.-lngLat e)) (.addTo m)) (.remove ghost))))))
     (.on m "mousedown"
          (fn [^js e]
@@ -220,10 +264,12 @@
     (.on m "click"
          (fn [^js e]
            (when-not (or @skip? (on-pin? e) (close-popup! node))
-             (let [p (place (.-lngLat e))]
-               (if (and (seq (:line (props node))) (on-line? node e))
+             (let [p (place (.-lngLat e)) peak (heat/peak-at node e)]
+               (cond
+                 peak (open-peak! node peak)
+                 (and (seq (:line (props node))) (on-line? node e))
                  (let [leg (leg-at node p)] (act! node :bend #(draft/insert-point % leg p)))
-                 (act! node :tap p))))))))
+                 :else (act! node :tap p))))))))
 
 ;; ---------------------------------------------------------------------------
 ;; Mounting
@@ -242,6 +288,8 @@
     (set! (.-__map node) m)
     (set! (.-__pins node) [])
     (set! (.-__here node) (new (.-Marker ml) #js {:element (dom "div" "route-here")}))
+    (set! (.-__summit node) (new (.-Marker ml) #js {:element (dom "div" "route-summit") :anchor "bottom"}))
+    (set! (.-__peaks node) (when (:peaks? (props node)) []))
     (set! (.-__style node) (style-key (props node)))
     (set! (.-__waiting node) (nil? lon0)) ; for the athlete's last activity, to start near it
     (.addControl m (new (.-AttributionControl ml) #js {:compact true}) "bottom-right")
@@ -249,10 +297,14 @@
                                    (.remove "maplibregl-compact-show"))))
     (.on m "dragstart" #(set! (.-__waiting node) false))
     (.on m "error" (fn [^js e] (js/console.warn (some-> (.-error e) .-message))))
-    (.on m "style.load" (fn [] (draw-known! node) (draw-line! node) (when (:solid? (props node)) (set-3d! node false))))
+    (.on m "style.load" (fn []
+                          (draw-known! node) (draw-line! node) (draw-offer! node)
+                          (heat/put-peaks! node "route-way") (names-below-peaks! node)
+                          (when (:solid? (props node)) (set-3d! node false))))
     (.on m "moveend" (fn [] (let [c (.getCenter m)]
                               (reset! heat/camera {:lat (.-lat c) :lng (.-lng c) :zoom (inc (.getZoom m))
-                                                   :bearing (.getBearing m) :pitch (.getPitch m)}))))
+                                                   :bearing (.getBearing m) :pitch (.getPitch m)}))
+                       (when (.-__loaded node) (heat/load-peaks! node))))
     (set! (.-__ready node) true)
     (draw-pins! node)
     (draw-with-the-line! node)
@@ -260,7 +312,7 @@
     (charts/observe-resize! node #(.resize m))))
 
 (defn- update! [^js node before]
-  (let [{:keys [draft line gravel? solid? fit zoom here start] :as now} (props node)
+  (let [{:keys [draft line gravel? solid? fit zoom here start offer peaks?] :as now} (props node)
         ^js m    (.-__map node)
         changed? (fn [& ks] (some #(not (identical? (get before %) (get now %))) ks))]
     (set! (.-__line node) line)
@@ -272,6 +324,12 @@
     (when (and (changed? :draft :line :vias) (not (.-__dragged node)))
       (when (not= draft (:draft before)) (close-popup! node))
       (draw-pins! node))
+    (when (not= offer (:offer before)) (draw-offer! node))
+    (when (not= (:loop? now) (:loop? before)) (close-popup! node)) ; what its button does has changed
+    (when (not= peaks? (:peaks? before))
+      (close-popup! node)
+      (heat/show-peaks! node peaks?)
+      (names-below-peaks! node))
     (when (not= here (:here before)) (draw-here! node))
     (when (not= gravel? (:gravel? before))
       (doseq [id ["gravel-known" "gravel-assumed"] :when (.getLayer m id)]
@@ -287,7 +345,9 @@
 (defn view
   "Props: `:draft`, its `:line` and `:vias` (coach.routes), `:here` a place on it to mark, `:theme`, `:ground` (\"map\" or
   one of coach.heat's) with `:map-key`, `:gravel?`, `:solid?`, `:straight?` how a round trip is finished,
-  `:start` where to begin without a route, `:known` the athlete's own tracks to show below it, `:act`.
+  `:peaks?` whether the summits show, `:loop?` whether a tap says where the loops start, `:offer` a route the athlete is
+  asked about: {:line, :at a summit's place, :label its name}, `:start` where to begin without a route, `:known`
+  the athlete's own tracks to show below it, `:act`.
   `:fit` and `:zoom` are counters: a new number shows the whole route, or goes nearer (up) or further (down)."
   [p]
   [:div.map.route-map

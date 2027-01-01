@@ -977,3 +977,4 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   moved to the bottom. Near peaks share a bubble that zooms in, a peak's popup opens its row in the list, and a link to one peak now scrolls to its row. Checked in Chromium on made-up
   data, computer and phone, light and dark; no automatic test, as the project has none for the browser code. `/code-review medium`: six faults, all fixed;
   one was older: a peak's name from OpenStreetMap went into the map labels as HTML, also on the Map tab. The README's `peaks.png` shows the old order.
+- Peaks while planning a route (2027-01-01): a button on the route map shows or hides the peaks (a tap on one gives its name and adds it), and "Add the nearest peak" first shows the summit and the new way, to accept or decline.

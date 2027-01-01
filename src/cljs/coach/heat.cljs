@@ -248,7 +248,7 @@
   {:id id :lat lat :lon lon :ele ele :prominence prominence :visits visits :name name :last last
    :near_name near-name})
 
-(defn- bagged? [p] (pos? (or (:visits p) 0)))
+(defn bagged? "Whether the athlete has been on the peak." [p] (pos? (or (:visits p) 0)))
 
 (defn- peaks-key
   "Changes when the peaks drawn change (shown or not, how many, how many bagged)."
@@ -284,27 +284,31 @@
                    (.catch (fn [_] nil))))))
          250)))
 
-(defn- peak-title [p] (ui/peak-label p))
+(defn peak-title "A peak's name, or near what it is." [p] (ui/peak-label p))
+
+(defn peak-facts "A peak's height and prominence in words." [{:keys [ele prominence]}]
+  (str/join " · " (remove nil? [(when ele (str (js/Math.round ele) " m"))
+                                (when prominence (t "{0} m prominence" (js/Math.round prominence)))])))
+
+(defn bagged-text "How often and when a peak was bagged." [{:keys [visits last]}]
+  (str (if (= 1 visits) (t "Bagged once") (t "Bagged {0} times" visits)) " · " (t "last {0}" (ui/date-short last))))
 
 (defn peak-popup-node
   "A peak's popup: name, height and prominence; when bagged, how often (linking to the Peaks page);
   when not, a date and a button to bag it by hand."
-  [{:keys [id ele prominence visits last] :as p}]
+  [{:keys [id] :as p}]
   (let [today (ui/iso-today)
         date  (dom "input" {:type "date" :value today :max today :class "map-peak-date"})
-        bag   (dom "button" {:type "button" :class "btn-ink"} (t "Bag manually"))
-        stats (str/join " · " (remove nil? [(when ele (str (js/Math.round ele) " m"))
-                                            (when prominence (t "{0} m prominence" (js/Math.round prominence)))]))]
+        bag   (dom "button" {:type "button" :class "btn-ink"} (t "Bag manually"))]
     (.addEventListener bag "click"
                        (fn [_] (when-let [d @action-handler]
                                  (d [:api "POST" "/api/peak-bags" {:peak id :date (.-value date)}]))))
     (dom "div" {:class "map-popup-body"}
          (dom "div" {:class "map-popup-head"} (peak-title p))
-         (dom "div" {:class "sub"} stats)
+         (dom "div" {:class "sub"} (peak-facts p))
          (if (bagged? p)
            (dom "a" {:class "map-popup-open" :href (str "#/peaks?peak=" id)}
-                (str (if (= 1 visits) (t "Bagged once") (t "Bagged {0} times" visits))
-                     " · " (t "last {0}" (ui/date-short last))))
+                (bagged-text p))
            (dom "div" {:class "map-peak-bag"} date bag)))))
 
 (defn peak-marker
@@ -1169,8 +1173,9 @@
 
 (defn- add-peak-layers!
   "Peaks like the 2D markers (komoot's rounded triangles, crimson when bagged), drawn by prominence band so a
-  zoomed-out map shows only the big ones (`coach.peak-density/tiers`); the biggest first, bagged on top."
-  [^js m peaks]
+  zoomed-out map shows only the big ones (`coach.peak-density/tiers`); the biggest first, bagged on top. Below the
+  layer `before`, or above all when nil."
+  [^js m peaks before]
   (let [bagged ["get" "bagged"]
         layout {"icon-image" ["case" bagged "peak-bagged" "peak"] "icon-size" 0.85 "icon-allow-overlap" true
                 "symbol-sort-key" ["+" ["get" "prom"] ["case" bagged 100000 0]]}]
@@ -1181,8 +1186,9 @@
       (.addLayer m (clj->js {:id (str "peak-" min) :type "symbol" :source "peaks" :minzoom zoom
                              :filter (cond-> ["all" ["!" bagged] [">=" ["get" "prom"] min]]
                                        max (conj ["<" ["get" "prom"] max]))
-                             :layout layout})))
-    (.addLayer m (clj->js {:id "peak-bagged" :type "symbol" :source "peaks" :filter bagged :layout layout}))))
+                             :layout layout})
+                 before))
+    (.addLayer m (clj->js {:id "peak-bagged" :type "symbol" :source "peaks" :filter bagged :layout layout}) before)))
 
 (defn- load-peaks-3d!
   "Asks for the peaks of the part in view and puts them on the map."
@@ -1192,6 +1198,36 @@
                        (cell-degrees (- (.getEast b) (.getWest b)) (.-clientWidth (.getContainer m)))
                        #(when-let [^js src (and (.-__loaded node) (.getSource m "peaks"))]
                           (.setData src (peak-collection (.-__peaks node)))))))
+
+(defn- peak-under
+  "The peak drawn at the map event `e`, or nil."
+  [^js node ^js e]
+  (when-let [^js f (aget (.queryRenderedFeatures ^js (.-__map node) (.-point e)
+                                                 #js {:layers (clj->js peak-layer-ids)}) 0)]
+    (some #(when (= (.. f -properties -id) (nth % 0)) (row->peak %)) (.-__peaks node))))
+
+;; The peaks on another MapLibre map (the route builder's): `node` holds the map in `__map`, as here
+(defn put-peaks!
+  "On a style that has just loaded: the peaks' layers below the layer `before`, and the peaks in view if they show."
+  [^js node before]
+  (set! (.-__loaded node) true)
+  (add-peak-layers! (.-__map node) (.-__peaks node) before)
+  (load-peaks-3d! node))
+
+(defn show-peaks!
+  "Shows or hides the peaks. Where they show, `load-peaks!` belongs on the map's \"moveend\"."
+  [^js node on?]
+  (set! (.-__peaks node) (when on? []))
+  (when-let [^js src (and (.-__loaded node) (.getSource ^js (.-__map node) "peaks"))]
+    (.setData src (peak-collection nil))
+    (load-peaks-3d! node)))
+
+(def load-peaks! "Asks for the peaks of the part in view, if they show." load-peaks-3d!)
+
+(defn peak-at
+  "The peak at the map event `e`, {:lat :lon :ele :prominence :visits :last …}, or nil."
+  [^js node e]
+  (when (and (seq (.-__peaks node)) (.getLayer ^js (.-__map node) "peak-bagged")) (peak-under node e)))
 
 (defn- open-peak-popup-3d! [^js ml ^js node ^js m p]
   (when-let [^js old (.-__popup node)]
@@ -1230,9 +1266,7 @@
   track under the point (within 10 px) if the heat shows."
   [^js ml ^js node ^js m ^js e]
   (let [^js f   (aget (.queryRenderedFeatures m (.-point e) #js {:layers #js ["pin-clusters" "pin"]}) 0)
-        ^js pf  (when-not f
-                  (aget (.queryRenderedFeatures m (.-point e) #js {:layers (clj->js peak-layer-ids)}) 0))
-        peak    (when pf (some #(when (= (.. pf -properties -id) (nth % 0)) (row->peak %)) (.-__peaks node)))
+        peak    (when-not f (peak-under node e))
         by-id   (fn [id] (some #(when (= id (:id (.-item ^js %))) (.-item ^js %)) (.-__tracks node)))
         coords  (some-> f .-geometry .-coordinates)
         xy      [(.. e -point -x) (.. e -point -y)]
@@ -1301,7 +1335,7 @@
            (.addLayer m #js {:id "heat" :type "raster" :source "heat"
                              :layout #js {:visibility (if (.-__heat node) "visible" "none")}
                              :paint #js {"raster-fade-duration" 0 "raster-resampling" "linear"}})
-           (add-peak-layers! m (.-__peaks node)) ; first: the pins and clusters are drawn over the peaks
+           (add-peak-layers! m (.-__peaks node) nil) ; first: the pins and clusters are drawn over the peaks
            (add-pin-layers! m (.-__tracks node) (.-__pins node))
            (load-peaks-3d! node)
            (when (and (nil? lat) (seq tracks)) (fit!))

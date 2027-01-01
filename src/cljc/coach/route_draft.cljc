@@ -53,6 +53,12 @@
   [service device services]
   (when (= "garmin" service) (or device (get-in services [:garmin :device :id]))))
 
+(defn added
+  "The place of the first of `points` that isn't among those `before`, [lon lat]."
+  [before points]
+  (let [place #(vec (take 2 %))]
+    (first (remove (set (map place before)) (map place points)))))
+
 (defn add-point [draft p] (update draft :points conj p))
 
 (defn straight? "Whether the way to this point is a straight line." [p] (true? (nth p 2 nil)))

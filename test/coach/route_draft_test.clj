@@ -114,3 +114,8 @@
       (let [way {:figures {:distance 1500 :up 40}}
             kept (assoc old :as [7 (select-keys old [:sport :pref :flat :closed :points])])]
         (is (= 7 (draft/saved-id (draft/renewed kept) way [(assoc way :id 7)])))))))
+
+(deftest the-place-added
+  (is (= [3 3] (draft/added [[1 1] [2 2]] [[1 1] [3 3] [2 2]])))
+  (is (= [3 3] (draft/added [[1 1] [2 2 true]] [[1 1] [2 2] [3 3]])) "a straight line that became a path adds nothing")
+  (is (nil? (draft/added [[1 1]] [[1 1]]))))
