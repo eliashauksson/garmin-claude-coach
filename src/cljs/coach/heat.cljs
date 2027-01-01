@@ -222,7 +222,7 @@
         os (map #(aget (.-start ^js %) 1) tracks)]
     (< (max (- (apply max ls) (apply min ls)) (- (apply max os) (apply min os))) 0.0003)))
 
-(defn- pin-icon [cls html size]
+(defn pin-icon [cls html size]
   (.divIcon L #js {:className "map-pin-wrap" :html (str "<span class=\"" cls "\"" html "</span>")
                    :iconSize #js [size size]}))
 
@@ -286,7 +286,7 @@
 
 (defn- peak-title [p] (ui/peak-label p))
 
-(defn- peak-popup-node
+(defn peak-popup-node
   "A peak's popup: name, height and prominence; when bagged, how often (linking to the Peaks page);
   when not, a date and a button to bag it by hand."
   [{:keys [id ele prominence visits last] :as p}]
@@ -307,14 +307,14 @@
                      " · " (t "last {0}" (ui/date-short last))))
            (dom "div" {:class "map-peak-bag"} date bag)))))
 
-(defn- peak-marker
+(defn peak-marker
   "Komoot's marker: a grey rounded triangle with a white outline, crimson when bagged (and above the others).
-  In the `peaks` pane, which lies under the pins."
-  [p zoom]
+  In the `peaks` pane, which lies under the pins. `label?`: with its name beside it."
+  [p label?]
   (let [mk (.marker L #js [(:lat p) (:lon p)]
                     #js {:icon (pin-icon (if (bagged? p) "map-peak bagged" "map-peak") (str ">" peak-svg) 26)
                          :title (peak-title p) :pane "peaks" :zIndexOffset (if (bagged? p) 1000 0)})]
-    (when (and (>= zoom 13) (not (str/blank? (:name p))))
+    (when (and label? (not (str/blank? (:name p))))
       (.bindTooltip mk (:name p) #js {:permanent true :direction "right" :offset #js [8 0]
                                       :className "map-peak-label"}))
     mk))
@@ -336,7 +336,7 @@
                     (doseq [p (map row->peak (take max-peaks-2d (sort-by (fn [r] [(if (row-bagged? r) 0 1)
                                                                                     (- (or (nth r 4) 0))])
                                                                          rows)))]
-                      (let [mk (peak-marker p z)]
+                      (let [mk (peak-marker p (>= z 13))]
                         (.on mk "click" (fn []
                                           (.openOn (doto (.popup L #js {:className "map-popup" :maxWidth 300})
                                                      (.setLatLng #js [(:lat p) (:lon p)])

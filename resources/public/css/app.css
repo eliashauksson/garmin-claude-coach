@@ -1262,6 +1262,10 @@ details.peak > summary .sp { flex: 1; }
 .area-result:hover { background: var(--surface-2); }
 .area-result .sp { flex: 1; }
 .area-result.too-big .sub:last-child { color: var(--red); }
+.peaks-map { height: 460px; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--line); z-index: 0; position: relative; }
+@media (max-width: 760px) { .peaks-map { height: 340px; } } /* leaves room to scroll past it with a finger */
+.peaks-map .map-tiles { filter: var(--map-filter); }
+.map-pin-group.peaks { background: #c91a59; color: #fff; } /* heat.cljs peak-red */
 .square-map { height: 380px; margin: 10px 0 6px; border-radius: var(--radius-sm); overflow: hidden; border: 1px solid var(--line); }
 .square-map .leaflet-container { height: 100%; }
 .square-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--text-2); }

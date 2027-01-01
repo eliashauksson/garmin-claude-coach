@@ -223,7 +223,7 @@ recoveries, cool-down) with its targets, and four mornings with what the app sug
 - **11.9 million summits**: every peak on Earth with at least 30 m prominence, from the
   Kirmse / de Ferranti world prominence dataset.
 - Your GPS tracks are checked automatically: pass within 75 m of a top and it's **bagged**,
-  shown in crimson on the map. In downloaded areas the summits are moved to the top of the 3D terrain.
+  shown in crimson on the map. The Peaks page opens with a map of all the peaks you've bagged. In downloaded areas the summits are moved to the top of the 3D terrain.
 - Names from swisstopo and OpenStreetMap. Every summit with at least 30 m of prominence counts.
 
 ### 🎉 Your year in review

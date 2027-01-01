@@ -1748,6 +1748,7 @@
    "The heights and prominences come from the world prominence dataset of Andrew Kirmse and Jonathan de Ferranti (2023), worked out from a 30 m elevation model; the app calculates nothing itself. Names and surveyed heights come from swisstopo's swissNAMES3D (Switzerland) and OpenStreetMap contributors." "Les altitudes et proéminences viennent du jeu de données mondial d'Andrew Kirmse et Jonathan de Ferranti (2023), calculé à partir d'un modèle d'altitude de 30 m; l'app ne calcule rien elle-même. Les noms et altitudes mesurées viennent de swisstopo (swissNAMES3D, Suisse) et des contributeurs d'OpenStreetMap."
    "Hide peaks" "Masquer les sommets"
    "Show peaks" "Afficher les sommets"
+   "Show all your peaks" "Afficher tous tes sommets"
    "Peaks" "Sommets"
    "Peaks bagged" "Sommets gravis"
    "Prominence" "Proéminence"

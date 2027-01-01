@@ -973,3 +973,6 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
 - Fix (2027-01-01): in a phone's browser with its address bar on the screen (Safari on an iPhone) the map was taller than the screen, and the peaks switch and the lower end of the route panel lay behind the tab bar. Checked in Chromium with the bars imitated, not on an iPhone.
 - Suggested loops on a phone (direct, 2027-01-01): folded, the panel shows the loops as one row of short buttons with length and climbing (and the number of peaks) instead of three
   cards, so that the map stays in sight (the user's report). Checked in Chromium at two phone sizes and a computer's; no automatic test, as the project has none for the browser code.
+- Peaks page around a map (direct, 2027-01-01, the user's wish): on top a map of all bagged peaks (`peaks_map.cljs`), then the numbers and the list; the download map and the whole world
+  moved to the bottom. Near peaks share a bubble that zooms in, a peak's popup opens its row in the list, and a link to one peak now scrolls to its row. Checked in Chromium on made-up
+  data, computer and phone, light and dark; no automatic test, as the project has none for the browser code. The README's `peaks.png` shows the old order.
