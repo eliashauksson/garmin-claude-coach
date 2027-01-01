@@ -46,13 +46,15 @@
   {:sport sport :pref pref :climbs climbs :explore (true? explore)})
 
 (defn check
-  "The draft the page sent, checked: {:sport :pref :climbs :explore :closed :points}."
-  [{:keys [points closed] :as body}]
+  "The draft the page sent, checked: {:sport :pref :climbs :explore :closed :points}, and its `:edit`, if it has one."
+  [{:keys [points closed edit] :as body}]
   (when-not (and (sequential? points) (<= 2 (count points)))
     (wrong (i18n/t "A route needs at least two points.")))
   (when (> (count points) draft/max-points)
     (wrong (i18n/t "A route can have at most {0} points." draft/max-points)))
-  (assoc (check-settings body) :closed (true? closed) :points (mapv check-point! points)))
+  (when-not (or (nil? edit) (and (string? edit) (<= (count edit) 80))) (wrong "Not a name of a way."))
+  (cond-> (assoc (check-settings body) :closed (true? closed) :points (mapv check-point! points))
+    edit (assoc :edit edit)))
 
 (defn- check-name! [s]
   (or (some-> s str (str/replace #"\s+" " ") str/trim not-empty (#(subs % 0 (min 100 (count %)))))
@@ -128,8 +130,9 @@
 
 (defonce ^:private loops (atom [])) ; [[k line]], newest last: a loop is shown without its dead ends, so it is saved so
 (defonce ^:private drawn (atom [])) ; the same for ways to new places through the athlete's own points, only for saving
-(defonce ^:private edited (atom [])) ; whole ways with a section changed, and what they were before
-(def ^:private most-kept "In each of the three." 40)
+(defonce ^:private edited (atom [])) ; whole ways that have a name of their own, `:edit` (coach.route-draft)
+(def ^:private most-kept "In `loops` and `drawn`." 40)
+(def ^:private most-edited "Each tap while a section is changed gives one more." 200)
 
 (defn- question
   "What a way along paths depends on. Roads loaded again can give another one; with `:explore` so do the athlete's own
@@ -144,15 +147,16 @@
   [{:keys [explore] :as settings} stops]
   [(context/athlete) (boolean explore) (question settings stops nil)])
 
-(defn- keep-shown! [store settings stops line]
-  (let [k (shown-question settings stops)]
-    (swap! store #(loop [kept (conj (filterv (fn [[k2]] (not= k k2)) %) [k line])]
-                    (if (and (next kept) (or (> (count kept) most-kept) (> (points-in (map second kept)) most-points)))
-                      (recur (subvec kept 1))
-                      kept)))))
+(defn- keep-line! [store most k line]
+  (swap! store #(loop [kept (conj (filterv (fn [[k2]] (not= k k2)) %) [k line])]
+                  (if (and (next kept) (or (> (count kept) most) (> (points-in (map second kept)) most-points)))
+                    (recur (subvec kept 1))
+                    kept))))
 
-(defn- was-shown [store settings stops]
-  (let [k (shown-question settings stops)] (some (fn [[k2 line]] (when (= k k2) line)) @store)))
+(defn- kept-line [store k] (some (fn [[k2 line]] (when (= k k2) line)) @store))
+
+(defn- keep-shown! [store settings stops line] (keep-line! store most-kept (shown-question settings stops) line))
+(defn- was-shown [store settings stops] (kept-line store (shown-question settings stops)))
 
 (defn- keep-loop! [settings {:keys [points line]}]
   (keep-shown! loops settings (conj points (first points)) line))
@@ -194,10 +198,37 @@
 
 (defn- with-figures [{:keys [sport]} line] [line (route/measure sport line)])
 
+(defn- with-gaps
+  "The figures, saying that heights couldn't be loaded, if that is so and a straight part is still there."
+  [line figures no-heights]
+  (cond-> figures (and no-heights (some #(= 3 (route/ground-of (nth % 3))) line)) (assoc :no_heights true)))
+
+(defn- the-way
+  "Which way a draft with an `:edit` is, whatever roads were loaded since; nil for the engine's."
+  [{:keys [sport pref climbs explore edit]} stops]
+  (when edit [(context/athlete) edit sport pref climbs (boolean explore) stops]))
+
 (defn- keep-edited!
-  "From now on `line` is the way through the draft, whatever the engine would find."
+  "From now on `line` is the way through the draft `d` with its `:edit`, whatever the engine would find."
   [d line figures]
-  (keep-shown! edited d (draft/stops d) (with-meta line (when (:no_heights figures) {:no_heights true}))))
+  (when-let [k (the-way d (draft/stops d))]
+    (keep-line! edited most-edited k (with-meta line (select-keys figures [:no_heights])))))
+
+(defn- saved-line
+  "[line figures] of the saved route that the settings with their `:edit` and the stops are, unchanged; or nil."
+  [ds {:keys [edit] :as settings} stops]
+  (when-let [[_ id] (re-find #"^saved:(\d{1,18}):" (str edit))]
+    (when-let [r (first (db/routes ds (parse-long id)))]
+      (when (= (the-way settings stops)
+               (let [r (merge r (check r) {:edit (draft/saved-edit r)})] (the-way r (draft/stops r))))
+        [(:line r) (:figures r)]))))
+
+(defn- known-way
+  "[line figures] of a way with a name of its own; nil for the engine's, and after a restart for one never saved."
+  [ds settings stops]
+  (if-let [line (some->> (the-way settings stops) (kept-line edited))]
+    (update (with-figures settings line) 1 merge (meta line))
+    (saved-line ds settings stops)))
 
 (defn- new-line
   "[line figures] through the stops, along paths or straight; the figures have `:no_heights` when a straight part's
@@ -213,11 +244,9 @@
         (cond-> (with-figures settings line) @missing (assoc-in [1 :no_heights] true))))))
 
 (defn- line-through
-  "As `new-line`, or the line that was put together or opened for just these stops."
+  "As `new-line`, or the way with this name."
   [ds settings stops]
-  (if-let [line (was-shown edited settings stops)]
-    (update (with-figures settings line) 1 merge (meta line))
-    (new-line ds settings stops)))
+  (or (known-way ds settings stops) (new-line ds settings stops)))
 
 (defn- roads-missing
   "The squares to download for the parts along paths."
@@ -267,9 +296,11 @@
   [ds body]
   (let [d     (check body)
         stops (draft/stops d)]
-    (if-let [need (when-not (was-shown edited d stops) (roads-missing stops))]
-      {:need (routing/offer need)}
-      (let [[line figures] (line-through ds (assoc d :to-show? true) stops)] (shown ds d line figures)))))
+    (if-let [[line figures] (known-way ds d stops)]
+      (shown ds d line figures)
+      (if-let [need (roads-missing stops)]
+        {:need (routing/offer need)}
+        (let [[line figures] (new-line ds (assoc d :to-show? true) stops)] (shown ds d line figures))))))
 
 ;; ---------------------------------------------------------------------------
 ;; One section of a way that is there (coach.route-section)
@@ -287,6 +318,18 @@
   (when-not (and (sequential? marks) (= 2 (count marks)) (every? number? marks)) (wrong "Not two marks."))
   (or (apply section/place line marks) (wrong (i18n/t "The two places are too close together."))))
 
+(def ^:private gap-m "A way along paths that begins this far from its mark doesn't begin at it." 20)
+
+(defn- bridged
+  "The stretches with a straight one wherever a way along paths doesn't reach its mark, `from` or `to`: a mark on a
+  straight line can be far from any path."
+  [from stretches to]
+  (let [far? (fn [{:keys [line]} end mark] (and line (> (route/metres (end line) mark) gap-m)))
+        leap (fn [mark] {:straight true :points [(vec (take 2 mark))]})]
+    (concat (when (far? (first stretches) first from) [(leap from)])
+            stretches
+            (when (far? (last stretches) peek to) [(leap (peek (:line (last stretches))))]))))
+
 (defn- joined
   "[line figures] of the line with the way through `stops` between its marks."
   [ds settings {:keys [line i j]} stops]
@@ -294,22 +337,25 @@
         new     (mapv #(cond-> % (not (:straight %)) (assoc :line (path-through ds settings (:points %))))
                       (route/stretches stops))
         ;; what is kept on both sides gives straight parts their heights at the ends
-        whole   (route/with-straight (vec (concat [{:line (subvec line 0 (inc i))}] new [{:line (subvec line j)}]))
+        whole   (route/with-straight (vec (concat [{:line (subvec line 0 (inc i))}]
+                                                        (bridged (line i) new (line j))
+                                                        [{:line (subvec line j)}]))
                                      false (partial heights #(reset! missing true)))]
     (cond-> (with-figures settings whole) @missing (assoc-in [1 :no_heights] true))))
 
 (defn section!
   "Changes one section of the `:line` the page shows for its draft, between two `:marks` (metres along it): another way
   between them through the places `:through` (`:straight`: a straight line to the second mark), or with `:only` nothing
-  but that section, or the `:other` side of a round trip. Returns the draft's new points and its way, as `find!`. The
-  rest of the line stays as it is."
+  but that section, or the `:other` side of a round trip. Returns the draft's new points, the `:edit` that names
+  its way from now on, and that way, as `find!`. The rest of the line stays as it is."
   [ds {:keys [line marks through straight only other no_heights] :as body}]
   (let [d      (check body)
         before (check-line! line)
         {:keys [line i j] :as at} (check-marks! before marks)
         other  (and (:closed d) (true? other))
         via    (mapv check-point! through)
-        new    (if only (section/keep-only d at other) (section/redo d at via (true? straight)))
+        new    (assoc (if only (section/keep-only d at other) (section/redo d at via (true? straight)))
+                      :edit (str (random-uuid)))
         end    #(vec (take 2 (line %)))
         stops  (-> [(end i)] (into via) (conj (cond-> (end j) straight (conj true))))]
     (when (> (count (:points new)) draft/max-points)
@@ -321,10 +367,10 @@
                                (when (< (count part) 2) (wrong (i18n/t "The two places are too close together.")))
                                (with-figures d part))
                              (joined ds d at stops))
-            figures        (cond-> figures no_heights (assoc :no_heights true))]
+            figures        (with-gaps line figures no_heights)]
         (keep-edited! d before {:no_heights no_heights}) ; for going back
         (keep-edited! new line figures)
-        (merge (select-keys new [:points :closed]) (shown ds new line figures))))))
+        (merge (select-keys new [:points :closed :edit]) (shown ds new line figures))))))
 
 (def ^:private tries "How often a loop's circle is made larger or smaller to reach the length." 3)
 
@@ -607,12 +653,19 @@
   {:routes (saved ds) :squares (routing/squares) :services (push/route-services ds)
    :sharing (sharing/can-share?)})
 
+(defn- way-to-save
+  "[line figures] of the draft `d`: the `:line` the page shows, if it sent it, else the way through the points."
+  [ds d {:keys [line no_heights]}]
+  (if line
+    (let [[line figures] (with-figures d (check-line! line))] [line (with-gaps line figures no_heights)])
+    (line-through ds (assoc d :as-shown? true) (draft/stops d))))
+
 (defn save!
-  "Saves the draft with the way through it. Returns the overview's list and the new id."
+  "Saves the draft with its way. Returns the overview's list and the new id."
   [ds body]
   (let [route-name (check-name! (:name body))
         d          (check body)
-        [line figures] (line-through ds (assoc d :as-shown? true) (draft/stops d))
+        [line figures] (way-to-save ds d body)
         id         (db/save-route! ds (assoc d :name route-name :line line :figures figures))]
     {:id id :routes (saved ds)}))
 
@@ -620,18 +673,21 @@
   "A saved route with its line; nil when this athlete has none with this id."
   [ds id]
   (when-let [{:keys [line figures] :as r} (when id (first (db/routes ds id)))]
-    (merge (select-keys r [:id :name :sport :pref :climbs :explore :closed :points]) (shown ds r line figures))))
+    (merge (select-keys r [:id :name :sport :pref :climbs :explore :closed :points :changed_at]) (shown ds r line figures))))
 
-(defn- there? [ds id] (some? (when id (first (db/routes ds id)))))
+(defn- there [ds id] (when id (first (db/routes ds id))))
+(defn- there? [ds id] (some? (there ds id)))
 
 (defn update!
   "Puts the draft in the place of a saved route, which keeps its name, its link and what was sent of it; nil when this
   athlete has no such route. The link has no pictures until the page makes new ones."
   [ds id body]
-  (when (there? ds id)
+  (when-let [before (there ds id)]
     (let [d              (check body)
-          [line figures] (line-through ds (assoc d :as-shown? true) (draft/stops d))]
+          [line figures] (way-to-save ds d body)]
       (when (db/update-route! ds id (assoc d :line line :figures figures))
+        (keep-edited! (merge before (check before) {:edit (draft/saved-edit before)}) ; for going back
+                      (:line before) (:figures before))
         {:id id :routes (saved ds)}))))
 
 (defn rename! [ds id new-name]
@@ -659,6 +715,14 @@
   [ds id pictures]
   (when (there? ds id)
     (when-let [url (sharing/share! ds id pictures)] {:url url :routes (saved ds)})))
+
+(defn new-pictures!
+  "The pictures of a route that was updated, for the link it has; never makes one. They are left out when the route
+  was changed again since `:changed_at`."
+  [ds id {:keys [changed_at] :as pictures}]
+  (when (there? ds id)
+    (sharing/new-pictures! ds id changed_at pictures)
+    {:routes (saved ds)}))
 
 (defn stop-sharing!
   "Ends the link of a saved route."

@@ -201,7 +201,8 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   saved routes (table `routes`), `send!` one through `push`, `learn!` the athlete's own time factor from recorded activities. A way with straight parts is put together
   here: `route/stretches`, the engine for the parts along paths, `peaks/heights` (Mapterhorn's tiles, in memory) for the straight ones.
   `section!` changes one section of the line the page shows (S41, cljc route-section) and `update!` puts a changed route in the place
-  of the saved one. Such a line is remembered with its points (`edited`, in memory), as the engine might find another way for them
+  of the saved one. Such a line has a name, the draft's `:edit`, under which it is found again (`edited`, in memory, or the saved route itself), as the
+  engine might find another way through the same points
 - sharing: links to saved routes (S38): the install's `sharing.edn`, codes, pictures (table `shared_routes`) · share-site: the pages behind them, a
   server of its own on 127.0.0.1 that Tailscale Funnel makes public (`start!`ed by `api/start!`, one for all athletes); it writes the page's HTML and texts.
   Its files are in `resources/public/share/`, its script is the build `:share` (cljs shared-page)

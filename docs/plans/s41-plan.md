@@ -82,3 +82,8 @@ Opening GPX files, a button for the same way back, areas to avoid, drawing with 
 - Checked with the real engine (`out/s41/check.clj`): 48 loops from three towns, and in all of them both kept parts are the same point for point, and
   asking again for the new route gives the same way.
 - An update removes the link's old pictures at once, and the page then makes new ones. If it can't, the link shows the route without a picture.
+- After the two reviews: a way that isn't simply the engine's has a name, `:edit` in the draft, so that it is told from others through the same
+  points, found again with other roads, and for a saved route also after a restart (it is read from the saved one). Saving and updating send the
+  line the map shows. A route remembers its `changed_at`, so the way before an update no longer passes for the saved one. New pictures only go to
+  a link that is still there (`PUT /api/routes/saved/:id/share`). "Sent" counts from the beginning of a send (`coach.push`). A way along paths
+  that doesn't reach its mark is joined with a straight line.

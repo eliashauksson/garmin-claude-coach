@@ -11,6 +11,7 @@
             [coach.peaks :as peaks]
             [coach.push :as push]
             [coach.route :as route]
+            [coach.route-draft :as draft]
             [coach.routes :as routes]
             [coach.routing :as routing]
             [coach.season :as season]
@@ -661,18 +662,47 @@
             (is (not (contains? (places (:line new)) [7.001 46.05])) "the old middle is gone")
             (is (= [[a b]] (map (comp (juxt first last) last) (rest @asked))) "only the new piece is asked for")
             (testing "and it is the way through its points from now on, also saved"
-              (let [d (merge draft (select-keys new [:points :closed]))]
+              (let [d (merge draft (select-keys new [:points :closed :edit]))]
                 (is (= (:line new) (:line (ask "/find" d))))
                 (is (= (:line new) (:line (second (send :get (str "/saved/" (:id (ask "" (assoc d :name "x")))))))))
                 (is (= 2 @calls))))
             (testing "while the way before it is still there to go back to"
               (is (= (:line way) (:line (ask "/find" draft)))))))
+        (testing "between two points, without a new one: a way of its own all the same"
+          (let [body (assoc body :marks [0 (* 2 total)] :through [])
+                anew (fn [body] (reset! @#'routes/found {}) (ask "/section" body))
+                new  (anew body)
+                two  (anew (merge body (select-keys new [:line :edit])))]
+            (is (= [(:points draft) (:points draft)] (map :points [new two])))
+            (is (= 3 (count (set [(:line way) (:line new) (:line two)]))) "each time another way")
+            (is (= 2 (count (set (map :edit [new two])))) "so there is something to undo")
+            (is (= (:line new) (:line (ask "/find" (assoc draft :edit (:edit new))))) "undone")
+            (with-redefs [routing/roads (constantly {"E5_N45" 1})]
+              (is (= (:line two) (:line (ask "/find" (assoc draft :edit (:edit two))))) "also with other roads"))))
         (testing "only the section"
           (let [n @calls new (ask "/section" (assoc body :only true))]
             (is (< (abs (- (* 0.5 total) (get-in new [:figures :distance]))) 1))
             (is (= 2 (count (:points new))))
-            (is (= (:line new) (:line (ask "/find" (merge draft (select-keys new [:points :closed]))))))
+            (is (= (:line new) (:line (ask "/find" (merge draft (select-keys new [:points :closed :edit]))))))
             (is (= n @calls) "without the engine")))
+        (testing "the other side of a round trip: the same start and end, but over its start"
+          (let [trip (assoc draft :closed true :points [[7.0 46.0] [7.0 46.1] [7.1 46.1]])
+                way  (ask "/find" trip) m (get-in way [:figures :distance])
+                body (merge trip (select-keys way [:line]) {:marks [(* 0.25 m) (* 0.5 m)] :only true})
+                [one other] (map #(ask "/section" (assoc body :other %)) [false true])]
+            (is (= [0.25 0.75] (map #(/ (Math/round (* 100 (/ (get-in % [:figures :distance]) m))) 100.0) [one other])))
+            (is (= [false false] (map :closed [one other])))
+            (is (contains? (places (:line other)) [7.0 46.0]))))
+        (testing "heights that couldn't be loaded are told of as long as the straight part is there"
+          (let [line  [[7.0 46.0 500 0] [7.0 46.05 500 0] [7.0 46.1 500 3]] half (* 5 1111.95)
+                notes (fn [marks]
+                        (let [new (ask "/section" (assoc body :line line :marks marks :no_heights true :only true))
+                              it  (ask "/find" (merge draft (select-keys new [:points :closed :edit])))]
+                          (is (= (:figures new) (:figures it)))
+                          (:no_heights (:figures new))))]
+            (is (nil? (notes [0 half])))
+            (is (true? (notes [half (* 2 half)])))))
+
         (testing "a straight piece has the heights of the way at both ends"
           (with-redefs [peaks/heights (fn [places] (vec (repeat (count places) 800.0)))]
             (let [new (ask "/section" (assoc body :through [] :straight true))]
@@ -685,6 +715,8 @@
                                "one mark"         {:marks [5]}
                                "marks in words"   {:marks ["a" "b"]}
                                "the same place"   {:marks [500 501]}
+                               "a line too long"  {:line (mapv #(vector 7 (+ 46 (* 1e-5 %)) 1 0) (range 60001))}
+                               "a name too long"  {:edit (apply str (repeat 81 "x"))}
                                "too many points"  {:through (repeat 60 [7.05 46.05])}}]
             (is (= 400 (first (send :post "/section" (merge body wrong)))) why)))
         (testing "roads that aren't here"
@@ -716,10 +748,55 @@
       (is (= 404 (first (send :put "/saved/x" longer))))
       (is (= 400 (first (send :put path (assoc longer :points [[7 46]]))))))))
 
+(deftest a-mark-away-from-the-roads
+  (let [near 7.01] ; the only road is 770 m east of the straight line
+    (with-redefs [routing/answer (fn [profile setting points] (straight profile setting (map (fn [[_ y]] [near y]) points)))
+                  peaks/heights  (fn [places] (vec (repeat (count places) 500.0)))]
+      (let [line (vec (for [i (range 11)] [7.0 (+ 46 (* 0.01 i)) 500.0 3]))
+            d    (assoc draft :points [[7.0 46.0] [7.0 46.1 true]])
+            new  (:line (second ((app (temp-db)) :post "/section" (assoc d :line line :marks [2224 8896] :through []))))
+            side (fn [[x]] (> x 7.005))
+            over (filter (fn [[a b]] (not= (side a) (side b))) (partition 2 1 new))]
+        (is (some #(= near (first %)) new))
+        (is (= 2 (count over)) "there and back")
+        (is (every? (fn [[_ [_ _ _ kind]]] (= 3 kind)) over) "as the straight lines they are")
+        (is (every? #(< (route/metres (first %) (second %)) 300) over) "with points to see heights between")))))
+
+(deftest updating-with-the-way-on-the-map
+  (with-redefs [routing/answer (bent (atom 0))]
+    (let [ds    (temp-db) send (app ds)
+          id    (:id (second (send :post "" (assoc draft :name "x"))))
+          path  (str "/saved/" id)
+          old   (second (send :get path))
+          named #(assoc draft :edit (draft/saved-edit %))
+          line  [[7.0 46.0 500.0 0] [7.02 46.05 500.0 0] [7.0 46.1 500.0 0]]
+          anew! (fn [] (reset! @#'routes/edited []) (reset! @#'routes/found {}))]
+      (anew!)
+      (send :put path (assoc draft :line line :edit "a section"))
+      (let [new (second (send :get path))]
+        (is (= line (:line new)) "what the page shows is saved, whatever the server still knows")
+        (is (= (:line old) (:line (second (send :post "/find" (named old))))) "the way before can be gone back to")
+        (anew!)
+        (is (= line (:line (second (send :post "/find" (named new))))) "the saved way is found again after a restart")
+        (is (not= line (:line (second (send :post "/find" (named old))))) "but not under its earlier name")
+        (is (not= line (:line (second (send :post "/find" (assoc (named new) :sport "hike")))))))
+      (testing "pictures go to the link there is, for the way they show"
+        (let [changed (:changed_at (second (send :get path)))
+              jpeg    (.encodeToString (java.util.Base64/getEncoder) (byte-array (map unchecked-byte [0xff 0xd8 0xff 1])))
+              put     #(first (send :put (str path "/share") {:picture jpeg :changed_at %}))]
+          (is (= 200 (put changed)))
+          (is (empty? (db/shared-codes ds)) "no link comes back")
+          (db/share-route! ds id "code" {})
+          (put "2026-01-01T00:00:00Z")
+          (is (nil? (:picture (db/shared-route ds "code"))) "of an earlier way")
+          (put changed)
+          (is (= 4 (count (:picture (db/shared-route ds "code"))))))))))
+
 (deftest back-to-the-saved-way
   (with-redefs [routing/answer (bent (atom 0))]
     (let [send  (app (temp-db))
-          saved (:line (second (send :get (str "/saved/" (:id (second (send :post "" (assoc draft :name "x"))))))))]
+          r     (second (send :get (str "/saved/" (:id (second (send :post "" (assoc draft :name "x")))))))
+          saved (:line r) draft (assoc draft :edit (draft/saved-edit r))]
       (reset! @#'routes/found {}) ; the app was started anew
       (send :post "/section" (assoc draft :line saved :marks [3000 6000] :through [[7.05 46.05]]))
       (is (= saved (:line (second (send :post "/find" draft)))) "undoing the change gives the way that was saved"))))

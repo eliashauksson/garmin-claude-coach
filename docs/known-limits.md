@@ -55,7 +55,8 @@ What is accepted as it is, each with its reason. Moved out of `STATUS.md` on 202
   rougher ways than "Normal". Together with "New places" only the ways between the points are chosen so, not the points (each try takes seconds).
 - Route builder, "Change a section": on a round trip, the side over the start can be kept but not redone in one go. Where the route passes a
   place twice, a mark takes the first time. The kept rest stays the line it was until the route is changed in another way (a point moved, other
-  settings) or, for a route that isn't saved, the app is started again or 40 more sections were changed: then the engine is asked for all of it.
+  settings) or, for a route that isn't saved, the app is started again: then the engine is asked for all of it. A saved route keeps its
+  line also when roads are downloaded again; on newer roads it is planned once something of it is changed.
 - Route builder: a route across the date line (180° longitude, some islands of Fiji) is measured the wrong way round the earth.
 - Restoring a backup needs a browser that sends `Sec-Fetch-Site` (Safari from 16.4, 2023): only such a page gets the token.
 - The 3D map was checked without terrain tiles and with software graphics; how the snapped summits sit on the terrain was not.

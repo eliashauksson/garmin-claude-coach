@@ -180,19 +180,19 @@
                               [:p (t "Tap the route where the section starts.")])
          (nil? line)    (list (head (t "Change a section"))
                               [:p (t "Now tap the route where the section ends.")])
-         (not redo?)    (list (head (t "Section of {0}" length))
-                              [:p (t "Tap the route again to move a mark.")]
+         (not redo?)    (list (head (t "{0} section" length))
+                              [:p (t "Tap the route again to move the nearest mark.")]
                               (when (:closed (:now history))
                                 [:button.link {:type "button" :on {:click [[:route :section-other]]}}
-                                 (t "Take the other side of the round trip")])
+                                 (t "Select the rest of the loop")])
                               (when other?
-                                [:p (t "This side goes over the start, so you can only keep it. To change the way here, set the marks on one side of the start.")]))
+                                [:p (t "This section includes the start of the loop, so you can only keep it. To redo it, place both marks on the same side of the start.")]))
          :else          (let [{was-km :distance was-up :up} (:figures found)
                               {:keys [distance up]} (:figures (:found new))]
-                          (list (head (t "New way for this section"))
+                          (list (head (t "New path for this section"))
                                 [:p (if (seq through)
-                                      (t "Keep tapping to add more places, or undo the last one.")
-                                      (t "Tap the map where the route should go instead. The dashed line is the direct way."))]
+                                      (t "Tap the map to add places in order. Use Undo to remove the last place you added.")
+                                      (t "Tap the map where you want the route to go. The dashed line shows the direct path between the marks."))]
                                 (when new
                                   [:p (t "Your route would be {0} km ({1}) with {2} m of climbing ({3})."
                                          (km distance) (signed (- distance was-km) km "km") (climb up)
@@ -349,7 +349,7 @@
         {{:keys [others] device-name :name} :device} (:garmin services)
         row   (fn [k label sent-at & more]
                 (apply ui/send-row {:service k :label label :sent-at sent-at
-                                    :more (when (and sent-at (neg? (compare sent-at (:changed_at route))))
+                                    :more (when (draft/changed-since? route sent-at)
                                             (str " · " (t "changed since sent"))) :busy busy :action [:route :send k]
                                     :reason (when (:reason (get services (keyword k))) (t ui/not-connected))}
                        (concat more

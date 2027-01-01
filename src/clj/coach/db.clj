@@ -885,6 +885,13 @@
                                                           backdrop = coalesce(excluded.backdrop, backdrop)"
                      code picture backdrop (now) id]))
 
+(defn new-route-pictures!
+  "Puts pictures on the link of the route as it is since `changed-at`; without one nothing happens."
+  [ds id changed-at {:keys [picture backdrop]}]
+  (jdbc/execute! ds ["UPDATE shared_routes SET picture = ?, backdrop = ?
+                      WHERE route_id = (SELECT id FROM routes WHERE id = ? AND changed_at = ?)"
+                     picture backdrop id changed-at]))
+
 (defn shared-codes "{route-id code} of the routes with a link." [ds]
   (into {} (map (juxt :route_id :code)) (query ds ["SELECT route_id, code FROM shared_routes"])))
 

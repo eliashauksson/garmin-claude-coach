@@ -594,6 +594,7 @@
       {:post (guarded (fn [req] (or-404 (planned/send! ds (id req) "garmin" (:device (body req))))))}]
      ["/routes/saved/:id/send/coros" {:post (guarded (fn [req] (or-404 (planned/send! ds (id req) "coros" nil))))}]
      ["/routes/saved/:id/share" {:post   (guarded (fn [req] (or-404 (planned/share! ds (id req) (body req)))))
+                                 :put    (guarded (fn [req] (or-404 (planned/new-pictures! ds (id req) (body req)))))
                                  :delete (fn [req] (or-404 (planned/stop-sharing! ds (id req))))}]]))
 
 (defn- looking-back-routes

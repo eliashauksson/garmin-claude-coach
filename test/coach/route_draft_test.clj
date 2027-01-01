@@ -120,6 +120,23 @@
   (is (= [3 3] (draft/added [[1 1] [2 2 true]] [[1 1] [2 2] [3 3]])) "a straight line that became a path adds nothing")
   (is (nil? (draft/added [[1 1]] [[1 1]]))))
 
+(deftest a-saved-route-changed-since
+  (let [way    {:figures {:distance 1500 :up 40}}
+        opened (draft/as-saved (with [a b] false) {:id 7})
+        other  (draft/as-saved (with [a b] false) {:id 7 :changed_at "2027-01-01T10:00:00Z"})
+        saved  [(assoc way :id 7 :changed_at "2027-01-01T10:00:00Z")]]
+    (is (= 7 (draft/saved-id opened way [(assoc way :id 7)])))
+    (is (nil? (draft/saved-id opened way saved)) "the way before the update isn't the saved one, however alike")
+    (is (= 7 (draft/saved-id other way saved)))
+    (is (= 7 (:id (draft/origin opened saved))) "it can be put back, though")
+    (is (not= (draft/question opened) (draft/question other)))
+    (is (nil? (:edit (draft/clear other))))))
+
+(deftest changed-after-sending
+  (is (= [true false false false]
+         (for [[changed sent] [["2027-01-02" "2027-01-01"] ["2027-01-01" "2027-01-02"] [nil "2027-01-01"] ["2027-01-02" nil]]]
+           (draft/changed-since? {:changed_at changed} sent)))))
+
 (deftest the-saved-route-it-came-from
   (let [saved [{:id 1} {:id 2}] opened (assoc (with [a b] false) :as [2 {}])]
     (is (= {:id 2} (draft/origin opened saved)))
