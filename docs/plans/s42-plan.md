@@ -50,3 +50,13 @@ Risky parts touched: `sync` and a migration (one new table, nothing existing cha
 ## Out of scope
 - Deleting in Garmin Connect or COROS, and following what is deleted there.
 - Deleting several activities at once.
+
+## Execute notes
+- Built on `step/s42-delete-activity`, 2027-01-01, in a cloud session without Codex: Claude wrote the interface text and the guide.
+- **Other than planned:** `activity_lines` and `place_efforts` stay, like everything else that belongs to the activity, and are left out by
+  `deleted/kept` or the join. Bringing back is then exact, and nothing has to be looked for again.
+- Of two recordings of one ride on Garmin, one can be deleted: the sync tells those apart by id, not by start.
+- Bringing back scores the activity again, as thresholds may have changed meanwhile.
+- As after any sync, a heart-rate threshold the app estimates itself isn't worked out again for older scores.
+- A climb whose line came from a deleted activity keeps that line.
+- **Next:** the user's look, then the two reviews ("Finish" in the skill `step`), then the merge.

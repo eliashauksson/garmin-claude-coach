@@ -63,7 +63,8 @@
   (with-redefs [jobs/peaks-soon! (constantly nil) jobs/looking-back-soon! (constantly nil)]
     (let [ds     (temp-ds)
           app    (api/app ds)
-          status (fn [method uri & [headers]] (:status (app {:request-method method :uri uri :headers (or headers {})})))
+          status (fn [method uri & [headers]]
+                   (:status (app {:request-method method :uri uri :headers (or headers {})})))
           listed #(map :id (second (get-json app %)))]
       (db/upsert-activities! ds [{:id 1 :date "2026-10-13" :sport "running" :name "Run" :raw {}}])
       (is (= 403 (status :delete "/api/activities/1" {"sec-fetch-site" "cross-site"})))

@@ -209,7 +209,8 @@
     (if-let [route (first (filter #(repeats/same-route? (:line %) line)
                                   (filter like? (places-near ds "route" family box))))]
       (route-effort! ds (:id route) id line (:line route))
-      (when-let [other (->> (db/query ds [(str "SELECT activity_id, points, south, north, west, east FROM activity_lines l
+      (when-let [other (->> (db/query ds [(str "SELECT activity_id, points, south, north, west, east
+                                                FROM activity_lines l
                                                 WHERE family = ? AND activity_id <> ? AND NOT EXISTS
                                                   (SELECT 1 FROM place_efforts e JOIN places p ON p.id = e.place_id
                                                    WHERE e.activity_id = l.activity_id AND p.kind = 'route') AND "

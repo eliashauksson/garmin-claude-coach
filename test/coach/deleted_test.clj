@@ -57,7 +57,8 @@
 (defn- add-ride! [ds id date watts]
   (let [n 2400]
     (db/upsert-activities! ds [{:id id :date date :start_time_local (str date " 08:00:00") :sport "cycling"
-                                :name (str "Ride " id) :distance_m 20000.0 :duration_s n :moving_s n :avg_hr 140 :raw {}}])
+                                :name (str "Ride " id) :distance_m 20000.0 :duration_s n :moving_s n
+                                :avg_hr 140 :raw {}}])
     (db/save-stream! ds id {:t (vec (range n)) :hr (vec (repeat n 140)) :power (vec (repeat n watts))} nil)))
 
 (def ^:private peak {:id 9001 :lat 46.5 :lon 8.0 :ele 2000.0 :prominence 400.0 :name "Made-up Peak"})
@@ -159,16 +160,20 @@
   {:id id :date "2026-06-01" :start_time_local (str "2026-06-01T" time) :start_time_gmt (str "2026-06-01T" time)
    :sport "road_biking" :name "Ride" :moving_s 3600.0 :duration_s 3600.0 :raw {}})
 
+(defrecord Garmin [activities]
+  source/DataSource
+  (fetch-activities [_ _ _] activities)
+  (fetch-wellness [_ _ _] []))
+
 (defn- garmin! [ds & activities]
-  (with-out-str (sync/sync-range! (reify source/DataSource
-                                    (fetch-activities [_ _ _] activities)
-                                    (fetch-wellness [_ _ _] []))
-                                  ds "2026-06-01" "2026-06-02")))
+  (with-out-str (sync/sync-range! (->Garmin activities) ds "2026-06-01" "2026-06-02")))
 
 (defn- coros! [ds source-id time]
-  (sources/store-source-activity! ds "coros" source-id {:activity (activity source-id time) :stream {:t [0 1] :hr [120 121]}
-                                                      :laps {:laps [{:start 0 :sec 60.0 :m 400.0} {:start 60 :sec 300.0 :m 1900.0}]
-                                                             :raw {}}}))
+  (sources/store-source-activity! ds "coros" source-id
+                                  {:activity (activity source-id time)
+                                   :stream   {:t [0 1] :hr [120 121]}
+                                   :laps     {:laps [{:start 0 :sec 60.0 :m 400.0} {:start 60 :sec 300.0 :m 1900.0}]
+                                              :raw {}}}))
 
 (defn- ids [ds] (map :id (db/query ds ["SELECT id FROM activities ORDER BY id"])))
 

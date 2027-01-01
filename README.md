@@ -331,6 +331,8 @@ recoveries, cool-down) with its targets, and four mornings with what the app sug
 ### And also
 
 - 🚴 **COROS rides** merged in next to your Garmin activities, deduplicated.
+- 🗑️ **Delete an activity** from the app, such as a false start. It stays away after the next sync, Garmin Connect and
+  COROS keep it, and Settings brings it back.
 - 📱 **Installable on your phone** as a web app, over [Tailscale](https://tailscale.com) from your own server.
 - 👥 **Several athletes on one server**, each with their own data, logins and dashboard.
 - 🌍 **English, German and French** (Swiss style), including everything Claude writes.
