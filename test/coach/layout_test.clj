@@ -179,3 +179,12 @@
                      (re-seq #"(?m)^  (\.shell:has\(main\.full\) [^{\n]*)\{ left: (\d+)px; \}" css)))]
     (doseq [control [".map-overlay" ".map-sides" ".map-peaks"]]
       (is (< (+ 12 56) (or (left control) 0)) control))))
+
+(deftest the-map-ends-where-a-phone-s-screen-does
+  ;; 100vh is the height without the browser's bars, 100dvh what is visible: with the bars on the screen (Safari on an
+  ;; iPhone), a page of at least 100vh ends below the screen, and the map's lower controls with it
+  (let [css   (slurp (io/resource "public/css/app.css"))
+        shell (second (re-find #"(?m)^  \.shell:has\(main\.full\) \{([^}]*)\}" css))]
+    (is (str/includes? css "\n.shell { display: flex; flex-wrap: wrap; min-height: 100vh; }"))
+    (is (str/includes? shell " height: 100dvh;"))
+    (is (str/includes? shell " min-height: 0;"))))

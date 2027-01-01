@@ -141,7 +141,8 @@ main.loading:has(.story) { opacity: 1; } /* an opacity would hold the story unde
 main.wide { max-width: 1600px; }
 main.plan.cal { max-width: none; } /* the Plan page's calendar view uses all the width */
 @media (max-width: 760px) {
-  .shell:has(main.full) { flex-direction: column; flex-wrap: nowrap; height: 100dvh; }
+  /* min-height: 0, or the 100vh above would push the map's lower controls below the screen while Safari shows its bars */
+  .shell:has(main.full) { flex-direction: column; flex-wrap: nowrap; height: 100dvh; min-height: 0; }
   /* margin-inline: 0 + width: auto margins in a column flex shell would shrink main to its content (0 px wide) */
   .shell main.full { flex: 1; min-height: 0; height: auto; padding: 0; margin-inline: 0; width: 100%; }
   main { --pad-top: 16px; padding: var(--pad-top) 16px calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 24px); }
