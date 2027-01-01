@@ -180,6 +180,15 @@
     (doseq [control [".map-overlay" ".map-sides" ".map-peaks"]]
       (is (< (+ 12 56) (or (left control) 0)) control))))
 
+(deftest the-map-s-credits-are-below-its-buttons-on-a-phone
+  ;; the route builder's buttons at the right: 12 px from the top, 44 px each
+  (let [css     (slurp (io/resource "public/css/app.css"))
+        source  (slurp (io/file "src/cljs/coach/views/routes.cljs"))
+        buttons (count (re-seq #"\(button " (second (re-find #"(?s)\(defn- views (.*?)\n\n" source))))
+        top     (parse-long (second (re-find #"\.route-map \.maplibregl-ctrl-bottom-right \{ top: (\d+)px" css)))]
+    (is (pos? buttons))
+    (is (< (+ 12 (* 44 buttons)) top))))
+
 (deftest the-map-ends-where-a-phone-s-screen-does
   ;; 100vh is the height without the browser's bars, 100dvh what is visible: with the bars on the screen (Safari on an
   ;; iPhone), a page of at least 100vh ends below the screen, and the map's lower controls with it

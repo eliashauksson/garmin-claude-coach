@@ -979,3 +979,4 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   one was older: a peak's name from OpenStreetMap went into the map labels as HTML, also on the Map tab. The README's `peaks.png` shows the old order.
 - Guided setup (direct, 2027-01-01): a season plan finished while another step was open didn't show on the plan step until a reload, and the button there would have ordered a second one. What
   the pages have loaded is now dropped when something in the setup changes, and the server drafts no second plan from the setup. Found by the smoke test before v1.33.0.
+- Peaks while planning a route (2027-01-01): a button on the route map shows or hides the peaks (a tap on one gives its name and adds it), and "Add the nearest peak" first shows the summit and the new way, to accept or decline.

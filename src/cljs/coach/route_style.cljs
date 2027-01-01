@@ -15,12 +15,12 @@
   {:land "#f3f2ec" :wood "#d3e3c8" :grass "#e6ecd9" :water "#a9cfe8" :town "#e9e7e2" :build "#dbd7d0" :road "#ffffff"
    :case "#cdc8bf" :big "#fbdc94" :track "#a68250" :path "#8d8579" :text "#3a3f4a" :halo "#ffffff" :rail "#b4b1ac"
    :shade "#5a5648" :shine "#ffffff" :relief 0.38 :line-case "#ffffff" :arrow-halo "#16181d"
-   :paved "#2577d9" :gravel "#e08a12" :natural "#7a4a21" :straight "#a3278f" :known "#5d6b82"})
+   :paved "#2577d9" :gravel "#e08a12" :natural "#7a4a21" :straight "#a3278f" :known "#5d6b82" :offer "#c91a59"})
 (def ^:private dark
   {:land "#15181e" :wood "#18241d" :grass "#182019" :water "#1c3550" :town "#1b1f27" :build "#232833" :road "#3a4150"
    :case "#0f1115" :big "#566074" :track "#7d6a4b" :path "#6d7585" :text "#c3c8d2" :halo "#12151a" :rail "#444b5a"
    :shade "#000000" :shine "#3d4658" :relief 0.45 :line-case "#0f1115" :arrow-halo "#0f1115"
-   :paved "#4c8dff" :gravel "#ffb547" :natural "#d08a56" :straight "#ee7fd8" :known "#a9b6cc"})
+   :paved "#4c8dff" :gravel "#ffb547" :natural "#d08a56" :straight "#ee7fd8" :known "#a9b6cc" :offer "#ff6b9d"})
 
 (defn- by-zoom [& stops] (into ["interpolate" ["exponential" 1.5] ["zoom"]] stops))
 (defn- class? [& classes] ["in" ["get" "class"] ["literal" (vec classes)]])
@@ -99,6 +99,11 @@
         width (fn [a b] ["interpolate" ["linear"] ["zoom"] 10 a 16 b])]
     [{:id "known" :type "line" :source "known" :layout round
       :paint {:line-color (:known c) :line-width (width 3 9) :line-opacity 0.4}}
+     ;; under the route: only where it goes another way is it seen
+     {:id "offer-case" :type "line" :source "offer" :layout round
+      :paint {:line-color (:line-case c) :line-width (width 7 12)}}
+     {:id "offer" :type "line" :source "offer" :layout {:line-join "round"}
+      :paint {:line-color (:offer c) :line-width (width 4 7.5) :line-dasharray [1.6 0.9]}}
      {:id "route-case" :type "line" :source "whole" :layout round
       :paint {:line-color (:line-case c) :line-width (width 7 12)}}
      {:id "route" :type "line" :source "route" :filter ["!=" ["get" "ground"] 3]
@@ -130,6 +135,7 @@
      :sources (cond-> {:osm   {:type "vector" :url "https://tiles.openfreemap.org/planet"}
                        :land  (assoc dem :attribution terrain-credit)
                        :known {:type "geojson" :data no-data} ; where the athlete has been, only in the builder
+                       :offer {:type "geojson" :data no-data} ; a route the athlete is asked about, only there too
                        :whole {:type "geojson" :data no-data}
                        :route {:type "geojson" :data no-data}}
                 (not raster) (assoc :hills dem) ; the shading and the 3D need a source each

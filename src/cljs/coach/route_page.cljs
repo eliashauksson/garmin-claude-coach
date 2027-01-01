@@ -113,7 +113,7 @@
   "Another state of the drawing: `f` of the history. Suggested loops, also those still looked for, belong to the
   drawing they were asked for: picking one of them would throw away what was drawn since."
   [f & args]
-  (set-now! #(-> % (dissoc :live :here :fit-first? :loops :again :no-peaks?)
+  (set-now! #(-> % (dissoc :live :here :fit-first? :loops :again :no-peaks? :offer)
                  (update :history (fn [h] (apply f h args)))))
   (find-way!))
 
@@ -169,23 +169,45 @@
   (change! #(reduce (fn [d i] (draft/straighten d i true)) % is)))
 
 (defn- add-peak!
-  "The nearest summit beside the way as one more point."
+  "Looks for the nearest summit beside the way and shows the route over it (`:offer`), for the athlete to accept."
   []
   (let [d     (:now (:history (now)))
         same? #(= (draft/question d) (draft/question (:now (:history (now)))))]
-    (set-now! #(-> % (dissoc :error :no-peaks?) (assoc :climbing? true)))
+    (set-now! #(-> % (dissoc :error :no-peaks? :offer) (assoc :climbing? true)))
     (-> (send! "POST" "/peak" (draft/question d))
-        (.then (fn [{:keys [need no_peaks points peak]}]
+        (.then (fn [{:keys [points peak] :as answer}]
+                 (if (and peak (same?))
+                   (let [longer (assoc d :points points)]
+                     (-> (send! "POST" "/find" (draft/question longer))
+                         (.then #(merge answer (answered longer %)))))
+                   answer)))
+        (.then (fn [{:keys [need no_peaks points peak found]}]
                  (set-now! dissoc :climbing?)
                  (when (same?)
                    (cond need     (set-now! assoc :need need)
                          no_peaks (set-now! assoc :no-peaks? true)
-                         peak     (do (change! #(assoc % :points points))
-                                      (note! (t "Added: {0}" (peak-text peak))))
+                         peak     (when (= "draw" (:tab (now)))
+                                    (set-now! #(-> % (assoc :offer {:for (draft/question d) :points points :peak peak
+                                                                    :at (draft/added (:points d) points) :found found}
+                                                            ;; on a phone the map is what there is to see
+                                                            :low? (or (:low? %) (phone?)))
+                                                   (update :fit inc))))
                          :else    (note! (t "There is no other peak with a way up near your route."))))))
         (.catch (fn [e]
                   (set-now! dissoc :climbing?)
                   (when (same?) (set-now! assoc :error (.-message e))))))))
+
+(defn offer
+  "The route over one more summit the athlete is asked about, while it is for the route as it is now."
+  [{:keys [history] o :offer}]
+  (when (= (:for o) (draft/question (:now history))) o))
+
+(defn- accept! "The summit's route becomes the athlete's." []
+  (when-let [{:keys [points peak found]} (offer (now))]
+    (set-now! assoc :found found :worked (:question found)) ; its way is known already
+    (change! #(assoc % :points points))
+    (set-now! update :fit inc)
+    (note! (t "Added: {0}" (peak-text peak)))))
 
 (defn- sport! [id]
   (drop-loops!)
@@ -473,9 +495,11 @@
    :purpose   (fn [v] (wish! assoc :purpose v))
    :only-new  (fn [v] (wish! assoc :only-new? v))
    :peak      add-peak!
+   :accept    accept!
+   :decline   #(set-now! (fn [s] (-> (dissoc s :offer) (update :fit inc))))
    :tab       (fn [v] (set-now! #(cond-> (assoc % :tab v :naming nil :low? false)
                                    (not (:busy (:sending %))) (dissoc :sending)
-                                   true (dissoc :sharing-panel))))
+                                   true (dissoc :sharing-panel :offer))))
    :low       (fn [v] (set-now! assoc :low? v))
    :km        (fn [v] (wish! #(assoc-in % [:km (:sport (:now (:history %)))] (js/parseInt v 10))))
    :direction (fn [v] (wish! assoc :direction v))
@@ -488,6 +512,7 @@
                    (when (:gravel? (now))
                      (note!
                       (t "Zoom in to see unpaved roads and paths in orange. Dashed: assumed, the map doesn't give the surface."))))
+   :peaks     #(set-now! update :peaks? not)
    :solid     #(set-now! update :solid? not)
    :menu      #(set-now! update :menu? not)
    :ground    (fn [v] (set-now! assoc :ground v))
