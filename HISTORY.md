@@ -980,3 +980,5 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
 - Guided setup (direct, 2027-01-01): a season plan finished while another step was open didn't show on the plan step until a reload, and the button there would have ordered a second one. What
   the pages have loaded is now dropped when something in the setup changes, and the server drafts no second plan from the setup. Found by the smoke test before v1.33.0.
 - Peaks while planning a route (2027-01-01): a button on the route map shows or hides the peaks (a tap on one gives its name and adds it), and "Add the nearest peak" first shows the summit and the new way, to accept or decline.
+- The figures test on Node 18 (direct, 2027-01-01): `coach.figures-test` failed there, as Node 18 doesn't see by itself that the figures' files are modules. A one-line `package.json` beside them says so.
+  Seen failing and passing with Node 18.19.1, and passing with Node 22. Nothing the browser loads changed.
