@@ -141,6 +141,8 @@
     (do (drop-loops!) (change! #(assoc (draft/clear %) :points [p])))
     (change! #(draft/add-point % (cond-> p (and (:straight? (now)) (seq (:points %))) (conj true))))))
 
+(declare redo-section!)
+
 (defn- straight! []
   (set-now! update :straight? not)
   (when (:redo? (:section (now))) (redo-section!))
@@ -222,18 +224,12 @@
     (when (= 2 (count marks))
       (some-> (apply section/place (:line found) marks) (section/part (and other? (:closed (:now history))))))))
 
-(defn mark-places "Where the marks are, [lon lat] each." [{:keys [section found]}]
-  (let [line (vec (:line found))]
-    (for [m (:marks section)
-          ;; a second mark, far enough away, so that there are two; this one's place is the one wanted
-          :let [whole (peek (route/distances line)) {:keys [line i j]} (section/place line m (if (> m (/ whole 2)) 0 whole))]
-          :when line]
-      (vec (take 2 (line (if (> m (/ whole 2)) j i)))))))
-
 (defn- sectioning! []
   (set-now! #(if (:section %)
-               (dissoc % :section)
-               (-> % (dissoc :offer :here :sending :sharing-panel :naming) (assoc :section {:marks []} :low? (or (:low? %) (phone?)))))))
+               (dissoc % :section :need)
+               ;; on a phone the map is what there is to work on
+               (-> % (dissoc :offer :here :sending :sharing-panel :naming)
+                   (assoc :section {:marks []} :low? (or (:low? %) (phone?)))))))
 
 (defn- ask-section!
   "Has the server change the section, and gives `then` its answer: {:found :points :closed} or {:need} or {:error}."
@@ -260,8 +256,7 @@
   "What came of a section becomes the route."
   [{:keys [found points closed]}]
   (set-now! assoc :found found :worked (:question found)) ; its way is known already
-  (change! #(assoc % :points points :closed closed))
-  (set-now! update :fit inc))
+  (change! #(assoc % :points points :closed closed)))
 
 (defn- redo-section!
   "Looks for the way through the places tapped so far; without any, the direct one."
@@ -290,7 +285,7 @@
     (cond (seq through) (do (set-now! update-in [:section :through] pop) (redo-section!))
           redo?         (set-now! assoc :section {:marks marks})
           (seq marks)   (set-now! assoc :section {:marks (pop marks)})
-          :else         (set-now! dissoc :section))))
+          :else         (set-now! dissoc :section :need))))
 
 (defn- sport! [id]
   (drop-loops!)
@@ -603,7 +598,8 @@
    :section-tap section-tap!
    :section-other #(set-now! update-in [:section :other?] not)
    :section-redo (fn [] (set-now! assoc-in [:section :redo?] true) (redo-section!))
-   :section-only #(ask-section! {:only true :other (boolean (:other? (:section (now))))} take-section!)
+   :section-only #(ask-section! {:only true :other (boolean (:other? (:section (now))))}
+                                  (fn [new] (take-section! new) (set-now! update :fit inc)))
    :section-take #(take-section! (:new (:section (now))))
    :update    update!
    :sport     sport!

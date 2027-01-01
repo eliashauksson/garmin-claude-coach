@@ -35,6 +35,7 @@
   (is (nil? (section/place (north 4) hundredth (+ hundredth 2))) "nothing between them"))
 
 (deftest setting-marks
+  (is (= [7.0 46.025] (section/place-of (north 4) (* 2.5 hundredth))))
   (is (= [5] (section/marked [] 5)))
   (is (= [5 2] (section/marked [5] 2)))
   (is (= [5 30] (section/marked [5 20] 30)) "a third one moves the nearer one")
@@ -81,4 +82,7 @@
       (testing "from the start on, the other side ends there"
         (let [marks (at there-and-back 0 3)]
           (is (= [(lat 3) (lat 4) [7.01 46.0] (lat 0)] (:points (section/keep-only ring marks true))))
-          (is (= (subvec there-and-back 3) (section/part marks true))))))))
+          (is (= (subvec there-and-back 3) (section/part marks true)))
+          (is (= [(lat 3) (lat 4) [7.01 46.0] (conj (lat 0) true)]
+                 (:points (section/keep-only (update-in ring [:points 0] conj true) marks true)))
+              "in a straight line, when the round trip came back so"))))))

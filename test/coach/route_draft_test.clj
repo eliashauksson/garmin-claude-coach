@@ -121,9 +121,9 @@
   (is (nil? (draft/added [[1 1]] [[1 1]]))))
 
 (deftest the-saved-route-it-came-from
-  (let [saved [{:id 1} {:id 2}] opened (assoc d/empty-draft :points [[7 46] [7 47]] :as [2 {}])]
-    (is (= {:id 2} (d/origin opened saved)))
-    (is (= {:id 2} (d/origin (d/add-point opened [7 48]) saved)) "also when it has been changed")
-    (is (nil? (d/origin opened [{:id 1}])) "but not when it was deleted")
-    (is (nil? (d/origin (d/clear opened) saved)) "nor for what is drawn on an empty map")
-    (is (nil? (d/origin d/empty-draft saved)))))
+  (let [saved [{:id 1} {:id 2}] opened (assoc (with [a b] false) :as [2 {}])]
+    (is (= {:id 2} (draft/origin opened saved)))
+    (is (= {:id 2} (draft/origin (draft/add-point opened c) saved)) "also when it has been changed")
+    (is (nil? (draft/origin opened [{:id 1}])) "but not when it was deleted")
+    (is (nil? (draft/origin (draft/clear opened) saved)) "nor for what is drawn on an empty map")
+    (is (nil? (draft/origin (with [a b] false) saved)))))

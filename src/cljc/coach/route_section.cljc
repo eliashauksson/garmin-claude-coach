@@ -72,6 +72,8 @@
     (subvec line i (inc j))))
 
 (defn- spot [line i] (vec (take 2 (line i))))
+(defn place-of "[lon lat] of a mark." [line m] (let [[line i] (with-point (vec line) m)] (spot line i)))
+
 (defn- flag
   "The point, reached in a straight line or not."
   [p straight?]

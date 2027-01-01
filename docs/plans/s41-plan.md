@@ -72,3 +72,13 @@ which saved route it came from (`:as`); **Clear the route** and picking a sugges
 ## Out of scope
 
 Opening GPX files, a button for the same way back, areas to avoid, drawing with the finger, earlier versions of a saved route.
+
+## Execute notes
+
+- The button is called **Change a section**. The line is sent along with the marks, in metres, and the server puts a point of its own at each mark.
+- The line before a change is kept too, so that undo gives exactly the way that was there. That replaced keeping every opened route, which would have
+  stopped the app from looking again for heights it couldn't load.
+- The side of a round trip over the start can be kept but not redone: the start would have had to move. The card says so.
+- Checked with the real engine (`out/s41/check.clj`): 48 loops from three towns, and in all of them both kept parts are the same point for point, and
+  asking again for the new route gives the same way.
+- An update removes the link's old pictures at once, and the page then makes new ones. If it can't, the link shows the route without a picture.
