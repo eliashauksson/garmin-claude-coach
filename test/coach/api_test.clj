@@ -59,6 +59,23 @@
       (is (= 400 (first (get-json app "/api/day/yesterday")))))
     (is (= 404 (first (get-json app "/api/nope"))))))
 
+(deftest delete-activity-test
+  (with-redefs [jobs/peaks-soon! (constantly nil) jobs/looking-back-soon! (constantly nil)]
+    (let [ds     (temp-ds)
+          app    (api/app ds)
+          status (fn [method uri & [headers]] (:status (app {:request-method method :uri uri :headers (or headers {})})))
+          listed #(map :id (second (get-json app %)))]
+      (db/upsert-activities! ds [{:id 1 :date "2026-10-13" :sport "running" :name "Run" :raw {}}])
+      (is (= 403 (status :delete "/api/activities/1" {"sec-fetch-site" "cross-site"})))
+      (is (= [404 404 404] [(status :delete "/api/activities/2") (status :delete "/api/activities/x")
+                            (status :post "/api/deleted-activities/1/restore")]))
+      (is (= [1] (listed "/api/activities")))
+      (is (= 200 (status :delete "/api/activities/1")))
+      (is (= [[] [1]] [(listed "/api/activities") (listed "/api/deleted-activities")]))
+      (is (= 404 (first (get-json app "/api/activities/1"))))
+      (is (= 200 (status :post "/api/deleted-activities/1/restore")))
+      (is (= [[1] []] [(listed "/api/activities") (listed "/api/deleted-activities")])))))
+
 (deftest year-test
   (let [ds  (temp-ds)
         app (api/app ds)]

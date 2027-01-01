@@ -23,6 +23,7 @@
             [coach.cycle-data :as cycle-data]
             [coach.db :as db]
             [coach.debrief :as debrief]
+            [coach.deleted :as deleted]
             [coach.eating-data :as eating-data]
             [coach.fuel-data :as fuel-data]
             [coach.gear-data :as gear-data]
@@ -510,8 +511,22 @@
                                             (plan/link-activity! ds (parse-long (:id path-params))
                                                                  (:workout_id (body req)))
                                             (ok {:ok true})))}]
+   ;; activities the athlete deleted, only in this app, and one of them brought back (coach.deleted)
+   ["/deleted-activities" {:get (fn [_] (ok (deleted/all ds)))}]
+   ["/deleted-activities/:id/restore"
+    {:post (guarded (fn [{:keys [path-params]}]
+                      (if (deleted/restore! ds (parse-long (:id path-params)))
+                        (do (jobs/peaks-soon! ds)
+                            (jobs/looking-back-soon! ds)
+                            (planned/learn-soon! ds)
+                            (ok {:ok true}))
+                        (json-response 404 {:error "not found"}))))}]
    ["/activities/:id"
-    {:get (fn [{:keys [path-params query-params]}]
+    {:delete (guarded (fn [{:keys [path-params]}]
+                        (if (deleted/delete! ds (parse-long (:id path-params)))
+                          (do (planned/learn-soon! ds) (ok {:ok true}))
+                          (json-response 404 {:error "not found"}))))
+     :get (fn [{:keys [path-params query-params]}]
             (let [id (parse-long (:id path-params))]
               (if-let [a (analysis/activity ds id)]
                 (ok (cond-> (fuel-data/with-choices ds (season/today) (first (gear-data/with-gear ds [a])))

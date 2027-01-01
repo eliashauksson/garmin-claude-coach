@@ -24,6 +24,7 @@
             [clojure.string :as str]
             [coach.context :as context]
             [coach.db :as db]
+            [coach.deleted :as deleted]
             [coach.i18n :as i18n]
             [coach.paths :as paths]
             [coach.peak-density :as density]
@@ -408,8 +409,9 @@
   "The athlete's visits per peak: {peak_id {:visits n :first date :last date}}."
   [ds]
   (into {} (map (juxt :peak_id identity))
-        (db/query ds ["SELECT peak_id, count(*) AS visits, min(date) AS first, max(date) AS last
-                       FROM summits WHERE source <> 'dismissed' GROUP BY peak_id"])))
+        (db/query ds [(str "SELECT peak_id, count(*) AS visits, min(date) AS first, max(date) AS last
+                            FROM summits WHERE source <> 'dismissed' AND " (deleted/kept "summits.activity_id")
+                           " GROUP BY peak_id")])))
 
 (defn- relink-summits!
   "Moves what the athlete bagged under an OSM id (before the dataset) to the summit that OSM peak is."
@@ -1098,9 +1100,9 @@
 ;; Queries
 
 (def ^:private visits-sql
-  "SELECT s.id, s.peak_id, s.activity_id, s.date, s.source, s.dist_m, a.name AS activity_name, a.sport
-   FROM summits s LEFT JOIN activities a ON a.id = s.activity_id
-   WHERE s.source <> 'dismissed'")
+  (str "SELECT s.id, s.peak_id, s.activity_id, s.date, s.source, s.dist_m, a.name AS activity_name, a.sport
+        FROM summits s LEFT JOIN activities a ON a.id = s.activity_id
+        WHERE s.source <> 'dismissed' AND " (deleted/kept "s.activity_id")))
 
 (def ^:private peak-columns
   "A peak as shown, at the top of the terrain where it was moved. A WHERE on lat/lon still means the

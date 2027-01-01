@@ -61,7 +61,7 @@
         acts (source/fetch-activities src start end)
         well (source/fetch-wellness src start end)
         kept (keep-stored well empty-wellness? (dates-with-wellness ds start end))
-        acts (remove #(sources/garmin-duplicate? ds %) acts)]
+        acts (remove #(sources/garmin-skip? ds %) acts)]
     (db/upsert-activities! ds acts)
     (db/upsert-wellness! ds kept)
     (println (format "  %s → %s  %3d activities  %3d days  (%.1fs)%s"

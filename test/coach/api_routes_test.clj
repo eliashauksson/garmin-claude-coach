@@ -36,6 +36,7 @@
     [:post "/api/garmin/login"] [:delete "/api/garmin/login"] [:post "/api/garmin/code"]
     [:post "/api/coros/login"] [:delete "/api/coros/login"] [:post "/api/coros/sync"]
     [:post "/api/coach/chat"] [:put "/api/activities/:id/feedback"] [:post "/api/activities/:id/debrief"]
+    [:delete "/api/activities/:id"] [:post "/api/deleted-activities/:id/restore"]
     [:post "/api/peaks/squares"] [:delete "/api/peaks/squares/:square"]
     [:post "/api/peak-bags"] [:delete "/api/peak-bags/:id"]
     [:post "/api/routes"] [:post "/api/routes/find"] [:post "/api/routes/loop"] [:post "/api/routes/peak"]

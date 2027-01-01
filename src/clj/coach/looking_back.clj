@@ -10,6 +10,7 @@
             [clojure.string :as str]
             [coach.context :as context]
             [coach.db :as db]
+            [coach.deleted :as deleted]
             [coach.efforts :as efforts]
             [coach.i18n :as i18n]
             [coach.laps :as laps]
@@ -85,8 +86,8 @@
 (defn- lines-near
   "The ids of the lines of a family that come near a box."
   [ds family box]
-  (->> (db/query ds ["SELECT activity_id, south, north, west, east FROM activity_lines WHERE family = ?
-                      ORDER BY activity_id" family])
+  (->> (db/query ds [(str "SELECT activity_id, south, north, west, east FROM activity_lines WHERE family = ? AND "
+                          (deleted/kept "activity_lines.activity_id") " ORDER BY activity_id") family])
        (filter #(repeats/boxes-meet? box (box-of %)))
        (mapv :activity_id)))
 
@@ -208,11 +209,11 @@
     (if-let [route (first (filter #(repeats/same-route? (:line %) line)
                                   (filter like? (places-near ds "route" family box))))]
       (route-effort! ds (:id route) id line (:line route))
-      (when-let [other (->> (db/query ds ["SELECT activity_id, points, south, north, west, east FROM activity_lines l
-                                           WHERE family = ? AND activity_id <> ? AND NOT EXISTS
-                                             (SELECT 1 FROM place_efforts e JOIN places p ON p.id = e.place_id
-                                              WHERE e.activity_id = l.activity_id AND p.kind = 'route')
-                                           ORDER BY activity_id" family id])
+      (when-let [other (->> (db/query ds [(str "SELECT activity_id, points, south, north, west, east FROM activity_lines l
+                                                WHERE family = ? AND activity_id <> ? AND NOT EXISTS
+                                                  (SELECT 1 FROM place_efforts e JOIN places p ON p.id = e.place_id
+                                                   WHERE e.activity_id = l.activity_id AND p.kind = 'route') AND "
+                                               (deleted/kept "l.activity_id") " ORDER BY activity_id") family id])
                             (filter like?)
                             (map :activity_id)
                             (filter #(repeats/same-route? (line-for %) line))

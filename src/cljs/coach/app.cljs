@@ -872,6 +872,17 @@
 (defn- back! [_]
   (if (> (.-length js/history) 1) (.back js/history) (set-hash! "#/")))
 
+(defn- delete-activity!
+  "Deletes an activity, only in this app, and leaves its page. What was loaded goes: it may be on any page."
+  [[id activity-name]]
+  (when (js/confirm (str (t "Delete “{0}” from this app?" activity-name) "\n\n"
+                         (t "Garmin Connect and COROS keep it, and values from Garmin, such as training readiness, still count it. You can bring it back in Settings.")))
+    (-> (send-json "DELETE" (str "/api/activities/" id) nil)
+        (.then (fn [_]
+                 (swap! state update :data select-keys [status/backup-url])
+                 (back! nil)))
+        (.catch #(swap! state assoc :flash (t "Error: {0}" (.-message %)))))))
+
 (defn- on-enter
   "An action for a key event: runs `f` on Enter only."
   [f]
@@ -921,6 +932,7 @@
    :sound             (fn [_] (sound/toggle!) (swap! state update-in [:ui :sound] not)) ; draws the switch again
    :own-close         own-close!
    :own-remove        own-remove!
+   :delete-activity   delete-activity!
    :sync              (fn [_] (start-sync!))
    :sync-coros        (fn [_] (start-sync! "/api/coros/sync"))
    :ai-setting        ai-setting!
