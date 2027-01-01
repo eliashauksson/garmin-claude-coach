@@ -1,7 +1,6 @@
-**Draft, not approved.**
-
 # S41 plan: Update a saved route, redo a section, cut a route shorter
 
+Approved by user: 2027-01-01 ("Approve")
 Planned by: Opus 5.6, 2027-01-01. Follows S26 (route builder) and S39 (loops).
 
 ## Goal

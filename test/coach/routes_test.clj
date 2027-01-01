@@ -9,6 +9,7 @@
             [coach.explored :as explored]
             [coach.hill-loops :as hill-loops]
             [coach.peaks :as peaks]
+            [coach.push :as push]
             [coach.route :as route]
             [coach.routes :as routes]
             [coach.routing :as routing]
@@ -40,6 +41,7 @@
     (reset! @#'routes/found {})
     (reset! @#'routes/loops [])
     (reset! @#'routes/drawn [])
+    (reset! @#'routes/edited [])
     (reset! @#'routes/factors {})
     (reset! @#'explored/tracks {})
     (peaks/use-shared! (doto (db/datasource (str (doto (java.io.File/createTempFile "coach-planned-peaks" ".db")
@@ -630,3 +632,94 @@
              (:points (add {:closed true :points [[7.0 46.0 true] [7.0 46.1 true]]})))
           "of a round trip the way back, where both are as near"))
     (is (= 400 (first (send :post "/peak" (assoc draft :points (map #(vector 7 (+ 46 (/ % 1000.0))) (range 50)))))))))
+
+(defn- bent
+  "As BRouter answers, but along a meridian it goes a little to the east, and differently each time it is asked."
+  [calls]
+  (fn [profile setting points]
+    (let [off (* 0.001 (swap! calls inc))]
+      (straight profile setting (dedupe (mapcat (fn [[[x y :as a] [_ y2 :as b]]] [a [(+ x off) (/ (+ y y2) 2)] b])
+                                                (partition 2 1 points)))))))
+
+(deftest one-section
+  (let [calls (atom 0)]
+    (with-redefs [routing/answer (bent calls)]
+      (let [send  (app (temp-db)) ask #(second (send :post %1 %2))
+            way   (ask "/find" draft)
+            total (get-in way [:figures :distance])
+            body  (merge draft (select-keys way [:line]) {:marks [(* 0.25 total) (* 0.75 total)]})
+            places (fn [line] (set (map #(vec (take 2 %)) line)))]
+        (testing "another way between the marks; the rest stays, though the engine would answer differently now"
+          (let [new (ask "/section" (assoc body :through [[7.05 46.05]]))
+                [a x b] (rest (:points new))
+                [kept-from kept-to] [(take-while #(not= a (vec (take 2 %))) (:line new))
+                                     (rest (drop-while #(not= b (vec (take 2 %))) (:line new)))]]
+            (is (= [7.05 46.05] x))
+            (is (= [[7.0 46.0]] (map #(vec (take 2 %)) kept-from)))
+            (is (= [[7.0 46.1]] (map #(vec (take 2 %)) kept-to)))
+            (is (contains? (places (:line new)) [7.05 46.05]))
+            (is (not (contains? (places (:line new)) [7.001 46.05])) "the old middle is gone")
+            (is (= [[a b]] (map (comp (juxt first last) last) (rest @asked))) "only the new piece is asked for")
+            (testing "and it is the way through its points from now on, also saved"
+              (let [d (merge draft (select-keys new [:points :closed]))]
+                (is (= (:line new) (:line (ask "/find" d))))
+                (is (= (:line new) (:line (second (send :get (str "/saved/" (:id (ask "" (assoc d :name "x")))))))))
+                (is (= 2 @calls))))
+            (testing "while the way before it is still there to go back to"
+              (is (= (:line way) (:line (ask "/find" draft)))))))
+        (testing "only the section"
+          (let [n @calls new (ask "/section" (assoc body :only true))]
+            (is (< (abs (- (* 0.5 total) (get-in new [:figures :distance]))) 1))
+            (is (= 2 (count (:points new))))
+            (is (= (:line new) (:line (ask "/find" (merge draft (select-keys new [:points :closed]))))))
+            (is (= n @calls) "without the engine")))
+        (testing "a straight piece has the heights of the way at both ends"
+          (with-redefs [peaks/heights (fn [places] (vec (repeat (count places) 800.0)))]
+            (let [new (ask "/section" (assoc body :through [] :straight true))]
+              (is (= #{500.0} (set (map #(nth % 2) (:line new)))))
+              (is (= [nil nil true nil] (map #(nth % 2 nil) (:points new)))))))
+        (testing "what is refused"
+          (doseq [[why wrong] {"no line"          {:line nil}
+                               "a place only"     {:line [[7 46] [7 46.1]]}
+                               "a kind unknown"   {:line [[7 46 1 99] [7 46.1 1 99]]}
+                               "one mark"         {:marks [5]}
+                               "marks in words"   {:marks ["a" "b"]}
+                               "the same place"   {:marks [500 501]}
+                               "too many points"  {:through (repeat 60 [7.05 46.05])}}]
+            (is (= 400 (first (send :post "/section" (merge body wrong)))) why)))
+        (testing "roads that aren't here"
+          (with-redefs [routing/missing (fn [ps] (when (some #(> (first %) 7.5) ps) ["E5_N45"])) routing/offer vec]
+            (is (= {:need ["E5_N45"]} (ask "/section" (assoc body :through [[8.0 46.05]]))))))))))
+
+(deftest updating-a-saved-route
+  (let [ds (temp-db) send (app ds)
+        id     (:id (second (send :post "" (assoc draft :name "Hill"))))
+        longer (assoc draft :sport "hike" :points [[7.0 46.0] [7.0 46.2]])
+        path   (str "/saved/" id)]
+    (db/mark-route-sent! ds id {:garmin_course_id 77 :garmin_sent_at "2027-01-01T10:00:00Z"})
+    (db/share-route! ds id "code" {:picture (byte-array [1]) :backdrop (byte-array [2])})
+    (is (nil? (:changed_at (first (:routes (second (send :get "")))))))
+    (with-redefs [push/garmin-route! (fn [& _] (throw (ex-info "sent" {})))
+                  push/coros-route!  (fn [& _] (throw (ex-info "sent" {})))]
+      (let [[status {:keys [routes]}] (send :put path longer) [r & more] routes]
+        (is (= 200 status))
+        (is (empty? more) "no second one")
+        (is (= [id "Hill" "hike"] ((juxt :id :name :sport) r)))
+        (is (string? (:changed_at r)))
+        (is (< (abs (- 22239 (get-in r [:figures :distance]))) 1) "0.2° of a meridian")))
+    (is (= [[7.0 46.0] [7.0 46.2]] (:points (second (send :get path)))))
+    (is (= 77 (:garmin_course_id (first (db/routes ds id)))) "the next send replaces the course")
+    (is (= {:picture nil :backdrop nil} (select-keys (db/shared-route ds "code") [:picture :backdrop]))
+        "the link stays, without pictures of the old way")
+    (testing "what isn't there, or isn't a route"
+      (is (= 404 (first ((app (temp-db)) :put path longer))))
+      (is (= 404 (first (send :put "/saved/x" longer))))
+      (is (= 400 (first (send :put path (assoc longer :points [[7 46]]))))))))
+
+(deftest back-to-the-saved-way
+  (with-redefs [routing/answer (bent (atom 0))]
+    (let [send  (app (temp-db))
+          saved (:line (second (send :get (str "/saved/" (:id (second (send :post "" (assoc draft :name "x"))))))))]
+      (reset! @#'routes/found {}) ; the app was started anew
+      (send :post "/section" (assoc draft :line saved :marks [3000 6000] :through [[7.05 46.05]]))
+      (is (= saved (:line (second (send :post "/find" draft)))) "undoing the change gives the way that was saved"))))

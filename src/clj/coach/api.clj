@@ -578,6 +578,7 @@
     [["/routes" {:get  (fn [_] (ok (planned/overview ds)))
                  :post (guarded (fn [req] (ok (planned/save! ds (body req)))))}]
      ["/routes/find" {:post (guarded (fn [req] (ok (planned/find! ds (body req)))))}]
+     ["/routes/section" {:post (guarded (fn [req] (ok (planned/section! ds (body req)))))}]
      ["/routes/loop" {:post (guarded (fn [req] (ok (planned/find-loop! ds (body req)))))}]
      ["/routes/peak" {:post (guarded (fn [req] (ok (planned/add-peak ds (body req)))))}]
      ;; the roads are shared by every athlete here, as the peaks are; each may load what they need
@@ -586,6 +587,7 @@
                                           (routing/load-squares! (:squares (body req)))
                                           (ok (routing/squares))))}]
      ["/routes/saved/:id" {:get    (fn [req] (or-404 (planned/open ds (id req))))
+                           :put    (guarded (fn [req] (or-404 (planned/update! ds (id req) (body req)))))
                            :patch  (guarded (fn [req] (or-404 (planned/rename! ds (id req) (:name (body req))))))
                            :delete (fn [req] (or-404 (planned/delete! ds (id req))))}]
      ["/routes/saved/:id/send/garmin"

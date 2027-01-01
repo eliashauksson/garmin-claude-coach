@@ -39,7 +39,7 @@
     [:post "/api/peaks/squares"] [:delete "/api/peaks/squares/:square"]
     [:post "/api/peak-bags"] [:delete "/api/peak-bags/:id"]
     [:post "/api/routes"] [:post "/api/routes/find"] [:post "/api/routes/loop"] [:post "/api/routes/peak"]
-    [:post "/api/routes/squares"]
+    [:post "/api/routes/section"] [:post "/api/routes/squares"] [:put "/api/routes/saved/:id"]
     [:patch "/api/routes/saved/:id"] [:delete "/api/routes/saved/:id"]
     [:post "/api/routes/saved/:id/send/garmin"] [:post "/api/routes/saved/:id/send/coros"]
     [:post "/api/routes/saved/:id/share"] [:delete "/api/routes/saved/:id/share"]

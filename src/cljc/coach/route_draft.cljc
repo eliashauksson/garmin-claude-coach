@@ -47,6 +47,11 @@
              (some #(and (= id (:id %)) (= (size %) (size found))) saved))
     id))
 
+(defn origin
+  "The one of the `saved` routes the `draft` was opened from or saved as, changed since or not; nil when it is gone."
+  [{[id] :as} saved]
+  (when id (first (filter #(= id (:id %)) saved))))
+
 (defn device-for
   "The device a route goes to when the athlete presses Send (`device` nil), has picked one, or wants to pick (0): the
   one the page shows, which another tab may have changed on the server since. COROS has none."
@@ -115,7 +120,8 @@
     (from-its-start
      (assoc draft :points (if closed (into (vec (take 1 turned)) (reverse (rest turned))) (vec (reverse turned)))))))
 
-(defn clear [draft] (assoc draft :points [] :closed false :name nil))
+(defn clear "An empty map, and no longer the saved route it was." [draft]
+  (-> draft (dissoc :as) (assoc :points [] :closed false :name nil)))
 
 (defn stops
   "The points the way goes through: a round trip's start again at the end."

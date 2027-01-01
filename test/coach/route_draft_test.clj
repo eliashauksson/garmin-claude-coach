@@ -119,3 +119,11 @@
   (is (= [3 3] (draft/added [[1 1] [2 2]] [[1 1] [3 3] [2 2]])))
   (is (= [3 3] (draft/added [[1 1] [2 2 true]] [[1 1] [2 2] [3 3]])) "a straight line that became a path adds nothing")
   (is (nil? (draft/added [[1 1]] [[1 1]]))))
+
+(deftest the-saved-route-it-came-from
+  (let [saved [{:id 1} {:id 2}] opened (assoc d/empty-draft :points [[7 46] [7 47]] :as [2 {}])]
+    (is (= {:id 2} (d/origin opened saved)))
+    (is (= {:id 2} (d/origin (d/add-point opened [7 48]) saved)) "also when it has been changed")
+    (is (nil? (d/origin opened [{:id 1}])) "but not when it was deleted")
+    (is (nil? (d/origin (d/clear opened) saved)) "nor for what is drawn on an empty map")
+    (is (nil? (d/origin d/empty-draft saved)))))
