@@ -46,6 +46,18 @@
   (let [d (assoc draft :edit (saved-edit route))]
     (assoc d :as [id (question d) changed_at])))
 
+(defn once-saved
+  "The draft `now` after `d` was saved as `route`: it is that one, or, if it was changed meanwhile, comes from it.
+  Another one opened meanwhile stays what it is."
+  [now d route]
+  (cond
+    (= (question now) (question d)) (assoc (as-saved now route) :name (:name route))
+    (= (:as now) (:as d))           (assoc now :as (:as (as-saved d route)))
+    :else                           now))
+
+(defn named "The draft with a name for its way, which it may have." [draft edit]
+  (cond-> draft (nil? (:edit draft)) (assoc :edit edit)))
+
 (defn- size [{:keys [figures]}] (mapv #(Math/round (double (get figures % 0))) [:distance :up]))
 
 (defn saved-id

@@ -120,3 +120,5 @@ Findings outside a step's scope, ideas a review left, measurements for later. Mo
   installer refuses its own ports there). Let the dashboard refuse what comes through Funnel? Tailscale is said to mark such requests; not looked up yet.
 - The jar is built only by the Release workflow and `make app`, so a build that fails is found only at a release (v1.32.0: too large dictionaries). Build it in the check at a step's end too?
 - S40: without Claude, the setup's step "You and your goal" promises "A short talk. Tap an answer or write your own", but only offers writing or uploading a file (smoke test of v1.33.0). Another text then?
+- S41: a page that stays open while another device updates the same saved route shows the old way and still sends, by its id, the new one. Let the page send what
+  it believes it sends (`changed_at`) and the server refuse another version?

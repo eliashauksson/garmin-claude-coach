@@ -721,7 +721,10 @@
             (is (= 400 (first (send :post "/section" (merge body wrong)))) why)))
         (testing "roads that aren't here"
           (with-redefs [routing/missing (fn [ps] (when (some #(> (first %) 7.5) ps) ["E5_N45"])) routing/offer vec]
-            (is (= {:need ["E5_N45"]} (ask "/section" (assoc body :through [[8.0 46.05]]))))))))))
+            (is (= {:need ["E5_N45"]} (ask "/section" (assoc body :edit "before" :through [[8.0 46.05]]))))
+            (with-redefs [routing/roads (constantly {"E5_N45" 2})]
+              (is (= (:line way) (:line (ask "/find" (assoc draft :edit "before"))))
+                  "the way before is known, whatever roads come now"))))))))
 
 (deftest updating-a-saved-route
   (let [ds (temp-db) send (app ds)
@@ -750,7 +753,8 @@
 
 (deftest a-mark-away-from-the-roads
   (let [near 7.01] ; the only road is 770 m east of the straight line
-    (with-redefs [routing/answer (fn [profile setting points] (straight profile setting (map (fn [[_ y]] [near y]) points)))
+    (with-redefs [routing/answer (fn [profile setting points]
+                                   (straight profile setting (map (fn [[_ y]] [near y]) points)))
                   peaks/heights  (fn [places] (vec (repeat (count places) 500.0)))]
       (let [line (vec (for [i (range 11)] [7.0 (+ 46 (* 0.01 i)) 500.0 3]))
             d    (assoc draft :points [[7.0 46.0] [7.0 46.1 true]])
@@ -782,7 +786,8 @@
         (is (not= line (:line (second (send :post "/find" (assoc (named new) :sport "hike")))))))
       (testing "pictures go to the link there is, for the way they show"
         (let [changed (:changed_at (second (send :get path)))
-              jpeg    (.encodeToString (java.util.Base64/getEncoder) (byte-array (map unchecked-byte [0xff 0xd8 0xff 1])))
+              jpeg    (.encodeToString (java.util.Base64/getEncoder)
+                                       (byte-array (map unchecked-byte [0xff 0xd8 0xff 1])))
               put     #(first (send :put (str path "/share") {:picture jpeg :changed_at %}))]
           (is (= 200 (put changed)))
           (is (empty? (db/shared-codes ds)) "no link comes back")

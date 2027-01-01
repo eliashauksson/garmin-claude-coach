@@ -71,7 +71,10 @@
         (is (false? (:running @jobs/sync-state)))))
     (testing "what is changed while it is sent isn't sent"
       (let [during (atom nil)]
-        (with-garmin [watch] {"create" (fn [_] (reset! during (str (java.time.Instant/now))) (Thread/sleep 5) {:course_id 102})}
+        (with-garmin [watch] {"create" (fn [_]
+                                         (reset! during (str (java.time.Instant/now)))
+                                         (Thread/sleep 5)
+                                         {:course_id 102})}
           #(garmin! ds id))
         (is (neg? (compare (:garmin_sent_at (route ds id)) @during)))))
     (testing "sent again: the new one first, then the old one is deleted"

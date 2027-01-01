@@ -360,6 +360,7 @@
         stops  (-> [(end i)] (into via) (conj (cond-> (end j) straight (conj true))))]
     (when (> (count (:points new)) draft/max-points)
       (wrong (i18n/t "A route can have at most {0} points." draft/max-points)))
+    (keep-edited! d before {:no_heights no_heights}) ; for going back
     (if-let [need (when-not only (roads-missing stops))]
       {:need (routing/offer need)}
       (let [[line figures] (if only
@@ -368,7 +369,6 @@
                                (with-figures d part))
                              (joined ds d at stops))
             figures        (with-gaps line figures no_heights)]
-        (keep-edited! d before {:no_heights no_heights}) ; for going back
         (keep-edited! new line figures)
         (merge (select-keys new [:points :closed :edit]) (shown ds new line figures))))))
 
@@ -673,7 +673,8 @@
   "A saved route with its line; nil when this athlete has none with this id."
   [ds id]
   (when-let [{:keys [line figures] :as r} (when id (first (db/routes ds id)))]
-    (merge (select-keys r [:id :name :sport :pref :climbs :explore :closed :points :changed_at]) (shown ds r line figures))))
+    (merge (select-keys r [:id :name :sport :pref :climbs :explore :closed :points :changed_at])
+           (shown ds r line figures))))
 
 (defn- there [ds id] (when id (first (db/routes ds id))))
 (defn- there? [ds id] (some? (there ds id)))

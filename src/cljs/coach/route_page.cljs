@@ -160,6 +160,12 @@
   [{:keys [found history]}]
   (and (some? found) (= (:question found) (draft/question (:now history)))))
 
+(defn- redrafted
+  "The state with `f` of the draft on the map, which doesn't change its way."
+  [s f & args]
+  (let [new (apply update-in s [:history :now] f args)]
+    (cond-> new (current? s) (assoc-in [:found :question] (draft/question (:now (:history new)))))))
+
 (defn off-way
   "[points metres]: the furthest a point is from the way, and which points a straight line leads there over."
   [{:keys [history found loops]}]
@@ -229,6 +235,8 @@
                (dissoc % :section :need)
                ;; on a phone the map is what there is to work on
                (-> % (dissoc :offer :here :sending :sharing-panel :naming :need)
+                   ;; a name for the way as it is, to find it again when the change is undone
+                   (redrafted draft/named (str (random-uuid)))
                    (assoc :section {:marks []} :low? (or (:low? %) (phone?)))))))
 
 (defn- ask-section!
@@ -306,7 +314,8 @@
 (defn- show-loop! [i]
   (let [{:keys [loops]} (now) {:keys [base shown]} loops
         {:keys [figures] :as l} (nth shown i)
-        d (merge (dissoc (:now base) :as :edit) {:name nil :closed true :explore (boolean (:explore l)) :points (:points l)})]
+        d (merge (dissoc (:now base) :as :edit)
+                 {:name nil :closed true :explore (boolean (:explore l)) :points (:points l)})]
     (set-now! #(-> % (dissoc :need :error :here :live)
                    (assoc :history (draft/change base (constantly d)) :found (:found (answered d l)) :worked d
                           :loops (assoc loops :on (:direction l)))
@@ -420,13 +429,9 @@
     (current? s) (assoc :line (:line found) :no_heights (boolean (:no_heights (:figures found))))))
 
 (defn- now-saved
-  "The state with the draft `d` being the saved route `id`, unless another one is on the map by now."
-  [{:keys [history saved] :as s} d id]
-  (if-let [r (when (= (draft/question d) (draft/question (:now history))) (first (filter #(= id (:id %)) saved)))]
-    (let [d2 (draft/as-saved (:now history) r)]
-      (cond-> (assoc-in s [:history :now] (assoc d2 :name (:name r)))
-        (current? s) (assoc-in [:found :question] (draft/question d2))))
-    s))
+  "The state after the draft `d` was saved as the route `id`."
+  [{:keys [saved] :as s} d id]
+  (if-let [r (first (filter #(= id (:id %)) saved))] (redrafted s draft/once-saved d r) s))
 
 (defn- save-name! []
   (let [{:keys [naming history] :as s} (now) {:keys [id value then]} naming d (:now history)]
