@@ -8,7 +8,8 @@ The app is at v1.32.0, released and on the server since 2026-12-30, with links t
 
 M1, the year in review (S1 to S8), is built and released. Its checks on the phone are open, so `m1` is not tagged yet. S9 to S17 came after it without a milestone of their own: training rules and plans for every main sport, the first interview, triathlon, the wiki. The next milestone is not drafted.
 
-In `main` since then, not in a release yet: the guided setup for new athletes (S40); the peaks switch on the map, hidden on an iPhone in Safari and under a long menu (to confirm on a real iPhone after the update).
+In `main` since then, not in a release yet: the guided setup for new athletes (S40); the peaks switch on the map, hidden on an iPhone in Safari and under a long menu (to confirm on a real iPhone after the update); the Peaks page around a map of the
+bagged peaks, with the downloads at the bottom, and names on the map that can no longer run as HTML (not tried in Safari or on a real phone; the README's `peaks.png` needs retaking).
 
 ## Next action
 
