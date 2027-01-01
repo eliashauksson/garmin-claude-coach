@@ -157,7 +157,8 @@
       [:div.route-need.route-offer {:replicant/key "offer" :role "status"}
        [:b (t "Add {0}?" (page/peak-text peak))]
        [:p (t "Your route would be {0} km ({1}) with {2} m of climbing ({3}). The dashed line shows the way over the peak."
-              (km distance) (signed (- distance was-km) km "km") (climb up) (signed (- (climb up) (climb was-up)) str "m"))]
+              (km distance) (signed (- distance was-km) km "km") (climb up)
+              (signed (- (climb up) (climb was-up)) str "m"))]
        [:div.route-yes-no
         [:button.btn-ink {:type "button" :on {:click [[:route :accept]]}} (t "Add")]
         [:button.btn {:type "button" :on {:click [[:route :decline]]}} (t "No thanks")]]])))

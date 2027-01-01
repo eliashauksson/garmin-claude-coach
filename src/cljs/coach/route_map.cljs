@@ -298,7 +298,8 @@
     (.on m "dragstart" #(set! (.-__waiting node) false))
     (.on m "error" (fn [^js e] (js/console.warn (some-> (.-error e) .-message))))
     (.on m "style.load" (fn []
-                          (draw-known! node) (draw-line! node) (heat/put-peaks! node "route-way") (names-below-peaks! node) (draw-offer! node)
+                          (draw-known! node) (draw-line! node) (draw-offer! node)
+                          (heat/put-peaks! node "route-way") (names-below-peaks! node)
                           (when (:solid? (props node)) (set-3d! node false))))
     (.on m "moveend" (fn [] (let [c (.getCenter m)]
                               (reset! heat/camera {:lat (.-lat c) :lng (.-lng c) :zoom (inc (.getZoom m))
@@ -345,7 +346,8 @@
   "Props: `:draft`, its `:line` and `:vias` (coach.routes), `:here` a place on it to mark, `:theme`, `:ground` (\"map\" or
   one of coach.heat's) with `:map-key`, `:gravel?`, `:solid?`, `:straight?` how a round trip is finished,
   `:peaks?` whether the summits show, `:loop?` whether a tap says where the loops start, `:offer` a route the athlete is
-  asked about: {:line, :at a summit's place, :label its name}, `:start` where to begin without a route, `:known` the athlete's own tracks to show below it, `:act`.
+  asked about: {:line, :at a summit's place, :label its name}, `:start` where to begin without a route, `:known`
+  the athlete's own tracks to show below it, `:act`.
   `:fit` and `:zoom` are counters: a new number shows the whole route, or goes nearer (up) or further (down)."
   [p]
   [:div.map.route-map
