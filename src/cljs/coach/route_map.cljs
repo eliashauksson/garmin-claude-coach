@@ -324,6 +324,7 @@
       (when (not= draft (:draft before)) (close-popup! node))
       (draw-pins! node))
     (when (not= offer (:offer before)) (draw-offer! node))
+    (when (not= (:loop? now) (:loop? before)) (close-popup! node)) ; what its button does has changed
     (when (not= peaks? (:peaks? before))
       (close-popup! node)
       (heat/show-peaks! node peaks?)

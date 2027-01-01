@@ -564,7 +564,7 @@
                       :theme (.. js/document -documentElement -dataset -theme)
                       :ground ground :map-key map-key :gravel? (boolean gravel?) :solid? (boolean solid?)
                       :peaks? (boolean peaks?) :loop? (= "loop" tab)
-                      :offer (when-let [{:keys [at peak found]} (page/offer s)]
+                      :offer (when-let [{:keys [at peak found]} (when (= "draw" tab) (page/offer s))]
                                {:line (:line found) :at at :label (page/peak-text peak)})
                       :straight? (boolean straight?)
                       :known (when (if (= "loop" tab) (= "new" purpose) (:explore (:now history)))

@@ -117,5 +117,5 @@
 
 (deftest the-place-added
   (is (= [3 3] (draft/added [[1 1] [2 2]] [[1 1] [3 3] [2 2]])))
-  (is (= [3 3] (draft/added [[1 1] [2 2 true]] [[1 1] [3 3] [2 2]])) "the straight line to the next one is gone")
+  (is (= [3 3] (draft/added [[1 1] [2 2 true]] [[1 1] [2 2] [3 3]])) "a straight line that became a path adds nothing")
   (is (nil? (draft/added [[1 1]] [[1 1]]))))
