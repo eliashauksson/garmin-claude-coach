@@ -973,3 +973,4 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
 - Fix (2027-01-01): in a phone's browser with its address bar on the screen (Safari on an iPhone) the map was taller than the screen, and the peaks switch and the lower end of the route panel lay behind the tab bar. Checked in Chromium with the bars imitated, not on an iPhone.
 - Suggested loops on a phone (direct, 2027-01-01): folded, the panel shows the loops as one row of short buttons with length and climbing (and the number of peaks) instead of three
   cards, so that the map stays in sight (the user's report). Checked in Chromium at two phone sizes and a computer's; no automatic test, as the project has none for the browser code.
+- Peaks while planning a route (2027-01-01): a button on the route map shows or hides the peaks (a tap on one gives its name and adds it), and "Add the nearest peak" first shows the summit and the new way, to accept or decline.

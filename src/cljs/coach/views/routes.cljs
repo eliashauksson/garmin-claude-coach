@@ -144,6 +144,24 @@
      [:p (t "The peaks of this area haven't been downloaded yet.") " "
       [:a {:href "#/peaks"} (t "Choose areas on the Peaks page")]]]))
 
+(defn- signed
+  "How much more or less: \"+3.2 km\"."
+  [more text unit]
+  (str (if (neg? more) "−" "+") (text (abs more)) " " unit))
+
+(defn- offer-card
+  "Asks whether the route on the map over one more summit is the one to take."
+  [{:keys [found] :as s}]
+  (when-let [{:keys [peak] to :found} (page/offer s)]
+    (let [{was-km :distance was-up :up} (:figures found) {:keys [distance up]} (:figures to)]
+      [:div.route-need.route-offer {:replicant/key "offer" :role "status"}
+       [:b (t "Add {0}?" (page/peak-text peak))]
+       [:p (t "Your route would be {0} km ({1}) with {2} m of climbing ({3}). The dashed line shows the way over the peak."
+              (km distance) (signed (- distance was-km) km "km") (climb up) (signed (- (climb up) (climb was-up)) str "m"))]
+       [:div.route-yes-no
+        [:button.btn-ink {:type "button" :on {:click [[:route :accept]]}} (t "Add")]
+        [:button.btn {:type "button" :on {:click [[:route :decline]]}} (t "No thanks")]]])))
+
 (def ^:private climb-levels [[1 (tk "Avoid climbs")] [0 (tk "Normal")] [2 (tk "Seek climbs")]])
 
 (defn- draw-tab [{:keys [history need error climbing?] :as s}]
@@ -153,7 +171,8 @@
      (problem s)
      (when-not (or (seq need) (and error (not (:found s)))) (list (numbers s) (off-card s)))
      (peaks-card s)
-     (when (:found s)
+     (offer-card s)
+     (when (and (:found s) (not (page/offer s)))
        [:button.btn.route-peak {:replicant/key "peak" :type "button" :on {:click [[:route :peak]]}
                                 :disabled (or (boolean climbing?) (not (page/current? s)))}
         (ui/nav-icon :mountain) (if climbing? (t "Looking for a peak…") (t "Add the nearest peak"))])
@@ -480,12 +499,13 @@
      (button :loop (tk "End route at start") [:route :close] {:off? (or (< n 2) (:closed now))})
      (button :bin (tk "Clear the route") [:route :clear] {:off? (zero? n)})]))
 
-(defn- views [{:keys [gravel? solid? menu? found]}]
+(defn- views [{:keys [gravel? peaks? solid? menu? found]}]
   [:div.route-views {:role "group" :aria-label (t "Map view")}
    (button :plus (tk "Zoom in") [:route :zoom 1])
    (button :minus (tk "Zoom out") [:route :zoom -1])
    (button :fit (tk "Show the whole route") [:route :fit] {:off? (not found)})
    (button :rough (tk "Show all unpaved paths") [:route :gravel] {:on gravel?})
+   (button :mountain (tk "Show peaks") [:route :peaks] {:on peaks?})
    (button "3D" (tk "3D view") [:route :solid] {:on solid?})
    (button :layers (tk "Maps and roads") [:route :menu] {:on menu?})])
 
@@ -532,7 +552,7 @@
   (second (if (identical? items (first @known)) @known (reset! known [items (known-lines items)]))))
 
 (defn view [{:keys [data routes]}]
-  (let [{:keys [history live found here note menu? gravel? solid? straight? ground fit zoom low? tab purpose]
+  (let [{:keys [history live found here note menu? gravel? peaks? solid? straight? ground fit zoom low? tab purpose]
          :as s}
         (or routes page/first-state)
         map-key (not-empty (:tracestrack (get data heatmap/map-keys-url)))
@@ -543,6 +563,9 @@
                       :here (when (and here (< here (count points))) (nth (:line found) (nth points here)))
                       :theme (.. js/document -documentElement -dataset -theme)
                       :ground ground :map-key map-key :gravel? (boolean gravel?) :solid? (boolean solid?)
+                      :peaks? (boolean peaks?) :loop? (= "loop" tab)
+                      :offer (when-let [{:keys [at peak found]} (page/offer s)]
+                               {:line (:line found) :at at :label (page/peak-text peak)})
                       :straight? (boolean straight?)
                       :known (when (if (= "loop" tab) (= "new" purpose) (:explore (:now history)))
                                (some-> (get data heatmap/url) known-lines-once))

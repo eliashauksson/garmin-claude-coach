@@ -205,7 +205,7 @@ recoveries, cool-down) with its targets, and four mornings with what the app sug
   lines where there’s no path. Or choose length and direction for up to three suggested round trips.
 - Explore new places on a loop that favours roads and paths off your heatmap, or fit in as many peaks as the
   distance allows. When you draw your own route, you can favour new roads and paths and add nearby peaks one at
-  a time.
+  a time, each shown on the map before you accept it. Show or hide the peaks while you plan.
 - Choose traffic levels for road cycling, gravel content for gravel, signed trails for hiking or mostly trails
   for trail running. In any sport, avoid climbs or seek them for as much up and down as possible.
 - Explore 3D, satellite and swisstopo maps. See distance, climbing, surfaces, elevation profile and estimated

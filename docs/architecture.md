@@ -260,7 +260,8 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   resources/public/vendor/mediabunny/); it knows nothing of what is drawn. files: saving and sharing a file made in the browser.
   canvas-text: the app's font on a canvas. vendor: loads the libraries under /vendor/ on their first use
 - views/routes (`#/map/routes`, the Map tab's second side): the route builder's panels and profile · route-page: what its buttons do, state under
-  `[:routes]`, the drawing kept in the browser over a reload · route-map: its MapLibre map, points and line to drag
+  `[:routes]`, the drawing kept in the browser over a reload · route-map: its MapLibre map, points and line to drag,
+  the peaks (coach.heat's) and the route over a peak that is only offered yet (`:offer`)
   · route-style: how the own map and a route on it look, route-chart: the height profile, both also for shared-page · route-picture: the two pictures of a shared route, for WhatsApp and below its page's map
 - cljc route: pure, what an engine's answer means (ground per piece from OpenStreetMap's tags, climbing, time), straight lines, round trips
   (`circle`, `cut-spurs`, `pick-loops`), GPX. A line is `[lon lat height kind]`; its head comment says what `kind` holds · cljc route-draft: pure, the
