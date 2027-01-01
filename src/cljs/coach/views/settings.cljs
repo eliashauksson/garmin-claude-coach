@@ -412,12 +412,12 @@
   [deleted]
   (ui/card {:flex "1 1 320px"}
            [:div.lab (t "Deleted activities")]
-           [:div.sub (t "These are deleted only in this app. “Bring back” restores an activity with everything that belongs to it.")]
+           [:div.sub (t "These are deleted only in this app. “Bring it back” restores an activity with everything that belongs to it.")]
            [:ul.backup-list
             (for [{:keys [id date sport] activity-name :name} deleted]
               [:li {:replicant/key id}
                [:span [:b activity-name] [:span.sub (str " " (ui/sport-label sport) " · " (ui/date-long date))]]
-               [:button.pill {:on {:click [[:api "POST" (str deleted-url "/" id "/restore") nil]]}} (t "Bring back")]])]))
+               [:button.pill {:on {:click [[:api "POST" (str deleted-url "/" id "/restore") nil]]}} (t "Bring it back")]])]))
 
 (defn view [{:keys [data route sync] :as s} theme-choice]
   (let [admin (admin? sync)

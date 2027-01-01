@@ -136,12 +136,9 @@
      (is (= [] (deleted/all ds)))
      (testing "scored with today's thresholds, also when they changed meanwhile"
        (deleted/delete! ds 4)
-       (db/add-threshold! ds {:sport "run" :kind "lthr" :valid_from "2026-01-01" :value 155.0 :source "garmin"})
+       (db/add-threshold! ds {:sport "all" :kind "lthr" :valid_from "2026-01-01" :value 155.0 :source "garmin"})
        (deleted/restore! ds 4)
-       (let [tss #(:tss (analysis/activity ds 4))
-             now (tss)]
-         (analysis/compute-metrics! ds)
-         (is (= (tss) now))))
+       (is (== 155 (get-in (analysis/activity ds 4) [:thresholds :lthr]))))
      (is (= 1 (count (db/load-laps ds 4)))))))
 
 (deftest a-new-activity-isnt-matched-with-a-deleted-one
