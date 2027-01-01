@@ -1,8 +1,6 @@
-**Draft, not approved.**
-
 # S42 plan: Delete an activity
 
-Planned by: Opus 5.6, 2027-01-01.
+Planned by: Opus 5.6, 2027-01-01. Approved by the user: 2027-01-01.
 
 ## Goal
 The athlete can delete an activity from the app, and it stays away. Asked for by the user (2027-01-01), who chose the same day: only in this
