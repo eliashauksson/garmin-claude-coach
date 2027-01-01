@@ -217,8 +217,10 @@
     (swap! state assoc :sync s)
     (begin-with-setup!)
     (enter-setup!)
-    ;; the season plan that waited is being written now, or a step was done elsewhere
-    (when (and (= :setup (:page (:route @state))) setup-was (not= setup-was (:setup s)))
+    ;; the season plan that waited is being written now or is finished, or a step was done elsewhere: what other steps
+    ;; and pages have loaded is from before it
+    (when (and setup-was (not= setup-was (:setup s)))
+      (swap! state update :data select-keys (kept-urls))
       (load-route! {:force true}))
     ;; Claude's texts were just translated: show them, in place
     (when (and translating (not (:translating s)))

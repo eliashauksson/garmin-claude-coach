@@ -973,3 +973,5 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
 - Fix (2027-01-01): in a phone's browser with its address bar on the screen (Safari on an iPhone) the map was taller than the screen, and the peaks switch and the lower end of the route panel lay behind the tab bar. Checked in Chromium with the bars imitated, not on an iPhone.
 - Suggested loops on a phone (direct, 2027-01-01): folded, the panel shows the loops as one row of short buttons with length and climbing (and the number of peaks) instead of three
   cards, so that the map stays in sight (the user's report). Checked in Chromium at two phone sizes and a computer's; no automatic test, as the project has none for the browser code.
+- Guided setup (direct, 2027-01-01): a season plan finished while another step was open didn't show on the plan step until a reload, and the button there would have ordered a second one. What
+  the pages have loaded is now dropped when something in the setup changes, and the server drafts no second plan from the setup. Found by the smoke test before v1.33.0.

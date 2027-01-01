@@ -68,9 +68,14 @@
       (keep! ds after)))
   (overview ds))
 
+(defn- planned? "Whether there is a season plan, or one is being drafted."
+  [ds]
+  (some #(plan/latest-season-plan ds %) ["ready" "running"]))
+
 (defn request-plan!
   "The athlete wants the season plan: drafted now if the weeks it builds on are loaded or they don't want to wait
-  (`now?`), else by `weeks-arrived!`. What would keep Claude from drafting is said at once."
+  (`now?`), else by `weeks-arrived!`. What would keep Claude from drafting is said at once. A plan that exists stays:
+  the setup offers none then, so the page that asked was out of date, and a second one would cost money."
   [ds now?]
   (claude/api-key)
   (claude/principles)
@@ -78,8 +83,9 @@
   (athlete-chat/await-summary!)
   (season-plan/target!)
   (locking change-lock
-    (if (or now? (weeks-loaded? ds))
-      (do (keep! ds (dissoc (kept ds) :plan :plan_error)) (season-plan/draft! ds))
+    (if (or now? (planned? ds) (weeks-loaded? ds))
+      (do (keep! ds (dissoc (kept ds) :plan :plan_error))
+          (when-not (planned? ds) (season-plan/draft! ds)))
       (keep! ds (-> (kept ds) (dissoc :plan_error) (assoc :plan "waits")))))
   (overview ds))
 
@@ -101,7 +107,7 @@
          (locking change-lock
            ;; without Claude's overview the goal isn't known, though the file may name it: again after the next sync
            (when (and (waits? ds) (or (athlete/summary) (not (athlete/content))))
-             (when-not (some #(plan/latest-season-plan ds %) ["ready" "running"])
+             (when-not (planned? ds)
                (season-plan/target!)
                (season-plan/draft! ds))
              (keep! ds (dissoc (kept ds) :plan))))
