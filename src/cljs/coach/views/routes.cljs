@@ -63,7 +63,7 @@
                only-new?           (t "{0} new peaks" (count peaks))
                (= 1 (count peaks)) (t "1 peak")
                :else               (t "{0} peaks" (count peaks)))] " "
-     (str/join " · " (map page/peak-text peaks))]))
+     [:span (str/join " · " (map page/peak-text peaks))]]))
 
 (defn- numbers [{:keys [found finding? history straight?]}]
   (if-let [{:keys [distance up time_s own_time assumed] :as figures} (:figures found)]
@@ -183,11 +183,13 @@
                                               (route/fixed (+ (* z (- y y0)) (/ (- 44 (* h z)) 2)) 1))))
                  :fill "none" :stroke "currentColor" :stroke-width 2 :stroke-linejoin "round"}]]))
 
-(defn- card [{:keys [points figures title sub more on? action]}]
+(defn- card
+  "A route to choose. `brief`: what stays of it where the panel is folded on a phone (app.css)."
+  [{:keys [points figures title brief sub more on? action]}]
   [:button.route-card {:type "button" :class (when on? "on") :aria-pressed (when (some? on?) (str on?))
                        :on {:click [action]}}
    (shape points)
-   [:span [:b title] [:span.sub sub] more (ground-bar figures)]])
+   [:span [:b title] brief [:span.sub sub] more (ground-bar figures)]])
 
 (def ^:private ways
   [(tk "North") (tk "North-east") (tk "East") (tk "South-east") (tk "South") (tk "South-west") (tk "West")
@@ -230,6 +232,7 @@
         [:div {:replicant/key d}
          (card {:points line :figures figures :on? (= d on) :action [:route :loop i]
                 :title (t "{0} km · {1} m up" (km-text (:distance figures)) (climb (:up figures)))
+                :brief [:span.route-brief (km-text (:distance figures)) " km" [:small "↑ " (climb (:up figures)) " m"]]
                 :sub   (str (t (ways (mod (js/Math.round (/ d 45)) 8))) " · "
                             (t "{0}% unpaved" (let [[a b c] (:ground figures)]
                                                 (js/Math.round (* 100 (/ (+ b c) (max 1 (+ a b c)))))))

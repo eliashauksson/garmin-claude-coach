@@ -969,3 +969,5 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - **Checks:** all tests, lint and a build without warnings from a clean checkout; rules broken on purpose, each caught; the whole way in Chromium, desktop and phone, three languages,
     light and dark, with a made-up watch and coach: everything later, stopped and resumed, without Claude, a second athlete, slow loading.
   - **Not checked:** real Garmin and real Claude, the time it takes, Safari, a real phone. Claude wrote the texts, not Codex.
+- Suggested loops on a phone (direct, 2027-01-01): folded, the panel shows the loops as one row of short buttons with length and climbing (and the number of peaks) instead of three
+  cards, so that the map stays in sight (the user's report). Checked in Chromium at two phone sizes and a computer's; no automatic test, as the project has none for the browser code.
