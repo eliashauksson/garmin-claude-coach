@@ -352,6 +352,7 @@ main.full > div > .error { padding: 12px 16px; } /* the page's own, heatmap/view
 .route-card:hover { background: var(--row-hover); }
 .route-card.on { border-color: var(--ink); }
 .route-card svg { width: 56px; height: 44px; }
+.route-brief { display: none; }
 .route-card b { display: block; overflow: hidden; text-overflow: ellipsis; }
 .route-card .route-bar { height: 5px; gap: 1px; margin-top: 6px; }
 .route-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; }
@@ -442,6 +443,13 @@ main.full > div > .error { padding: 12px 16px; } /* the page's own, heatmap/view
   .route-grip i { width: 40px; height: 4px; border-radius: 2px; background: var(--text-3); opacity: .5; }
   .route-panel.low :is(.route-prefs, .route-more, .route-sports, .route-keys, .route-unsure, .route-acts, .route-send, .route-lab, .route-pref),
   .route-panel.low .route-tab > .sub, .route-panel.naming > :not(.route-grip, .route-name) { display: none; }
+  /* suggested loops, folded: only a row of short buttons, so that the map stays in sight */
+  .route-panel.low.loop:has(.route-card) :is(.route-tab > .btn-ink, .route-cards .sub, .route-card svg, .route-card .route-bar,
+    .route-card b:not(.route-peaks b), .route-peaks span), .route-panel.low.loop:has(.route-card) > .seg { display: none; }
+  .route-panel.low.loop .route-cards:has(.route-card) { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  .route-panel.low.loop .route-card { display: block; height: 100%; min-height: 48px; padding: 6px 4px; text-align: center; }
+  .route-panel.low.loop .route-brief { display: block; font-weight: 700; }
+  .route-panel.low.loop .route-brief small { display: block; font-size: 13px; font-weight: 600; color: var(--text-2); }
   /* no tab bar while a name is typed, also when the field loses its focus: a button would move away under the finger */
   .route-panel:has(.route-name) { bottom: 0; }
   .shell:has(.route-name) nav.side { display: none; }

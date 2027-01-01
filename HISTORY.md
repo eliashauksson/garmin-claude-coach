@@ -971,3 +971,5 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - **Not checked:** real Garmin and real Claude, the time it takes, Safari, a real phone. Claude wrote the texts, not Codex.
 - Fix (2027-01-01): on the Map tab of a wide, low screen (a small laptop, a phone on its side) a long menu covered the left part of the peaks switch; it now stands beside the menu, like the other controls. Checked in Chromium with 3, 6 and 12 pages in the menu.
 - Fix (2027-01-01): in a phone's browser with its address bar on the screen (Safari on an iPhone) the map was taller than the screen, and the peaks switch and the lower end of the route panel lay behind the tab bar. Checked in Chromium with the bars imitated, not on an iPhone.
+- Suggested loops on a phone (direct, 2027-01-01): folded, the panel shows the loops as one row of short buttons with length and climbing (and the number of peaks) instead of three
+  cards, so that the map stays in sight (the user's report). Checked in Chromium at two phone sizes and a computer's; no automatic test, as the project has none for the browser code.
