@@ -35,11 +35,22 @@
                   :on {:click [[:api "DELETE" (str "/api/peak-bags/" id) nil]]}}
     (t "Remove")]])
 
+;; The link (`?peak=`, `?download=`) this visit to the page has scrolled to: after a sync the page mounts again, and
+;; must not jump there a second time.
+(defonce ^:private scrolled (atom nil))
+
+(defn- scroll-once
+  "An on-mount hook that scrolls to its element, once per visit to the page."
+  [target block]
+  (fn [hook]
+    (when (not= target @scrolled)
+      (reset! scrolled target)
+      ((ui/scroll-on-mount block) hook))))
+
 (defn- peak-row [open-id {:keys [id ele prominence visits last visit_list lat lon] :as peak}]
-  [:details.peak {:replicant/key id :id (peaks-map/row-id id) :open (= (str id) open-id)
-                  ;; a link to one peak (the Map tab, the year in review) lands on its row, not on the map above
-                  :replicant/on-mount (when (= (str id) open-id) (ui/scroll-on-mount "center"))}
-   [:summary
+  [:details.peak {:replicant/key id :id (peaks-map/row-id id) :open (= (str id) open-id)}
+   ;; a link to one peak (the Map tab, the year in review) lands on its row, not on the map above
+   [:summary {:replicant/on-mount (when (= (str id) open-id) (scroll-once open-id "center"))}
     [:span.peak-name (ui/peak-label peak)]
     [:span.sub (str/join " · " (remove nil? [(ui/metres ele)
                                             (when prominence (t "{0} m prominence" (js/Math.round prominence)))]))]
@@ -73,9 +84,10 @@
           (when message [:div.error {:replicant/key "terrain-error"} message]))))
 
 (defn- download-card
-  [{:keys [squares downloaded loading peaks world terrain]} {:keys [q results selected busy error outline fly fly-id]}]
+  [{:keys [squares downloaded loading peaks world terrain]}
+   {:keys [q results selected busy error outline fly fly-id]} linked?]
   (let [n (count selected)]
-    [:div {:replicant/key "download"}
+    [:div {:replicant/key "download" :replicant/on-mount (when linked? (scroll-once :download "start"))}
      (ui/card {}
               [:div.lab (t "Download peaks")]
               [:div.sub (t "The world is cut into squares of one degree. Squares your activities touch (and those of the other athletes here) are downloaded automatically. To get more, tap squares to select them, or search for a place, then download. Everybody on this server gets the peaks of a downloaded square. Searching sends your text to OpenStreetMap's place search.")]
@@ -128,7 +140,8 @@
   (let [d       (get data url)
         sq      (get data squares-url)
         open-id (get-in route [:params :peak])]
-    [:div {:style {:display "contents"}}
+    [:div {:style {:display "contents"} :replicant/key "peaks-page"
+           :replicant/on-unmount (fn [_] (reset! scrolled nil))}
      (ui/back-link)
      [:div.page-head [:div.title [:h1 (t "Peaks")]
                       [:div.sub (t "Summits your GPS tracks passed: within 75 m of the top, on a hike, run or ride.")]]]
@@ -154,5 +167,5 @@
                     (into [:div.peak-list]
                           (map #(peak-row open-id %) (sort-peaks (get-in ui-state [:peaks :sort]) (:peaks d))))
                     [:div.sub (t "No peaks yet. They appear here after a sync, once an activity passes a summit.")]))]
-        (when sq (download-card sq (:squares ui-state)))
+        (when sq (download-card sq (:squares ui-state) (some? (get-in route [:params :download]))))
         (when-let [w (:world sq)] (world-card w (true? (:admin sync))))))]))

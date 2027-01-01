@@ -17,7 +17,8 @@
   [id]
   (when-let [^js row (js/document.getElementById (row-id id))]
     (set! (.-open row) true)
-    (.scrollIntoView row #js {:behavior "smooth" :block "center"})))
+    ;; the line with the name: a row with many visits is taller than the screen
+    (.scrollIntoView (.querySelector row "summary") #js {:behavior "smooth" :block "center"})))
 
 (defn- popup-node
   "The peak's popup as on the Map tab; its link opens the row on this page."
@@ -71,7 +72,9 @@
         (case life-cycle
           :replicant.life-cycle/mount
           ;; the wheel scrolls the page, as over an activity's map: this one is in the way of everybody who scrolls down
-          (let [^js m (L/map node #js {:scrollWheelZoom false :zoomControl false :attributionControl false :minZoom 2})]
+          ;; zoom 0: on a phone peaks on two continents need it
+          (let [^js m (L/map node #js {:scrollWheelZoom false :zoomControl false :attributionControl false
+                                       :minZoom 0})]
             (.addTo (L/tileLayer "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
                                  #js {:maxZoom max-zoom :className "map-tiles"})
                     m)
@@ -91,9 +94,15 @@
             (charts/observe-resize! node #(.invalidateSize m)))
           :replicant.life-cycle/update
           (when (not= peaks (.-__peaks node))
-            (set! (.-__peaks node) peaks)
-            (.closePopup ^js (.-__map node))
-            (redraw! node))
+            (let [^js m (.-__map node)
+                  known (set (map :id (.-__peaks node)))
+                  b     (.getBounds m)]
+              (set! (.-__peaks node) peaks)
+              (.closePopup m)
+              (redraw! node)
+              ;; a peak new to the map shows, also when it lies outside the view
+              (when (some #(not (or (known (:id %)) (.contains b #js [(:lat %) (:lon %)]))) peaks)
+                (fit-bounds! m peaks nil))))
           :replicant.life-cycle/unmount
           (charts/once-gone! node #(do (some-> (.-__ro node) .disconnect)
                                        (some-> (.-__map node) .remove)))

@@ -975,4 +975,5 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   cards, so that the map stays in sight (the user's report). Checked in Chromium at two phone sizes and a computer's; no automatic test, as the project has none for the browser code.
 - Peaks page around a map (direct, 2027-01-01, the user's wish): on top a map of all bagged peaks (`peaks_map.cljs`), then the numbers and the list; the download map and the whole world
   moved to the bottom. Near peaks share a bubble that zooms in, a peak's popup opens its row in the list, and a link to one peak now scrolls to its row. Checked in Chromium on made-up
-  data, computer and phone, light and dark; no automatic test, as the project has none for the browser code. The README's `peaks.png` shows the old order.
+  data, computer and phone, light and dark; no automatic test, as the project has none for the browser code. `/code-review medium`: six faults, all fixed;
+  one was older: a peak's name from OpenStreetMap went into the map labels as HTML, also on the Map tab. The README's `peaks.png` shows the old order.

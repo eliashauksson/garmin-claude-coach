@@ -315,7 +315,8 @@
                     #js {:icon (pin-icon (if (bagged? p) "map-peak bagged" "map-peak") (str ">" peak-svg) 26)
                          :title (peak-title p) :pane "peaks" :zIndexOffset (if (bagged? p) 1000 0)})]
     (when (and label? (not (str/blank? (:name p))))
-      (.bindTooltip mk (:name p) #js {:permanent true :direction "right" :offset #js [8 0]
+      ;; a node: Leaflet takes a string as HTML, and the names are OpenStreetMap's
+      (.bindTooltip mk (dom "span" {} (:name p)) #js {:permanent true :direction "right" :offset #js [8 0]
                                       :className "map-peak-label"}))
     mk))
 
