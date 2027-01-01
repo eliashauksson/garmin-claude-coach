@@ -307,7 +307,8 @@ later step could break are in [conventions.md](conventions.md); the decisions an
 - views/stretching: the Stretching page (`#/stretching`): overview, routine (`?r=`, planned `&w=`), stretch (`?s=`) and guided mode;
   also `plan-row`, `proposal-part` and `line` for Plan, Today, a day and the calendar · stretch-player: the guided mode's clock
   (`[:ui :stretch-play]`), wake lock, ticks the planned routine off
-- views/peaks: the Peaks page (`#/peaks`, under More): stats, the download map (`square_map.cljs`: 1° squares, search), bagged peaks; the Map tab
+- views/peaks: the Peaks page (`#/peaks`, under More): the map of the bagged peaks (`peaks_map.cljs`, near ones as a bubble), stats, the list, at
+  the bottom the download map (`square_map.cljs`: 1° squares, search); the Map tab
   draws peaks like komoot: rounded triangles with a white outline (grey, bagged crimson), under the activity pins
 - cljc sport: pure, the sport family of a Garmin type key (`family`), the rides that count for power (`unassisted-ride?`,
   no e-bikes), session matching (`fulfils?` uses `session-kind` for non-mountain sessions) and what counts in the plan's

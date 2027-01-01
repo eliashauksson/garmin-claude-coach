@@ -142,7 +142,7 @@
   (when no-peaks?
     [:div.route-need {:replicant/key "no-peaks" :role "status"}
      [:p (t "The peaks of this area haven't been downloaded yet.") " "
-      [:a {:href "#/peaks"} (t "Choose areas on the Peaks page")]]]))
+      [:a {:href "#/peaks?download=1"} (t "Choose areas on the Peaks page")]]]))
 
 (def ^:private climb-levels [[1 (tk "Avoid climbs")] [0 (tk "Normal")] [2 (tk "Seek climbs")]])
 
