@@ -536,8 +536,8 @@
        [:div.route-acts
         (when (page/changed-route s)
           [:button.btn-ink.route-update {:replicant/key "update" :type "button"
-                            :disabled (or (not (page/current? s)) (boolean (:updating? s)))
-                            :on {:click [[:route :update]]}} (t "Update route")])
+                                         :disabled (or (not (page/current? s)) (boolean (:updating? s)))
+                                         :on {:click [[:route :update]]}} (t "Update route")])
         [:button {:replicant/key "save" :type "button" :class (if (page/changed-route s) "btn" "btn-ink")
                   :disabled (not (page/current? s)) :on {:click [[:route :name nil (page/title s)]]}}
          (if (draft/origin (:now history) (:saved s)) (t "Save as new") (t "Save route"))]
