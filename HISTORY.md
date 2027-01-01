@@ -983,3 +983,5 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
 - v1.33.0 (S40 and the fixes and changes of 2027-01-01): released 2027-01-01 from 09efdbf and put on the server the same day, after a backup for each athlete. It answered with the new version after
   16 s, the installed file is the released one, and no activity, workout or feedback was lost. Nobody was led into the setup and no history was loaded again.
   - **Before it:** the smoke test in Chromium and the update from v1.32.0 on a copy of the made-up data. It found the plan that stayed hidden in the setup, fixed before the release.
+- The figures test on Node 18 (direct, 2027-01-01): `coach.figures-test` failed there, as Node 18 doesn't see by itself that the figures' files are modules. A one-line `package.json` beside them says so.
+  Seen failing and passing with Node 18.19.1, and passing with Node 22. Nothing the browser loads changed.

@@ -6,6 +6,7 @@ One person, drawn on a canvas from a small 3D skeleton. The drawing is our own: 
 - `resources/public/figures/body.js`: the body around the skeleton with its muscles, and how it is drawn.
 - `resources/public/figures/strength.js`: the moves of the strength exercises. Another set of moves is another file that adds to `MOVES`.
 - `resources/public/figures/stretches.js`: the stretches.
+- `resources/public/figures/package.json`: tells Node 18, which the test may run on, that these files are modules. The browser doesn't read it.
 - `coach.exercise-texts` and `coach.stretch-texts`: the words for each move. `coach.views.figure` shows both.
 - `test/figures.mjs`, called by `coach.figures-test`: no limb changes its length, hands and feet reach their places, nothing is in the floor, what is in front hides what is behind, and all muscles are there and in their place. It checks every move that a file imported there adds.
 
