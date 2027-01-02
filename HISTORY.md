@@ -1020,3 +1020,6 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   settings. Now the folded planner shows "Save route" as soon as there is a route, under loops also "Details" (the loop's figures and profile under Draw, `route-sheet/opened`), and unfolded the loops come first.
   The review found four faults in the fix, all mended: among them a later loop that could take the place of the one being saved.
   Tests seen failing with the rules broken; every button tapped in Chromium at phone size with made-up loops. Not checked: a real phone, Safari.
+- "Can't reach the coach server" (direct, 2027-01-02): one failed check was enough for it, and it stayed for 30 s, as on the user's phone that day while the server ran. Now the app checks again after 4 s and
+  says it only when that fails too (`coach.reach`). A check counts as failed after 10 s without an answer, and one that a newer check has overtaken doesn't count: both found by the review.
+  Tests seen failing with the rule broken; tried in Chromium with checks that fail once, twice, hang and overlap. Not checked: a real phone that wakes up.

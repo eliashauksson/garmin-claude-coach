@@ -6,6 +6,7 @@
             [coach.layout :as layout]
             [coach.motion-film :as motion-film]
             [coach.own :as own]
+            [coach.reach :as reach]
             [coach.route-page :as route-page]
             [coach.setup :as setup-rules]
             [coach.sound :as sound]
@@ -203,6 +204,8 @@
       (.catch #(swap! state assoc :flash (t "Error: {0}" (.-message %))))))
 
 (defonce sync-timer (atom nil))
+(defonce ^:private newest-check (atom 0))
+(def ^:private check-ms "A check without an answer after this long has failed." 10000)
 
 (defn- kept-urls
   "The data that stays when everything is loaded again: the sidebar's backup status, a flyover's activity
@@ -239,29 +242,31 @@
       (fetch! status/backup-url {:force true}))))
 
 (defn poll-sync!
-  "Polls /api/sync every 3 s while a sync runs, else every 30 s, so syncs the
+  "Polls /api/sync every 3 s while a sync runs, else every 30 s (coach.reach), so syncs the
   server starts on its own show up too."
   []
   (js/clearTimeout @sync-timer)
-  (-> (js/fetch "/api/sync")
-      (.then #(.json %))
-      (.then (fn [body]
-               (let [b (js->clj body :keywordize-keys true)
-                     restarted (when-let [{:keys [from]} (:restarting @state)]
-                                 (not= from (:started_at b)))]
-                 (when (or (:server-down @state) restarted)
-                   ;; back after a restart: reload what failed while it was down
-                   (swap! state assoc :server-down false :quit false :restarting nil :errors {})
-                   (swap! state update :data select-keys (rest (kept-urls)))
-                   (load-route! {:force true})
-                   (load-layout!) ; a restored backup has its own
-                   (fetch! status/backup-url))
-                 (sync-state! b))))
-      (.catch (fn [_] (swap! state assoc :server-down true)))
-      (.finally #(reset! sync-timer (js/setTimeout poll-sync! (cond (:restarting @state) 1500
-                                                                     (or (get-in @state [:sync :running])
-                                                                         (get-in @state [:sync :translating])) 3000
-                                                                     :else 30000))))))
+  (let [check   (swap! newest-check inc)
+        ;; an older one still under way no longer counts: its miss would be a second one
+        newest? #(= check @newest-check)]
+    (-> (js/fetch "/api/sync" (when (.-timeout js/AbortSignal) ; not in Safari before 16
+                                #js {:signal (.timeout js/AbortSignal check-ms)}))
+        (.then #(.json %))
+        (.then (fn [body]
+                 (when (newest?)
+                   (let [b (js->clj body :keywordize-keys true)
+                         restarted (when-let [{:keys [from]} (:restarting @state)]
+                                     (not= from (:started_at b)))]
+                     (when (or (reach/back? @state) restarted)
+                       ;; back after a restart: reload what failed while it was down
+                       (swap! state assoc :server-down false :missed? false :quit false :restarting nil :errors {})
+                       (swap! state update :data select-keys (rest (kept-urls)))
+                       (load-route! {:force true})
+                       (load-layout!) ; a restored backup has its own
+                       (fetch! status/backup-url))
+                     (sync-state! b)))))
+        (.catch (fn [_] (when (newest?) (swap! state reach/missed))))
+        (.finally #(when (newest?) (reset! sync-timer (js/setTimeout poll-sync! (reach/next-check @state))))))))
 
 (defn- restarting!
   "The server restarts (restore, data folder) or updates: say so and poll
