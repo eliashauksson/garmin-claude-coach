@@ -462,3 +462,59 @@
       (is (= before (rows)))
       (is (= 1 (looking-back/update! ds)))
       (is (= [] (:laps (looking-back/compared ds 1)))))))
+
+(deftest ski-days-with-lifts-count-only-when-switched-on
+  (let [ds    (temp-ds)
+        other (temp-ds)
+        flat  (fn [km] [[0 0 500] [(* 1000 km) 0 500]])
+        add   (fn [id date km sport up] (save! ds id date (flat km) {:speed 5} {:sport sport :elev_gain_m up}))
+        found (fn [m] (looking-back/search ds m today))
+        ids   (fn [m] (map :id (:activities (found m))))
+        sums  (fn [] (let [r (found {})] (mapv #(Math/round (double %)) [(/ (:distance_m r) 1000) (:up_m r)])))
+        far   (fn [] (->> (looking-back/records ds "ski" nil) :records (filter #(= "far" (:id %))) first :history
+                          peek :value))
+        days  (fn [] (into {} (map (fn [[date _ sec km up n]] [date [(pos? sec) (Math/round (double km)) up n]]))
+                           (:days (looking-back/years ds))))
+        year  (fn [id] (get-in (looking-back/compared ds id) [:year :this]))]
+    (add 1 "2026-01-10" 30 "resort_snowboarding" 5000)
+    (add 2 "2026-01-11" 10 "backcountry_skiing" 900)
+    (add 3 "2026-01-12" 12 "running" 100)
+    (testing "left out at first: only the tour and the run"
+      (is (false? (:lift_days (found {}))))
+      (is (= [22 1000] (sums)))
+      (is (near? (far) 10000 1))
+      (is (= [true 0 0 1] (get (days) "2026-01-10")) "the time and the day still count")
+      (is (= [3 2] (ids {:min_km 5})))
+      (is (= [2 3 1] (ids {:sort "up"})))
+      (is (= 30000.0 (double (:distance_m (first (:activities (found {:family "ski" :sort "old"}))))))
+          "the list still says how far it was")
+      (is (near? (:km (year 2)) 10 0.01)))
+    (testing "switched on"
+      (looking-back/save-settings! ds {:lift_days true})
+      (is (true? (:lift_days (found {}))))
+      (is (= [52 6000] (sums)))
+      (is (near? (far) 30000 1))
+      (is (= [true 30 5000 1] (get (days) "2026-01-10")))
+      (is (= [3 2 1] (ids {:min_km 5})))
+      (is (= [1 2 3] (ids {:sort "up"})))
+      (is (near? (:km (year 2)) 40 0.01)))
+    (testing "and off again"
+      (looking-back/save-settings! ds {:lift_days false})
+      (is (= [22 1000] (sums))))
+    (testing "a day with lifts is told in hours, not in the kilometres of the tour before it"
+      (add 5 "2026-01-20" 20 "resort_skiing" 3000)
+      (is (= [0.0 3] ((juxt :km :n) (year 5)))))
+    (is (thrown? Exception (looking-back/save-settings! ds {:lift_days nil})))
+    (testing "no switch without such days"
+      (save! other 1 "2026-01-10" (flat 5) {:speed 3})
+      (is (nil? (:lift_days (looking-back/search other {} today))))
+      (is (nil? (:lift_days (looking-back/years other))))
+      (is (nil? (:lift_days (looking-back/records ds "run" nil)))))
+    (testing "an activity page has the ways up and down instead of kilometres"
+      (save! ds 4 "2026-01-13" [[0 0 2000] [3000 0 1500] [3000 1500 2000] [0 1500 1500]] {:speed 5} {:sport "resort_skiing"})
+      (let [r (looking-back/compared ds 4)]
+        (is (= ["run" "lift" "run"] (map :kind (:parts r))))
+        (is (nil? (:splits r)))
+        (is (nil? (:split_m r))))
+      (is (nil? (:parts (looking-back/compared ds 3))))
+      (is (seq (:splits (looking-back/compared ds 3)))))))

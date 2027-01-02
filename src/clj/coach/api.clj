@@ -651,6 +651,7 @@
        :delete (guarded (fn [{:keys [path-params] :as req}]
                           (looking-back/leave-out! ds (id req :id) (:record path-params) true)
                           (ok {:ok true})))}]
+     ["/looking-back/settings" {:put (guarded (fn [req] (ok (looking-back/save-settings! ds (body req)))))}]
      ["/looking-back/years" {:get (fn [_] (ok (looking-back/years ds)))}]]))
 
 (defn- stretching-routes

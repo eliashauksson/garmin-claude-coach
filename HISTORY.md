@@ -1016,3 +1016,7 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   new version after 12 s, the installed file is the released one, all counts are as before the update, and the log has no new errors.
   - **Before it:** the smoke test in Chromium and the update from v1.34.0 on made-up data, nothing new found. With the real road engine, 90 routes (45 starting on an existing line) and 90 redone sections:
     all surfaces match the engine's own messages. The old code got 4 of the 90 routes wrong.
+- Ski days by run and lift (direct, 2027-01-02, the user's wish): resort skiing and snowboarding show runs and lifts instead of kilometres, ski tours climbs and runs (`coach.snow`), and the activity's map draws
+  them in two colours. Under Looking back, days with lifts don't count in distance and climbing unless a switch there is on (the user: the whole day, not only the lift rides); their time does. The year in review
+  and Trends are unchanged. Checked against Garmin's own lift list on six real resort days: 67 of 69 lifts agree, two short ones are joined to the lift beside them.
+  Claude wrote the texts, as the cloud session has no Codex.

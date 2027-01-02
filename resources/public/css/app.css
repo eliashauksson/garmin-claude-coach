@@ -61,7 +61,7 @@
    base tokens (below) must be in this selector too, or it would inherit the light theme's colours. */
 :root, .story, .motion-stage {
   --st-done: var(--green); --st-off: var(--yellow); --st-missed: var(--red); --st-planned: var(--blue);
-  --fam-run: var(--blue); --fam-bike: var(--amber); --fam-hike: var(--green); --fam-ski: var(--pink); --fam-strength: var(--purple);
+  --fam-run: var(--blue); --fam-bike: var(--amber); --fam-hike: var(--green); --fam-ski: var(--pink); --way-up: var(--blue); --fam-strength: var(--purple);
   --chip-strength-bg: var(--tint-purple); --chip-strength-fg: var(--purple);
 }
 /* Dark theme: set by the theme toggle, or from the system setting until one is chosen (index.html, coach.app).
@@ -208,7 +208,7 @@ select { font: inherit; font-size: 13px; font-weight: 600; color: var(--text); b
 .map .route-line { stroke: var(--fam-other); stroke-opacity: 1; }
 .map .route-line.run { stroke: var(--fam-run); }   .map .route-line.bike { stroke: var(--fam-bike); }
 .map .route-line.swim { stroke: var(--fam-swim); } .map .route-line.hike { stroke: var(--fam-hike); }
-.map .route-line.ski { stroke: var(--fam-ski); }
+.map .route-line.ski { stroke: var(--fam-ski); } .map .route-line.way-up { stroke: var(--way-up); }
 .map .route-dot { stroke: var(--map-casing); stroke-opacity: 1; fill-opacity: 1; }
 .map .route-dot.start { fill: var(--green); } .map .route-dot.end { fill: var(--red); }
 .map .leaflet-bar { border: 0; border-radius: var(--radius); overflow: hidden; box-shadow: var(--tooltip-shadow); }
@@ -1506,6 +1506,7 @@ a.story-row:hover { background: var(--row-hover); color: var(--text); }
 .cmp-bar { height: 10px; min-width: 3px; border-radius: 0 4px 4px 0; background: var(--fam-other); }
 .cmp-bar.run { background: var(--fam-run); } .cmp-bar.bike { background: var(--fam-bike); }
 .cmp-bar.hike { background: var(--fam-hike); } .cmp-bar.ski { background: var(--fam-ski); }
+.cmp-bar.way-up { background: var(--way-up); } /* a lift or a climb on skis */
 .splits .bar-col { width: 38%; min-width: 60px; }
 .splits tr.on td { background: var(--surface-2); }
 .splits tr.click:hover td { background: var(--row-hover); }

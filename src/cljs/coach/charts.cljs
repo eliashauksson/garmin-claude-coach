@@ -315,13 +315,25 @@
   coloured by CSS classes (.map in app.css), so the theme toggle restyles
   the map without remounting it. `family` is a ui/families id. `markers`: summits passed,
   [{:lat :lon :name}], drawn as flags with their name. `highlight`: the [lat lng] of a stretch to mark,
-  which may change."
-  [{:keys [latlngs key family markers highlight]}]
+  which may change. `ways-up`: stretches [[lat lng] …] of a day on skis, by lift or on foot, in a colour of their own;
+  they may come later than the track."
+  [{:keys [latlngs key family markers highlight ways-up]}]
   [:div.map
    {:replicant/key key
     :replicant/on-render
     (fn [{:replicant/keys [life-cycle] :as hook}]
       (let [^js node (:replicant/node hook)
+            ;; drawn once per answer, below the mark
+            ways! (fn []
+                    (when (not= ways-up (.-__ways node))
+                      (some-> (.-__waysLayer node) .remove)
+                      (set! (.-__ways node) ways-up)
+                      (set! (.-__waysLayer node)
+                            (when (seq ways-up)
+                              (.addTo (L/polyline (clj->js ways-up)
+                                                  #js {:className "route-line way-up" :weight 5 :lineCap "round"
+                                                       :lineJoin "round" :interactive false})
+                                      (.-__map node))))))
             mark! (fn []
                     (some-> (.-__mark node) .remove)
                     (set! (.-__mark node)
@@ -359,9 +371,10 @@
             (fit!)
             (.addTo (reset-control fit!) m))
           (set! (.-__map node) m)
+          (ways!)
           (mark!)
           (observe-resize! node #(.invalidateSize m)))
-        :replicant.life-cycle/update (mark!)
+        :replicant.life-cycle/update (do (ways!) (mark!))
         :replicant.life-cycle/unmount
         (once-gone! node #(do (some-> (.-__ro node) .disconnect)
                               (some-> (.-__map node) .remove)))

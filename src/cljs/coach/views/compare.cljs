@@ -200,7 +200,8 @@
                                  (rank-text rank (count efforts)))]))])]))
 
 ;; ---------------------------------------------------------------------------
-;; Splits, climbs and laps. The chosen row is kept in [:ui :splits] and shows in the charts and on the map
+;; Splits, ways up and down, climbs and laps. The chosen row is kept in [:ui :splits] and shows in the charts and on the
+;; map
 
 (defn- rows-of [d tab] (get d (keyword tab)))
 
@@ -208,7 +209,7 @@
   "The tab and row chosen on this activity's page."
   [d activity-id {:keys [id tab row]}]
   (let [mine? (= id activity-id)
-        there (filter #(seq (rows-of d %)) ["splits" "laps" "climbs"])
+        there (filter #(seq (rows-of d %)) ["parts" "splits" "laps" "climbs"])
         tab   (or (when mine? (some #{tab} there)) (when (:session d) (some #{"laps"} there)) (first there))]
     {:tab tab :row (when (and mine? row (< row (count (rows-of d tab)))) row)}))
 
@@ -248,21 +249,61 @@
 (defn- lap-kind [kind fast]
   (cond fast (t "fast") (= "warmup" kind) (t "warm-up") (= "cooldown" kind) (t "cool-down") (= "rest" kind) (t "easy")))
 
+(defn- parts-title [parts]
+  (if (some #(= "climb" (:kind %)) parts) (tk "Climbs and runs") (tk "Runs and lifts")))
+
+(defn- parts-sum "What the runs of a day on skis add up to." [parts]
+  (let [runs (filter #(= "run" (:kind %)) parts)
+        sum  (fn [k] (reduce + (map k runs)))
+        down (ui/thousands (sum :down))
+        km   (ui/fixed (/ (sum :m) 1000) 1)]
+    (case (count runs)
+      0 nil
+      1 (t "1 run: {0} m down over {1} km." down km)
+      (t "{0} runs: {1} m down over {2} km." (count runs) down km))))
+
+(defn- parts-table
+  "The ways up and down of a day on skis, the runs and the lifts each counted by themselves. `row-props` as in
+  `splits-card`."
+  [parts row-props]
+  (let [metres  (fn [{:keys [kind up down]}] (if (= "run" kind) down up))
+        most    (apply max 1 (map metres parts))
+        numbers (map (fn [i {:keys [kind]}] (count (filter #(= kind (:kind %)) (take (inc i) parts)))) (range) parts)]
+    [:table.plain-rows
+     [:thead [:tr [:th ""] [:th.narrow-hide (t "Distance")] [:th.bar-col.narrow-hide ""] [:th.r (t "Up / down")]
+              [:th.r "km/h"] [:th.r (t "Time")] [:th.r "bpm"]]]
+     [:tbody
+      (for [[i n {:keys [kind sec m hr] :as part}] (map vector (range) numbers parts)]
+        [:tr.click (row-props i)
+         [:td [:b (case kind "run" (t "Run {0}" n) "lift" (t "Lift {0}" n) (t "Climb {0}" n))]]
+         [:td.narrow-hide (str (ui/km m) " km")]
+         [:td.bar-col.narrow-hide [:div.cmp-bar {:class (if (= "run" kind) "ski" "way-up")
+                                                 :style {:width (str (max 4 (* 100 (/ (metres part) most))) "%")}}]]
+         [:td.r [:b (str (if (= "run" kind) "−" "+") (ui/thousands (metres part)) " m")]]
+         [:td.r (when (pos? sec) (ui/kmh (/ m sec)))]
+         [:td.r (ui/hms sec)]
+         [:td.r (some-> hr js/Math.round)]])]]))
+
 (defn splits-card
-  "The kilometres (5 km on a ride), the climbs and the watch's laps of the activity `a`; tapping a line marks it."
+  "The kilometres (5 km on a ride), on skis the ways up and down, the climbs and the watch's laps of the activity `a`;
+  tapping a line marks it."
   [d a ui-splits]
   (let [family  (name (:id (ui/family (:sport a))))
         id      (:id a)
         {:keys [tab row]} (choice d id ui-splits)
         climbs? (= "climbs" tab)
         laps?   (= "laps" tab)
+        parts?  (= "parts" tab)
         rows    (vec (rows-of d tab))
-        speed   (fn [{:keys [from to sec m]}] (if (pos? sec) (/ (if laps? (or m 0) (- to from)) sec) 0))
+        speed   (fn [{:keys [from to sec m]}] (if (pos? sec) (/ (if (or laps? parts?) (or m 0) (- to from)) sec) 0))
         speeds  (filter pos? (map speed rows))
         top     (apply max 0 speeds)
         low     (* 0.6 (apply min top speeds))
         pick    (fn [i] [[:set-ui :splits {:id id :tab tab :row (when (not= i row) i)}]])
-        tabs    (for [[k label] [["splits" (if (= 1000 (:split_m d)) (tk "Every km") (tk "Every 5 km"))]
+        row-props (fn [i] {:replicant/key i :class (when (= i row) "on") :tabindex 0
+                           :on {:click (pick i) :keydown [[:on-enter-key (first (pick i))]]}})
+        tabs    (for [[k label] [["parts" (parts-title (:parts d))]
+                                 ["splits" (if (= 1000 (:split_m d)) (tk "Every km") (tk "Every 5 km"))]
                                  ["laps" (tk "Laps")] ["climbs" (tk "Climbs")]]
                       :when (seq (rows-of d k))]
                   [k label])
@@ -272,13 +313,19 @@
     (when (seq rows)
       [:div {:replicant/key "splits"}
        (ui/card {}
-                [:div.lab.card-title (cond climbs? (t "Climbs") laps? (t "Laps") :else (t "Splits"))
-                 (ui/info (if laps? "laps" "splits")) [:span.sp]
+                [:div.lab.card-title (t (cond climbs? (tk "Climbs") laps? (tk "Laps") parts? (parts-title rows)
+                                                  :else (tk "Splits")))
+                 (ui/info (cond laps? "laps" parts? "ski-runs" :else "splits")) [:span.sp]
                  (when (next tabs) (ui/seg tab tabs [:choose-splits id] {:soft? true}))]
-                (when-let [h (cond laps? (evenness (:session d) family) (not climbs?) (halves d family))] [:div [:b h]])
+                (when-let [h (cond laps?         (evenness (:session d) family)
+                                   parts?        (parts-sum rows)
+                                   (not climbs?) (halves d family))]
+                  [:div [:b h]])
                 [:div.sub (t "Tap a line to see it in the charts and on the map.")]
                 [:div.table-wrap.splits
-                 [:table.plain-rows
+                 (if parts?
+                  (parts-table rows row-props)
+                  [:table.plain-rows
                   [:thead [:tr (for [[i h] (map-indexed vector heads) :when h]
                                  [:th {:replicant/key i
                                        :class (remove nil? [(when (> i 2) "r") (when (= 2 i) "bar-col")
@@ -287,8 +334,7 @@
                                   h])]]
                   [:tbody
                    (for [[i {:keys [from to sec hr up down place m kind fast] :as r}] (map-indexed vector rows)]
-                     [:tr.click {:replicant/key i :class (when (= i row) "on") :tabindex 0
-                                 :on {:click (pick i) :keydown [[:on-enter-key (first (pick i))]]}}
+                     [:tr.click (row-props i)
                       [:td [:b (cond laps? (str (inc i) (some->> (lap-kind kind fast) (str " · ")))
                                      (not climbs?) (split-label r (:split_m d) (= i (dec (count rows))))
                                      (parts/named? place) (parts/place-name place)
@@ -305,4 +351,4 @@
                       [:td.r {:class (when-not laps? "narrow-hide")} (if (or climbs? laps?)
                                            (ui/hms sec)
                                            (when up (str "+" (js/Math.round up) " / −" (js/Math.round down) " m")))]
-                      [:td.r (if climbs? (ui/thousands (/ up sec (/ 1 3600))) (some-> hr js/Math.round))]])]]])])))
+                      [:td.r (if climbs? (ui/thousands (/ up sec (/ 1 3600))) (some-> hr js/Math.round))]])]])])])))
