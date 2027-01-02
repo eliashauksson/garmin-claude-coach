@@ -1,7 +1,6 @@
-**Draft, not approved.**
-
 # S43 plan: Parts without a path in the route builder
 
+Approved by user: 2027-01-02 ("Approve as recommended")
 Planned by: Opus 5.6, 2027-01-02. Follows S26 (route builder), S39 (peaks) and S41 (changing a section).
 
 ## Goal
