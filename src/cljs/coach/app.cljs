@@ -204,6 +204,8 @@
       (.catch #(swap! state assoc :flash (t "Error: {0}" (.-message %))))))
 
 (defonce sync-timer (atom nil))
+(defonce ^:private newest-check (atom 0))
+(def ^:private check-ms "A check without an answer after this long has failed." 10000)
 
 (defn- kept-urls
   "The data that stays when everything is loaded again: the sidebar's backup status, a flyover's activity
@@ -244,22 +246,27 @@
   server starts on its own show up too."
   []
   (js/clearTimeout @sync-timer)
-  (-> (js/fetch "/api/sync")
-      (.then #(.json %))
-      (.then (fn [body]
-               (let [b (js->clj body :keywordize-keys true)
-                     restarted (when-let [{:keys [from]} (:restarting @state)]
-                                 (not= from (:started_at b)))]
-                 (when (or (reach/back? @state) restarted)
-                   ;; back after a restart: reload what failed while it was down
-                   (swap! state assoc :server-down false :missed? false :quit false :restarting nil :errors {})
-                   (swap! state update :data select-keys (rest (kept-urls)))
-                   (load-route! {:force true})
-                   (load-layout!) ; a restored backup has its own
-                   (fetch! status/backup-url))
-                 (sync-state! b))))
-      (.catch (fn [_] (swap! state reach/missed)))
-      (.finally #(reset! sync-timer (js/setTimeout poll-sync! (reach/next-check @state))))))
+  (let [check   (swap! newest-check inc)
+        ;; an older one still under way no longer counts: its miss would be a second one
+        newest? #(= check @newest-check)]
+    (-> (js/fetch "/api/sync" (when (.-timeout js/AbortSignal) ; not in Safari before 16
+                                #js {:signal (.timeout js/AbortSignal check-ms)}))
+        (.then #(.json %))
+        (.then (fn [body]
+                 (when (newest?)
+                   (let [b (js->clj body :keywordize-keys true)
+                         restarted (when-let [{:keys [from]} (:restarting @state)]
+                                     (not= from (:started_at b)))]
+                     (when (or (reach/back? @state) restarted)
+                       ;; back after a restart: reload what failed while it was down
+                       (swap! state assoc :server-down false :missed? false :quit false :restarting nil :errors {})
+                       (swap! state update :data select-keys (rest (kept-urls)))
+                       (load-route! {:force true})
+                       (load-layout!) ; a restored backup has its own
+                       (fetch! status/backup-url))
+                     (sync-state! b)))))
+        (.catch (fn [_] (when (newest?) (swap! state reach/missed))))
+        (.finally #(when (newest?) (reset! sync-timer (js/setTimeout poll-sync! (reach/next-check @state))))))))
 
 (defn- restarting!
   "The server restarts (restore, data folder) or updates: say so and poll
