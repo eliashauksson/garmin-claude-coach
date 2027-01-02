@@ -37,12 +37,15 @@
     done?))
 
 (defn restore!
-  "Brings activity `id` back, with everything that belongs to it. False when it isn't a deleted one."
+  "Brings activity `id` back, with everything that belongs to it; `looking-back/update!` is still to run. False when it
+  isn't a deleted one."
   [ds id]
   (let [done? (move! ds id "deleted_activities" "activities" {})]
     (when done?
       ;; thresholds or scoring rules may have changed meanwhile
       (analysis/compute-metrics! ds [id])
+      ;; climbs and routes found meanwhile don't have it: coach.looking-back looks at it again
+      (jdbc/execute! ds ["UPDATE activity_metrics SET efforts_checked = NULL WHERE activity_id = ?" id])
       (analysis/update-eftp! ds))
     done?))
 

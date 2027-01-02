@@ -55,6 +55,15 @@
                               start_time_gmt start_time_gmt same-ride-s
                               start_time_gmt start_time_local same-ride-s])))))
 
+(defn- same-deleted-ride
+  "The id of a deleted activity that is this ride: `same-ride` and about as long. A deleted false start mustn't keep out
+  the ride that began minutes later; a ride stored once too often can be deleted too."
+  [ds {:keys [duration_s] :as activity} garmin?]
+  (when-let [id (same-ride ds activity garmin? "deleted_activities")]
+    (let [theirs (:duration_s (first (db/query ds ["SELECT duration_s FROM deleted_activities WHERE id = ?" id])))]
+      (when (or (nil? duration_s) (nil? theirs) (>= (* 2 (min duration_s theirs)) (max duration_s theirs)))
+        id))))
+
 (defn- deleted? "Whether the athlete deleted the activity with this id." [ds id]
   (boolean (seq (db/query ds ["SELECT 1 AS x FROM deleted_activities WHERE id = ?" id]))))
 
@@ -91,7 +100,7 @@
   A deleted ride from Garmin takes it too, and stays deleted.
   Returns the stored activity's id."
   [ds source source-id {:keys [activity stream laps]}]
-  (if-let [gid (or (same-ride ds activity true "activities") (same-ride ds activity true "deleted_activities"))]
+  (if-let [gid (or (same-ride ds activity true "activities") (same-deleted-ride ds activity true))]
     (let [ours? (and stream (zero? (samples ds gid)))]
       (when ours? (db/save-stream! ds gid stream nil))
       (merge-laps! ds gid laps (if ours? 0 (or (seconds-between ds gid activity) 0)))
@@ -157,7 +166,7 @@
   [ds activity]
   (or (deleted? ds (:id activity))
       (some? (same-ride ds activity false "activities"))
-      (some? (same-ride ds activity false "deleted_activities"))))
+      (some? (same-deleted-ride ds activity false))))
 
 (defn activities-only!
   "Stores the activities of `src` (a coach.source/ActivitySource, called

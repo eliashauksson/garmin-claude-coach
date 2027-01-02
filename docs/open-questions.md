@@ -122,3 +122,5 @@ Findings outside a step's scope, ideas a review left, measurements for later. Mo
 - S40: without Claude, the setup's step "You and your goal" promises "A short talk. Tap an answer or write your own", but only offers writing or uploading a file (smoke test of v1.33.0). Another text then?
 - S41: a page that stays open while another device updates the same saved route shows the old way and still sends, by its id, the new one. Let the page send what
   it believes it sends (`changed_at`) and the server refuse another version?
+- S42: a false start on one device and the real ride on the other within 5 minutes still count as one ride when they arrive (`sources/same-ride`, as before S42), so the
+  real one isn't stored, and deleting the false start brings it in only while a sync still asks for that day. Should the length count there too?

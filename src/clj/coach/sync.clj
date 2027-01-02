@@ -526,9 +526,11 @@
 
 (defn status [ds]
   (merge
-   (first (db/query ds ["SELECT count(*) AS streams, sum(samples = 0) AS streams_missing FROM activity_streams"]))
+   (first (db/query ds ["SELECT count(*) AS streams, sum(samples = 0) AS streams_missing FROM activity_streams s
+                        JOIN activities a ON a.id = s.activity_id"]))
    (first (db/query ds
-                    ["SELECT count(*) AS scored, round(sum(tss)) AS total_tss FROM activity_metrics WHERE tss IS NOT NULL"]))
+                    ["SELECT count(*) AS scored, round(sum(m.tss)) AS total_tss FROM activity_metrics m
+                      JOIN activities a ON a.id = m.activity_id WHERE m.tss IS NOT NULL"]))
    (first (db/query ds ["SELECT count(*) AS activities, min(date) AS first_activity,
                                 max(date) AS last_activity FROM activities"]))
    (first (db/query ds ["SELECT count(*) AS wellness_days, min(date) AS first_day,

@@ -71,7 +71,12 @@
       (is (= [404 404 404] [(status :delete "/api/activities/2") (status :delete "/api/activities/x")
                             (status :post "/api/deleted-activities/1/restore")]))
       (is (= [1] (listed "/api/activities")))
-      (is (= 200 (status :delete "/api/activities/1")))
+      (testing "another athlete's activity with the same id stays"
+        (let [other (temp-ds)]
+          (db/upsert-activities! other [{:id 1 :date "2026-10-13" :sport "running" :name "Theirs" :raw {}}])
+          (is (= 200 (status :delete "/api/activities/1")))
+          (is (= [1] (map :id (second (get-json (api/app other) "/api/activities")))))
+          (is (= [] (second (get-json (api/app other) "/api/deleted-activities"))))))
       (is (= [[] [1]] [(listed "/api/activities") (listed "/api/deleted-activities")]))
       (is (= 404 (first (get-json app "/api/activities/1"))))
       (is (= 200 (status :post "/api/deleted-activities/1/restore")))

@@ -2,6 +2,7 @@
   "An activity the athlete deleted. The second definition of what the app then shows is a database that never had it."
   (:require [clojure.test :refer [deftest is testing]]
             [coach.analysis :as analysis]
+            [coach.athlete :as athlete]
             [coach.db :as db]
             [coach.deleted :as deleted]
             [coach.explored :as explored]
@@ -13,6 +14,7 @@
             [coach.sync :as sync]
             [coach.sync.sources :as sources]
             [coach.test-tracks :as tracks]
+            [coach.translate :as translate]
             [coach.year-data :as year-data]
             [next.jdbc :as jdbc]))
 
@@ -80,6 +82,8 @@
                          (:id peak) id date]))
     (when all?
       (analysis/save-feedback! ds 4 {:rpe 7 :note "Hot"})
+      (jdbc/execute! ds ["INSERT INTO activity_debriefs (activity_id, status, text, updated_at)
+                          VALUES (4, 'done', 'A steady run.', 'x')"])
       (db/save-laps! ds 4 {:laps [{:start 0 :sec 60.0 :m 500.0}] :raw {}}))
     (analysis/compute-metrics! ds)
     (analysis/update-eftp! ds)
@@ -105,6 +109,8 @@
    :search     (looking-back/search ds {} today)
    :years      (looking-back/years ds)
    :year       (year-data/summary ds 2026 today)
+   :status     (select-keys (sync/status ds) [:activities :streams :scored :total_tss])
+   :translated (with-redefs [athlete/summary (constantly nil)] (set (translate/current-texts ds)))
    :plan       (plan/workouts ds "2026-06-26" "2026-06-26" today)})
 
 (defmacro ^:private with-peaks [& body]
@@ -141,6 +147,26 @@
        (deleted/restore! ds 4)
        (is (== 155 (get-in (analysis/activity ds 4) [:thresholds :lthr]))))
      (is (= 1 (count (db/load-laps ds 4)))))))
+
+(deftest what-came-meanwhile-finds-it-again
+  (let [look  (fn [ds] (analysis/compute-metrics! ds) (looking-back/update! ds))
+        found (fn [ds] (for [p (:places (looking-back/places ds))]
+                         [(:kind p) (:count p) (:activity_id (:best p))
+                          (sort (map :activity_id (:efforts (looking-back/place ds (:id p) today))))]))
+        both  (temp-ds db/migrate!)
+        ds    (temp-ds db/migrate!)]
+    (doseq [[id date] [[1 "2026-05-10"] [2 "2026-05-20"] [3 "2026-06-10"]]] (add-run! both id date))
+    (look both)
+    (add-run! ds 1 "2026-05-10")
+    (look ds)
+    (deleted/delete! ds 1)
+    (add-run! ds 2 "2026-05-20")
+    (add-run! ds 3 "2026-06-10")
+    (look ds)
+    (is (= [] (found ds)) "twice isn't a place yet")
+    (deleted/restore! ds 1)
+    (looking-back/update! ds)
+    (is (= #{["climb" 3 3 [1 2 3]] ["route" 3 3 [1 2 3]]} (set (found both)) (set (found ds))))))
 
 (deftest a-new-activity-isnt-matched-with-a-deleted-one
   (let [ds (temp-ds db/migrate!)]
@@ -198,6 +224,19 @@
       (is (= id (coros! ds 77 "08:00:00")))
       (garmin! ds (activity 1 "08:01:30"))
       (is (= [] (ids ds)))))
+  (testing "a false start: the real ride that began three minutes later on the other device comes in"
+    (let [short-one #(assoc (activity % "08:00:00") :duration_s 90.0 :moving_s 90.0)
+          ds        (temp-ds db/migrate!)]
+      (garmin! ds (short-one 1))
+      (deleted/delete! ds 1)
+      (let [id (coros! ds 77 "08:03:00")]
+        (is (= [id] (ids ds)))
+        (is (not= 1 id))))
+    (let [ds (temp-ds db/migrate!)
+          id (sources/store-source-activity! ds "coros" 77 {:activity (assoc (activity 77 "08:00:00") :duration_s 90.0)})]
+      (deleted/delete! ds id)
+      (garmin! ds (activity 1 "08:03:00"))
+      (is (= [1] (ids ds)))))
   (testing "one of two recordings of a ride on Garmin: the other stays and is still kept up to date"
     (let [ds (temp-ds db/migrate!)]
       (garmin! ds (activity 1 "08:00:00") (activity 2 "08:00:20"))
