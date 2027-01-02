@@ -1016,3 +1016,5 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   new version after 12 s, the installed file is the released one, all counts are as before the update, and the log has no new errors.
   - **Before it:** the smoke test in Chromium and the update from v1.34.0 on made-up data, nothing new found. With the real road engine, 90 routes (45 starting on an existing line) and 90 redone sections:
     all surfaces match the engine's own messages. The old code got 4 of the 90 routes wrong.
+- "Can't reach the coach server" (direct, 2027-01-02): one failed check was enough for it, and it stayed for 30 s, as on the user's phone that day while the server ran. Now the app checks again after 4 s and
+  says it only when that fails too (`coach.reach`). Tests seen failing with the rule broken; tried in Chromium with checks that fail once and twice. Not checked: a real phone that wakes up.
