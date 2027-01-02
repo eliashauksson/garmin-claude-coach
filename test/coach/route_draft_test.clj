@@ -119,3 +119,47 @@
   (is (= [3 3] (draft/added [[1 1] [2 2]] [[1 1] [3 3] [2 2]])))
   (is (= [3 3] (draft/added [[1 1] [2 2 true]] [[1 1] [2 2] [3 3]])) "a straight line that became a path adds nothing")
   (is (nil? (draft/added [[1 1]] [[1 1]]))))
+
+(deftest a-saved-route-changed-since
+  (let [way    {:figures {:distance 1500 :up 40}}
+        opened (draft/as-saved (with [a b] false) {:id 7})
+        other  (draft/as-saved (with [a b] false) {:id 7 :changed_at "2027-01-01T10:00:00Z"})
+        saved  [(assoc way :id 7 :changed_at "2027-01-01T10:00:00Z")]]
+    (is (= 7 (draft/saved-id opened way [(assoc way :id 7)])))
+    (is (nil? (draft/saved-id opened way saved)) "the way before the update isn't the saved one, however alike")
+    (is (= 7 (draft/saved-id other way saved)))
+    (is (= 7 (:id (draft/origin opened saved))) "it can be put back, though")
+    (is (not= (draft/question opened) (draft/question other)))
+    (is (nil? (:edit (draft/clear other))))))
+
+(deftest saved-while-drawn-on
+  (let [d      (assoc (with [a b] false) :as [3 {} nil] :edit "x")
+        route  {:id 7 :name "Hill" :changed_at nil}
+        way    {:figures {:distance 1500 :up 40}}
+        saved  [(assoc way :id 3) (assoc way :id 7)]
+        moved  (draft/add-point d c)
+        opened (draft/as-saved (with [a c] false) {:id 3})]
+    (is (= [7 "Hill"] ((juxt #(draft/saved-id % way saved) :name) (draft/once-saved d d route))))
+    (is (= [nil 7] ((juxt #(draft/saved-id % way saved) #(:id (draft/origin % saved)))
+                    (draft/once-saved moved d route)))
+        "drawn on meanwhile: it comes from the new one, so an update can't overwrite the old one")
+    (is (= (:points moved) (:points (draft/once-saved moved d route))))
+    (is (= opened (draft/once-saved opened d route)) "another one opened meanwhile")))
+
+(deftest a-name-for-a-way
+  (let [d (with [a b] false)]
+    (is (= ["new" "old"] (map #(:edit (draft/named % "new")) [d (assoc d :edit "old")])))))
+
+(deftest changed-after-sending
+  (is (= [true false false false]
+         (for [[changed sent] [["2027-01-02" "2027-01-01"] ["2027-01-01" "2027-01-02"]
+                               [nil "2027-01-01"] ["2027-01-02" nil]]]
+           (draft/changed-since? {:changed_at changed} sent)))))
+
+(deftest the-saved-route-it-came-from
+  (let [saved [{:id 1} {:id 2}] opened (assoc (with [a b] false) :as [2 {}])]
+    (is (= {:id 2} (draft/origin opened saved)))
+    (is (= {:id 2} (draft/origin (draft/add-point opened c) saved)) "also when it has been changed")
+    (is (nil? (draft/origin opened [{:id 1}])) "but not when it was deleted")
+    (is (nil? (draft/origin (draft/clear opened) saved)) "nor for what is drawn on an empty map")
+    (is (nil? (draft/origin (with [a b] false) saved)))))

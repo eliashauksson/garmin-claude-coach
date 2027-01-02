@@ -3,7 +3,8 @@
   {:name :sport :pref :climbs :explore :closed :points}, `:climbs` as in coach.route/setting, `:explore` when ways
   the athlete hasn't been on are preferred; its points are [lon lat], a closed one ends where it starts. A
   point [lon lat true] is reached in a straight line from the one before it, whatever is there; the start of a round
-  trip so from the last one.")
+  trip so from the last one. `:edit` names a way that isn't simply the engine's through these points: one with a
+  section changed (coach.routes/section!) or a saved one (`saved-edit`). With other points it means nothing.")
 
 (def max-points "As many points as the server takes (coach.routes)." 50)
 (def ^:private max-past 80)
@@ -34,18 +35,49 @@
 (defn question
   "What the way depends on."
   [draft]
-  (select-keys (renewed draft) [:sport :pref :climbs :explore :closed :points]))
+  (select-keys (renewed draft) [:sport :pref :climbs :explore :closed :points :edit]))
+
+(defn saved-edit "The `:edit` of a saved route, as it is since its last change." [{:keys [id changed_at]}]
+  (str "saved:" id ":" changed_at))
+
+(defn as-saved
+  "The draft as the saved `route` it now is: `:as` is [id question changed-at]."
+  [draft {:keys [id changed_at] :as route}]
+  (let [d (assoc draft :edit (saved-edit route))]
+    (assoc d :as [id (question d) changed_at])))
+
+(defn once-saved
+  "The draft `now` after `d` was saved as `route`: it is that one, or, if it was changed meanwhile, comes from it.
+  Another one opened meanwhile stays what it is."
+  [now d route]
+  (cond
+    (= (question now) (question d)) (assoc (as-saved now route) :name (:name route))
+    (= (:as now) (:as d))           (assoc now :as (:as (as-saved d route)))
+    :else                           now))
+
+(defn named "The draft with a name for its way, which it may have." [draft edit]
+  (cond-> draft (nil? (:edit draft)) (assoc :edit edit)))
 
 (defn- size [{:keys [figures]}] (mapv #(Math/round (double (get figures % 0))) [:distance :up]))
 
 (defn saved-id
   "The one of the `saved` routes that is the `draft` with the way `found`, or nil: the draft remembers as what it was
-  saved or opened (`:as`), and its length and climbing are the same (after a reload the way is looked for again, perhaps
-  on newer roads)."
-  [{[id as] :as :as draft} found saved]
+  saved or opened (`:as`), the saved one wasn't changed since, and its length and climbing are the same (an older
+  draft's way is looked for again after a reload, perhaps on newer roads)."
+  [{[id as changed-at] :as :as draft} found saved]
   (when (and id found (= as (question draft))
-             (some #(and (= id (:id %)) (= (size %) (size found))) saved))
+             (some #(and (= id (:id %)) (= changed-at (:changed_at %)) (= (size %) (size found))) saved))
     id))
+
+(defn origin
+  "The one of the `saved` routes the `draft` was opened from or saved as, changed since or not; nil when it is gone."
+  [{[id] :as} saved]
+  (when id (first (filter #(= id (:id %)) saved))))
+
+(defn changed-since?
+  "Whether the saved route was changed after it was sent (`sent-at`, nil when it never was)."
+  [{:keys [changed_at]} sent-at]
+  (boolean (and sent-at changed_at (neg? (compare sent-at changed_at)))))
 
 (defn device-for
   "The device a route goes to when the athlete presses Send (`device` nil), has picked one, or wants to pick (0): the
@@ -115,7 +147,8 @@
     (from-its-start
      (assoc draft :points (if closed (into (vec (take 1 turned)) (reverse (rest turned))) (vec (reverse turned)))))))
 
-(defn clear [draft] (assoc draft :points [] :closed false :name nil))
+(defn clear "An empty map, and no longer the saved route it was." [draft]
+  (-> draft (dissoc :as :edit) (assoc :points [] :closed false :name nil)))
 
 (defn stops
   "The points the way goes through: a round trip's start again at the end."

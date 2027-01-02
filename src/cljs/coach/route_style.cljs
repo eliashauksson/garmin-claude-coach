@@ -99,6 +99,8 @@
         width (fn [a b] ["interpolate" ["linear"] ["zoom"] 10 a 16 b])]
     [{:id "known" :type "line" :source "known" :layout round
       :paint {:line-color (:known c) :line-width (width 3 9) :line-opacity 0.4}}
+     {:id "part" :type "line" :source "part" :layout round
+      :paint {:line-color (:offer c) :line-width (width 16 26) :line-opacity 0.45}}
      ;; under the route: only where it goes another way is it seen
      {:id "offer-case" :type "line" :source "offer" :layout round
       :paint {:line-color (:line-case c) :line-width (width 7 12)}}
@@ -136,6 +138,7 @@
                        :land  (assoc dem :attribution terrain-credit)
                        :known {:type "geojson" :data no-data} ; where the athlete has been, only in the builder
                        :offer {:type "geojson" :data no-data} ; a route the athlete is asked about, only there too
+                       :part  {:type "geojson" :data no-data} ; the section being changed, only there too
                        :whole {:type "geojson" :data no-data}
                        :route {:type "geojson" :data no-data}}
                 (not raster) (assoc :hills dem) ; the shading and the 3D need a source each

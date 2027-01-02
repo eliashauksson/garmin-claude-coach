@@ -385,7 +385,9 @@
       created_at TEXT NOT NULL,
       garmin_course_id INTEGER, -- the course the app made in Garmin Connect (coach.push)
       garmin_sent_at   TEXT,
-      coros_sent_at    TEXT)"
+      coros_sent_at    TEXT,
+      changed_at       TEXT -- when the athlete put a changed route in its place
+      )"
    ;; a saved route with a link that shows it to everybody who has it (coach.sharing)
    "CREATE TABLE IF NOT EXISTS shared_routes (
       code       TEXT PRIMARY KEY,
@@ -640,6 +642,7 @@
    ["routes" "garmin_sent_at" "TEXT"]
    ["routes" "coros_sent_at" "TEXT"]
    ["routes" "explore" "INTEGER NOT NULL DEFAULT 0"]
+   ["routes" "changed_at" "TEXT"]
    ["proposal_items" "ascent_m" "INTEGER"]
    ["proposal_items" "goal" "TEXT"]
    ["proposal_items" "blocks" "TEXT"]
@@ -867,6 +870,18 @@
          (jdbc/execute! ds (if id ["SELECT * FROM routes WHERE id = ?" id] ["SELECT * FROM routes ORDER BY id DESC"])
                         {:builder-fn rs/as-unqualified-lower-maps}))))
 
+(defn update-route!
+  "Puts another way (as `save-route!`, without a name) in the place of the saved route `id`. Its link stays, without the
+  pictures of the way it was. Returns whether the route is there."
+  [ds id {:keys [sport pref climbs explore closed points line figures]}]
+  (jdbc/with-transaction [tx ds]
+    (jdbc/execute! tx ["UPDATE shared_routes SET picture = NULL, backdrop = NULL WHERE route_id = ?" id])
+    (pos? (::jdbc/update-count
+           (jdbc/execute-one! tx ["UPDATE routes SET sport = ?, pref = ?, flat = ?, explore = ?, closed = ?, points = ?,
+                                                     line = ?, figures = ?, changed_at = ? WHERE id = ?"
+                                  sport pref climbs (if explore 1 0) (if closed 1 0) (json/write-str points)
+                                  (gzip (json/write-str line)) (json/write-str figures) (now) id])))))
+
 (defn rename-route! [ds id name] (jdbc/execute! ds ["UPDATE routes SET name = ? WHERE id = ?" name id]))
 (defn mark-route-sent!
   "Keeps what was sent of a route: any of :garmin_course_id :garmin_sent_at :coros_sent_at."
@@ -889,6 +904,13 @@
                       ON CONFLICT(route_id) DO UPDATE SET picture  = coalesce(excluded.picture, picture),
                                                           backdrop = coalesce(excluded.backdrop, backdrop)"
                      code picture backdrop (now) id]))
+
+(defn new-route-pictures!
+  "Puts pictures on the link of the route as it is since `changed-at`; without one nothing happens."
+  [ds id changed-at {:keys [picture backdrop]}]
+  (jdbc/execute! ds ["UPDATE shared_routes SET picture = ?, backdrop = ?
+                      WHERE route_id = (SELECT id FROM routes WHERE id = ? AND changed_at = ?)"
+                     picture backdrop id changed-at]))
 
 (defn shared-codes "{route-id code} of the routes with a link." [ds]
   (into {} (map (juxt :route_id :code)) (query ds ["SELECT route_id, code FROM shared_routes"])))

@@ -208,6 +208,9 @@ recoveries, cool-down) with its targets, and four mornings with what the app sug
   a time, each shown on the map before you accept it. Show or hide the peaks while you plan.
 - Choose traffic levels for road cycling, gravel content for gravel, signed trails for hiking or mostly trails
   for trail running. In any sport, avoid climbs or seek them for as much up and down as possible.
+- Reroute just one section and preview how the distance and climbing change, or keep only that section
+  for a shorter one-way trip. Update a saved route so everyone with its link sees the changes, or save
+  a separate copy.
 - Explore 3D, satellite and swisstopo maps. See distance, climbing, surfaces, elevation profile and estimated
   time. General estimates become personal once you’ve recorded 5 activities
   longer than 3 km in that sport within the past year.

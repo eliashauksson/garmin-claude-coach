@@ -173,51 +173,53 @@
   Connect."
   [ds {:keys [id garmin_course_id] :as route} device-id]
   (when-not (auth/connected?) (throw (ex-info (t "Garmin isn't connected. Connect it in Settings.") {:kind :auth})))
-  (exclusive
-   (fn []
-     (let [client (courses/start!)]
-       (try
-         (let [{:keys [device choose]} (pick-device! ds client device-id)]
-           (if choose
-             {:choose choose}
-             (let [new-id (:course_id (try (courses/call! client "create" {:course (course/garmin-course route)})
-                                           (catch clojure.lang.ExceptionInfo e (throw (garmin-unsure e)))))]
-               (when-not new-id
-                 (throw (ex-info (t "Garmin didn't identify the course. Check Garmin Connect before sending the route again.")
-                                 {:kind :garmin})))
-               (db/mark-route-sent! ds id {:garmin_course_id new-id :garmin_sent_at (now)})
-               (let [queued?  (when device
-                                (quietly "queueing a course"
-                                         #(:queued (courses/call! client "queue"
-                                                                  {:course_id new-id :device_id (:id device)
-                                                                   :name (:name route)}))))
-                     deleted? (when garmin_course_id
-                                (quietly "deleting the earlier course"
-                                         #(:deleted (courses/call! client "delete" {:course_id garmin_course_id}))))]
-                 {:device device :queued (boolean queued?)
-                  :old_left (boolean (and garmin_course_id (not deleted?)))}))))
-         (finally (courses/stop! client)))))))
+  (let [began (now)] ; the route may be changed while it is sent
+    (exclusive
+     (fn []
+       (let [client (courses/start!)]
+         (try
+           (let [{:keys [device choose]} (pick-device! ds client device-id)]
+             (if choose
+               {:choose choose}
+               (let [new-id (:course_id (try (courses/call! client "create" {:course (course/garmin-course route)})
+                                             (catch clojure.lang.ExceptionInfo e (throw (garmin-unsure e)))))]
+                 (when-not new-id
+                   (throw (ex-info (t "Garmin didn't identify the course. Check Garmin Connect before sending the route again.")
+                                   {:kind :garmin})))
+                 (db/mark-route-sent! ds id {:garmin_course_id new-id :garmin_sent_at began})
+                 (let [queued?  (when device
+                                  (quietly "queueing a course"
+                                           #(:queued (courses/call! client "queue"
+                                                                    {:course_id new-id :device_id (:id device)
+                                                                     :name (:name route)}))))
+                       deleted? (when garmin_course_id
+                                  (quietly "deleting the earlier course"
+                                           #(:deleted (courses/call! client "delete" {:course_id garmin_course_id}))))]
+                   {:device device :queued (boolean queued?)
+                    :old_left (boolean (and garmin_course_id (not deleted?)))}))))
+           (finally (courses/stop! client))))))))
 
 (defn coros-route!
   "Sends the saved `route` to the route library of the COROS app. A copy sent before may still be there (:old_left):
   only the athlete can delete one."
   [ds {:keys [id coros_sent_at] :as route}]
-  (exclusive
-   (fn []
-     (let [client  (coros/connect!)
-           refuse! (fn [why e]
-                     (throw (case why
-                              :known   (ex-info (t "Coros already has this route. Delete it in the Coros app to send it again.")
-                                                {:kind :known} e)
-                              :refused (ex-info (t "Coros didn't accept the route.") {:kind :coros} e)
-                              :unsure  (coros-unsure (ex-info "COROS sent no answer" {:kind :server-error})))))]
-       (try
-         (let [answer (try (coros/call-write client "uploadRouteFile" (course/coros-file route))
-                           (catch clojure.lang.ExceptionInfo e
-                             (when (= :known (course/coros-refusal (ex-message e))) (refuse! :known e))
-                             (throw (coros-unsure e)))
-                           (catch Exception _ nil))] ; an answer that broke off can't be read
-           (when-let [why (course/coros-refusal answer)] (refuse! why nil))
-           (db/mark-route-sent! ds id {:coros_sent_at (now)})
-           {:old_left (some? coros_sent_at)})
-         (finally (coros/stop! {:client client})))))))
+  (let [began (now)] ; the route may be changed while it is sent
+    (exclusive
+     (fn []
+       (let [client  (coros/connect!)
+             refuse! (fn [why e]
+                       (throw (case why
+                                :known   (ex-info (t "Coros already has this route. Delete it in the Coros app to send it again.")
+                                                  {:kind :known} e)
+                                :refused (ex-info (t "Coros didn't accept the route.") {:kind :coros} e)
+                                :unsure  (coros-unsure (ex-info "COROS sent no answer" {:kind :server-error})))))]
+         (try
+           (let [answer (try (coros/call-write client "uploadRouteFile" (course/coros-file route))
+                             (catch clojure.lang.ExceptionInfo e
+                               (when (= :known (course/coros-refusal (ex-message e))) (refuse! :known e))
+                               (throw (coros-unsure e)))
+                             (catch Exception _ nil))] ; an answer that broke off can't be read
+             (when-let [why (course/coros-refusal answer)] (refuse! why nil))
+             (db/mark-route-sent! ds id {:coros_sent_at began})
+             {:old_left (some? coros_sent_at)})
+           (finally (coros/stop! {:client client}))))))))

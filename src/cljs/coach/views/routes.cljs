@@ -6,8 +6,10 @@
             [coach.i18n :refer [t tk]]
             [coach.route :as route]
             [coach.route-chart :as route-chart]
+            [coach.route-draft :as draft]
             [coach.route-map :as route-map]
             [coach.route-page :as page]
+            [coach.route-section :as section]
             [coach.sport :as sport]
             [coach.track :as track]
             [coach.ui :as ui]
@@ -163,6 +165,51 @@
         [:button.btn-ink {:type "button" :on {:click [[:route :accept]]}} (t "Add")]
         [:button.btn {:type "button" :on {:click [[:route :decline]]}} (t "No thanks")]]])))
 
+(defn- section-card
+  "Leads through changing one section: two marks, then another way between them, or only what lies between them."
+  [{:keys [section found history] :as s}]
+  (when-let [{:keys [marks other? redo? through busy? error new]} section]
+    (let [line   (page/section-line s)
+          length (when line (str (km (peek (route/distances line))) " km"))
+          head   (fn [text]
+                   [:div.route-menu-head [:b text]
+                    [:button {:type "button" :aria-label (t "Cancel") :on {:click [[:route :section]]}} "×"]])]
+      [:div.route-need.route-offer {:replicant/key "section" :role "status"}
+       (cond
+         (empty? marks) (list (head (t "Change a section"))
+                              [:p (t "Tap the route where the section starts.")])
+         (nil? line)    (list (head (t "Change a section"))
+                              [:p (t "Now tap the route where the section ends.")])
+         (not redo?)    (list (head (t "{0} section" length))
+                              [:p (t "Tap the route again to move the nearest mark.")]
+                              (when (:closed (:now history))
+                                [:button.link {:type "button" :on {:click [[:route :section-other]]}}
+                                 (t "Select the rest of the loop")])
+                              (when other?
+                                [:p (t "This section includes the start of the loop, so you can only keep it. To redo it, place both marks on the same side of the start.")]))
+         :else          (let [{was-km :distance was-up :up} (:figures found)
+                              {:keys [distance up]} (:figures (:found new))]
+                          (list (head (t "New path for this section"))
+                                [:p (if (seq through)
+                                      (t "Tap the map to add places in order. Use Undo to remove the last place you added.")
+                                      (t "Tap the map where you want the route to go. The dashed line shows the direct path between the marks."))]
+                                (when new
+                                  [:p (t "Your route would be {0} km ({1}) with {2} m of climbing ({3})."
+                                         (km distance) (signed (- distance was-km) km "km") (climb up)
+                                         (signed (- (climb up) (climb was-up)) str "m"))]))))
+       (when error [:div.route-error {:role "alert"} error])
+       (cond
+         (nil? line) nil
+         redo?       [:button.btn-ink {:replicant/key "apply" :type "button" :disabled (or (nil? new) (boolean busy?))
+                                       :on {:click [[:route :section-take]]}}
+                      (if busy? (t "Finding a route…") (t "Apply"))]
+         :else       [:div.route-yes-no {:replicant/key "what"}
+                      (when-not other?
+                        [:button.btn-ink {:type "button" :on {:click [[:route :section-redo]]}}
+                         (t "Redo this section")])
+                      [:button.btn {:type "button" :disabled (boolean busy?) :on {:click [[:route :section-only]]}}
+                       (t "Keep only this section")]])])))
+
 (def ^:private climb-levels [[1 (tk "Avoid climbs")] [0 (tk "Normal")] [2 (tk "Seek climbs")]])
 
 (defn- draw-tab [{:keys [history need error climbing?] :as s}]
@@ -173,15 +220,17 @@
      (when-not (or (seq need) (and error (not (:found s)))) (list (numbers s) (off-card s)))
      (peaks-card s)
      (offer-card s)
-     (when (and (:found s) (not (page/offer s)))
+     (section-card s)
+     (when (and (:found s) (not (page/offer s)) (not (:section s)))
        [:button.btn.route-peak {:replicant/key "peak" :type "button" :on {:click [[:route :peak]]}
                                 :disabled (or (boolean climbing?) (not (page/current? s)))}
         (ui/nav-icon :mountain) (if climbing? (t "Looking for a peak…") (t "Add the nearest peak"))])
-     [:div.route-prefs
-      (pick (t label) pref (map-indexed vector steps) [:route :pref])
-      (pick (t "Climbing") climbs climb-levels [:route :climbs])
-      (pick (t "Roads and paths you know") (boolean explore) [[false (tk "Any")] [true (tk "Prefer new ones")]]
-            [:route :explore])]]))
+     (when-not (:section s)
+       [:div.route-prefs
+        (pick (t label) pref (map-indexed vector steps) [:route :pref])
+        (pick (t "Climbing") climbs climb-levels [:route :climbs])
+        (pick (t "Roads and paths you know") (boolean explore) [[false (tk "Any")] [true (tk "Prefer new ones")]]
+              [:route :explore])])]))
 
 ;; ---------------------------------------------------------------------------
 ;; Round trips and saved routes
@@ -299,7 +348,9 @@
         {:keys [busy service error sent]} sending
         {{:keys [others] device-name :name} :device} (:garmin services)
         row   (fn [k label sent-at & more]
-                (apply ui/send-row {:service k :label label :sent-at sent-at :busy busy :action [:route :send k]
+                (apply ui/send-row {:service k :label label :sent-at sent-at
+                                    :more (when (draft/changed-since? route sent-at)
+                                            (str " · " (t "changed since sent"))) :busy busy :action [:route :send k]
                                     :reason (when (:reason (get services (keyword k))) (t ui/not-connected))}
                        (concat more
                                [(when (= k service)
@@ -477,25 +528,33 @@
      ;; on a phone the profile is part of the sheet (app.css shows one of the two)
      (when (= "draw" tab) [:div.route-inside (profile-view s)])
      (cond
-       (= "saved" tab)                nil
+       (or (= "saved" tab) (:section s)) nil
        (and naming (not (:id naming))) (name-form s)
        (and sending (= (:id sending) (page/saved-id s))) (send-panel s (:id sending))
        (and sharing-panel (page/current? s)) (share-panel s)
        :else
        [:div.route-acts
-        [:button.btn-ink {:type "button" :disabled (not (page/current? s))
-                          :on {:click [[:route :name nil (page/title s)]]}} (t "Save route")]
+        (when (page/changed-route s)
+          [:button.btn-ink.route-update {:replicant/key "update" :type "button"
+                                         :disabled (or (not (page/current? s)) (boolean (:updating? s)))
+                                         :on {:click [[:route :update]]}} (t "Update route")])
+        [:button {:replicant/key "save" :type "button" :class (if (page/changed-route s) "btn" "btn-ink")
+                  :disabled (not (page/current? s)) :on {:click [[:route :name nil (page/title s)]]}}
+         (if (draft/origin (:now history) (:saved s)) (t "Save as new") (t "Save route"))]
         [:button.btn {:type "button" :disabled (not (page/current? s)) :on {:click [[:route :sharing]]}} (t "Share route")]
         [:button.btn {:type "button" :disabled (not (page/current? s)) :title (t "Send to device")
                       :aria-label (t "Send to device") :on {:click [[:route :device nil]]}} (ui/nav-icon :send)]])]))
 
-(defn- tools [{:keys [history straight? tab]}]
+(defn- tools [{:keys [history straight? tab section] :as s}]
   (let [{:keys [now past future]} history n (count (:points now))]
     [:div.route-tools {:role "group" :aria-label (t "Edit the route")}
-     (button :undo (tk "Undo") [:route :undo] {:off? (empty? past)})
-     (button :redo (tk "Redo") [:route :redo] {:off? (empty? future)})
+     (button :undo (tk "Undo") [:route :undo] {:off? (and (empty? past) (not section))})
+     (button :redo (tk "Redo") [:route :redo] {:off? (or (empty? future) (some? section))})
      (when-not (= "loop" tab)
        (button :straight (tk "Straight line instead of paths") [:route :straight] {:on straight?}))
+     (when (= "draw" (or tab "draw"))
+       (button :section (tk "Change a section") [:route :section]
+               {:on (some? section) :off? (and (not section) (not (page/current? s)))}))
      (button :turn (tk "Reverse the route") [:route :turn] {:off? (< n 2)})
      (button :loop (tk "End route at start") [:route :close] {:off? (or (< n 2) (:closed now))})
      (button :bin (tk "Clear the route") [:route :clear] {:off? (zero? n)})]))
@@ -553,7 +612,8 @@
   (second (if (identical? items (first @known)) @known (reset! known [items (known-lines items)]))))
 
 (defn view [{:keys [data routes]}]
-  (let [{:keys [history live found here note menu? gravel? peaks? solid? straight? ground fit zoom low? tab purpose]
+  (let [{:keys [history live found here note menu? gravel? peaks? solid? straight? ground fit zoom low? tab purpose
+                section]
          :as s}
         (or routes page/first-state)
         map-key (not-empty (:tracestrack (get data heatmap/map-keys-url)))
@@ -565,8 +625,14 @@
                       :theme (.. js/document -documentElement -dataset -theme)
                       :ground ground :map-key map-key :gravel? (boolean gravel?) :solid? (boolean solid?)
                       :peaks? (boolean peaks?) :loop? (= "loop" tab)
-                      :offer (when-let [{:keys [at peak found]} (when (= "draw" tab) (page/offer s))]
-                               {:line (:line found) :at at :label (page/peak-text peak)})
+                      :offer (if-let [new (:new section)]
+                               {:line (:line (:found new))}
+                               (when-let [{:keys [at peak found]} (when (= "draw" tab) (page/offer s))]
+                                 {:line (:line found) :at at :label (page/peak-text peak)}))
+                      :section (when section
+                                 {:line (page/section-line s) :redo? (boolean (:redo? section))
+                                  :marks (mapv #(section/place-of (:line found) %) (:marks section))
+                                  :through (mapv #(vec (take 2 %)) (:through section))})
                       :straight? (boolean straight?)
                       :known (when (if (= "loop" tab) (= "new" purpose) (:explore (:now history)))
                                (some-> (get data heatmap/url) known-lines-once))

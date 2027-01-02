@@ -201,7 +201,10 @@ later step could break are in [conventions.md](conventions.md); the decisions an
 - routes: the route builder's API (S26, `/api/routes…`): `find!` a way through the athlete's points, `find-loop!` one round trip per direction (S39: through a circle's
   points, or `purpose` "new" or "peaks"), `add-peak` the nearest summit beside a way,
   saved routes (table `routes`), `send!` one through `push`, `learn!` the athlete's own time factor from recorded activities. A way with straight parts is put together
-  here: `route/stretches`, the engine for the parts along paths, `peaks/heights` (Mapterhorn's tiles, in memory) for the straight ones
+  here: `route/stretches`, the engine for the parts along paths, `peaks/heights` (Mapterhorn's tiles, in memory) for the straight ones.
+  `section!` changes one section of the line the page shows (S41, cljc route-section) and `update!` puts a changed route in the place
+  of the saved one. Such a line has a name, the draft's `:edit`, under which it is found again (`edited`, in memory, or the saved route itself), as the
+  engine might find another way through the same points
 - sharing: links to saved routes (S38): the install's `sharing.edn`, codes, pictures (table `shared_routes`) · share-site: the pages behind them, a
   server of its own on 127.0.0.1 that Tailscale Funnel makes public (`start!`ed by `api/start!`, one for all athletes); it writes the page's HTML and texts.
   Its files are in `resources/public/share/`, its script is the build `:share` (cljs shared-page)
@@ -263,11 +266,12 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   canvas-text: the app's font on a canvas. vendor: loads the libraries under /vendor/ on their first use
 - views/routes (`#/map/routes`, the Map tab's second side): the route builder's panels and profile · route-page: what its buttons do, state under
   `[:routes]`, the drawing kept in the browser over a reload · route-map: its MapLibre map, points and line to drag,
-  the peaks (coach.heat's) and the route over a peak that is only offered yet (`:offer`)
+  the peaks (coach.heat's) and the route over a peak that is only offered yet (`:offer`) and the section being changed (`:section`)
   · route-style: how the own map and a route on it look, route-chart: the height profile, both also for shared-page · route-picture: the two pictures of a shared route, for WhatsApp and below its page's map
 - cljc route: pure, what an engine's answer means (ground per piece from OpenStreetMap's tags, climbing, time), straight lines, round trips
   (`circle`, `cut-spurs`, `pick-loops`), GPX. A line is `[lon lat height kind]`; its head comment says what `kind` holds · cljc route-draft: pure, the
-  route being drawn with undo and redo; a point `[lon lat true]` is reached in a straight line
+  route being drawn with undo and redo; a point `[lon lat true]` is reached in a straight line · cljc route-section: pure, two marks on a route's line:
+  another way between them (`redo`) or only what is between them (`keep-only`); what is kept stays the line it was, point for point
 - year-tracks: draws the year's GPS tracks on a canvas, without a map (`draw!` takes any 2D context and rectangle: the
   tracks card and the summary's picture)
 - motion-canvas: draws four of the animations (Tangle, Month by month, Layers, One way) on a canvas and plays all five; finished

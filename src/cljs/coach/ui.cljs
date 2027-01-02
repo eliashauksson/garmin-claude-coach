@@ -295,6 +295,8 @@
    :turn       [[:path {:d "M7 4 3 8l4 4M3 8h14M17 12l4 4-4 4M21 16H7"}]]
    :straight   [[:path {:d "M8 16l1.5-1.5M11.5 12.5l1.5-1.5M15 9l1-1"}] [:circle {:cx 5.5 :cy 18.5 :r 2.2}]
                 [:circle {:cx 18.5 :cy 5.5 :r 2.2}]]
+   :section    [[:path {:d "M2.5 12h4M17.5 12h4M11 12h2"}] [:circle {:cx 8.7 :cy 12 :r 2.2}]
+                [:circle {:cx 15.3 :cy 12 :r 2.2}]]
    :loop       [[:path {:d "M20 12a8 8 0 1 1-2.5-5.8M20 3v5h-5"}]]
    :bin        [[:path {:d "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"}]]
    :send       [[:path {:d "M12 15V3M7.5 7.5L12 3l4.5 4.5M5 13v7h14v-7"}]]
