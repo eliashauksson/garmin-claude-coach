@@ -17,6 +17,12 @@
   (is (= [10 12 27] [(years/total days "run" "km" 2025 364) (years/total days "run" "km" 2028 59)
                      (years/total days "run" "km" 2028 60)])))
 
+(deftest two-years-against-each-other
+  (is (= [:same] (years/against 3 3) (years/against (+ 0.1 0.2) 0.3)))
+  (is (= [:about] (years/against 3.2 2.9) (years/against 2.9 3.2)))
+  (is (= [:more 2] (years/against 5.1 2.9)))
+  (is (= [:less 2] (years/against 2.9 5.1))))
+
 (deftest the-running-total
   (let [r (years/running days nil "km" 2025 40)]
     (is (= 41 (count r)))

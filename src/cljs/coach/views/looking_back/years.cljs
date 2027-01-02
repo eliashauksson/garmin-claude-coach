@@ -69,16 +69,14 @@
           [:div {:replicant/key "chart"}
            (ui/card {}
                     [:div.lab.card-title (t "Year against year")]
-                    (let [now (js/Math.round (so-far this)) before (js/Math.round (so-far (dec this)))]
-                      (when (pos? before)
-                        [:div [:b (cond (= now before) 
-                                        (t "Exactly as much as at this point of {0}." (dec this))
-                                        (> now before)
-                                        (t "{0} more than at this point of {1}."
-                                           (text measure (- now before)) (dec this))
-                                        :else
-                                        (t "{0} less than at this point of {1}."
-                                           (text measure (- before now)) (dec this)))]]))
+                    (let [before   (so-far (dec this))
+                          [way by] (years/against (so-far this) before)]
+                      (when (pos? (js/Math.round before))
+                        [:div [:b (case way
+                                    :same  (t "Exactly as much as at this point of {0}." (dec this))
+                                    :about (t "About as much as at this point of {0}." (dec this))
+                                    :more  (t "{0} more than at this point of {1}." (text measure by) (dec this))
+                                    :less  (t "{0} less than at this point of {1}." (text measure by) (dec this)))]]))
                     (chart days family measure shown this today)
                     (ui/legend (for [[year color] (map vector shown colors)] {:label (str year) :color color})))]
           [:div.row {:replicant/key "bars"}

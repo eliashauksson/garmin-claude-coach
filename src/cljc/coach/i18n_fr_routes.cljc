@@ -614,6 +614,7 @@
    "End of day" "Fin du"
    "No activities yet." "Pas encore d'activités."
    "Year against year" "Année contre année"
+   "About as much as at this point of {0}." "À peu près autant qu'à ce moment de {0}."
    "Exactly as much as at this point of {0}." "Exactement autant qu'à ce moment de {0}."
    "{0} more than at this point of {1}." "{0} de plus qu'à ce moment de {1}."
    "{0} less than at this point of {1}." "{0} de moins qu'à ce moment de {1}."

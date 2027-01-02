@@ -84,6 +84,27 @@
           [7.004 46.0 520.0 8]]
          (route/line answer))))
 
+(defn- kinds
+  "The kinds of way along a line through `xs` (thousandths of a degree), for pieces [where it ends, its tags]."
+  [xs pieces]
+  (map peek (route/line {"features" [{"properties" {"messages" (into [["Longitude" "Latitude" "WayTags"]]
+                                                                     (for [[x tags] pieces]
+                                                                       [(str (+ 7000000 (* 1000 x))) "46000000" tags]))}
+                                      "geometry" {"coordinates" (for [x xs] [(+ 7.0 (/ x 1000.0)) 46.0 500.0])}}]})))
+
+(deftest a-piece-of-no-length
+  (let [paved  "highway=residential"
+        gravel "highway=track tracktype=grade2"
+        main   "highway=secondary surface=asphalt"]
+    (is (= [1 1 1 8] (kinds [0 1 2 3] [[0 paved] [2 gravel] [3 main]])) "at the start")
+    (is (= [1 1 8] (kinds [0 1 2] [[0 paved] [0 main] [1 gravel] [2 main]])) "two of them")
+    (is (= [0 0 8 8] (kinds [0 1 2 3] [[1 paved] [1 gravel] [3 main]])) "at a point on the way")
+    (is (= [1 1 1] (kinds [0 1 0] [[0 paved] [0 gravel]])) "before a round trip on one kind of way")
+    (is (= [0 0 0 8 8] (kinds [0 1 0 2 3] [[0 paved] [3 main]])) "a loop back to the start has a length")
+    (is (= [0 0 0 1 1 8] (kinds [0 1 0 2 0 3] [[0 paved] [0 gravel] [3 main]])) "two such loops")
+    (is (= [1 1 1 8] (kinds [0 1 0 3] [[0 paved] [0 gravel] [3 main]])) "none, then a loop")
+    (is (= [0 0 0 0 8] (kinds [0 1 2 1 3] [[1 paved] [1 paved] [3 main]])) "and so has one on the way")))
+
 (deftest distance-and-ground
   (let [line (into (north 1000 [500 500 500] 0)
                    (map (fn [[x y h] k] [x (+ y (/ 3000 degree)) h k]) (north 1000 [500 500]) [5 10]))
