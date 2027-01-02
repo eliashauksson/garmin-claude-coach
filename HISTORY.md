@@ -994,3 +994,11 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
     The most important: an update could bring back a link ended meanwhile, save another way than the one on the map, and after Undo the old route passed for the saved one and another was sent.
   - **Checks:** 1046 tests, lint and both builds without warnings; the tests from a clean checkout; rules broken on purpose, each noticed in the end; the whole way in Chromium, computer and phone size.
   - **Not checked:** a real phone, Safari, sending an updated route, a link's new pictures in a browser. The README's `route.jpg` lacks the new button.
+- **S42, deleting an activity** (2027-01-01, merged 2027-01-02, the user's wish). "Delete activity" at the bottom of an activity's page; Settings lists the deleted ones, each with "Bring it back".
+  - **The user decided:** only in this app, not in Garmin Connect or COROS; the plan; the look, from pictures.
+  - **Design:** the row moves to `deleted_activities`, what belongs to it stays under its id, and both sync paths look there. Trial: a plainly deleted activity was back after the next sync.
+  - **Reviews:** the `reviewer` 4 points and 3 on the fixes, Codex 9, partly the same. Fixed but for three in `docs/open-questions.md`. The most important: an activity brought back could be missing
+    from climbs and routes, a deleted false start kept out the real ride, and a sync running at that moment could bring a deleted one back.
+  - **Checks:** after deleting, every page shows what a database shows that never had the activity, and after bringing it back what it showed before. 1054 tests from a clean checkout, lint and
+    both builds without warnings; rules broken on purpose, each noticed; the whole way in Chromium, computer and phone size, before the fixes, which changed nothing visible.
+  - **Not checked:** a sync with a real account, a real phone. Claude wrote the texts, as the cloud session has no Codex.
