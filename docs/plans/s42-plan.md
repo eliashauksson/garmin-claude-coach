@@ -61,3 +61,5 @@ Risky parts touched: `sync` and a migration (one new table, nothing existing cha
 - Bringing back scores the activity again, as thresholds may have changed meanwhile.
 - As after any sync, a heart-rate threshold the app estimates itself isn't worked out again for older scores.
 - A climb whose line came from a deleted activity keeps that line.
+- **From Codex's review:** the sync takes out what was deleted while it was storing; COROS can't replace a deleted ride's recording; rides from before the
+  first FTP estimate are scored again when that one changes; a restored activity gets the default gear. What stays is in `docs/open-questions.md`.

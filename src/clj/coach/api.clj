@@ -516,7 +516,8 @@
    ["/deleted-activities/:id/restore"
     {:post (guarded (fn [{:keys [path-params]}]
                       (if (deleted/restore! ds (parse-long (:id path-params)))
-                        (do (jobs/peaks-soon! ds)
+                        (do (jobs/assign-gear! ds)
+                            (jobs/peaks-soon! ds)
                             (jobs/looking-back-soon! ds)
                             (planned/learn-soon! ds)
                             (ok {:ok true}))

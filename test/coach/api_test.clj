@@ -11,6 +11,7 @@
             [coach.coros-auth :as coros-auth]
             [coach.costs :as costs]
             [coach.db :as db]
+            [coach.gear-data :as gear-data]
             [coach.models :as models]
             [coach.paths :as paths]
             [coach.plan]
@@ -80,7 +81,16 @@
       (is (= [[] [1]] [(listed "/api/activities") (listed "/api/deleted-activities")]))
       (is (= 404 (first (get-json app "/api/activities/1"))))
       (is (= 200 (status :post "/api/deleted-activities/1/restore")))
-      (is (= [[1] []] [(listed "/api/activities") (listed "/api/deleted-activities")])))))
+      (testing "with the default shoes, when they became that while it was away"
+        (let [today (season/today)]
+          (db/upsert-activities! ds [{:id 2 :date today :start_time_local (str today "T08:00:00") :sport "running"
+                                      :name "Run" :raw {}}])
+          (status :delete "/api/activities/2")
+          (gear-data/add! ds {:kind "shoes" :name "Blue" :use "road" :from today :default true})
+          (status :post "/api/deleted-activities/2/restore")
+          (is (= 1 (:gear_id (second (get-json app "/api/activities/2")))))
+          (status :delete "/api/activities/2")))
+      (is (= [[1] [2]] [(listed "/api/activities") (listed "/api/deleted-activities")])))))
 
 (deftest year-test
   (let [ds  (temp-ds)

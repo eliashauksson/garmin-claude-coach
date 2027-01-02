@@ -124,3 +124,5 @@ Findings outside a step's scope, ideas a review left, measurements for later. Mo
   it believes it sends (`changed_at`) and the server refuse another version?
 - S42: a false start on one device and the real ride on the other within 5 minutes still count as one ride when they arrive (`sources/same-ride`, as before S42), so the
   real one isn't stored, and deleting the false start brings it in only while a sync still asks for that day. Should the length count there too?
+- S42: the power calibration (`load-model/calibrate-power!`) stays as it was when deleting leaves fewer than three rides with power and heart rate. Forget it then?
+- S42: shoes or a thing added "from" a day while an activity of then is deleted don't count it once it is back (only defaults are given to it); its page sets them.

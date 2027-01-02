@@ -56,8 +56,8 @@
                                 :avg_hr 150 :raw {}}])
     (db/save-stream! ds id stream nil)))
 
-(defn- add-ride! [ds id date watts]
-  (let [n 2400]
+(defn- add-ride! [ds id date watts & [seconds]]
+  (let [n (or seconds 2400)]
     (db/upsert-activities! ds [{:id id :date date :start_time_local (str date " 08:00:00") :sport "cycling"
                                 :name (str "Ride " id) :distance_m 20000.0 :duration_s n :moving_s n
                                 :avg_hr 140 :raw {}}])
@@ -148,6 +148,24 @@
        (is (== 155 (get-in (analysis/activity ds 4) [:thresholds :lthr]))))
      (is (= 1 (count (db/load-laps ds 4)))))))
 
+(deftest the-first-ftp-estimate-goes-with-its-ride
+  (let [athlete (fn [all?]
+                  (let [ds (temp-ds db/migrate!)]
+                    ;; too short for an estimate of its own: scored with the first one after it
+                    (add-ride! ds 1 "2026-05-01" 200 600)
+                    (when all? (add-ride! ds 2 "2026-05-10" 300))
+                    (add-ride! ds 3 "2026-06-01" 220)
+                    (analysis/compute-metrics! ds) (analysis/update-eftp! ds) (analysis/compute-metrics! ds)
+                    ds))
+        scores  (fn [ds] (map (juxt :id :tss) (analysis/activities ds {})))
+        ds      (athlete true)
+        before  (scores ds)]
+    (deleted/delete! ds 2)
+    (is (not= (last before) (last (scores ds))))
+    (is (= (scores (athlete false)) (scores ds)))
+    (deleted/restore! ds 2)
+    (is (= before (scores ds)))))
+
 (deftest what-came-meanwhile-finds-it-again
   (let [look  (fn [ds] (analysis/compute-metrics! ds) (looking-back/update! ds))
         found (fn [ds] (for [p (:places (looking-back/places ds))]
@@ -221,9 +239,17 @@
     (let [ds (temp-ds db/migrate!)
           id (coros! ds 77 "08:00:00")]
       (deleted/delete! ds id)
-      (is (= id (coros! ds 77 "08:00:00")))
+      (is (= id (sources/store-source-activity! ds "coros" 78 {:activity (activity 78 "08:00:00")
+                                                               :stream   {:t [0 1] :hr [90 91]}})))
+      (is (= [120 121] (:hr (db/load-stream ds id))) "its recording stays its own")
       (garmin! ds (activity 1 "08:01:30"))
       (is (= [] (ids ds)))))
+  (testing "deleted while the sync is storing it"
+    (let [ds (temp-ds db/migrate!)]
+      (garmin! ds (activity 1 "08:00:00"))
+      (with-redefs [sources/garmin-skip? (fn [ds a] (deleted/delete! ds (:id a)) false)]
+        (garmin! ds (activity 1 "08:00:00")))
+      (is (= [[] [1]] [(ids ds) (map :id (deleted/all ds))]))))
   (testing "a false start: the real ride that began three minutes later on the other device comes in"
     (let [short-one #(assoc (activity % "08:00:00") :duration_s 90.0 :moving_s 90.0)
           ds        (temp-ds db/migrate!)]
@@ -233,7 +259,8 @@
         (is (= [id] (ids ds)))
         (is (not= 1 id))))
     (let [ds (temp-ds db/migrate!)
-          id (sources/store-source-activity! ds "coros" 77 {:activity (assoc (activity 77 "08:00:00") :duration_s 90.0)})]
+          id (sources/store-source-activity! ds "coros" 77
+                                             {:activity (assoc (activity 77 "08:00:00") :duration_s 90.0)})]
       (deleted/delete! ds id)
       (garmin! ds (activity 1 "08:03:00"))
       (is (= [1] (ids ds)))))

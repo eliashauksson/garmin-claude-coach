@@ -63,6 +63,7 @@
         kept (keep-stored well empty-wellness? (dates-with-wellness ds start end))
         acts (remove #(sources/garmin-skip? ds %) acts)]
     (db/upsert-activities! ds acts)
+    (sources/drop-deleted! ds)
     (db/upsert-wellness! ds kept)
     (println (format "  %s → %s  %3d activities  %3d days  (%.1fs)%s"
                      start end (count acts) (count kept)

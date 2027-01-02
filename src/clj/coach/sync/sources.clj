@@ -67,6 +67,11 @@
 (defn- deleted? "Whether the athlete deleted the activity with this id." [ds id]
   (boolean (seq (db/query ds ["SELECT 1 AS x FROM deleted_activities WHERE id = ?" id]))))
 
+(defn drop-deleted!
+  "Right after storing activities: takes out those the athlete deleted between the check and the storing."
+  [ds]
+  (next.jdbc/execute! ds ["DELETE FROM activities WHERE id IN (SELECT id FROM deleted_activities)"]))
+
 (defn- seconds-between "From the start of the stored activity `id` to that of `activity`, nil without both." [ds id activity]
   (:s (first (db/query ds ["SELECT strftime('%s', ?) - strftime('%s', start_time_gmt) AS s
                             FROM (SELECT id, start_time_gmt FROM activities
@@ -110,9 +115,10 @@
       (when-not (deleted? ds id)
         (db/upsert-activities! ds [(-> activity
                                        (assoc :id id)
-                                       (update :raw assoc :source source :source_id (str source-id)))]))
-      (db/save-stream! ds id stream (when-not stream "no per-second data"))
-      (when laps (db/save-laps! ds id laps))
+                                       (update :raw assoc :source source :source_id (str source-id)))])
+        (drop-deleted! ds)
+        (db/save-stream! ds id stream (when-not stream "no per-second data"))
+        (when laps (db/save-laps! ds id laps)))
       (link! ds source source-id id false)
       id)))
 

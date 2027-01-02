@@ -28,12 +28,22 @@
         (jdbc/execute! tx [(str "DELETE FROM " from " WHERE id = ?") id]))
       there?)))
 
+(defn- update-eftp!
+  "The estimated FTP may come from the activity. Rides from before the first estimate are scored with that one, so they
+  are scored again when it is another."
+  [ds]
+  (let [earliest (fn [] (->> (db/thresholds ds)
+                             (filter #(= ["bike" "ftp"] [(:sport %) (:kind %)]))
+                             (sort-by :valid_from) first ((juxt :valid_from :value))))
+        before   (earliest)]
+    (analysis/update-eftp! ds)
+    (when (not= before (earliest)) (analysis/rescore-bikes-from! ds ""))))
+
 (defn delete!
   "Takes activity `id` out of the app. False when there is none."
   [ds id]
   (let [done? (move! ds id "activities" "deleted_activities" {"deleted_at" (str (java.time.Instant/now))})]
-    ;; the estimated FTP may have come from it
-    (when done? (analysis/update-eftp! ds))
+    (when done? (update-eftp! ds))
     done?))
 
 (defn restore!
@@ -46,7 +56,7 @@
       (analysis/compute-metrics! ds [id])
       ;; climbs and routes found meanwhile don't have it: coach.looking-back looks at it again
       (jdbc/execute! ds ["UPDATE activity_metrics SET efforts_checked = NULL WHERE activity_id = ?" id])
-      (analysis/update-eftp! ds))
+      (update-eftp! ds))
     done?))
 
 (defn all
