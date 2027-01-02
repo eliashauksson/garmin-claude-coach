@@ -259,8 +259,8 @@
     (let [ds (temp-ds)]
       (sources/activities-only! (fake-source [{:id big :date "2025-03-05" :time "10:10:30"}] (atom []) nil)
                              ds "coros" :coros_synced_through "2025-01-01")
-      (is (sources/garmin-duplicate? ds garmin-copy))
-      (is (not (sources/garmin-duplicate? ds (assoc garmin-copy :start_time_gmt "2025-03-05T16:00:00")))))))
+      (is (sources/garmin-skip? ds garmin-copy))
+      (is (not (sources/garmin-skip? ds (assoc garmin-copy :start_time_gmt "2025-03-05T16:00:00")))))))
 
 (deftest laps-of-a-ride-on-both
   (let [asked (atom 0)

@@ -15,6 +15,7 @@
 (def map-keys-url "/api/map-keys")
 (def profile-url "/api/profile")
 (def cycle-url "/api/cycle")
+(def deleted-url "/api/deleted-activities")
 
 (defn tab [route] (get-in route [:params :tab] "general"))
 
@@ -28,9 +29,9 @@
   "What the page loads; `sync` says if an extra athlete is looking (they don't load the costs or the key)."
   [route sync]
   (cond
-    (false? (:admin sync)) [status/backup-url app-url map-keys-url profile-url eating/url]
+    (false? (:admin sync)) [status/backup-url app-url map-keys-url profile-url eating/url deleted-url]
     (= "claude" (tab route)) [(costs/url route) costs/settings-url]
-    :else [status/backup-url key-url app-url map-keys-url profile-url eating/url]))
+    :else [status/backup-url key-url app-url map-keys-url profile-url eating/url deleted-url]))
 
 (defn- choice
   "A row of buttons; the current one is highlighted."
@@ -406,6 +407,19 @@
                [:div.connect-row {:replicant/key "f"} field save])
              (when error [:div.error {:replicant/key "e"} error]))))
 
+(defn- deleted-card
+  "The activities the athlete deleted, each with a way back."
+  [deleted]
+  (ui/card {:flex "1 1 320px"}
+           [:div.lab (t "Deleted activities")]
+           [:div.sub (t "These are deleted only in this app. “Bring it back” restores an activity with everything that belongs to it.")]
+           [:ul.backup-list
+            (for [{:keys [id date sport] activity-name :name} deleted]
+              [:li {:replicant/key id}
+               [:span [:b activity-name] [:span.sub (str " " (ui/sport-label sport) " · " (ui/date-long date))]]
+               [:button.pill {:on {:click [[:api "POST" (str deleted-url "/" id "/restore") nil]]}}
+                (t "Bring it back")]])]))
+
 (defn view [{:keys [data route sync] :as s} theme-choice]
   (let [admin (admin? sync)
         tb    (if admin (tab route) "general")]
@@ -425,4 +439,5 @@
          (eating/settings-card (get data eating/url))]
         [:div.row {:replicant/key "r2"} (app-card (get data app-url) (:ui s))
          (when admin (data-card (get data app-url) (get-in s [:ui :data-dir])))]
-        [:div.row {:replicant/key "r3"} (backup-card (get data status/backup-url) (get-in s [:ui :restore]))]))]))
+        [:div.row {:replicant/key "r3"} (backup-card (get data status/backup-url) (get-in s [:ui :restore]))
+         (when-let [deleted (seq (get data deleted-url))] (deleted-card deleted))]))]))

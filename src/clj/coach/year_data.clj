@@ -3,6 +3,7 @@
   (:require [clojure.data.json :as json]
             [coach.analysis :as analysis]
             [coach.db :as db]
+            [coach.deleted :as deleted]
             [coach.overview :as overview]
             [coach.peaks :as peaks]
             [coach.plan :as plan]
@@ -53,7 +54,8 @@
   "The year's peaks (`year/peaks`): visible ones, as on the Peaks page. Only the peaks visited in the span
   or in `before` are asked for; the shared database isn't opened when there are none."
   [ds span before]
-  (let [visits (db/query ds ["SELECT peak_id, date FROM summits WHERE source <> 'dismissed' AND date <= ?" (:to span)])
+  (let [visits (db/query ds [(str "SELECT peak_id, date FROM summits WHERE source <> 'dismissed' AND date <= ? AND "
+                                  (deleted/kept "summits.activity_id")) (:to span)])
         since  (:from (or before span))
         ids    (distinct (map :peak_id (remove #(neg? (compare (:date %) since)) visits)))]
     (year/peaks span before visits

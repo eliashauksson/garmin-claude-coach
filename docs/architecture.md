@@ -33,6 +33,8 @@ later step could break are in [conventions.md](conventions.md); the decisions an
 - sync: incremental + backfill from a DataSource into the DB (upserts; tables `weigh_ins`, `acclimation`, `exercise_sets`: 20
   strength activities a round, "[]" = checked, none; `activity_laps`: 40 a sync, last of all, newest first; COROS laps come with the FIT file, and go to the same ride on Garmin if that has none but automatic ones). `load-history!` loads the
   `plan-weeks` (18, S40) before the first sync completely, scores included, then calls `on-plan-weeks`, then the rest; `history-loaded?` is its end · sync.sources: rides from activity-only sources (`activities-only!`, `coros!`), merged with the same ride on Garmin
+- deleted: activities the athlete deleted, only here: `delete!` moves the row from `activities` to `deleted_activities`, `restore!` moves it back; what
+  belongs to it stays under its id. `kept` is the SQL for queries that read such a table without `activities`. Both sync paths look there too
 - db: SQLite schema/queries; raw source JSON kept on every row
 - metrics: pure TSS/NP/IF/CTL/ATL/TSB, power curve/eFTP/cycling VO2 max etc. · analysis: glue between db and metrics, API queries, eFTP stored as bike FTP (source "estimate")
 - overview: everything behind the dashboard start page (/api/overview)

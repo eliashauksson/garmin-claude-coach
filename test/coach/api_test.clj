@@ -11,6 +11,7 @@
             [coach.coros-auth :as coros-auth]
             [coach.costs :as costs]
             [coach.db :as db]
+            [coach.gear-data :as gear-data]
             [coach.models :as models]
             [coach.paths :as paths]
             [coach.plan]
@@ -58,6 +59,38 @@
         (is (not (contains? d :readiness_check)) "suggestions only for today"))
       (is (= 400 (first (get-json app "/api/day/yesterday")))))
     (is (= 404 (first (get-json app "/api/nope"))))))
+
+(deftest delete-activity-test
+  (with-redefs [jobs/peaks-soon! (constantly nil) jobs/looking-back-soon! (constantly nil)]
+    (let [ds     (temp-ds)
+          app    (api/app ds)
+          status (fn [method uri & [headers]]
+                   (:status (app {:request-method method :uri uri :headers (or headers {})})))
+          listed #(map :id (second (get-json app %)))]
+      (db/upsert-activities! ds [{:id 1 :date "2026-10-13" :sport "running" :name "Run" :raw {}}])
+      (is (= 403 (status :delete "/api/activities/1" {"sec-fetch-site" "cross-site"})))
+      (is (= [404 404 404] [(status :delete "/api/activities/2") (status :delete "/api/activities/x")
+                            (status :post "/api/deleted-activities/1/restore")]))
+      (is (= [1] (listed "/api/activities")))
+      (testing "another athlete's activity with the same id stays"
+        (let [other (temp-ds)]
+          (db/upsert-activities! other [{:id 1 :date "2026-10-13" :sport "running" :name "Theirs" :raw {}}])
+          (is (= 200 (status :delete "/api/activities/1")))
+          (is (= [1] (map :id (second (get-json (api/app other) "/api/activities")))))
+          (is (= [] (second (get-json (api/app other) "/api/deleted-activities"))))))
+      (is (= [[] [1]] [(listed "/api/activities") (listed "/api/deleted-activities")]))
+      (is (= 404 (first (get-json app "/api/activities/1"))))
+      (is (= 200 (status :post "/api/deleted-activities/1/restore")))
+      (testing "with the default shoes, when they became that while it was away"
+        (let [today (season/today)]
+          (db/upsert-activities! ds [{:id 2 :date today :start_time_local (str today "T08:00:00") :sport "running"
+                                      :name "Run" :raw {}}])
+          (status :delete "/api/activities/2")
+          (gear-data/add! ds {:kind "shoes" :name "Blue" :use "road" :from today :default true})
+          (status :post "/api/deleted-activities/2/restore")
+          (is (= 1 (:gear_id (second (get-json app "/api/activities/2")))))
+          (status :delete "/api/activities/2")))
+      (is (= [[1] [2]] [(listed "/api/activities") (listed "/api/deleted-activities")])))))
 
 (deftest year-test
   (let [ds  (temp-ds)

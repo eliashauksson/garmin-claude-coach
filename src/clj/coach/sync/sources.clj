@@ -7,7 +7,10 @@
   A ride can also be on Garmin (imported into Garmin Connect): an activity
   starting within `same-ride-s` of a Garmin one is the same ride and counts
   once. The Garmin entry stays (feedback and plan links point to it) and
-  gets the per-second data if it has none."
+  gets the per-second data if it has none.
+
+  An activity the athlete deleted (coach.deleted) isn't stored again, from
+  neither side."
   (:require [coach.analysis :as analysis]
             [coach.db :as db]
             [coach.laps :as laps]
@@ -36,23 +39,52 @@
   [start-gmt]
   (+ local-id-base (.toEpochSecond (LocalDateTime/parse start-gmt) ZoneOffset/UTC)))
 
-(defn same-ride
-  "The id of a stored activity starting within same-ride-s of `activity`,
-  among Garmin's (`garmin?` true) or the activity-only sources' ones."
-  [ds {:keys [start_time_gmt start_time_local]} garmin?]
+(defn- same-rides
+  "The stored activities ({:id :moving_s :duration_s}) starting within same-ride-s of `activity`, among Garmin's
+  (`garmin?` true) or the activity-only sources' ones. `table`: \"activities\" or \"deleted_activities\"."
+  [ds {:keys [start_time_gmt start_time_local]} garmin? table]
   (when (or start_time_gmt start_time_local)
-    (:id (first (db/query ds [(str "SELECT id FROM activities WHERE id " (if garmin? "<" ">=") " ?
-                                    AND ((? IS NOT NULL AND start_time_gmt IS NOT NULL
-                                          AND abs(strftime('%s', start_time_gmt) - strftime('%s', ?)) <= ?)
-                                      OR ((? IS NULL OR start_time_gmt IS NULL)
-                                          AND abs(strftime('%s', start_time_local) - strftime('%s', ?)) <= ?))
-                                    ORDER BY id LIMIT 1")
-                              local-id-base
-                              start_time_gmt start_time_gmt same-ride-s
-                              start_time_gmt start_time_local same-ride-s])))))
+    (db/query ds [(str "SELECT id, moving_s, duration_s FROM " table " WHERE id " (if garmin? "<" ">=") " ?
+                          AND ((? IS NOT NULL AND start_time_gmt IS NOT NULL
+                                AND abs(strftime('%s', start_time_gmt) - strftime('%s', ?)) <= ?)
+                            OR ((? IS NULL OR start_time_gmt IS NULL)
+                                AND abs(strftime('%s', start_time_local) - strftime('%s', ?)) <= ?))
+                          ORDER BY id")
+                  local-id-base
+                  start_time_gmt start_time_gmt same-ride-s
+                  start_time_gmt start_time_local same-ride-s])))
+
+(defn same-ride
+  "The id of a stored activity that is the same ride as `activity`, among
+  Garmin's (`garmin?` true) or the activity-only sources' ones."
+  [ds activity garmin?]
+  (:id (first (same-rides ds activity garmin? "activities"))))
+
+(defn- about-as-long?
+  "Whether the shorter of two recordings lasts at least half the longer one, by the time in motion or by the whole time:
+  Garmin's whole time leaves out pauses and COROS's doesn't. Unknown counts as yes."
+  [a b]
+  (let [pairs (for [k [:moving_s :duration_s] :when (and (k a) (k b))] [(k a) (k b)])]
+    (or (empty? pairs) (boolean (some (fn [[x y]] (>= (* 2 (min x y)) (max x y))) pairs)))))
+
+(defn- same-deleted-ride
+  "The id of a deleted activity that is this ride: it starts with it and is about as long. A deleted false start mustn't
+  keep out the ride that began minutes later; a ride stored once too often can be deleted too."
+  [ds activity garmin?]
+  (:id (first (filter #(about-as-long? activity %) (same-rides ds activity garmin? "deleted_activities")))))
+
+(defn- deleted? "Whether the athlete deleted the activity with this id." [ds id]
+  (boolean (seq (db/query ds ["SELECT 1 AS x FROM deleted_activities WHERE id = ?" id]))))
+
+(defn drop-deleted!
+  "Right after storing activities: takes out those the athlete deleted between the check and the storing."
+  [ds]
+  (next.jdbc/execute! ds ["DELETE FROM activities WHERE id IN (SELECT id FROM deleted_activities)"]))
 
 (defn- seconds-between "From the start of the stored activity `id` to that of `activity`, nil without both." [ds id activity]
-  (:s (first (db/query ds ["SELECT strftime('%s', ?) - strftime('%s', start_time_gmt) AS s FROM activities WHERE id = ?"
+  (:s (first (db/query ds ["SELECT strftime('%s', ?) - strftime('%s', start_time_gmt) AS s
+                            FROM (SELECT id, start_time_gmt FROM activities
+                                  UNION ALL SELECT id, start_time_gmt FROM deleted_activities) WHERE id = ?"
                            (:start_time_gmt activity) id]))))
 
 (defn samples [ds id]
@@ -79,20 +111,23 @@
 (defn store-source-activity!
   "Stores one activity from source `source` (its own id `source-id`):
   merged into the same ride from Garmin, else as an activity of its own.
+  A deleted ride from Garmin takes it too, and stays deleted.
   Returns the stored activity's id."
   [ds source source-id {:keys [activity stream laps]}]
-  (if-let [gid (same-ride ds activity true)]
+  (if-let [gid (or (same-ride ds activity true) (same-deleted-ride ds activity true))]
     (let [ours? (and stream (zero? (samples ds gid)))]
       (when ours? (db/save-stream! ds gid stream nil))
       (merge-laps! ds gid laps (if ours? 0 (or (seconds-between ds gid activity) 0)))
       (link! ds source source-id gid true)
       gid)
     (let [id (local-id (:start_time_gmt activity))]
-      (db/upsert-activities! ds [(-> activity
-                                     (assoc :id id)
-                                     (update :raw assoc :source source :source_id (str source-id)))])
-      (db/save-stream! ds id stream (when-not stream "no per-second data"))
-      (when laps (db/save-laps! ds id laps))
+      (when-not (deleted? ds id)
+        (db/upsert-activities! ds [(-> activity
+                                       (assoc :id id)
+                                       (update :raw assoc :source source :source_id (str source-id)))])
+        (drop-deleted! ds)
+        (db/save-stream! ds id stream (when-not stream "no per-second data"))
+        (when laps (db/save-laps! ds id laps)))
       (link! ds source source-id id false)
       id)))
 
@@ -139,11 +174,14 @@
          (drop-activity! ds old)
          new)))))
 
-(defn garmin-duplicate?
-  "Whether a Garmin activity is a ride already stored from an activity-only
-  source (so it isn't stored twice)."
+(defn garmin-skip?
+  "Whether a Garmin activity isn't to be stored: it is a ride already stored
+  from an activity-only source, or the athlete deleted it or that ride. Of two
+  recordings on Garmin one can be deleted, so those are told by their id."
   [ds activity]
-  (some? (same-ride ds activity false)))
+  (or (deleted? ds (:id activity))
+      (some? (same-ride ds activity false))
+      (some? (same-deleted-ride ds activity false))))
 
 (defn activities-only!
   "Stores the activities of `src` (a coach.source/ActivitySource, called

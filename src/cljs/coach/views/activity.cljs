@@ -412,4 +412,6 @@
                 (t ", resting HR {0}." (:rest_hr th)))
            " " (ui/info "lthr")])
         ;; last: first what this activity was, then how it stands against the others
-        (when cmp (compare/section cmp a))))]))
+        (when cmp (compare/section cmp a))
+        [:div {:replicant/key "delete"}
+         [:button.btn-ghost.danger {:on {:click [[:delete-activity (:id a) (:name a)]]}} (t "Delete activity")]]))]))

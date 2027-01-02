@@ -78,6 +78,8 @@ namespace works is in [architecture.md](architecture.md).
 
 ## Sync and data
 - An empty fetched day never replaces a stored day that has data (`sync_test`, `empty-days-never-overwrite-test`).
+- An activity the athlete deleted is in `deleted_activities` and nowhere else shown. A query on a table with an `activity_id` joins `activities` or
+  adds `deleted/kept`, and whatever stores activities skips it (`deleted_test`).
 - Raw source JSON is kept on every row, so metrics can be recomputed without fetching again.
 - Which sport a type key is, is decided in `coach.sport` only: `family` for totals and colours, `unassisted-ride?`
   (no e-bikes) for power, FTP and training load from power, `fulfils?` for matching activities to planned sessions

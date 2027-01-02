@@ -49,6 +49,26 @@
       raw              TEXT NOT NULL,
       fetched_at       TEXT NOT NULL)"
    "CREATE INDEX IF NOT EXISTS activities_date ON activities(date)"
+   ;; activities the athlete deleted (coach.deleted): the columns of `activities`, and when
+   "CREATE TABLE IF NOT EXISTS deleted_activities (
+      id               INTEGER PRIMARY KEY,
+      start_time_local TEXT,
+      start_time_gmt   TEXT,
+      date             TEXT,
+      sport            TEXT,
+      name             TEXT,
+      distance_m       REAL,
+      duration_s       REAL,
+      moving_s         REAL,
+      elev_gain_m      REAL,
+      avg_hr           REAL,
+      max_hr           REAL,
+      calories         REAL,
+      training_load    REAL,
+      aerobic_te       REAL,
+      raw              TEXT NOT NULL,
+      fetched_at       TEXT NOT NULL,
+      deleted_at       TEXT NOT NULL)"
    "CREATE TABLE IF NOT EXISTS daily_wellness (
       date              TEXT PRIMARY KEY,
       rhr               INTEGER,

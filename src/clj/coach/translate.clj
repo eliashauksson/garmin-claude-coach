@@ -77,8 +77,9 @@
                  (overview-texts (athlete/summary))
                  ;; the coach's notes after workouts (coach.debrief)
                  (mapcat (juxt :text :takeaway)
-                         (db/query ds ["SELECT text, takeaway FROM activity_debriefs WHERE status = 'done'
-                                        ORDER BY updated_at DESC LIMIT 20"]))
+                         (db/query ds ["SELECT d.text, d.takeaway FROM activity_debriefs d
+                                        JOIN activities a ON a.id = d.activity_id WHERE d.status = 'done'
+                                        ORDER BY d.updated_at DESC LIMIT 20"]))
                  ;; the reviews of the years (coach.year-review)
                  (mapcat #(conj (json/read-str (:paragraphs %)) (:next_year %))
                          (db/query ds ["SELECT paragraphs, next_year FROM year_reviews
