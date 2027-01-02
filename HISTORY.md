@@ -1002,6 +1002,9 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - **Checks:** after deleting, every page shows what a database shows that never had the activity, and after bringing it back what it showed before. 1054 tests from a clean checkout, lint and
     both builds without warnings; rules broken on purpose, each noticed; the whole way in Chromium, computer and phone size, before the fixes, which changed nothing visible.
   - **Not checked:** a sync with a real account, a real phone. Claude wrote the texts, as the cloud session has no Codex.
+- v1.34.0 (S41, S42): released 2027-01-02 from 2e563bf and put on the server the same day, after a tested backup for each athlete. It answered with the new version after 14 s, the installed
+  file is the released one, and no activity, workout, route or feedback was lost. The log has no new errors, and route links are still on.
+  - **Before it:** the full smoke test in Chromium and the update from v1.33.0 on made-up data. It found three older faults; the user chose to release first and fix them after.
 - Three older faults found by the smoke test before v1.34.0 (direct, 2027-01-02). A whole route or section got one surface, and so a wrong time, when the road engine's first piece ended where the line begins
   (`route/line`); a "?" led to the old results after a search in Metrics; Looking back said "Exactly as much" when two years were only the same once rounded, now "About as much". The review found two faults in
   the fix, both mended. Tests for the surfaces and the years, seen failing with the old rules; the "?" in Chromium. Routes saved before keep their surfaces until they are changed. Not checked: the real road engine.
