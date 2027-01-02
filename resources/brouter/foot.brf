@@ -8,14 +8,17 @@
 ---context:global
 
 # One number for all three settings (why: bike.brf). Hundreds: 0 hiking, 1 trail running. Tens: 0 direct, 1 balanced,
-# 2 signed trails (hiking) or mostly trails (running). Ones: 1 avoids climbs, 2 seeks them.
-assign setting = 10 # %setting% | sport, preference and climbing, see above | number
+# 2 signed trails (hiking) or mostly trails (running). Ones: 1 avoids climbs, 2 seeks them. Thousands: 1 may use alpine
+# paths.
+assign setting = 10 # %setting% | sport, preference, climbing and alpine paths, see above | number
 
 assign validForFoot = true
 assign turnInstructionMode = 0
 
-assign running  greater setting 99
-assign rest     sub setting multiply running 100
+assign alpine   greater setting 999
+assign base     sub setting multiply alpine 1000
+assign running  greater base 99
+assign rest     sub base multiply running 100
 assign direct   lesser rest 10
 assign balanced and greater rest 9 lesser rest 20
 assign flat     equal 1 sub rest switch direct 0 switch balanced 10 20
@@ -101,9 +104,10 @@ assign wayfactor
 assign footaccess switch not foot= not foot=no|private|use_sidepath
                                    not access=private|no
 
-# T4 and above needs hands, a head for heights and mountain experience: never suggested
+# T4 and above needs hands, a head for heights and mountain experience: only for who allows it
 assign hardfactor
-    switch sac_scale=alpine_hiking|demanding_alpine_hiking|difficult_alpine_hiking 10000
+    switch sac_scale=alpine_hiking switch alpine 2.5 10000
+    switch sac_scale=demanding_alpine_hiking|difficult_alpine_hiking switch alpine 4 10000
     switch highway=via_ferrata 10000
     switch sac_scale=demanding_mountain_hiking switch running 2 1.5
            1

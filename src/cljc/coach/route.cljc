@@ -4,7 +4,8 @@
 
   A route's line is a vector of [lon lat height kind]; `kind` belongs to the piece that ends at the point: the ground
   (0 paved, 1 gravel, 2 natural, 3 a straight line of the athlete's, whatever is there), +4 when that is assumed
-  because the map doesn't say, +8 on a main road."
+  because the map doesn't say, +8 on a main road. Where the app led over ground without a path (coach.pathless) it is 16,
+  +1 on a glacier, +2 on scree, +3 on rock, and +32 for each degree of its steepness."
   (:require [clojure.string :as str]
             [coach.track :as track]))
 
@@ -18,10 +19,12 @@
    "trail"  {:profile "foot" :setting 100 :km [4 160 14 1] :types #{"trail_running"}         :ground [2]}})
 
 (defn setting
-  "The number a profile gets for its three settings: sport, preference (0 to 2) and climbs (0 as they come, 1 avoided,
-  2 sought)."
-  [sport pref climbs]
-  (+ (:setting (sports sport)) (* 10 pref) climbs))
+  "The number a profile gets for its settings: sport, preference (0 to 2), climbs (0 as they come, 1 avoided, 2 sought)
+  and for who walks or runs, whether `alpine` paths (T4 and harder) may be used."
+  ([sport pref climbs] (setting sport pref climbs false))
+  ([sport pref climbs alpine] (+ (if alpine 1000 0) (:setting (sports sport)) (* 10 pref) climbs)))
+
+(defn on-foot? [sport] (= "foot" (:profile (sports sport))))
 
 ;; ---------------------------------------------------------------------------
 ;; Ground, from OpenStreetMap's tags. The profiles hold the same rules (`ground`), as they choose by them.
@@ -56,9 +59,34 @@
        (if assumed? 4 0)
        (if (#{"secondary" "secondary_link" "primary" "primary_link" "trunk" "trunk_link"} highway) 8 0))))
 
-(defn ground-of [kind] (bit-and kind 3))
-(defn assumed? [kind] (bit-test kind 2))
-(defn main-road? [kind] (bit-test kind 3))
+(defn off-path? "Whether the app led this piece over ground without a path." [kind] (bit-test kind 4))
+(defn ground-of
+  "The ground of a piece: 0 paved, 1 gravel, 2 natural, 3 a straight line, 4 no path."
+  [kind]
+  (if (off-path? kind) 4 (bit-and kind 3)))
+(defn assumed? [kind] (and (not (off-path? kind)) (bit-test kind 2)))
+(defn main-road? [kind] (and (not (off-path? kind)) (bit-test kind 3)))
+
+;; ---------------------------------------------------------------------------
+;; Ground without a path
+
+(def allowed-at-first
+  "What a way without a path may cross until the athlete says otherwise: `:slope`, the steepest ground in degrees;
+  `:climb` 0 none, 1 scrambling, 2 climbing; `:alpine` paths of T4 and harder; `:zones`, whether wildlife rest zones are
+  kept out of."
+  {:slope 35 :climb 0 :glacier false :scree true :bush false :alpine false :zones true})
+(def slopes "The steepest ground to choose from." [30 35 40 45])
+
+(def far-off-m "A point further than this from the way is off the paths: then the app asks for, or looks for, a way there
+  without one." 50)
+
+(defn off-path-kind
+  "The kind of a piece without a path."
+  [ground steepness]
+  (+ 16 ({:glacier 1 :scree 2 :rock 3} ground 0)
+     (* 32 #?(:clj (Math/round (double steepness)) :cljs (js/Math.round steepness)))))
+
+(defn valid-kind? [k] (and (int? k) (or (<= 0 k 15) (and (<= 16 k (+ 19 (* 32 90))) (<= 16 (bit-and k 31) 19)))))
 
 (defn- next-piece
   "The first of `ends` from `i` on that has a length, for a line that stands at the first of `ahead`. A piece may end
@@ -148,15 +176,18 @@
                           [0.0 0.0 (first h)] h)]
     [up down]))
 
+(def ^:private off-path-speed "How fast ground without a path is, next to a path (coach.pathless/harder)." 0.7)
+
 (defn speed
   "Metres per second at the slope `g` (rise over run) on this ground: a general model, not the athlete's own."
   [sport g ground]
   (case (:profile (sports sport))
-    "bike" (let [flat (* (/ (if (= sport "road") 27 25) 3.6) ([1 0.82 0.6 0.6] ground))]
+    "bike" (let [flat (* (/ (if (= sport "road") 27 25) 3.6) ([1 0.82 0.6 0.6 0.6] ground))]
              (if (pos? g)
                (* (min flat (/ 0.22 g)) (if (> g 0.02) 0.97 1))
-               (min ([13 9 5 5] ground) (* flat (- 1 (* 7 g))))))
-    "foot" (let [[kmh lift] (if (= sport "hike") [4.8 9] [9.5 7])]
+               (min ([13 9 5 5 5] ground) (* flat (- 1 (* 7 g))))))
+    "foot" (let [[kmh lift] (if (= sport "hike") [4.8 9] [9.5 7])
+                 kmh        (if (= 4 ground) (* off-path-speed kmh) kmh)]
              (/ kmh 3.6 (+ 1 (* lift (max 0 g)) (* 5 (max 0 (- (- g) 0.1))))))))
 
 (defn seconds
@@ -166,20 +197,32 @@
     (reduce + 0.0 (map (fn [a b g] (/ step (speed sport (/ (- b a) step) g))) h (rest h) grounds))
     0.0))
 
+(defn off-path
+  "The figures of the parts without a path: metres (`:metres`, and of them on `:glacier`, `:scree` and `:rock`) and the
+  `:steepest` spot in degrees; nil when there are none."
+  [line]
+  (let [pieces (filter #(off-path? (nth (second %) 3)) (map vector line (rest line)))
+        length (fn [ps] (reduce + 0.0 (map (fn [[a b]] (metres a b)) ps)))
+        of     (fn [detail] (length (filter #(= detail (bit-and (nth (second %) 3) 3)) pieces)))]
+    (when (seq pieces)
+      {:metres (length pieces) :glacier (of 1) :scree (of 2) :rock (of 3)
+       :steepest (reduce max (map #(quot (nth (second %) 3) 32) pieces))})))
+
 (defn measure
   "The figures of a line: metres (`:distance`, `:up`, `:down`, `:assumed`, `:main_roads`, and `:ground` per kind of
-  ground), the highest point `:high` and the model's `:seconds`."
+  ground), the highest point `:high`, the model's `:seconds` and `:off_path` (`off-path`), if it has such parts."
   [sport line]
   (let [d      (distances line)
         {:keys [step h i]} (samples d (mapv #(nth % 2) line))
         kinds  (mapv #(nth (line %) 3) (rest i))
         [up down] (climbing h)
         length (fn [f] (* step (count (filter f kinds))))]
-    {:distance (peek d) :up up :down down :high (reduce max h)
-     :ground     (mapv (fn [g] (length #(= g (ground-of %)))) (range 4))
-     :assumed    (length assumed?)
-     :main_roads (length main-road?)
-     :seconds    (seconds sport step h (map ground-of kinds))}))
+    (cond-> {:distance (peek d) :up up :down down :high (reduce max h)
+             :ground     (mapv (fn [g] (length #(= g (ground-of %)))) (range 5))
+             :assumed    (length assumed?)
+             :main_roads (length main-road?)
+             :seconds    (seconds sport step h (map ground-of kinds))}
+      (off-path line) (assoc :off_path (off-path line)))))
 
 (def min-activities "From this many recorded activities on, the time is the athlete's own." 5)
 
@@ -247,6 +290,12 @@
         a     (or a b 0.0) b (or b a)]
     (vec (map-indexed (fn [i h] (+ h a (* (- b a) (/ i (double (max 1 n)))))) hs))))
 
+(defn end-to-end
+  "One line of the `lines` (nil: none), each of which begins where the one before it ends."
+  [lines]
+  (reduce (fn [out line] (into out (if (= (take 2 (peek out)) (take 2 (first line))) (rest line) line)))
+          [] lines))
+
 (defn with-straight
   "One line through all the `stretches`, of which those along paths have their `:line`. A straight one begins where the
   line before it ends, passes its points, and goes on to where the next one begins; in a round trip (`closed`) the last
@@ -262,10 +311,7 @@
                              spots (dotted (cond-> (vec points) from (assoc 0 (at from)) to (conj (at to))))]
                          (mapv (fn [[lon lat] h] [lon lat h 3])
                                spots (leveled (heights spots) (when from (nth from 2)) (when to (nth to 2)))))))]
-    (reduce (fn [out line]
-              (into out (if (= (take 2 (peek out)) (take 2 (first line))) (rest line) line)))
-            (vec (drawn 0 (first stretches)))
-            (map-indexed (fn [i s] (drawn (inc i) s)) (rest stretches)))))
+    (end-to-end (map-indexed drawn stretches))))
 
 ;; ---------------------------------------------------------------------------
 ;; Round trips: points on a circle through the start, joined by BRouter, then judged
