@@ -1012,3 +1012,7 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   (`coach.route-sheet`). Before, a tap switched between folded and all settings; now a swipe up, or a tap on the tab, opens them. The panel comes back by itself when it has something new to read or answer.
   The review found seven cases where an answer stayed hidden or a size got lost, all mended.
   Tests seen failing with the rules broken; tapped and swiped in Chromium at phone size with a made-up way. Not checked: a real phone, Safari.
+- v1.34.1 (the three older faults and the route planner that can be put away): released 2027-01-02 from 67ab46d and put on the server the same day, after a tested backup for each athlete. It answered with the
+  new version after 12 s, the installed file is the released one, all counts are as before the update, and the log has no new errors.
+  - **Before it:** the smoke test in Chromium and the update from v1.34.0 on made-up data, nothing new found. With the real road engine, 90 routes (45 starting on an existing line) and 90 redone sections:
+    all surfaces match the engine's own messages. The old code got 4 of the 90 routes wrong.
