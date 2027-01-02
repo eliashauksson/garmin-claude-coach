@@ -249,7 +249,13 @@
       (garmin! ds (activity 1 "08:00:00"))
       (with-redefs [sources/garmin-skip? (fn [ds a] (deleted/delete! ds (:id a)) false)]
         (garmin! ds (activity 1 "08:00:00")))
-      (is (= [[] [1]] [(ids ds) (map :id (deleted/all ds))]))))
+      (is (= [[] [1]] [(ids ds) (map :id (deleted/all ds))])))
+    (let [ds     (temp-ds db/migrate!)
+          upsert db/upsert-activities!]
+      (with-redefs [db/upsert-activities! (fn [ds rows] (upsert ds rows)
+                                            (deleted/delete! ds (:id (first rows))) (upsert ds rows))]
+        (coros! ds 77 "08:00:00"))
+      (is (= [] (ids ds)))))
   (testing "a false start: the real ride that began three minutes later on the other device comes in"
     (let [short-one #(assoc (activity % "08:00:00") :duration_s 90.0 :moving_s 90.0)
           ds        (temp-ds db/migrate!)]
@@ -260,10 +266,23 @@
         (is (not= 1 id))))
     (let [ds (temp-ds db/migrate!)
           id (sources/store-source-activity! ds "coros" 77
-                                             {:activity (assoc (activity 77 "08:00:00") :duration_s 90.0)})]
+                                             {:activity (assoc (activity 77 "08:00:00") :duration_s 90.0 :moving_s 90.0)})]
       (deleted/delete! ds id)
       (garmin! ds (activity 1 "08:03:00"))
       (is (= [1] (ids ds)))))
+  (testing "the false start and the real ride both deleted: the copy of the real one stays away"
+    (let [ds (temp-ds db/migrate!)]
+      (garmin! ds (assoc (activity 1 "08:00:00") :duration_s 90.0 :moving_s 90.0) (activity 2 "08:03:00"))
+      (run! #(deleted/delete! ds %) [1 2])
+      (is (= 2 (coros! ds 77 "08:03:00")))
+      (is (= [] (ids ds)))))
+  (testing "a long stop: COROS's whole time counts it, Garmin's doesn't"
+    (let [ds (temp-ds db/migrate!)]
+      (garmin! ds (assoc (activity 1 "08:00:00") :duration_s 7200.0 :moving_s 7000.0))
+      (deleted/delete! ds 1)
+      (is (= 1 (sources/store-source-activity!
+                ds "coros" 77 {:activity (assoc (activity 77 "08:00:10") :duration_s 16200.0 :moving_s 7100.0)})))
+      (is (= [] (ids ds)))))
   (testing "one of two recordings of a ride on Garmin: the other stays and is still kept up to date"
     (let [ds (temp-ds db/migrate!)]
       (garmin! ds (activity 1 "08:00:00") (activity 2 "08:00:20"))
