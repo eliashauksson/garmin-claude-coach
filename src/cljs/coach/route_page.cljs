@@ -33,6 +33,19 @@
            (reduce (fn [h k] (update h k #(mapv draft/renewed %))) (update h :now draft/renewed) [:past :future])))
        (catch :default _ nil)))
 
+(def ^:private allowed-key "route-pathless")
+
+(defn- allowed-before
+  "What parts without a path could cross the last time the athlete used them, on this browser."
+  []
+  (merge route/allowed-at-first
+         (try (let [a (reader/read-string (.getItem js/localStorage allowed-key))]
+                (when (map? a) (select-keys a (keys route/allowed-at-first))))
+              (catch :default _ nil))))
+
+(defn- keep-allowed! [allowed]
+  (try (.setItem js/localStorage allowed-key (pr-str allowed)) (catch :default _ nil)))
+
 (defn- keep! []
   ;; a full or forbidden storage only costs the reload
   (try (.setItem js/localStorage storage-key (pr-str (update (:history (now)) :past #(vec (take-last 20 %)))))
@@ -70,10 +83,13 @@
 
 (defonce ^:private asking (atom {})) ; {:busy? :next}: one at a time, and of those that came meanwhile only the newest
 
-(defn- answered [d {:keys [line need] :as answer}]
-  (if need
-    {:need need}
-    {:found (assoc (select-keys answer [:line :vias :figures])
+(defn- answered [d {:keys [line need blocked] :as answer}]
+  (cond
+    need       {:need need}
+    (not line) {:blocked {:for (draft/question d) :parts blocked} :found nil}
+    :else
+    {:blocked (when (seq blocked) {:for (draft/question d) :parts blocked})
+     :found (assoc (select-keys answer [:line :vias :figures])
                    :question (draft/question d) :profile (route/profile line))}))
 
 (defn- ask!
@@ -102,7 +118,7 @@
     (keep!)
     (cond
       (< (count (:points d)) 2)              (do (swap! asking dissoc :next)
-                                                 (set-now! dissoc :found :need :error))
+                                                 (set-now! dissoc :found :need :error :blocked))
       (= (draft/question d) (:question found))     (set-now! dissoc :need :error)
       :else                                  (ask! {:d d}))))
 
@@ -168,12 +184,23 @@
   (let [new (apply update-in s [:history :now] f args)]
     (cond-> new (current? s) (assoc-in [:found :question] (draft/question (:now (:history new)))))))
 
+(defn could-leave?
+  "Whether the athlete can still be asked to allow parts without a path in this route."
+  [{:keys [history]}]
+  (let [{:keys [sport pathless]} (:now history)] (and (route/on-foot? sport) (nil? pathless))))
+
+(defn blocked-parts
+  "What was in the way of parts without a path in the route as it is now: [{:place :why}]."
+  [{:keys [history] b :blocked}]
+  (when (= (:for b) (draft/question (:now history))) (:parts b)))
+
 (defn off-way
-  "[points metres]: the furthest a point is from the way, and which points a straight line leads there over."
-  [{:keys [history found loops]}]
+  "[points metres]: the furthest a point is from the way, and which points a straight line leads there over. On foot
+  that is asked about much sooner, as long as the app may offer a way without a path."
+  [{:keys [history found loops] :as s}]
   (let [{:keys [line vias question]} found {:keys [points closed]} (:now history)]
     (when (and line (not loops) (= (:points question) points))
-      (when-let [[i m] (route/off-the-way points line vias)]
+      (when-let [[i m] (route/off-the-way points line vias (if (could-leave? s) route/far-off-m route/far-m))]
         [[(if (and (zero? i) (not closed)) 1 i)] m]))))
 
 (defn- off-road "The point `off-way` is about, or nil." [s]
@@ -301,6 +328,17 @@
           (seq marks)   (set-now! assoc :section {:marks (pop marks)})
           :else         (set-now! dissoc :section :need))))
 
+;; ---------------------------------------------------------------------------
+;; Parts without a path
+
+(defn- pathless!
+  "Allows parts without a path in this route, what they may cross being `allowed` (nil: as the last time), or with false
+  none."
+  [allowed]
+  (let [allowed (if (nil? allowed) (allowed-before) allowed)]
+    (when allowed (keep-allowed! allowed))
+    (change! #(assoc % :pathless allowed))))
+
 (defn- sport! [id]
   (drop-loops!)
   (change! #(assoc % :sport id :pref 1)))
@@ -319,7 +357,7 @@
 (defn- show-loop! [i]
   (let [{:keys [loops]} (now) {:keys [base shown]} loops
         {:keys [figures] :as l} (nth shown i)
-        d (merge (dissoc (:now base) :as :edit)
+        d (merge (dissoc (:now base) :as :edit :pathless)
                  {:name nil :closed true :explore (boolean (:explore l)) :points (:points l)})]
     (set-now! #(-> % (dissoc :need :error :here :live)
                    (assoc :history (draft/change base (constantly d)) :found (:found (answered d l)) :worked d
@@ -489,7 +527,8 @@
 (defn- open! [id]
   (-> (send! "GET" (str "/saved/" id) nil)
       (.then (fn [r]
-               (let [d (select-keys r [:name :sport :pref :climbs :explore :closed :points])
+               (let [d (cond-> (select-keys r [:name :sport :pref :climbs :explore :closed :points])
+                         (:pathless r) (assoc :pathless (:pathless r)))
                      d (draft/as-saved d r)]
                  (set-now! #(-> % (dissoc :loops :need :error :here :live :sending :sharing-panel :section)
                                 (update :history draft/change (constantly d))
@@ -636,6 +675,10 @@
    :pref      (fn [v] (change! #(assoc % :pref v)))
    :climbs    (fn [v] (change! #(assoc % :climbs v)))
    :explore   (fn [v] (change! #(assoc % :explore v)))
+   :pathless  pathless!
+   :wild      (fn [on?] (pathless! (if on? nil false)))
+   :allow-zones (fn [v] (pathless! (assoc (:pathless (:now (:history (now)))) :zones (not v))))
+   :allow     (fn [k v] (pathless! (assoc (:pathless (:now (:history (now)))) k v)))
    :purpose   (fn [v] (wish! assoc :purpose v))
    :only-new  (fn [v] (wish! assoc :only-new? v))
    :peak      add-peak!

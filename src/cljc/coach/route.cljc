@@ -4,8 +4,8 @@
 
   A route's line is a vector of [lon lat height kind]; `kind` belongs to the piece that ends at the point: the ground
   (0 paved, 1 gravel, 2 natural, 3 a straight line of the athlete's, whatever is there), +4 when that is assumed
-  because the map doesn't say, +8 on a main road. Where the app led over ground without a path (coach.pathless) it is 16,
-  +1 on a glacier, +2 on scree, +3 on rock, and +32 for each degree of its steepness."
+  because the map doesn't say, +8 on a main road. Where the app led over ground without a path (coach.pathless) it is
+  16, +1 on a glacier, +2 on scree, +3 on rock, and +32 for each degree of its steepness."
   (:require [clojure.string :as str]
             [coach.track :as track]))
 
@@ -77,8 +77,25 @@
   {:slope 35 :climb 0 :glacier false :scree true :bush false :alpine false :zones true})
 (def slopes "The steepest ground to choose from." [30 35 40 45])
 
-(def far-off-m "A point further than this from the way is off the paths: then the app asks for, or looks for, a way there
-  without one." 50)
+(defn allowing
+  "The settings with what is in the way (`:why` and `:needs` of coach.pathless/in-the-way) allowed as well, or nil where
+  that can't be allowed."
+  [settings whys]
+  (reduce (fn [settings {:keys [why needs]}]
+            (case (keyword why)
+              :steep   (if-let [slope (first (filter #(<= (max needs (:slope settings)) %) slopes))]
+                         (assoc settings :slope slope)
+                         (reduced nil))
+              :rock    (if (<= needs 65) (update settings :climb max (if (<= needs 50) 1 2)) (reduced nil))
+              :glacier (assoc settings :glacier true)
+              :scree   (assoc settings :scree true)
+              :bush    (assoc settings :bush true)
+              :zone    (assoc settings :zones false)
+              (reduced nil)))
+          (when (seq whys) settings) whys))
+
+(def far-off-m
+  "A point further than this from the way is off the paths: the app asks whether it may leave them, or does so." 50)
 
 (defn off-path-kind
   "The kind of a piece without a path."
@@ -255,15 +272,15 @@
                 (conj out {:straight straight :points [(p a) (p b)]}))))
           [] (partition 2 1 stops)))
 
-(def ^:private far-m "Further than this from the athlete's point, the way doesn't go there." 300)
+(def far-m "Further than this from the athlete's point, the way doesn't go there." 300)
 
 (defn off-the-way
-  "[i metres] of the point the way passes furthest from, nil when it comes near all of them: the engine takes the
-  nearest road, however far that is. `vias`: where on the `line` each point is."
-  [points line vias]
+  "[i metres] of the point the way passes furthest from, nil when it comes nearer than `far` to all of them: the engine
+  takes the nearest road, however far that is. `vias`: where on the `line` each point is."
+  [points line vias far]
   (let [off (map-indexed (fn [i [p via]] [i (metres p (nth line via))]) (map vector points vias))
         [_ m :as worst] (when (seq off) (apply max-key second off))]
-    (when (and m (> m far-m)) worst)))
+    (when (and m (> m far)) worst)))
 
 (defn dotted
   "The places along the straight lines through `points`, [lon lat] each."

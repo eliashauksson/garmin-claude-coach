@@ -1,10 +1,12 @@
 (ns coach.route-draft
   "Pure. The route the athlete is drawing and its undo and redo: {:now draft :past [] :future []}. A draft is
-  {:name :sport :pref :climbs :explore :closed :points}, `:climbs` as in coach.route/setting, `:explore` when ways
-  the athlete hasn't been on are preferred; its points are [lon lat], a closed one ends where it starts. A
-  point [lon lat true] is reached in a straight line from the one before it, whatever is there; the start of a round
-  trip so from the last one. `:edit` names a way that isn't simply the engine's through these points: one with a
-  section changed (coach.routes/section!) or a saved one (`saved-edit`). With other points it means nothing.")
+  {:name :sport :pref :climbs :explore :pathless :closed :points}, `:climbs` as in coach.route/setting, `:explore` when
+  ways the athlete hasn't been on are preferred, `:pathless` what parts without a path may cross
+  (coach.route/allowed-at-first), missing while there are none and false when the athlete doesn't want any;
+  its points are [lon lat], a closed one ends where it starts. A point [lon lat true] is reached in a straight line from
+  the one before it, whatever is there; the start of a round trip so from the last one. `:edit` names a way that isn't simply the engine's through these points: one with a
+  section changed (coach.routes/section!) or a saved one (`saved-edit`). With other points it means nothing."
+  (:require [coach.route :as route]))
 
 (def max-points "As many points as the server takes (coach.routes)." 50)
 (def ^:private max-past 80)
@@ -35,7 +37,9 @@
 (defn question
   "What the way depends on."
   [draft]
-  (select-keys (renewed draft) [:sport :pref :climbs :explore :closed :points :edit]))
+  (let [{:keys [sport pathless] :as draft} (renewed draft)]
+    (cond-> (select-keys draft [:sport :pref :climbs :explore :closed :points :edit])
+      (and pathless (route/on-foot? sport)) (assoc :pathless pathless))))
 
 (defn saved-edit "The `:edit` of a saved route, as it is since its last change." [{:keys [id changed_at]}]
   (str "saved:" id ":" changed_at))
@@ -147,8 +151,8 @@
     (from-its-start
      (assoc draft :points (if closed (into (vec (take 1 turned)) (reverse (rest turned))) (vec (reverse turned)))))))
 
-(defn clear "An empty map, and no longer the saved route it was." [draft]
-  (-> draft (dissoc :as :edit) (assoc :points [] :closed false :name nil)))
+(defn clear "An empty map, no longer the saved route it was; a new route has no parts without a path at first." [draft]
+  (-> draft (dissoc :as :edit :pathless) (assoc :points [] :closed false :name nil)))
 
 (defn stops
   "The points the way goes through: a round trip's start again at the end."

@@ -287,13 +287,14 @@ main.full > div > .error { padding: 12px 16px; } /* the page's own, heatmap/view
 .heat-base:fullscreen > .map-sides { display: none; }
 .heat-base:fullscreen > .map-sides ~ .map-overlay { top: 12px; }
 /* Routes: the map with a panel, tools and the height profile over it */
-.route-base { --paved: var(--blue); --gravel: var(--amber); --natural: #7a4a21; --straight: #a3278f; --on-map: #fff; overflow: hidden; }
-:root[data-theme="dark"] .route-base { --natural: #d08a56; --straight: #ee7fd8; --on-map: #0f1115; }
+.route-base { --paved: var(--blue); --gravel: var(--amber); --natural: #7a4a21; --straight: #a3278f; --wild: #00796b; --on-map: #fff; overflow: hidden; }
+:root[data-theme="dark"] .route-base { --natural: #d08a56; --straight: #ee7fd8; --wild: #4ad3bd; --on-map: #0f1115; }
 .map.route-map { flex: 1; height: auto; min-height: 0; border-radius: 0; background: var(--page); font: 500 12px/1.4 var(--font); }
 .route-base .ground-0 { background: var(--paved); fill: var(--paved); }
 .route-base .ground-1 { background: var(--gravel); fill: var(--gravel); }
 .route-base .ground-2 { background: var(--natural); fill: var(--natural); }
 .route-base .ground-3 { background: var(--straight); fill: var(--straight); }
+.route-base .ground-4 { background: var(--wild); fill: var(--wild); }
 .route-panel { position: absolute; z-index: 4; top: 66px; left: 12px; width: 336px; max-height: calc(100% - 78px); overflow: auto;
   display: flex; flex-direction: column; gap: 14px; padding: 14px; background: var(--surface); border-radius: var(--radius);
   box-shadow: var(--shadow-card), var(--tooltip-shadow); }
@@ -320,6 +321,11 @@ main.full > div > .error { padding: 12px 16px; } /* the page's own, heatmap/view
 .route-keys b { font-variant-numeric: tabular-nums; }
 .route-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; }
 .route-unsure { margin-top: 8px; font-size: 13px; color: var(--text-2); }
+.route-wild { padding-left: 10px; border-left: 4px solid var(--wild); }
+.route-wild b { color: var(--text); }
+.route-wilds { display: grid; gap: 10px; }
+.route-wilds > :is(summary, .route-pref) { margin-top: 10px; }
+.route-wilds summary { font-size: 13px; font-weight: 700; cursor: pointer; }
 .route-extra { margin-top: 8px; font-size: 13px; color: var(--text-2); }
 .route-extra b, .route-card .route-peaks b { display: inline; color: var(--text); font-weight: 600; }
 .route-peaks { overflow-wrap: anywhere; }
@@ -454,7 +460,8 @@ main.full > div > .error { padding: 12px 16px; } /* the page's own, heatmap/view
   .route-grip { display: grid; place-items: center; width: calc(100% + 28px); height: 44px; margin: 0 -14px -20px; border: 0; background: none;
     touch-action: none; cursor: pointer; }
   .route-grip i { width: 40px; height: 4px; border-radius: 2px; background: var(--text-3); opacity: .5; }
-  .route-panel.low :is(.route-prefs, .route-more, .route-sports, .route-keys, .route-unsure, .route-lab, .route-pref),
+  .route-panel.low :is(.route-prefs, .route-more, .route-sports, .route-keys, .route-unsure:not(.route-wild), .route-wild span, .route-lab,
+    .route-pref),
   .route-panel.low .route-tab > .sub, .route-panel.naming > :not(.route-grip, .route-name) { display: none; }
   /* saving stays in sight, as soon as there is a route */
   .route-base:not(.has-route) .route-panel.low > .route-acts, .route-panel.low:has(.route-offer) > .route-acts { display: none; }

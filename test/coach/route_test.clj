@@ -319,8 +319,9 @@
 
 (deftest points-off-the-way
   (let [line [[7.0 46.0 0 0] [7.0 46.01 0 0] [7.0 46.02 0 0]]]
-    (is (nil? (route/off-the-way [[7.0 46.002] [7.0 46.02]] line [0 2])) "222 m are near")
-    (let [[i m] (route/off-the-way [[7.0 46.003] [7.0 46.015] [7.0 46.02]] line [0 1 2])]
+    (is (nil? (route/off-the-way [[7.0 46.002] [7.0 46.02]] line [0 2] 300)) "222 m are near")
+    (is (= [221] (filter #(route/off-the-way [[7.0 46.002] [7.0 46.02]] line [0 2] %) [221 223])))
+    (let [[i m] (route/off-the-way [[7.0 46.003] [7.0 46.015] [7.0 46.02]] line [0 1 2] 300)]
       (is (= 1 i) "0.005° of a meridian, more than the start's 0.003°")
       (is (< (abs (- 556 m)) 1)))))
 

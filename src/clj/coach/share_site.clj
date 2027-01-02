@@ -54,7 +54,7 @@
 (def ^:private sports
   {"road" (i18n/tk "Road") "gravel" (i18n/tk "Gravel") "hike" (i18n/tk "Hike") "trail" (i18n/tk "Trail run")})
 (def ^:private grounds
-  [(i18n/tk "Paved") (i18n/tk "Gravel") (i18n/tk "Natural ground") (i18n/tk "Straight line")])
+  [(i18n/tk "Paved") (i18n/tk "Gravel") (i18n/tk "Natural ground") (i18n/tk "Straight line") (i18n/tk "No path")])
 
 (defn- km [m] (route/fixed (/ m 1000.0) (if (< m 99950) 1 0)))
 
@@ -81,6 +81,18 @@
                      (str "<span><i class=\"ground-" i "\"></i>" (esc (say (grounds i))) " <b>"
                           (Math/round (* 100.0 share)) "%</b></span>")))
          "</p>")))
+
+(defn- off-path-notes
+  "What a visitor has to know about the parts without a path."
+  [say {:keys [metres steepest glacier]}]
+  (when metres
+    (let [note (fn [title text] (str "<p class=\"wild\"><b>" (esc title) "</b> " (esc text) "</p>"))]
+      (str (note (say (i18n/tk "No path for {0} km") (route/fixed (/ metres 1000) 1))
+                 (say (i18n/tk "Steepest spot: {0}°. The app calculated this line from maps and terrain data. Check on site whether you can walk there.")
+                      steepest))
+           (when (pos? glacier)
+             (note (say (i18n/tk "On a glacier for {0} km") (route/fixed (/ (max glacier 100) 1000) 1))
+                   (say (i18n/tk "The line may cross crevasses. Only go there with the right equipment and experience."))))))))
 
 (defn- mercator
   "Where the map draws a point, as a share of the world's width: x to the right, y down."
@@ -113,7 +125,7 @@
   "The HTML of a shared route; `address` is its link."
   [lang address path {:keys [name sport figures picture backdrop line]}]
   (let [say   (fn [s & args] (i18n/translate lang s args))
-        {:keys [distance up down high ground]} figures
+        {:keys [distance up down high ground off_path]} figures
         facts (say "{0} · {1} km · {2} m up" (say (sports sport)) (km distance) (Math/round (double up)))
         fact  (fn [label value unit]
                 (str "<div><span>" (esc (say label)) "</span><b>" value " <small>" unit "</small></b></div>"))
@@ -146,7 +158,7 @@
                 (fact (i18n/tk "Climbing") (Math/round (double up)) "m")
                 (fact (i18n/tk "Descent") (Math/round (double down)) "m")
                 (fact (i18n/tk "Highest point") (Math/round (double high)) "m")
-                "</div>" (ground-bar say ground)
+                "</div>" (ground-bar say ground) (off-path-notes say off_path)
                 "<svg class=\"route-chart\" role=\"img\" aria-label=\""
                 (esc (say (i18n/tk "Elevation along the route, with the surface shown below"))) "\"></svg>"
                 "<a class=\"download\" href=\"" path "/route.gpx\" download>"

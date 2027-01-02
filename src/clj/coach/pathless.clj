@@ -114,8 +114,8 @@
     (+ 60.0 (* 3 (Math/pow (max 0.0 (- steep 30)) 1.6)))))
 
 (defn walk
-  "Seconds for `d` metres that climb `dz`, of which `up` and `down` are the seconds a metre of height takes: the larger of
-  the two and half the smaller, as on signposts."
+  "Seconds for `d` metres that climb `dz`, where a metre of height takes `up` or `down` seconds: the larger of the two
+  times and half the smaller, as on signposts."
   ^double [^double d ^double dz ^double up ^double down]
   (let [a (* 0.9 d) b (if (pos? dz) (* dz up) (* (- dz) down))]
     (if (> a b) (+ a (* 0.5 b)) (+ b (* 0.5 a)))))
@@ -138,7 +138,7 @@
   [{:keys [n wide west north]} block allowed relaxed?]
   (let [n (long n) wide (long wide) side (* n wide) size (* side side)
         h    (float-array size Float/NaN) mul (float-array size) why (byte-array size)
-        real (float-array size) ground (byte-array size) flags (byte-array size)
+        real (float-array size) limit (float-array size) ground (byte-array size) flags (byte-array size)
         here (boolean-array (* wide wide))
         fill! (fn [^long bx ^long by]
                 (aset here (+ bx (* wide by)) true)
@@ -151,13 +151,13 @@
                             w (long (if (Float/isNaN (aget bh i))
                                       (reason-number :unknown)
                                       (closed allowed g f steep)))]
-                        (aset h s (aget bh i)) (aset real s (aget br i))
+                        (aset h s (aget bh i)) (aset real s (aget br i)) (aset limit s (aget bs i))
                         (aset ground s (byte g)) (aset flags s (byte f)) (aset why s (byte w))
                         (aset mul s (float (cond (zero? w)                     (factor allowed g f steep)
                                                  (= w (reason-number :unknown)) 0.0
                                                  relaxed?                      (closed-factor w steep)
                                                  :else                         0.0))))))))]
-    {:side side :h h :mul mul :why why :real real :ground ground :flags flags
+    {:side side :h h :mul mul :why why :real real :limit limit :ground ground :flags flags
      :load! (fn [^long x ^long y]
               (let [x1 (quot (max 0 (- x 2)) n) x2 (quot (min (dec side) (+ x 2)) n)
                     y1 (quot (max 0 (- y 2)) n) y2 (quot (min (dec side) (+ y 2)) n)]
@@ -191,7 +191,7 @@
   Returns what `exits`, `cost-at` and `way` read; nil when there is nowhere to stand at the start."
   [area block start aim allowed {:keys [arrive? relaxed? direct? dead]}]
   (let [cell (double (:cell area))
-        {:keys [^long side ^floats h ^floats mul ^bytes flags ^bytes why load!] :as g} (grid area block allowed relaxed?)
+        {:keys [^long side ^floats h ^floats mul ^bytes flags load!] :as g} (grid area block allowed relaxed?)
         size (* side side)
         ^ints dxs dxs ^ints dys dys
         first-square (some->> (square-at area start) (first-squares g cell))]
@@ -206,8 +206,9 @@
             sign (if arrive? 1.0 -1.0)
             dead (keep #(square-at area %) dead)
             dead? (fn [^long s]
-                    (some (fn [^long q] (< (* cell (Math/hypot (- (rem s side) (rem q side)) (- (quot s side) (quot q side))))
-                                           (double dead-m)))
+                    (some (fn [^long q]
+                            (< (* cell (Math/hypot (- (rem s side) (rem q side)) (- (quot s side) (quot q side))))
+                               (double dead-m)))
                           dead))
             ;; seconds along the best imaginable path between a square and the aim
             rest-of (fn ^double [^long s]
@@ -227,7 +228,9 @@
                   (recur best ways)
                   (let [x (rem s side) y (quot s side) c (double (aget cost s)) z (double (aget h s))
                         way?  (and (pos? (bit-and (aget flags s) 4)) (not (dead? s)))
-                        total (cond (= s goal) c way? (+ c (* detour (double (rest-of s)))) :else Double/POSITIVE_INFINITY)
+                        total (cond (= s goal) c
+                                    way?       (+ c (* detour (double (rest-of s))))
+                                    :else      Double/POSITIVE_INFINITY)
                         m     (double (aget mul s))]
                     (aset done s true)
                     (load! x y)
@@ -245,7 +248,8 @@
                                            (+ x (bit-shift-right dx 1) (* side (+ y (bit-shift-right dy 1))))
                                            (+ x (* side b)))
                                       v  (if (> k 7)
-                                           (+ x (bit-shift-right (inc dx) 1) (* side (+ y (bit-shift-right (inc dy) 1))))
+                                           (+ x (bit-shift-right (inc dx) 1)
+                                              (* side (+ y (bit-shift-right (inc dy) 1))))
                                            (+ a (* side y)))
                                       mu (double (aget mul u)) mv (double (aget mul v))
                                       hard (cond (> k 7) (if (and (pos? mu) (pos? mv)) (* 0.25 (+ m mt mu mv)) 0.0)
@@ -314,8 +318,9 @@
 
 (defn in-the-way
   "What the cheapest way of a `:relaxed?` search goes through although it is closed, the longest first: [{:why :metres
-  :steepest :place}], `:place` one of its squares; empty when the ground is no reason."
-  [{:keys [area side ^bytes why ^floats real ways] :as found}]
+  :steepest :needs :place}]: `:steepest` what the athlete is told and `:needs` what would have to be allowed, in
+  degrees, `:place` one of its squares; empty when the ground is no reason."
+  [{:keys [area side ^bytes why ^floats real ^floats limit ways] :as found}]
   (when (seq ways)
     (let [cell    (:cell area) side (long side)
           squares (squares-to found (second (apply min-key first ways)))
@@ -327,13 +332,14 @@
                             (and (not (zero? dx)) (not (zero? dy))) (let [both [(at dx 0) (at 0 dy)]]
                                                                       (when (every? #(pos? (aget why (int %))) both)
                                                                         both)))))
-          number  #(aget why (int %))]
+          number  #(aget why (int %))
+          most    (fn [^floats degrees ss] (reduce max 0.0 (map #(double (aget degrees (int %))) ss)))]
       (->> (concat squares (mapcat between (partition 2 1 squares)))
            distinct
            (filter #(pos? (number %)))
            (group-by number)
            (map (fn [[w ss]] {:why (reasons (dec w)) :metres (* cell (count ss))
-                              :steepest (reduce max 0.0 (map #(double (aget real (int %))) ss))
+                              :steepest (most real ss) :needs (most limit ss)
                               :place (place-of area (first ss))}))
            (sort-by (comp - :metres))
            vec))))

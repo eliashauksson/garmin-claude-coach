@@ -2,7 +2,8 @@
   "Joins ways over ground without a path (coach.pathless) to the engine's ways along paths, for the route builder
   (coach.routes). A point further than `coach.route/far-off-m` from the way along paths is off the paths. From there the
   ground is searched towards the next point; the most promising places to leave the paths are tried with the engine, and
-  along each of its ways the place is taken where the seconds on paths and the cost over the ground add up to the least."
+  along each of its ways the place is taken where the seconds on paths and the cost over the ground add up to the
+  least."
   (:require [coach.ground-tiles :as ground-tiles]
             [coach.pathless :as pathless]
             [coach.route :as route]))
@@ -170,10 +171,10 @@
   (mapv (fn [p via] (> (route/metres p (line via)) route/far-off-m)) points (route/via-indices line points)))
 
 (defn way
-  "The way through the `points` [lon lat], along paths as far as it can be: {:line}, with `:blocked` [{:place :why}] where
-  the ground the athlete allows (`settings`, see coach.route/allowed-at-first) leads to no path. The line then goes only as near as paths do, or is
-  missing when they don't either. `engine`: a function of points to the way along paths, or a keyword for why there
-  is none."
+  "The way through the `points` [lon lat], along paths as far as it can be: {:line}, with `:blocked` [{:place :why}]
+  where the ground the athlete allows (`settings`, see coach.route/allowed-at-first) leads to no path. The line then
+  goes only as near as paths do, or is missing when they don't either. `engine`: a function of points to the way along
+  paths, or a keyword for why there is none."
   [engine points settings]
   (let [points (vec points)
         whole  (engine points)

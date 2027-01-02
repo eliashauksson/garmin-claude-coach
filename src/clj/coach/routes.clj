@@ -12,6 +12,7 @@
             [coach.explored :as explored]
             [coach.hill-loops :as hill-loops]
             [coach.i18n :as i18n]
+            [coach.off-paths :as off-paths]
             [coach.peak-loops :as peak-loops]
             [coach.peaks :as peaks]
             [coach.push :as push]
@@ -45,8 +46,19 @@
   (when-not (#{0 1 2} climbs) (wrong (str "Unknown climbs: " climbs)))
   {:sport sport :pref pref :climbs climbs :explore (true? explore)})
 
+(defn- check-pathless
+  "What parts without a path may cross (coach.route/allowed-at-first); nil for a route without such parts."
+  [{:keys [sport pathless]}]
+  (when (and pathless (route/on-foot? sport))
+    (let [{:keys [slope climb] :as allowed} (select-keys pathless (keys route/allowed-at-first))]
+      (when-not (and (= (count allowed) (count route/allowed-at-first)) (some #{slope} route/slopes) (#{0 1 2} climb)
+                     (every? boolean? (vals (dissoc allowed :slope :climb))))
+        (wrong "Not what parts without a path may cross."))
+      allowed)))
+
 (defn check
-  "The draft the page sent, checked: {:sport :pref :climbs :explore :closed :points}, and its `:edit`, if it has one."
+  "The draft the page sent, checked: {:sport :pref :climbs :explore :closed :points}, its `:edit` and its `:pathless`,
+  if it has them."
   [{:keys [points closed edit] :as body}]
   (when-not (and (sequential? points) (<= 2 (count points)))
     (wrong (i18n/t "A route needs at least two points.")))
@@ -54,7 +66,8 @@
     (wrong (i18n/t "A route can have at most {0} points." draft/max-points)))
   (when-not (or (nil? edit) (and (string? edit) (<= (count edit) 80))) (wrong "Not a name of a way."))
   (cond-> (assoc (check-settings body) :closed (true? closed) :points (mapv check-point! points))
-    edit (assoc :edit edit)))
+    edit                  (assoc :edit edit)
+    (check-pathless body) (assoc :pathless (check-pathless body))))
 
 (defn- check-name! [s]
   (or (some-> s str (str/replace #"\s+" " ") str/trim not-empty (#(subs % 0 (min 100 (count %)))))
@@ -137,8 +150,9 @@
 (defn- question
   "What a way along paths depends on. Roads loaded again can give another one; with `:explore` so do the athlete's own
   tracks, `been` (coach.explored/version)."
-  [{:keys [sport pref climbs explore]} stops been]
-  [(routing/roads) (:profile (route/sports sport)) (route/setting sport pref climbs) stops (when explore been)])
+  [{:keys [sport pref climbs explore pathless]} stops been]
+  [(routing/roads) (:profile (route/sports sport)) (route/setting sport pref climbs (:alpine pathless)) stops
+   (when explore been)])
 
 (defn- points-in [lines] (transduce (map count) + lines))
 
@@ -175,7 +189,9 @@
         (when as-shown? (was-shown drawn settings stops))
         (let [known (@found k)
               line  (or known (route/line (ask-engine ds k)))]
-          (when (< (count line) 2) (wrong (i18n/t "No route through here for your sport. Move the point or undo the last change.")))
+          (when (< (count line) 2)
+            (throw (ex-info (i18n/t "No route through here for your sport. Move the point or undo the last change.")
+                            {:kind :no-way})))
           (when-not known
             (swap! found #(assoc (if (or (>= (count %) most-found)
                                          (> (+ (count line) (points-in (vals %))) most-points))
@@ -184,6 +200,41 @@
                                  k line)))
           (when (and explore to-show?) (keep-shown! drawn settings stops line))
           line))))
+
+(defonce ^:private crossed (atom [])) ; the same for ways with parts without a path, with what was in the way as meta
+
+(defn- way-through
+  "{:line} through the stops, along paths and, where the draft allows it, over ground without one; `:blocked` as
+  coach.off-paths/way. Where nothing leads through, an error with `:blocked`."
+  [ds {:keys [pathless] :as settings} stops]
+  (if-not pathless
+    {:line (path-through ds settings stops)}
+    (let [k      [(shown-question settings stops) pathless]
+          refused (atom nil)
+          engine (fn [points]
+                   (try (path-through ds settings points)
+                        (catch clojure.lang.ExceptionInfo e
+                          (when-not (#{:no-road :no-way :other} (:kind (ex-data e))) (throw e))
+                          (reset! refused e)
+                          (:kind (ex-data e)))))
+          known  (kept-line crossed k)
+          {:keys [line blocked]} (if known
+                                   {:line known :blocked (:blocked (meta known))}
+                                   (try (off-paths/way engine stops pathless)
+                                        (catch java.io.IOException e
+                                          (println "Ground without a path not loaded:" (str e))
+                                          (let [line (engine stops)]
+                                            {:line (when (vector? line) line) :blocked [{:why [{:why :offline}]}]}))))]
+      (when-not line (throw (ex-info (ex-message @refused) {:kind :no-way :blocked blocked})))
+      (when-not (or known (some #(= :offline (:why (first (:why %)))) blocked))
+        (keep-line! crossed most-kept k (with-meta line {:blocked blocked})))
+      {:line line :blocked blocked})))
+
+(defn- along
+  "The stretches with their `:line`, but for straight ones, and what was in the way of those."
+  [ds settings stretches]
+  (let [ways (mapv #(when-not (:straight %) (way-through ds settings (:points %))) stretches)]
+    [(mapv #(cond-> %1 %2 (assoc :line (:line %2))) stretches ways) (vec (mapcat :blocked ways))]))
 
 (def ^:private terrain-wait-ms 10000)
 
@@ -205,8 +256,8 @@
 
 (defn- the-way
   "Which way a draft with an `:edit` is, whatever roads were loaded since; nil for the engine's."
-  [{:keys [sport pref climbs explore edit]} stops]
-  (when edit [(context/athlete) edit sport pref climbs (boolean explore) stops]))
+  [{:keys [sport pref climbs explore edit pathless]} stops]
+  (when edit [(context/athlete) edit sport pref climbs (boolean explore) pathless stops]))
 
 (defn- keep-edited!
   "From now on `line` is the way through the draft `d` with its `:edit`, whatever the engine would find."
@@ -231,17 +282,17 @@
     (saved-line ds settings stops)))
 
 (defn- new-line
-  "[line figures] through the stops, along paths or straight; the figures have `:no_heights` when a straight part's
-  couldn't be loaded, also in a saved route."
+  "[line figures blocked] through the stops, along paths, over ground without one or straight; the figures have
+  `:no_heights` when a straight part's couldn't be loaded, also in a saved route. `blocked`: see `way-through`."
   [ds {:keys [closed] :as settings} stops]
   (let [parts   (route/stretches stops)
         missing (atom false)]
     (if (not-any? :straight parts)
-      (with-figures settings (path-through ds settings stops))
-      (let [parts (mapv #(cond-> % (not (:straight %)) (assoc :line (path-through ds settings (:points %)))) parts)
+      (let [{:keys [line blocked]} (way-through ds settings stops)] (conj (with-figures settings line) blocked))
+      (let [[parts blocked] (along ds settings parts)
             line  (route/with-straight parts closed (partial heights #(reset! missing true)))]
         (when (< (count line) 2) (wrong (i18n/t "A route needs at least two points.")))
-        (cond-> (with-figures settings line) @missing (assoc-in [1 :no_heights] true))))))
+        (cond-> (conj (with-figures settings line) blocked) @missing (assoc-in [1 :no_heights] true))))))
 
 (defn- line-through
   "As `new-line`, or the way with this name."
@@ -292,7 +343,9 @@
               explore (assoc :new (explored/new-share ds line)))})
 
 (defn find!
-  "The way through a draft's points: {:line :vias :figures}; {:need [{:square :mb}]} while roads are missing."
+  "The way through a draft's points: {:line :vias :figures}; {:need [{:square :mb}]} while roads are missing. With
+  `:blocked` [{:place :why}] where ground the athlete doesn't allow is in the way of a part without a path; the line
+  then goes as near as paths do, or is missing."
   [ds body]
   (let [d     (check body)
         stops (draft/stops d)]
@@ -300,7 +353,11 @@
       (shown ds d line figures)
       (if-let [need (roads-missing stops)]
         {:need (routing/offer need)}
-        (let [[line figures] (new-line ds (assoc d :to-show? true) stops)] (shown ds d line figures))))))
+        (try
+          (let [[line figures blocked] (new-line ds (assoc d :to-show? true) stops)]
+            (cond-> (shown ds d line figures) (seq blocked) (assoc :blocked blocked)))
+          (catch clojure.lang.ExceptionInfo e
+            (if-let [blocked (:blocked (ex-data e))] {:blocked blocked} (throw e))))))))
 
 ;; ---------------------------------------------------------------------------
 ;; One section of a way that is there (coach.route-section)
@@ -310,7 +367,7 @@
 (defn- check-line! [line]
   (when-not (and (sequential? line) (<= 2 (count line) longest-line)) (wrong "Not a route's line."))
   (mapv (fn [[_ _ h k :as p]]
-          (when-not (and (= 4 (count p)) (number? h) (int? k) (<= 0 k 15)) (wrong "Not a route's line."))
+          (when-not (and (= 4 (count p)) (number? h) (route/valid-kind? k)) (wrong "Not a route's line."))
           (conj (check-place! (take 2 p)) (double h) k))
         line))
 
@@ -331,17 +388,16 @@
             (when (far? (last stretches) peek to) [(leap (peek (:line (last stretches))))]))))
 
 (defn- joined
-  "[line figures] of the line with the way through `stops` between its marks."
+  "[line figures blocked] of the line with the way through `stops` between its marks (`way-through`)."
   [ds settings {:keys [line i j]} stops]
   (let [missing (atom false)
-        new     (mapv #(cond-> % (not (:straight %)) (assoc :line (path-through ds settings (:points %))))
-                      (route/stretches stops))
+        [new blocked] (along ds settings (route/stretches stops))
         ;; what is kept on both sides gives straight parts their heights at the ends
         whole   (route/with-straight (vec (concat [{:line (subvec line 0 (inc i))}]
                                                         (bridged (line i) new (line j))
                                                         [{:line (subvec line j)}]))
                                      false (partial heights #(reset! missing true)))]
-    (cond-> (with-figures settings whole) @missing (assoc-in [1 :no_heights] true))))
+    (cond-> (conj (with-figures settings whole) blocked) @missing (assoc-in [1 :no_heights] true))))
 
 (defn section!
   "Changes one section of the `:line` the page shows for its draft, between two `:marks` (metres along it): another way
@@ -363,14 +419,15 @@
     (keep-edited! d before {:no_heights no_heights}) ; for going back
     (if-let [need (when-not only (roads-missing stops))]
       {:need (routing/offer need)}
-      (let [[line figures] (if only
+      (let [[line figures blocked] (if only
                              (let [part (section/part at other)]
                                (when (< (count part) 2) (wrong (i18n/t "The two places are too close together.")))
                                (with-figures d part))
                              (joined ds d at stops))
             figures        (with-gaps line figures no_heights)]
         (keep-edited! new line figures)
-        (merge (select-keys new [:points :closed :edit]) (shown ds new line figures))))))
+        (cond-> (merge (select-keys new [:points :closed :edit]) (shown ds new line figures))
+          (seq blocked) (assoc :blocked blocked))))))
 
 (def ^:private tries "How often a loop's circle is made larger or smaller to reach the length." 3)
 
@@ -634,7 +691,7 @@
 
 (defn- in-list [{:keys [line sport] :as r}]
   (let [every (max 1 (quot (count line) shape-points))]
-    (-> (select-keys r [:id :name :sport :pref :climbs :explore :closed :points :created_at :garmin_sent_at
+    (-> (select-keys r [:id :name :sport :pref :climbs :explore :pathless :closed :points :created_at :garmin_sent_at
                          :coros_sent_at :changed_at])
         (assoc :figures (with-time sport (:figures r))
                :shape (mapv #(vec (take 2 %)) (concat (take-nth every line) [(peek line)]))))))
@@ -673,7 +730,7 @@
   "A saved route with its line; nil when this athlete has none with this id."
   [ds id]
   (when-let [{:keys [line figures] :as r} (when id (first (db/routes ds id)))]
-    (merge (select-keys r [:id :name :sport :pref :climbs :explore :closed :points :changed_at])
+    (merge (select-keys r [:id :name :sport :pref :climbs :explore :pathless :closed :points :changed_at])
            (shown ds r line figures))))
 
 (defn- there [ds id] (when id (first (db/routes ds id))))

@@ -24,7 +24,7 @@
    "hike"   [(tk "Way") [(tk "Direct") (tk "Balanced") (tk "Signed trails")]]
    "trail"  [(tk "Way") [(tk "Direct") (tk "Balanced") (tk "Mostly trails")]]})
 (def ^:private sport-icons {"road" :sport-bike "gravel" :gravel-bike "hike" :sport-hike "trail" :sport-run})
-(def ^:private grounds [(tk "Paved") (tk "Gravel") (tk "Natural ground") (tk "Straight line")])
+(def ^:private grounds [(tk "Paved") (tk "Gravel") (tk "Natural ground") (tk "Straight line") (tk "No path")])
 
 (defn- km [m] (route/fixed (/ m 1000) (if (< m 99950) 1 0)))
 (def ^:private km-text "`km`, where that name is taken." km)
@@ -67,6 +67,19 @@
                :else               (t "{0} peaks" (count peaks)))] " "
      [:span (str/join " · " (map page/peak-text peaks))]]))
 
+(defn- off-path-notes
+  "What the athlete has to know about the parts without a path."
+  [{:keys [metres steepest glacier]}]
+  (list
+   [:div.route-unsure.route-wild {:replicant/key "wild"}
+    [:b (t "No path for {0} km" (route/fixed (/ metres 1000) 1))] " "
+    [:span (t "Steepest spot: {0}°. The app calculated this line from maps and terrain data. Check on site whether you can walk there."
+              steepest)]]
+   (when (> glacier 0)
+     [:div.route-unsure.route-wild {:replicant/key "ice"}
+      [:b (t "On a glacier for {0} km" (route/fixed (/ (max glacier 100) 1000) 1))] " "
+      [:span (t "The line may cross crevasses. Only go there with the right equipment and experience.")]])))
+
 (defn- numbers [{:keys [found finding? history straight?]}]
   (if-let [{:keys [distance up time_s own_time assumed] :as figures} (:figures found)]
     (let [total (max 1 (reduce + (:ground figures)))]
@@ -87,6 +100,7 @@
          [:div.route-unsure
           (t "The map has no surface information for {0} km. Dashed lines show where the app estimates the surface from the type of road or path."
              (km assumed))])
+       (when (:off_path figures) (off-path-notes (:off_path figures)))
        (when (:new figures) [:div.route-extra [:b (js/Math.round (* 100 (:new figures))) "%"] " " (t "new to you")])
        (when (seq (:peaks figures)) [:div.route-extra (peaks-line (:peaks figures))])])
     (let [started? (seq (:points (:now history)))]
@@ -105,13 +119,62 @@
   (when (and (= "draw" (:tab s "draw")) (seq is))
     [:button.btn {:type "button" :on {:click [[:route :beeline (vec is)]]}} (t "Draw a straight line there")]))
 
+(defn- leave-card
+  "Asks whether the route may have parts without a path."
+  [text]
+  [:div.route-need {:replicant/key "leave" :role "status"}
+   [:b text]
+   [:p (t "Allow parts without a path? The app then looks for the easiest line over the terrain.")]
+   [:div.route-yes-no
+    [:button.btn-ink {:type "button" :on {:click [[:route :pathless nil]]}} (t "Allow")]
+    [:button.btn {:type "button" :on {:click [[:route :pathless false]]}} (t "Stay on paths")]]])
+
 (defn- off-card
   "Says when the way doesn't go where the athlete tapped."
   [s]
   (when-let [[is m] (page/off-way s)]
-    [:div.route-need {:replicant/key "off" :role "status"}
-     [:p (t "The nearest road or path for this sport is {0} km from where you tapped." (route/fixed (/ m 1000) 1))]
-     (beeline s is)]))
+    (if (page/could-leave? s)
+      (leave-card (if (< m 1000)
+                    (t "Your point is {0} m from the nearest path." (* 10 (js/Math.round (/ m 10))))
+                    (t "Your point is {0} km from the nearest path." (route/fixed (/ m 1000) 1))))
+      (when-not (seq (page/blocked-parts s))
+        [:div.route-need {:replicant/key "off" :role "status"}
+         [:p (t "The nearest road or path for this sport is {0} km from where you tapped." (route/fixed (/ m 1000) 1))]
+         (beeline s is)]))))
+
+(defn- obstacle
+  "One thing in the way, in words."
+  [{:keys [why steepest periods]}]
+  (case why
+    "steep"   (t "steep ground, up to {0}°" (js/Math.round steepest))
+    "rock"    (t "steep rock, up to {0}°" (js/Math.round steepest))
+    "glacier" (t "a glacier")
+    "scree"   (t "scree")
+    "bush"    (t "dense bushes")
+    "water"   (t "water")
+    "built"   (t "buildings")
+    "rail"    (t "a railway or motorway")
+    "zone"    (if (seq periods) (t "a wildlife rest zone ({0})" (str/join ", " periods)) (t "a wildlife rest zone"))
+    nil))
+
+(defn- blocked-card
+  "Says what is in the way where no line without a path was found, and offers to allow it."
+  [{:keys [history] :as s}]
+  (when-let [parts (seq (page/blocked-parts s))]
+    (let [allowed (:pathless (:now history))
+          whys    (mapcat :why parts)
+          names   (distinct (keep obstacle whys))
+          more    (route/allowing allowed whys)]
+      [:div.route-need {:replicant/key "blocked" :role "status"}
+       [:b (t "No suitable line found without a path")]
+       [:p (case (:why (first whys))
+             "offline" (t "The app couldn't load the terrain. Check your internet connection and try again.")
+             "unknown" (t "There is no detailed terrain data for this area, so the app can't look for a line here.")
+             "far"     (t "The next path is too far away.")
+             "no-path" (t "The app found no path nearby that leads on.")
+             (t "In the way: {0}." (str/join ", " names)))]
+       (when (and more (not= more allowed))
+         [:button.btn-ink {:type "button" :on {:click [[:route :pathless more]]}} (t "Allow this")])])))
 
 (defn- need-card
   "Asks before roads are downloaded, and shows how far that is."
@@ -136,7 +199,10 @@
           (beeline s (page/blocked s))))])))
 
 (defn- problem [{:keys [error way?] :as s}]
-  (when error [:div.route-error {:replicant/key "error" :role "alert"} error (when way? (beeline s (page/blocked s)))]))
+  (when error
+    (list [:div.route-error {:replicant/key "error" :role "alert"} error (when way? (beeline s (page/blocked s)))]
+          (when (and way? (= "draw" (:tab s "draw")) (page/could-leave? s))
+            (leave-card (t "No path leads there."))))))
 
 (defn- peaks-card
   "Says that the summits of this area aren't here."
@@ -212,12 +278,33 @@
 
 (def ^:private climb-levels [[1 (tk "Avoid climbs")] [0 (tk "Normal")] [2 (tk "Seek climbs")]])
 
+(def ^:private yes-no [[false (tk "Avoid")] [true (tk "Allow")]])
+
+(defn- pathless-prefs
+  "The switch for parts without a path, and what they may cross."
+  [{:keys [sport pathless]}]
+  (when (route/on-foot? sport)
+    (list
+     (pick (t "Parts without a path") (boolean pathless) [[false (tk "Off")] [true (tk "On")]] [:route :wild])
+     (when pathless
+       (let [{:keys [slope climb glacier scree bush alpine zones]} pathless]
+         [:details.route-wilds {:replicant/key "wilds"}
+          [:summary (t "What these parts may cross") " " [:span.sub (t "up to {0}°" slope)]]
+          (pick (t "Steepest ground") slope (mapv #(vector % (str % "°")) route/slopes) [:route :allow :slope])
+          (pick (t "Rock") climb [[0 (tk "No climbing")] [1 (tk "Scrambling")] [2 (tk "Rock climbing")]]
+                [:route :allow :climb])
+          (pick (t "Glaciers") glacier yes-no [:route :allow :glacier])
+          (pick (t "Scree") scree yes-no [:route :allow :scree])
+          (pick (t "Dense bushes") bush yes-no [:route :allow :bush])
+          (pick (t "Alpine paths (T4 and harder)") alpine yes-no [:route :allow :alpine])
+          (pick (t "Wildlife rest zones (Switzerland)") (not zones) yes-no [:route :allow-zones])])))))
+
 (defn- draw-tab [{:keys [history need error climbing?] :as s}]
   (let [{:keys [sport pref climbs explore]} (:now history) [label steps] (preferences sport)]
     [:div.route-tab {:replicant/key "draw"}
      (need-card s)
      (problem s)
-     (when-not (or (seq need) (and error (not (:found s)))) (list (numbers s) (off-card s)))
+     (when-not (or (seq need) (and error (not (:found s)))) (list (numbers s) (off-card s) (blocked-card s)))
      (peaks-card s)
      (offer-card s)
      (section-card s)
@@ -230,7 +317,8 @@
         (pick (t label) pref (map-indexed vector steps) [:route :pref])
         (pick (t "Climbing") climbs climb-levels [:route :climbs])
         (pick (t "Roads and paths you know") (boolean explore) [[false (tk "Any")] [true (tk "Prefer new ones")]]
-              [:route :explore])])]))
+              [:route :explore])
+        (pathless-prefs (:now history))])]))
 
 ;; ---------------------------------------------------------------------------
 ;; Round trips and saved routes

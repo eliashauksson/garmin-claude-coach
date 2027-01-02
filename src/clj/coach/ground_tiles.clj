@@ -19,7 +19,8 @@
            (java.nio ByteBuffer ByteOrder)
            (java.time Duration)
            (java.util Arrays)
-           (java.util.concurrent ExecutionException ExecutorService Executors Future Future$State Semaphore ThreadFactory)
+           (java.util.concurrent ExecutionException Executors ExecutorService Future Future$State Semaphore
+                                 ThreadFactory)
            (java.util.zip GZIPInputStream)))
 
 (set! *warn-on-reflection* true)
@@ -59,7 +60,8 @@
                                (throw (ex-info "Not a vector tile." {})))]))))))
 
 (defn- text [^ByteBuffer b] (let [a (byte-array (.remaining b))] (.get (.duplicate b) a) (String. a "UTF-8")))
-(defn- numbers [^ByteBuffer b] (let [b (.duplicate b)] (loop [out []] (if (.hasRemaining b) (recur (conj out (varint b))) out))))
+(defn- numbers [^ByteBuffer b]
+  (let [b (.duplicate b)] (loop [out []] (if (.hasRemaining b) (recur (conj out (varint b))) out))))
 
 (defn- shape
   "The lines or rings of a geometry: [[[x y] …] …]."
@@ -74,7 +76,9 @@
             (1 2) (let [move? (= 1 (bit-and (long command) 7))
                         [x y out] (reduce (fn [[x y out] [dx dy]]
                                             (let [x (+ (long x) (long (signed dx))) y (+ (long y) (long (signed dy)))]
-                                              [x y (if move? (conj out [[x y]]) (update out (dec (count out)) conj [x y]))]))
+                                              [x y (if move?
+                                                     (conj out [[x y]])
+                                                     (update out (dec (count out)) conj [x y]))]))
                                           [x y out] (partition 2 (take (* 2 n) more)))]
                     (recur (drop (* 2 n) more) (long x) (long y) out))
             (throw (ex-info "Not a vector tile." {}))))))))
@@ -256,7 +260,9 @@
   ^Future [k f]
   (locking kept
     (let [[^Future old] (@kept k)
-          job (if (and old (not (and (.isDone old) (= Future$State/FAILED (.state old))))) old (.submit loaders ^Callable f))]
+          job (if (and old (not (and (.isDone old) (= Future$State/FAILED (.state old)))))
+                old
+                (.submit loaders ^Callable f))]
       (when (>= (count @kept) most-kept)
         (swap! kept #(into {} (drop (quot most-kept 4) (sort-by (comp second val) %)))))
       (swap! kept assoc k [job (System/nanoTime)])
@@ -270,9 +276,11 @@
 
 (defn- map-tile [x y]
   (let [url (had (kept! [:url (quot (System/currentTimeMillis) 86400000)] tiles-url))]
-    (if-let [data (body (-> url (str/replace "{z}" (str map-zoom)) (str/replace "{x}" (str x)) (str/replace "{y}" (str y))))]
+    (if-let [data (body (reduce-kv #(str/replace %1 %2 (str %3)) url {"{z}" map-zoom "{x}" x "{y}" y}))]
       (layers data #{"landcover" "building" "water" "waterway" "transportation"})
       {})))
+
+(defn- zones-at [box] (apply format zones-url box))
 
 (defn- in-switzerland? [[west south east north]] (and (< west 10.5) (> east 5.9) (< south 47.9) (> north 45.8)))
 
@@ -289,7 +297,8 @@
   [x y]
   (let [b (box zones-zoom x y)]
     (when (in-switzerland? b)
-      (for [{:strs [geometry properties]} (get (json/read-str (String. (body (apply format zones-url b)) "UTF-8")) "results")
+      (for [{:strs [geometry properties]} (get (json/read-str (String. (body (zones-at b)) "UTF-8"))
+                                                       "results")
             :let [{:strs [type coordinates]} geometry]
             polygon (case type "Polygon" [coordinates] "MultiPolygon" coordinates nil)]
         {:period (get properties "schutzzeit") :rings polygon}))))
@@ -329,7 +338,9 @@
                   (steepness hs terrain/tile-size 0 0 terrain/tile-size m n)
                   (when-let [hs (tile (dec pathless/zoom) mx my)]
                     (update (steepness hs terrain/tile-size (* half (mod x 2)) (* half (mod y 2)) half (* 2 m) n) :steep
-                            (fn [^floats s] (dotimes [i (alength s)] (aset s i (float (+ coarse-allowance (aget s i))))) s))))]
+                            (fn [^floats s]
+                              (dotimes [i (alength s)] (aset s i (float (+ coarse-allowance (aget s i)))))
+                              s))))]
     (when heights
       (let [{:keys [^bytes ground ^bytes flags]} (had ground)
             quarter (fn [^bytes all]
