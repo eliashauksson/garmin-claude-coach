@@ -101,6 +101,8 @@
     (is (= [0 0 8 8] (kinds [0 1 2 3] [[1 paved] [1 gravel] [3 main]])) "at a point on the way")
     (is (= [1 1 1] (kinds [0 1 0] [[0 paved] [0 gravel]])) "before a round trip on one kind of way")
     (is (= [0 0 0 8 8] (kinds [0 1 0 2 3] [[0 paved] [3 main]])) "a loop back to the start has a length")
+    (is (= [0 0 0 1 1 8] (kinds [0 1 0 2 0 3] [[0 paved] [0 gravel] [3 main]])) "two such loops")
+    (is (= [1 1 1 8] (kinds [0 1 0 3] [[0 paved] [0 gravel] [3 main]])) "none, then a loop")
     (is (= [0 0 0 0 8] (kinds [0 1 2 1 3] [[1 paved] [1 paved] [3 main]])) "and so has one on the way")))
 
 (deftest distance-and-ground

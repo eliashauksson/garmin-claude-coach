@@ -63,14 +63,17 @@
 (defn- next-piece
   "The first of `ends` from `i` on that has a length, for a line that stands at the first of `ahead`. A piece may end
   where it begins: when the line starts on a point of the map, or at a point set on the way. One that goes round and
-  comes back has a length: the piece after it ends later still."
+  comes back has a length, so as many of the pieces that end here stay as the line is here again before the piece
+  after them ends. The last piece always stays."
   [ends i ahead]
   (let [here  (first ahead)
-        until (fn [end] (count (take-while #(not= end %) (rest ahead))))]
-    (if (and (< i (dec (count ends))) (= here (pop (ends i)))
-             (<= (until (pop (ends (inc i)))) (until here)))
-      (recur ends (inc i) ahead)
-      i)))
+        place pop
+        n     (count (take-while #(= here (place %)) (subvec ends (min i (count ends)))))]
+    (if (zero? n)
+      i
+      (let [after (some-> (get ends (+ i n)) place)
+            again (count (filter #(= here %) (take-while #(not= after %) (rest ahead))))]
+        (min (+ i (max 0 (- n again))) (dec (count ends)))))))
 
 (defn line
   "The line of BRouter's GeoJSON answer (keys as strings). Its `messages` are the pieces between two changes of the

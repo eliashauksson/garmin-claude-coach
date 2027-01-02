@@ -140,7 +140,7 @@
 ;; ---------------------------------------------------------------------------
 ;; Data
 
-(declare load-route! on-hash! refresh! load-layout! poll-sync! enter-setup! begin-with-setup!)
+(declare load-route! on-hash! to-metric! refresh! load-layout! poll-sync! enter-setup! begin-with-setup!)
 
 (defn fetch! [url & [{:keys [force]}]]
   (when (or force (not (contains? (:data @state) url)))
@@ -985,6 +985,7 @@
    :cal-jump          (fn [[d]] (calendar/jump! state fetch! d))
    :cal-month         (fn [[m]] (calendar/jump! state fetch! (calendar/month-monday m)))
    :scroll-to         scroll-to!
+   :to-metric         (fn [args] (to-metric! args))
    :scroll-top        (fn [_] (js/window.scrollTo 0 0))
    :back              back!
    :route             route-page/handle
@@ -1162,6 +1163,13 @@
     (update :ui (fn [ui]
                   (-> (apply dissoc ui :heat-next (keys heatmap/defaults))
                       (merge (:heat-next ui)))))))
+
+(defn- to-metric!
+  "Goes to an entry of the Metrics page from another one. The route changes before the browser says so: the entry has to
+  be on the page to scroll to it (a search can hide it), and the one before must not scroll to itself."
+  [[id]]
+  (swap! state enter-route (parse-route (str "#/metrics?m=" id)))
+  (scroll-to! [(str "m-" id)]))
 
 (defn on-hash! []
   (let [before (get-in @state [:route :page])
