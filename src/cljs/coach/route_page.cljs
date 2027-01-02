@@ -22,7 +22,8 @@
 (defonce ^:private state (atom (atom {}))) ; the app's state, from `install!`
 
 (defn- now "The builder's state." [] (:routes @@state))
-(defn- set-now! [f & args] (swap! @state update :routes #(sheet/brought-back % (apply f % args))))
+(declare off-road)
+(defn- set-now! [f & args] (swap! @state update :routes #(sheet/brought-back % (apply f % args) off-road)))
 
 (defn- phone? [] (.-matches (js/matchMedia "(max-width: 760px)")))
 
@@ -174,6 +175,9 @@
     (when (and line (not loops) (= (:points question) points))
       (when-let [[i m] (route/off-the-way points line vias)]
         [[(if (and (zero? i) (not closed)) 1 i)] m]))))
+
+(defn- off-road "The point `off-way` is about, or nil." [s]
+  (when-let [[is] (off-way s)] (nth (:points (:now (:history s))) (peek is))))
 
 (defn- beeline! [is]
   (set-now! assoc :straight? true)

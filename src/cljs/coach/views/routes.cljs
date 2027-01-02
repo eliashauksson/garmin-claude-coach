@@ -505,8 +505,8 @@
                                             (when (> (js/Math.abs d) 24)
                                               (vreset! swiped? true)
                                               (page/handle [:handle (if (pos? d) :down :up)])))))
-    (.addEventListener node "click" (fn [_]
-                                      (when-not @swiped? (page/handle [:handle :tap]))
+    (.addEventListener node "click" (fn [^js e] ; its detail is 0 when it came from a key
+                                      (when-not @swiped? (page/handle [:handle (if (zero? (.-detail e)) :next :tap)]))
                                       (vreset! swiped? false)))))
 
 (defn- panel [{:keys [tab low? away? history naming sending sharing-panel] :as s}]
