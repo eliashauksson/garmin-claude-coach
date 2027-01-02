@@ -1018,4 +1018,5 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
     all surfaces match the engine's own messages. The old code got 4 of the 90 routes wrong.
 - Suggested loops on a phone (direct, 2027-01-02, the user's report on v1.34.1). Since a tap on the grey bar hides the planner, only an unexplained swipe led to "Save route", and after it the loops stood below all
   settings. Now the folded planner shows "Save route" as soon as there is a route, under loops also "Details" (the loop's figures and profile under Draw, `route-sheet/opened`), and unfolded the loops come first.
+  The review found four faults in the fix, all mended: among them a later loop that could take the place of the one being saved.
   Tests seen failing with the rules broken; every button tapped in Chromium at phone size with made-up loops. Not checked: a real phone, Safari.

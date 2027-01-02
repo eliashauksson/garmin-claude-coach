@@ -70,9 +70,21 @@
 
 (deftest a-suggested-loop-is-opened
   (let [loops {:run 1 :on 90 :busy? true :shown [{:direction 90}]}]
-    (is (= {:tab "draw" :low? true :away? false :loops (assoc loops :picked? true)}
-           (sheet/opened {:tab "loop" :low? false :away? false :loops loops})) "the list and the choice stay")
-    (is (not (contains? (sheet/opened {:tab "loop"}) :loops)))))
+    (is (= {:tab "draw" :low? true :away? false :fit 4 :loops (assoc loops :picked? true)}
+           (sheet/opened {:tab "loop" :low? false :away? false :fit 3 :loops loops})) "the list and the choice stay")
+    (testing "what is on the map before a loop is found is no choice"
+      (is (= {:loops {:run 1 :busy? true :shown []}} (sheet/chosen {:loops {:run 1 :busy? true :shown []}})))
+      (is (= {} (sheet/chosen {}))))))
+
+(deftest a-search-that-can-t-go-on
+  (let [s {:loops {:run 1 :on 90 :busy? true :shown [{:direction 90}]}}]
+    (is (sheet/searching? s 1))
+    (is (not (sheet/searching? s 2)))
+    (is (= {:need [1] :again :loops :loops nil} (sheet/search-over s {:need [1] :again :loops})))
+    (let [over (sheet/search-over (sheet/chosen s) {:need [1] :again :loops})]
+      (is (nil? (:need over)) "a chosen loop isn't taken away")
+      (is (= [[{:direction 90}] 90 false] ((juxt :shown :on :busy?) (:loops over))))
+      (is (not (sheet/searching? over 1))))))
 
 (deftest a-folded-panel-can-save
   (let [css    (slurp (io/resource "public/css/app.css"))

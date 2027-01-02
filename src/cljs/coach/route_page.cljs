@@ -347,7 +347,7 @@
   (let [{:keys [history km direction purpose only-new?]} (now)
         {:keys [points sport pref climbs]} (:now history)
         run  (random-uuid)
-        same? #(= run (:run (:loops (now))))
+        same? #(sheet/searching? (now) run)
         ask  (fn ask [left]
                (when (same?)
                  (if-let [[d & more] (seq left)]
@@ -357,8 +357,8 @@
                        (.then (fn [{:keys [need loop no_peaks]}]
                                 (when (same?)
                                   (cond
-                                    need     (set-now! assoc :need need :again :loops :loops nil)
-                                    no_peaks (set-now! assoc :no-peaks? true :loops nil)
+                                    need     (set-now! sheet/search-over {:need need :again :loops})
+                                    no_peaks (set-now! sheet/search-over {:no-peaks? true})
                                     :else
                                     (do
                                       (set-now! update :loops with-loop
@@ -369,7 +369,7 @@
                                         ;; the one on the map is always one of the list
                                         (when (and (seq shown) (not-any? #(= on (:direction %)) shown)) (show-loop! 0)))
                                       (ask more))))))
-                       (.catch (fn [e] (when (same?) (set-now! assoc :error (.-message e) :loops nil)))))
+                       (.catch (fn [e] (when (same?) (set-now! sheet/search-over {:error (.-message e)})))))
                    ;; the last of those under way ends it
                    (set-now! (fn [s]
                                (let [open (dec (:open (:loops s)))]
@@ -527,7 +527,9 @@
 (defn- panel! [& kvs] (set-now! update :sharing-panel (fn [p] (when p (apply assoc p kvs)))))
 
 (defn- sharing! []
-  (set-now! #(if (:sharing-panel %) (dissoc % :sharing-panel) (-> % (dissoc :sending) (assoc :sharing-panel {})))))
+  (set-now! #(if (:sharing-panel %)
+               (dissoc % :sharing-panel)
+               (-> (sheet/chosen %) (dissoc :sending) (assoc :sharing-panel {})))))
 
 (defn- linking!
   "Runs `f`, a promise that makes or ends a link and gives the new list of routes. Closing the panel doesn't forget
@@ -584,7 +586,7 @@
   (let [{:keys [sending] :as s} (now)
         id (or id (saved-id s))]
     (cond
-      (nil? id)            (set-now! assoc :naming {:id nil :value (title s) :then :send})
+      (nil? id)            (set-now! #(assoc (sheet/chosen %) :naming {:id nil :value (title s) :then :send}))
       (= id (:id sending)) (when-not (:busy sending) (set-now! dissoc :sending))
       (:busy sending)      nil
       :else                (set-now! #(-> % (dissoc :sharing-panel) (assoc :sending {:id id}))))))
@@ -661,7 +663,7 @@
    :menu      #(set-now! update :menu? not)
    :ground    (fn [v] (set-now! assoc :ground v))
    :download  download!
-   :name      (fn [id value] (set-now! assoc :naming {:id id :value value}))
+   :name      (fn [id value] (set-now! #(-> (if id % (sheet/chosen %)) (assoc :naming {:id id :value value}))))
    :name-text (fn [v] (set-now! assoc-in [:naming :value] v))
    :name-stop #(set-now! dissoc :naming)
    :name-save save-name!

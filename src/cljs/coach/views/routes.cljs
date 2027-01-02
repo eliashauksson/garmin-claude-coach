@@ -509,7 +509,7 @@
                                       (when-not @swiped? (page/handle [:handle (if (zero? (.-detail e)) :next :tap)]))
                                       (vreset! swiped? false)))))
 
-(defn- panel [{:keys [tab low? away? history naming sending sharing-panel] :as s}]
+(defn- panel [{:keys [tab low? away? history naming sending sharing-panel loops] :as s}]
   (let [tab (or tab "draw")]
     [:section.route-panel {:class (remove nil? [tab (when low? "low") (when away? "away")
                                                 (when (and naming (not (:id naming))) "naming")])
@@ -532,6 +532,8 @@
        (and naming (not (:id naming))) (name-form s)
        (and sending (= (:id sending) (page/saved-id s))) (send-panel s (:id sending))
        (and sharing-panel (page/current? s)) (share-panel s)
+       ;; folded for loops of which none is found yet: what is on the map is still the route from before
+       (and low? (= "loop" tab) (:busy? loops) (empty? (:shown loops))) nil
        :else
        [:div.route-acts
         (when (page/changed-route s)
@@ -541,7 +543,7 @@
         [:button {:replicant/key "save" :type "button" :data-save "" :class (if (page/changed-route s) "btn" "btn-ink")
                   :disabled (not (page/current? s)) :on {:click [[:route :name nil (page/title s)]]}}
          (if (draft/origin (:now history) (:saved s)) (t "Save as new") (t "Save route"))]
-        (when (= "loop" tab) ; only where the panel is folded on a phone (app.css)
+        (when (and (= "loop" tab) (seq (:shown loops))) ; only where the panel is folded on a phone (app.css)
           [:button.btn.route-details {:replicant/key "details" :type "button" :disabled (not (page/current? s))
                                       :on {:click [[:route :details]]}} (t "Details")])
         [:button.btn {:type "button" :disabled (not (page/current? s)) :on {:click [[:route :sharing]]}} (t "Share route")]
