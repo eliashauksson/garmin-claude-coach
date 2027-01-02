@@ -1019,4 +1019,5 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
 - Ski days by run and lift (direct, 2027-01-02, the user's wish): resort skiing and snowboarding show runs and lifts instead of kilometres, ski tours climbs and runs (`coach.snow`), and the activity's map draws
   them in two colours. Under Looking back, days with lifts don't count in distance and climbing unless a switch there is on (the user: the whole day, not only the lift rides); their time does. The year in review
   and Trends are unchanged. Checked against Garmin's own lift list on six real resort days: 67 of 69 lifts agree, two short ones are joined to the lift beside them.
+  `/code-review medium` found five faults, all mended, among them a short practice lift that broke the page. Looked at in Chromium on made-up data. Not checked: a real phone, Safari.
   Claude wrote the texts, as the cloud session has no Codex.

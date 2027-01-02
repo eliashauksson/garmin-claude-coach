@@ -656,10 +656,7 @@
           :start start :sec sec :hr hr :up (repeats/gain line stretch)
           :place (some-> place (select-keys [:id :kind :name :map_name :same_name :distance_m]))})))
 
-(defn- split-length [sport] (case (sport/family sport) "bike" 5000 ("run" "hike") 1000
-                            ;; its ways up and down instead (`snow/parts`), cross-country skiing has none
-                            "ski" (when-not (sport/up-by sport) 1000)
-                            nil))
+(defn- split-length [sport] (case (sport/family sport) "bike" 5000 ("run" "hike" "ski") 1000 nil))
 
 (def ^:private sessions-shown 5)
 
@@ -699,16 +696,19 @@
             since   (str (.minusYears (java.time.LocalDate/parse date) 1))
             similar (efforts/similar a family since (resting-hr ds date))
             laps    (let [ls (db/load-laps ds id)] (when-not (laps/automatic? ls) ls))
-            session (laps/session laps)]
+            session (laps/session laps)
+            parts   (snow/parts sport stream)
+            ;; on skis the ways up and down instead, where the heights tell them
+            split-m (when-not parts (split-length sport))]
         {:updating (updating?)
          :standing (mapv (fn [s] (update s :beaten #(some-> % :activity brief)))
                          (efforts/standing (first (filter #(= id (:id %)) family)) family (left-out ds)))
          :places   places
          :similar  similar
          :year     (year-so-far a all)
-         :split_m  (split-length sport)
-         :splits   (some->> (split-length sport) (efforts/splits stream))
-         :parts    (snow/parts sport stream)
+         :split_m  split-m
+         :splits   (some->> split-m (efforts/splits stream))
+         :parts    parts
          :climbs   (when line (climbs-of line dist-at places))
          :laps     (laps/marked laps)
          :session  session

@@ -57,6 +57,32 @@
     (is (= ["lift" "run" "lift" "run"]
            (map :kind (snow/parts "resort_skiing" (day [[200 900 300] [100 900 -200] [60 200 40] [100 900 -140]])))))))
 
+(deftest a-dip-in-a-way-up-stays-in-it
+  (testing "a rise of 32 m, almost all of it down again, and on up: one lift from the first rise on"
+    (let [s (day [[600 900 -300] [600 90 32] [600 90 -28.5] [600 900 396.5]])
+          [run lift & more] (snow/parts "resort_skiing" s)]
+      (is (= ["run" "lift" nil] [(:kind run) (:kind lift) more]))
+      (is (near? (:start lift) 660 30))
+      (is (near? (:up lift) 428.5 10))))
+  (testing "laps on a short practice lift"
+    (let [ps (snow/parts "resort_skiing"
+                         (day [[100 500 -100] [60 90 34] [60 90 -29] [60 90 30] [60 90 -35] [300 900 200]]))]
+      (is (= ["run" "lift" "run" "lift"] (map :kind ps)))
+      (is (every? #(pos? (:span %)) ps)))))
+
+(deftest a-step-of-the-altimeter-is-no-lift
+  (let [stepped (fn [h] (into (subvec h 0 300) (map #(+ % 35) (subvec h 300))))
+        s       (update (day [[600 4000 -400]]) :alt stepped)]
+    (is (= ["run"] (map :kind (snow/parts "resort_skiing" s)))))
+  (testing "a fast cable car is one: 10 m up a second"
+    (is (= ["lift" "run"] (map :kind (snow/parts "resort_skiing" (day [[60 700 600] [600 4000 -600]])))))))
+
+(deftest missing-distances-are-no-pause
+  (let [holed (fn [d] (vec (concat (subvec d 0 60) (repeat 180 nil) (subvec d 240))))
+        s     (update (day [[300 1500 400] [250 2500 -400]]) :dist holed)
+        lift (first (snow/parts "resort_skiing" s))]
+    (is (near? (:sec lift) 297 6))))
+
 (deftest a-paused-watch-adds-no-time
   (let [[_ run] (snow/parts "resort_skiing" (day [[300 1500 400] [100 1000 -200] [:pause 3600] [100 1000 -200]]))]
     (is (near? (:sec run) 200 6))

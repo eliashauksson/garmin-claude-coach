@@ -516,5 +516,8 @@
         (is (= ["run" "lift" "run"] (map :kind (:parts r))))
         (is (nil? (:splits r)))
         (is (nil? (:split_m r))))
+      (testing ", but kilometres when no height was recorded"
+        (db/save-stream! ds 4 (dissoc (db/load-stream ds 4) :alt) nil)
+        (is (seq (:splits (looking-back/compared ds 4)))))
       (is (nil? (:parts (looking-back/compared ds 3))))
       (is (seq (:splits (looking-back/compared ds 3)))))))

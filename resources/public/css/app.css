@@ -1600,7 +1600,8 @@ nav.seg a.on { background: var(--ink); color: var(--on-ink); }
 .motion-credit { position: absolute; right: 20px; bottom: 0; z-index: 1; font-size: 11px; color: var(--text-3); }
 .motion-credit a { color: inherit; }
 /* --- Flyover of an activity (views/flyover.cljs), on the year in review's dark screen ----------------------- */
-.map-actions { display: flex; justify-content: flex-end; margin-top: 12px; }
+.map-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.map-actions .pills { margin-right: auto; }
 .map-actions a { text-decoration: none; }
 .flyover { display: flex; flex-direction: column; gap: 10px; padding: max(8px, env(safe-area-inset-top)) 16px max(14px, env(safe-area-inset-bottom)); }
 .flyover-top { display: flex; align-items: center; justify-content: space-between; }

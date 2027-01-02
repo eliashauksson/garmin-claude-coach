@@ -98,8 +98,8 @@
       [:span.map-switch {:aria-hidden "true"}]
       [:span (t "Count ski days with lifts")]]
      [:div.sub (if on?
-                 (t "Their distance and climbing, lift rides included, count on Looking back.")
-                 (t "Their distance and climbing don't count on Looking back. Their time does."))]]))
+                 (t "Their distance and climbing, lift rides included, count in Looking back.")
+                 (t "Their distance and climbing don't count in Looking back. Their time does."))]]))
 
 (defn thumbnail
   "A track (an encoded line) as a small drawing in its sport's colour, an empty box without one."
