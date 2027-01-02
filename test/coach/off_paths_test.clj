@@ -9,7 +9,8 @@
 
 (def ^:private lat "Of the path." 46.5)
 (def ^:private n (pathless/per-block lat))
-(def ^:private path-row (long (Math/floor (* n (/ (second (terrain/world-px pathless/zoom lat 8.0)) terrain/tile-size)))))
+(def ^:private path-row
+  (long (Math/floor (* n (/ (second (terrain/world-px pathless/zoom lat 8.0)) terrain/tile-size)))))
 (defn- metres-east [m] (+ 8.0 (/ m (* 111195 (Math/cos (Math/toRadians lat))))))
 (defn- place [east north] [(metres-east east) (+ lat (/ north 111195.0))])
 
@@ -98,14 +99,16 @@
     (is (nil? (:blocked (way rock points {:climb 1}))) "scrambling opens it"))
   (testing "a rest zone with its days"
     (is (= ["01.12. - 20.04."]
-           (-> (way #(when (<= 100 % 140) {:flags 8}) [(place 0 0) (place 500 300)]) :blocked first :why first :periods))))
+           (-> (way #(when (<= 100 % 140) {:flags 8}) [(place 0 0) (place 500 300)])
+               :blocked first :why first :periods))))
   (testing "no terrain"
     (reset! asked [])
     (with-redefs [ground-tiles/blocks (fn [& _] (constantly nil))]
       (is (= [{:why :unknown}]
              (-> (off-paths/way engine [(place 0 0) (place 500 300)] route/allowed-at-first) :blocked first :why)))))
   (testing "no way on along the paths, and none over the ground either"
-    (let [{:keys [line blocked]} (way #(when (<= 100 % 140) {:ground 7}) [(place 0 0) (place 500 300)] {} (constantly :no-way))]
+    (let [{:keys [line blocked]} (way #(when (<= 100 % 140) {:ground 7})
+                                      [(place 0 0) (place 500 300)] {} (constantly :no-way))]
       (is (nil? line))
       (is (seq blocked)))))
 

@@ -60,7 +60,8 @@
         wall (fn [x y] (when (and (<= 39 x 41) (not (<= (dec gap) y (inc gap)))) {:steep 80.0 :ground :rock}))
         l    (line (explored wall allowed))]
     (is (some (fn [[x y]] (and (= 40 x) (<= (abs (- y gap)) 1))) (squares-of l)))
-    ;; twice 20 squares to the side and 20 on, at best in a straight line, at worst with the corners of sixteen directions
+    ;; twice 20 squares to the side and 20 on, at best in a straight line, at worst with the corners of
+    ;; sixteen directions
     (is (<= (* 0.98 2 (Math/hypot 20 19) cell) (length l) (* 1.1 2 (Math/hypot 20 20) cell)))))
 
 (deftest around-a-lake
@@ -130,7 +131,8 @@
   ;; a ramp that rises by half a square's width each square
   (let [ramp  (fn [x _] {:h (+ 1000.0 (* 0.5 cell x)) :steep 20.0})
         cost  (fn [opts]
-                (let [found (pathless/explore area (ground ramp) (apply at from) (conj (apply at to) (+ 1000 (* 30 cell)))
+                (let [found (pathless/explore area (ground ramp) (apply at from)
+                                              (conj (apply at to) (+ 1000 (* 30 cell)))
                                               allowed (merge {:direct? true} opts))]
                   (pathless/cost-at found (pathless/goal found))))
         d     (* 40 cell) dz (* 20 cell)]

@@ -306,8 +306,10 @@
 
 (deftest says-where-there-is-no-path
   (let [html (fn [figures] (site/page "en" "https://a.b/r/x" "/r/x"
-                                      {:name "Wild" :sport "hike" :line [[7.0 46.0 500.0 2] [7.0 46.01 500.0 (+ 17 (* 32 38))]]
-                                       :figures (merge {:distance 1112 :up 0 :down 0 :high 500 :ground [0 0 0 0 1112]} figures)}))
+                                      {:name "Wild" :sport "hike"
+                                       :line [[7.0 46.0 500.0 2] [7.0 46.01 500.0 (+ 17 (* 32 38))]]
+                                       :figures (merge {:distance 1112 :up 0 :down 0 :high 500
+                                                        :ground [0 0 0 0 1112]} figures)}))
         off  {:metres 1112 :glacier 0 :scree 0 :rock 0 :steepest 38}]
     (is (not (str/includes? (html {}) "class=\"wild\"")) "a route saved before there were such parts")
     (let [page (html {:off_path off})]

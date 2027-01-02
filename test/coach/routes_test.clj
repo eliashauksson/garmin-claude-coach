@@ -819,7 +819,8 @@
   "Blocks of level grass at 500 m with that path, and a wall of rock along 7.0015° if `steep`."
   [steep]
   (fn [n _ _]
-    (let [column (fn [lon] (long (Math/floor (* n (/ (first (terrain/world-px pathless/zoom 46.0 lon)) terrain/tile-size)))))
+    (let [column (fn [lon]
+                   (long (Math/floor (* n (/ (first (terrain/world-px pathless/zoom 46.0 lon)) terrain/tile-size)))))
           path (column 7.0) wall (column 7.0015)]
       (fn [[bx _]]
         (let [xs (vec (for [_ (range n) x (range n)] (+ x (* n bx)))) each (fn [f] (map f xs))
@@ -867,12 +868,14 @@
             (is (= [1] (grounds (:line (open id)))))))
         (testing "a changed section crosses the same ground"
           (let [line (:line (find (assoc hike :points [[7.0 46.0] [7.0 46.1]] :pathless allowed)))
-                new  (second (send :post "/section" (assoc hike :points [[7.0 46.0] [7.0 46.1]] :pathless allowed :line line
+                new  (second (send :post "/section" (assoc hike :points [[7.0 46.0] [7.0 46.1]]
+                                                           :pathless allowed :line line
                                                            :marks [4000 7000] :through [meadow])))]
             (is (= [1 4 1] (grounds (:line new))))
             (is (some #(= meadow (vec (take 2 %))) (:line new)))
             (testing "and its line can be sent back"
-              (is (= 200 (first (send :post "/section" (assoc hike :points (:points new) :pathless allowed :edit (:edit new)
+              (is (= 200 (first (send :post "/section" (assoc hike :points (:points new)
+                                                              :pathless allowed :edit (:edit new)
                                                               :line (:line new) :marks [1000 2000] :only true))))))))
         (testing "a summit without a path"
           (area!)

@@ -4,8 +4,9 @@
   ways the athlete hasn't been on are preferred, `:pathless` what parts without a path may cross
   (coach.route/allowed-at-first), missing while there are none and false when the athlete doesn't want any;
   its points are [lon lat], a closed one ends where it starts. A point [lon lat true] is reached in a straight line from
-  the one before it, whatever is there; the start of a round trip so from the last one. `:edit` names a way that isn't simply the engine's through these points: one with a
-  section changed (coach.routes/section!) or a saved one (`saved-edit`). With other points it means nothing."
+  the one before it, whatever is there; the start of a round trip so from the last one.
+  `:edit` names a way that isn't simply the engine's through these points: one with a section changed
+  (coach.routes/section!) or a saved one (`saved-edit`). With other points it means nothing."
   (:require [coach.route :as route]))
 
 (def max-points "As many points as the server takes (coach.routes)." 50)

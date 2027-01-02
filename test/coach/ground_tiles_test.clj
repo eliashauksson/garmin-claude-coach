@@ -25,7 +25,8 @@
   (let [classes (distinct (map second features))]
     (part 3 (concat (text 1 title)
                     (mapcat (fn [[kind class places]]
-                              (part 2 (concat (part 2 (concat (varint 0) (varint (.indexOf ^java.util.List (vec classes) class))))
+                              (part 2 (concat (part 2 (concat (varint 0)
+                                                              (varint (.indexOf ^java.util.List (vec classes) class))))
                                               (varint (* 8 3)) (varint kind)
                                               (part 4 (geometry kind places)))))
                             features)
@@ -42,9 +43,11 @@
                      (layer "transportation" [[2 "path" [[100 200] [90 4000]]] [2 "rail" [[-50 300] [5000 300]]]]))
         wanted #{"water" "transportation"}
         read   (ground-tiles/layers data wanted)]
-    (is (= {"water"          {:extent 4096 :features [{:type 3 :tags {"class" "lake"} :shape [(rectangle 0 0 1024 2048)]}]}
+    (is (= {"water"          {:extent 4096
+                              :features [{:type 3 :tags {"class" "lake"} :shape [(rectangle 0 0 1024 2048)]}]}
             "transportation" {:extent 4096 :features [{:type 2 :tags {"class" "path"} :shape [[[100 200] [90 4000]]]}
-                                                      {:type 2 :tags {"class" "rail"} :shape [[[-50 300] [5000 300]]]}]}}
+                                                      {:type 2 :tags {"class" "rail"}
+                                                       :shape [[[-50 300] [5000 300]]]}]}}
            read))
     (testing "zipped, as the server sends it"
       (let [out (ByteArrayOutputStream.)]
@@ -84,7 +87,8 @@
   (let [side 32 m 2.0
         plane (fn [east south] (float-array (for [y (range side) x (range side)] (* m (+ (* x east) (* y south))))))
         of    (fn [hs n] (ground-tiles/steepness hs side 0 0 side m n))]
-    (doseq [[east south degrees] [[1.0 0.0 45.0] [0.0 (Math/tan (Math/toRadians 30)) 30.0] [0.6 -0.8 45.0] [0.0 0.0 0.0]]
+    (doseq [[east south degrees] [[1.0 0.0 45.0] [0.0 (Math/tan (Math/toRadians 30)) 30.0]
+                                  [0.6 -0.8 45.0] [0.0 0.0 0.0]]
             :let [{:keys [h steep real]} (of (plane east south) 5)]]
       (is (every? #(< (abs (- degrees %)) 0.01) (concat steep real)) (str degrees "°"))
       (is (= 25 (count h))))

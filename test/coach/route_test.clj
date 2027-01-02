@@ -242,7 +242,8 @@
   (let [line [[7.0 46.0 500 2] [7.0 46.01 500 2] [7.0 46.02 500 (+ 17 (* 32 20))] [7.0 46.03 500 (+ 18 (* 32 41))]
               [7.0 46.04 500 (+ 16 (* 32 5))]]
         {:keys [off_path ground seconds]} (route/measure "hike" line)]
-    (is (= {:metres 3336 :glacier 1112 :scree 1112 :rock 0 :steepest 41} (update-vals off_path #(Math/round (double %)))))
+    (is (= {:metres 3336 :glacier 1112 :scree 1112 :rock 0 :steepest 41}
+           (update-vals off_path #(Math/round (double %)))))
     (is (every? #(< (abs %) 25) (map - ground [0 0 1112 0 3336])))
     (is (< (abs (- seconds (/ (+ 1112 (/ 3336 0.7)) (/ 4.8 3.6)))) 15) "4.8 km/h on the path, 0.7 of it without")
     (is (nil? (:off_path (route/measure "hike" (subvec line 0 2)))) "a route on paths has no such figures")))

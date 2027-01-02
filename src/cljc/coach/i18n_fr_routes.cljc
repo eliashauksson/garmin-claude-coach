@@ -129,6 +129,7 @@
    "Steepest spot: {0}°. The app calculated this line from maps and terrain data. Check on site whether you can walk there." "Passage le plus raide : {0}°. L’app a calculé ce tracé à partir de cartes et de données de terrain. Vérifie sur place si tu peux y passer."
    "On a glacier for {0} km" "{0} km sur glacier"
    "The line may cross crevasses. Only go there with the right equipment and experience." "Le tracé peut traverser des crevasses. N’y va qu’avec l’équipement et l’expérience nécessaires."
+   "Allow" "Autoriser"
    "Allow parts without a path? The app then looks for the easiest line over the terrain." "Autoriser des passages sans chemin ? L’app cherche alors le tracé le plus facile à travers le terrain."
    "Stay on paths" "Rester sur les chemins"
    "Your point is {0} m from the nearest path." "Ton point est à {0} m du chemin le plus proche."

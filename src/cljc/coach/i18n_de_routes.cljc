@@ -130,6 +130,7 @@
    "Steepest spot: {0}°. The app calculated this line from maps and terrain data. Check on site whether you can walk there." "Steilste Stelle: {0}°. Die App hat diese Linie aus Karten und Geländedaten berechnet. Prüfe vor Ort, ob du dort gehen kannst."
    "On a glacier for {0} km" "{0} km auf Gletscher"
    "The line may cross crevasses. Only go there with the right equipment and experience." "Die Linie kann über Gletscherspalten führen. Geh dort nur mit der richtigen Ausrüstung und Erfahrung."
+   "Allow" "Erlauben"
    "Allow parts without a path? The app then looks for the easiest line over the terrain." "Abschnitte ohne Weg erlauben? Die App sucht dann die einfachste Linie durchs Gelände."
    "Stay on paths" "Auf Wegen bleiben"
    "Your point is {0} m from the nearest path." "Dein Punkt ist {0} m vom nächsten Weg entfernt."

@@ -88,6 +88,8 @@ ground, reading signs off a map picture (the thin dotted lines checked near the 
   ground. The engine then measures the way to the best three places. A place it can't reach (a station, a via ferrata) is dropped and the search starts again.
 - Rest zones are avoided whatever their period, and the period is shown: the app doesn't know when the route will be walked.
 - Not in the plan: a limit of 6 km and 120 tiles for one search, and the reason with a button when something closes the way.
-- SUMMITS
+- The check on 60 summits near Wengen (ground up to 45°, climbing and glaciers allowed): of the 40 with a line that could be compared, 36 are at most 10 %
+  worse than one search over everything, 1.20 times at worst. Without that comparison and with the app's own limits: 1 to 3 s as a rule, at most 19 s.
+  No new place to leave the paths is looked for after 12 s, which the plan didn't have.
 - Codex was missing (cloud session), so Claude wrote the texts.
 - To check again with real tiles: `/mnt/project-files/pathless/scripts/leave-the-paths.clj` (not in the repository).
