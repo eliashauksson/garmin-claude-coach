@@ -12,6 +12,7 @@
             [coach.route-draft :as draft]
             [coach.route-picture :as route-picture]
             [coach.route-section :as section]
+            [coach.route-sheet :as sheet]
             [coach.ui :as ui]))
 
 (def url "/api/routes")
@@ -21,7 +22,7 @@
 (defonce ^:private state (atom (atom {}))) ; the app's state, from `install!`
 
 (defn- now "The builder's state." [] (:routes @@state))
-(defn- set-now! [f & args] (apply swap! @state update :routes f args))
+(defn- set-now! [f & args] (swap! @state update :routes #(sheet/brought-back % (apply f % args))))
 
 (defn- phone? [] (.-matches (js/matchMedia "(max-width: 760px)")))
 
@@ -638,7 +639,7 @@
                                    (not (:busy (:sending %))) (dissoc :sending)
                                    (:section %) (dissoc :need) ; for the section's new way
                                    true (dissoc :sharing-panel :offer :section))))
-   :low       (fn [v] (set-now! assoc :low? v))
+   :handle    (fn [gesture] (set-now! sheet/moved gesture))
    :km        (fn [v] (wish! #(assoc-in % [:km (:sport (:now (:history %)))] (js/parseInt v 10))))
    :direction (fn [v] (wish! assoc :direction v))
    :suggest   suggest!

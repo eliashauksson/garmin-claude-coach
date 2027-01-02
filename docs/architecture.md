@@ -272,6 +272,7 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   (`circle`, `cut-spurs`, `pick-loops`), GPX. A line is `[lon lat height kind]`; its head comment says what `kind` holds · cljc route-draft: pure, the
   route being drawn with undo and redo; a point `[lon lat true]` is reached in a straight line · cljc route-section: pure, two marks on a route's line:
   another way between them (`redo`) or only what is between them (`keep-only`); what is kept stays the line it was, point for point
+  · cljc route-sheet: pure, how much of the panel a phone shows (all, folded, only its handle) and what brings a panel back that was put away
 - year-tracks: draws the year's GPS tracks on a canvas, without a map (`draw!` takes any 2D context and rectangle: the
   tracks card and the summary's picture)
 - motion-canvas: draws four of the animations (Tangle, Month by month, Layers, One way) on a canvas and plays all five; finished

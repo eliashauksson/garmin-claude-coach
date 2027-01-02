@@ -1008,3 +1008,6 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
 - Three older faults found by the smoke test before v1.34.0 (direct, 2027-01-02). A whole route or section got one surface, and so a wrong time, when the road engine's first piece ended where the line begins
   (`route/line`); a "?" led to the old results after a search in Metrics; Looking back said "Exactly as much" when two years were only the same once rounded, now "About as much". The review found two faults in
   the fix, both mended. Tests for the surfaces and the years, seen failing with the old rules; the "?" in Chromium. Routes saved before keep their surfaces until they are changed. Not checked: the real road engine.
+- The route planner can be put away on a phone (direct, 2027-01-02, the user's wish): a tap on the grey bar leaves only the bar, another brings the panel back as it was; a swipe goes one size further
+  (`coach.route-sheet`). Before, a tap switched between folded and all settings; now a swipe up, or a tap on the tab, opens them. The panel comes back by itself when it has something new to read or answer.
+  Tests seen failing with the rules broken; tapped and swiped in Chromium at phone size with a made-up way. Not checked: a real phone, Safari.
