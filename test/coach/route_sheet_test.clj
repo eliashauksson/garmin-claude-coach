@@ -68,6 +68,22 @@
     (is (:away? (sheet/brought-back (assoc folded :need [1]) (after (assoc folded :need [1]) :tap) :off))
         "putting it away is not undone at once")))
 
+(deftest a-suggested-loop-is-opened
+  (let [loops {:run 1 :on 90 :busy? true :shown [{:direction 90}]}]
+    (is (= {:tab "draw" :low? true :away? false :loops (assoc loops :picked? true)}
+           (sheet/opened {:tab "loop" :low? false :away? false :loops loops})) "the list and the choice stay")
+    (is (not (contains? (sheet/opened {:tab "loop"}) :loops)))))
+
+(deftest a-folded-panel-can-save
+  (let [css    (slurp (io/resource "public/css/app.css"))
+        hidden (second (re-find #"\.route-panel\.low :is\(([^)]*)\)" css))]
+    (is (str/includes? hidden ".route-prefs"))
+    (doseq [shown [".route-acts" ".route-send" ".route-share"]]
+      (is (not (str/includes? hidden shown)) shown))
+    (is (str/includes? css ".route-panel.low.loop > .route-acts > .route-details { display: block;"))
+    (testing "the loops found come first, and no rule for them brings back what is put away"
+      (is (str/includes? css ".route-panel.loop:not(.naming, .away):has(.route-card) > .route-tab { display: contents; }")))))
+
 (deftest only-the-handle-is-left
   (let [css   (slurp (io/resource "public/css/app.css"))
         phone (second (re-find #"(?s)/\* a phone: the panel is a sheet.*?@media \(max-width: 760px\) \{(.*?)\n\}" css))]

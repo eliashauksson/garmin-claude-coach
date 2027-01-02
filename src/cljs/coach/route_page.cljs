@@ -648,6 +648,7 @@
    :direction (fn [v] (wish! assoc :direction v))
    :suggest   suggest!
    :loop      pick-loop!
+   :details   #(set-now! sheet/opened)
    :here      (fn [i] (when (not= i (:here (now))) (set-now! assoc :here i)))
    :fit       #(set-now! update :fit inc)
    :zoom      (fn [by] (set-now! update :zoom + by))

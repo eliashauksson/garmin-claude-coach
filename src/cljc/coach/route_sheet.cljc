@@ -14,6 +14,13 @@
     :down (cond away? s, low? (assoc s :away? true), :else (assoc s :low? true))
     :next (cond away? (assoc s :away? false :low? true), low? (assoc s :low? false), :else (assoc s :away? true))))
 
+(defn opened
+  "The state with the suggested loop on the map opened: its figures and profile under Draw, folded. The list stays, and
+  so does the choice, whatever is still found."
+  [s]
+  (cond-> (assoc s :tab "draw" :low? true :away? false)
+    (:loops s) (assoc-in [:loops :picked?] true)))
+
 (defn- to-answer
   "What the panel has for the athlete to read or answer, {what its value}: with another value it is something new."
   [{:keys [need error no-peaks? offer section loops squares sending sharing-panel saved naming]}]

@@ -538,9 +538,12 @@
           [:button.btn-ink.route-update {:replicant/key "update" :type "button"
                                          :disabled (or (not (page/current? s)) (boolean (:updating? s)))
                                          :on {:click [[:route :update]]}} (t "Update route")])
-        [:button {:replicant/key "save" :type "button" :class (if (page/changed-route s) "btn" "btn-ink")
+        [:button {:replicant/key "save" :type "button" :data-save "" :class (if (page/changed-route s) "btn" "btn-ink")
                   :disabled (not (page/current? s)) :on {:click [[:route :name nil (page/title s)]]}}
          (if (draft/origin (:now history) (:saved s)) (t "Save as new") (t "Save route"))]
+        (when (= "loop" tab) ; only where the panel is folded on a phone (app.css)
+          [:button.btn.route-details {:replicant/key "details" :type "button" :disabled (not (page/current? s))
+                                      :on {:click [[:route :details]]}} (t "Details")])
         [:button.btn {:type "button" :disabled (not (page/current? s)) :on {:click [[:route :sharing]]}} (t "Share route")]
         [:button.btn {:type "button" :disabled (not (page/current? s)) :title (t "Send to device")
                       :aria-label (t "Send to device") :on {:click [[:route :device nil]]}} (ui/nav-icon :send)]])]))
