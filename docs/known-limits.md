@@ -45,6 +45,10 @@ What is accepted as it is, each with its reason. Moved out of `STATUS.md` on 202
   server runs, and restoring a backup brings back links ended since.
 - Route builder: in deep valleys only some directions give a round trip. A surface OpenStreetMap doesn't name is assumed from the kind of way,
   and shown so. A straight line isn't checked for cliffs, water or private ground, and its time counts it as natural ground, a guess.
+- Route builder, parts without a path: a suggestion from map data. It knows no crevasses, rockfall, snow, avalanches, fences or steps of rock narrower than
+  a square of 10 m. Trees and bushes are only as good as OpenStreetMap. Swiss wildlife rest zones are avoided all year, also those that apply in
+  winter only (their dates are shown); other countries' zones aren't known. The search reaches 6 km from a point and 120 map tiles.
+  High glacier peaks (Eiger, Jungfrau, Mönch) got no line in the check, even with everything allowed. A first search takes 1 to 5 s, the longest 39 s.
 - Route builder, "New places": of a very dense heatmap only the 300 km of known ways nearest to the straight lines between the points are avoided.
   A gravel loop of 40 km from a start with very many tracks took 27 to 50 s for all directions, the first ones earlier. A way beside a known road, within 40 m, counts as known.
 - Route builder, "Peaks": a good choice of summits, not always the best. A summit without a mapped way within 75 m is left out.

@@ -224,7 +224,38 @@
   (let [all (for [s (keys route/sports) p (range 3) c (range 3)]
               [(:profile (route/sports s)) (route/setting s p c)])]
     (is (= 36 (count (set all))))
-    (is (= [120 121 122] (map #(route/setting "gravel" 2 %) (range 3))))))
+    (is (= [120 121 122] (map #(route/setting "gravel" 2 %) (range 3))))
+    (is (= [1120 120] (map #(route/setting "trail" 2 0 %) [true false])) "alpine paths")))
+
+(deftest kinds-without-a-path
+  (doseq [[i ground] (map-indexed vector [:open :glacier :scree :rock]) degrees [0 37 90]
+          :let [k (route/off-path-kind ground degrees)]]
+    (is (= (+ 16 i (* 32 degrees)) k))
+    (is (route/valid-kind? k))
+    (is (= [4 false false] [(route/ground-of k) (route/assumed? k) (route/main-road? k)])))
+  (is (every? route/valid-kind? (range 16)))
+  (is (not-any? route/off-path? (range 16)))
+  (is (not-any? route/valid-kind? [-1 20 31 (+ 16 (* 32 91)) 1.5 nil])))
+
+(deftest figures-of-parts-without-a-path
+  ;; 0.01° of a meridian is 1111.95 m: a path, glacier at 20°, scree at 41°, open ground at 5°
+  (let [line [[7.0 46.0 500 2] [7.0 46.01 500 2] [7.0 46.02 500 (+ 17 (* 32 20))] [7.0 46.03 500 (+ 18 (* 32 41))]
+              [7.0 46.04 500 (+ 16 (* 32 5))]]
+        {:keys [off_path ground seconds]} (route/measure "hike" line)]
+    (is (= {:metres 3336 :glacier 1112 :scree 1112 :rock 0 :steepest 41} (update-vals off_path #(Math/round (double %)))))
+    (is (every? #(< (abs %) 25) (map - ground [0 0 1112 0 3336])))
+    (is (< (abs (- seconds (/ (+ 1112 (/ 3336 0.7)) (/ 4.8 3.6)))) 15) "4.8 km/h on the path, 0.7 of it without")
+    (is (nil? (:off_path (route/measure "hike" (subvec line 0 2)))) "a route on paths has no such figures")))
+
+(deftest allowing-what-is-in-the-way
+  (let [a route/allowed-at-first with #(route/allowing a %)]
+    (is (= [40 45 45] (map #(:slope (with [{:why :steep :needs %}])) [35.1 40.5 45])))
+    (is (nil? (with [{:why :steep :needs 45.1}])))
+    (is (= [1 2] (map #(:climb (with [{:why "rock" :needs %}])) [50 50.1])) "also as the page reads it")
+    (is (nil? (with [{:why :rock :needs 65.1}])))
+    (is (= (assoc a :glacier true :zones false) (with [{:why :glacier} {:why :zone}])))
+    (is (nil? (with [{:why :glacier} {:why :water}])) "one that nothing opens")
+    (is (nil? (with [])))))
 
 (deftest gpx-is-read-back
   (let [name "Belp <\"&'> Längenberg"

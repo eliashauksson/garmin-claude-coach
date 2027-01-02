@@ -360,7 +360,7 @@
   (let [asked (atom #{})
         get!  (fn [[x y]] (kept! [:block x y n zones?] #(block-of x y n zones?)))]
     (fn [[x y :as at]]
-      (if (>= (count @asked) most-blocks)
+      (if (and (not (@asked at)) (>= (count @asked) most-blocks))
         (do (full!) nil)
         (let [f (get! at)]
           (swap! asked conj at)

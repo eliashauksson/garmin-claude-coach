@@ -7,7 +7,9 @@
             [coach.context :as context]
             [coach.db :as db]
             [coach.explored :as explored]
+            [coach.ground-tiles :as ground-tiles]
             [coach.hill-loops :as hill-loops]
+            [coach.pathless :as pathless]
             [coach.peaks :as peaks]
             [coach.push :as push]
             [coach.route :as route]
@@ -16,6 +18,7 @@
             [coach.routing :as routing]
             [coach.season :as season]
             [coach.summits :as summits]
+            [coach.terrain :as terrain]
             [coach.track :as track]
             [next.jdbc :as jdbc]))
 
@@ -43,6 +46,7 @@
     (reset! @#'routes/loops [])
     (reset! @#'routes/drawn [])
     (reset! @#'routes/edited [])
+    (reset! @#'routes/crossed [])
     (reset! @#'routes/factors {})
     (reset! @#'explored/tracks {})
     (peaks/use-shared! (doto (db/datasource (str (doto (java.io.File/createTempFile "coach-planned-peaks" ".db")
@@ -805,3 +809,101 @@
       (reset! @#'routes/found {}) ; the app was started anew
       (send :post "/section" (assoc draft :line saved :marks [3000 6000] :through [[7.05 46.05]]))
       (is (= saved (:line (second (send :post "/find" draft)))) "undoing the change gives the way that was saved"))))
+
+;; ---------------------------------------------------------------------------
+;; Parts without a path: the only path is the meridian 7.0
+
+(defn- on-the-meridian [profile setting points] (straight profile setting (map (fn [[_ y]] [7.0 y]) points)))
+
+(defn- grass
+  "Blocks of level grass at 500 m with that path, and a wall of rock along 7.0015° if `steep`."
+  [steep]
+  (fn [n _ _]
+    (let [column (fn [lon] (long (Math/floor (* n (/ (first (terrain/world-px pathless/zoom 46.0 lon)) terrain/tile-size)))))
+          path (column 7.0) wall (column 7.0015)]
+      (fn [[bx _]]
+        (let [xs (vec (for [_ (range n) x (range n)] (+ x (* n bx)))) each (fn [f] (map f xs))
+              rock? #(and steep (<= wall % (+ 2 wall)))
+              slopes (float-array (each #(if (rock? %) steep 0.0)))]
+          {:h (float-array (each (constantly 500.0))) :steep slopes :real slopes
+           :ground (byte-array (each #(if (rock? %) 2 0))) :flags (byte-array (each #(if (= path %) 4 0)))})))))
+
+(def ^:private meadow "Some 310 m east of the path." [7.004 46.05])
+(def ^:private hike (assoc draft :sport "hike" :points [[7.0 46.0] meadow]))
+(def ^:private allowed route/allowed-at-first)
+(defn- grounds [line] (map first (partition-by identity (map #(route/ground-of (nth % 3)) line))))
+
+(deftest parts-without-a-path
+  (let [loaded (atom 0) steep (atom nil)]
+    (with-redefs [routing/answer on-the-meridian
+                  ground-tiles/blocks (fn [& args] (swap! loaded inc) (apply (grass @steep) args))]
+      (let [ds (temp-db) send (app ds) find #(second (send :post "/find" %))]
+        (testing "off: the way along paths, and no ground is loaded"
+          (is (= [1] (grounds (:line (find hike)))))
+          (is (= [1] (grounds (:line (find (assoc draft :points (:points hike) :pathless allowed))))) "never by bike")
+          (is (zero? @loaded)))
+        (testing "on: along the path, then over the grass to the point"
+          (let [{:keys [line figures blocked vias]} (find (assoc hike :pathless allowed))]
+            (is (= [1 4] (grounds line)))
+            (is (= meadow (vec (take 2 (peek line)))))
+            (is (= [0 (dec (count line))] vias))
+            (is (nil? blocked))
+            (is (< 300 (get-in figures [:off_path :metres]) 360) "310 m, or a little slanted")
+            (is (< (abs (- (last (:ground figures)) (get-in figures [:off_path :metres]))) 20) "the bar says the same"))
+          (let [n @loaded asked-before (count @asked)]
+            (find (assoc hike :pathless allowed))
+            (is (= [n asked-before] [@loaded (count @asked)]) "the same again isn't worked out again")))
+        (testing "a saved route keeps what it may cross, and its line; one without stays without"
+          (let [id   (:id (second (send :post "" (assoc hike :pathless allowed :name "Wild"))))
+                open #(second (send :get (str "/saved/" %)))
+                r    (open id)]
+            (is (= allowed (:pathless r)))
+            (is (= [1 4] (grounds (:line r))))
+            (is (= (:line r) (:line (find (assoc hike :pathless allowed :edit (draft/saved-edit r))))))
+            (send :put (str "/saved/" id) (assoc hike :pathless (assoc allowed :slope 45)))
+            (is (= 45 (:slope (:pathless (open id)))))
+            (send :put (str "/saved/" id) hike)
+            (is (nil? (:pathless (open id))))
+            (is (= [1] (grounds (:line (open id)))))))
+        (testing "a changed section crosses the same ground"
+          (let [line (:line (find (assoc hike :points [[7.0 46.0] [7.0 46.1]] :pathless allowed)))
+                new  (second (send :post "/section" (assoc hike :points [[7.0 46.0] [7.0 46.1]] :pathless allowed :line line
+                                                           :marks [4000 7000] :through [meadow])))]
+            (is (= [1 4 1] (grounds (:line new))))
+            (is (some #(= meadow (vec (take 2 %))) (:line new)))
+            (testing "and its line can be sent back"
+              (is (= 200 (first (send :post "/section" (assoc hike :points (:points new) :pathless allowed :edit (:edit new)
+                                                              :line (:line new) :marks [1000 2000] :only true))))))))
+        (testing "a summit without a path"
+          (area!)
+          (peak! 1 7.004 46.05 500)
+          (let [meridian (assoc hike :points [[7.0 46.0] [7.0 46.1]]) add #(:peak (second (send :post "/peak" %)))]
+            (is (nil? (add meridian)))
+            (is (= "P1" (:name (add (assoc meridian :pathless allowed)))))))
+        (testing "something in the way: along paths as near as they go, and why"
+          (reset! steep 60.0)
+          (let [{:keys [line blocked]} (find (assoc hike :pathless (assoc allowed :slope 30)))]
+            (is (= [1] (grounds line)))
+            (is (= [["rock"]] (map #(map :why (:why %)) blocked)))
+            (is (= 60 (Math/round (double (:steepest (first (:why (first blocked)))))))))
+          (testing "no path near there at all: only why"
+            (with-redefs [routing/answer (fn [& _] (throw (ex-info "no" {:kind :no-road})))]
+              (let [answer (find (assoc hike :pathless (assoc allowed :slope 40) :points [[7.01 46.0] meadow]))]
+                (is (= [4] (grounds (:line answer))) "where the ground leads straight there, that")))
+            (reset! @#'routes/found {})
+            (with-redefs [routing/answer (fn [& _] (throw (ex-info "no" {:kind :no-road})))]
+              (let [answer (find (assoc hike :pathless (assoc allowed :slope 40)))]
+                (is (nil? (:line answer)))
+                (is (seq (:blocked answer)))))))
+        (testing "a server that doesn't answer costs only the part without a path, and is asked again"
+          (reset! steep nil)
+          (let [d (assoc hike :pathless (assoc allowed :bush true))]
+            (with-redefs [ground-tiles/blocks (fn [& _] (fn [_] (throw (java.io.IOException. "offline"))))]
+              (let [{:keys [line blocked]} (find d)]
+                (is (= [1] (grounds line)))
+                (is (= "offline" (-> blocked first :why first :why)))))
+            (is (= [1 4] (grounds (:line (find d)))))))
+        (testing "not what a part may cross"
+          (doseq [wrong [{:slope 89} {:slope "35"} {:climb 3} {:glacier 1}]]
+            (is (= 400 (first (send :post "/find" (assoc hike :pathless (merge allowed wrong))))) (str wrong)))
+          (is (= 400 (first (send :post "/find" (assoc hike :pathless {:slope 35}))))))))))

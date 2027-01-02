@@ -203,6 +203,9 @@ recoveries, cool-down) with its targets, and four mornings with what the app sug
 
 - Tap anywhere worldwide under **Routes** on the **Map** tab. Follow real roads and paths, mixing in straight
   lines where there’s no path. Or choose length and direction for up to three suggested round trips.
+- **Where no path leads,** on a hike or trail run, the app can look for the easiest line over the terrain. It takes paths
+  as far as they help, then avoids steep ground, lakes, glaciers and Swiss wildlife rest zones unless you allow them.
+  Off until you switch it on. Such a line is a suggestion from map data, so check it yourself before you go.
 - Explore new places on a loop that favours roads and paths off your heatmap, or fit in as many peaks as the
   distance allows. When you draw your own route, you can favour new roads and paths and add nearby peaks one at
   a time, each shown on the map before you accept it. Show or hide the peaks while you plan.
@@ -400,7 +403,9 @@ The guide also covers more athletes on one server.
 | brouter.de | which 5° square of roads you need. The app requests its download size first and downloads the square only after you approve that size |
 | GitHub, Overpass, Nominatim | the peak dataset blocks, summit names and place search. To name the climbs and routes you repeat, Overpass is also asked, by itself, for the names of places on whole map tiles of about 20 × 28 km; it learns roughly which area you train in, never your tracks |
 | GitHub, by the installed app only | whether there is a newer version |
-| Mapterhorn | the elevation tiles of downloaded peak squares, to put summits on the top of the terrain, and terrain for the map area you look at in 3D or fly over, plus elevation tiles roughly 7 km wide crossed by straight route segments, and elevation tiles for the area around the start when you ask for a loop that avoids or seeks climbs |
+| OpenFreeMap, asked by the app itself | only if you allow parts without a path: the map tiles (about 2 km wide) around those parts |
+| swisstopo | only if you allow parts without a path and avoid wildlife rest zones: the areas in Switzerland (about 7 km wide) around those parts |
+| Mapterhorn | the elevation tiles of downloaded peak squares, to put summits on the top of the terrain, and terrain for the map area you look at in 3D or fly over, plus elevation tiles roughly 7 km wide crossed by straight route segments, those around parts without a path if you allow such parts, and elevation tiles for the area around the start when you ask for a loop that avoids or seeks climbs |
 
 Your GPS tracks, health data and plans **never leave your machine** except as summaries sent to
 Claude. Only link holders and the service you choose with *Send* receive your planned route.
@@ -425,6 +430,7 @@ how to make a release.
 Summits from Andrew Kirmse and Jonathan de Ferranti's world prominence dataset; names from
 [swisstopo](https://www.swisstopo.admin.ch) swissNAMES3D and [OpenStreetMap](https://www.openstreetmap.org)
 contributors. Routing by [BRouter](https://github.com/abrensch/brouter) (MIT), roads © OpenStreetMap contributors,
+wildlife rest zones from the Swiss Federal Office for the Environment,
 map by [OpenFreeMap](https://openfreemap.org) and [OpenMapTiles](https://openmaptiles.org).
 Terrain by [Mapterhorn](https://mapterhorn.com), satellite imagery by Esri, stars from the
 Yale Bright Star Catalogue, Milky Way by ESO/S. Brunier. Garmin and COROS are trademarks of their

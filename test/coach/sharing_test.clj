@@ -303,3 +303,16 @@
             side (map parse-double (rest (re-find #"viewBox=\"0 0 ([^ ]+) ([^ ]+)\"" svg)))]
       (is (pos? side) end)))
   (is (seq (drawn (site/sketch [[7.0 46.0 0 0] [7.0 46.0 0 0]] nil))) "a route that goes nowhere breaks nothing"))
+
+(deftest says-where-there-is-no-path
+  (let [html (fn [figures] (site/page "en" "https://a.b/r/x" "/r/x"
+                                      {:name "Wild" :sport "hike" :line [[7.0 46.0 500.0 2] [7.0 46.01 500.0 (+ 17 (* 32 38))]]
+                                       :figures (merge {:distance 1112 :up 0 :down 0 :high 500 :ground [0 0 0 0 1112]} figures)}))
+        off  {:metres 1112 :glacier 0 :scree 0 :rock 0 :steepest 38}]
+    (is (not (str/includes? (html {}) "class=\"wild\"")) "a route saved before there were such parts")
+    (let [page (html {:off_path off})]
+      (is (str/includes? page "No path for 1.1 km"))
+      (is (str/includes? page "38°"))
+      (is (str/includes? page "class=\"way-4\""))
+      (is (not (str/includes? page "crevasses"))))
+    (is (str/includes? (html {:off_path (assoc off :glacier 300)}) "crevasses"))))

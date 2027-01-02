@@ -205,6 +205,13 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   `section!` changes one section of the line the page shows (S41, cljc route-section) and `update!` puts a changed route in the place
   of the saved one. Such a line has a name, the draft's `:edit`, under which it is found again (`edited`, in memory, or the saved route itself), as the
   engine might find another way through the same points
+- Parts without a path (S43), on foot only and only if the athlete allows them (`:pathless` in the draft and the saved route, the column `routes.pathless`):
+  - pathless: pure, the search over squares of about 10 m: what a step costs, the best places to leave the paths (`explore` from the far point
+    outwards, `exits`), the line itself (`way`) and what closes it (`in-the-way`)
+  - ground-tiles: those squares, from Mapterhorn's z15 heights and OpenFreeMap's vector tiles (a small reader of our own), and the wildlife rest zones from
+    swisstopo; at most 120 tiles a search, the last 300 kept in memory
+  - off-paths: both with the engine: for each of at most three places to leave the paths the engine's way there plus the line from it, the cheapest wins.
+    A place the engine can't reach counts as dead and the search starts again, up to four times. `routes/way-through` uses it
 - sharing: links to saved routes (S38): the install's `sharing.edn`, codes, pictures (table `shared_routes`) · share-site: the pages behind them, a
   server of its own on 127.0.0.1 that Tailscale Funnel makes public (`start!`ed by `api/start!`, one for all athletes); it writes the page's HTML and texts.
   Its files are in `resources/public/share/`, its script is the build `:share` (cljs shared-page)
@@ -220,7 +227,8 @@ later step could break are in [conventions.md](conventions.md); the decisions an
   profile by the *sum* of its parameters, so they get one number, `setting`; some pairs of points find no way until the end is nudged some 20 m
   (`nudged`); its log holds coordinates and is thrown away
   - privacy: brouter.de sees which square a route needs (its size is asked for before the athlete is) and downloads, OpenFreeMap (vector map, in the browser) and the other grounds the area looked at,
-    Mapterhorn that and the tiles straight parts cross; a planned route goes only to Garmin or COROS, when the athlete sends it, never to Claude
+    Mapterhorn that, the tiles straight parts cross and those around parts without a path; for these OpenFreeMap also sees the tiles from the server, and
+    swisstopo boxes of about 7 km in Switzerland (not if rest zones don't matter); a planned route goes only to Garmin or COROS, when the athlete sends it, never to Claude
 - repeats: pure, a recording as a line (a point every 20 m), the climbs on it, where another recording follows a known climb or route
 - efforts: pure, splits, best efforts, records and how they improved, similar activities, times at the same heart rate
 - laps: pure, a watch's laps in one shape (Garmin, FIT), the fast ones of an interval session, whether two sessions are the same one

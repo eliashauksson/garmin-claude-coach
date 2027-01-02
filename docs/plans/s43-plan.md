@@ -81,3 +81,13 @@ What was allowed is part of the draft and of the saved route (new column `routes
 
 Routes or descriptions of the SAC, the athlete's own recordings as known ways, avoiding crevasses, snow and avalanches, bikes, round trips over open
 ground, reading signs off a map picture (the thin dotted lines checked near the Tschuggen are seasonal streams, not paths).
+
+## Execute notes
+
+- The search for the best place to leave the paths works outwards from the far point over squares and takes mapped paths three times as cheap as open
+  ground. The engine then measures the way to the best three places. A place it can't reach (a station, a via ferrata) is dropped and the search starts again.
+- Rest zones are avoided whatever their period, and the period is shown: the app doesn't know when the route will be walked.
+- Not in the plan: a limit of 6 km and 120 tiles for one search, and the reason with a button when something closes the way.
+- SUMMITS
+- Codex was missing (cloud session), so Claude wrote the texts.
+- To check again with real tiles: `/mnt/project-files/pathless/scripts/leave-the-paths.clj` (not in the repository).

@@ -111,6 +111,8 @@
                             @full     [{:why :far}]
                             :else     [{:why :no-path}])))}))
 
+(def ^:private near-m "Between places nearer than this the engine isn't asked: it may find nothing so short." 30)
+
 (defn- between
   "The ways between two points of which one or both are off the paths, but not over the paths around the places `dead`:
   `:direct` over the ground alone and the `:best` with paths, each with what it costs first, and what was tried."
@@ -126,8 +128,11 @@
                     (take-while #(or (nil? direct) (< (first %) (first direct))))
                     (take most-tries))
         found  (for [[_ s e] pairs
-                     :when (> (route/metres s e) 1)
-                     :let [line (engine [s e])]
+                     :let [line (cond
+                                  (> (route/metres s e) near-m) (engine [s e])
+                                  ;; the paths are left right at the point on them
+                                  (not from-a)                  [(conj e (nth a 2) 2)]
+                                  (not from-b)                  [(conj s (nth b 2) 2)])]
                      :when line
                      :let [end         (dec (count line))
                            [total i j] (cheapest (seconds-along line)
@@ -138,11 +143,12 @@
     {:direct direct :best (when (seq found) (apply min-key first found)) :from-a from-a :from-b from-b :pairs pairs}))
 
 (def ^:private most-rounds "How often the paths nearest to a point may turn out to lead nowhere." 4)
+(def ^:private patience-ms "After this time no further round begins." 12000)
 
 (defn- leg
   "The way from `a` to `b` [lon lat height], of which one or both are off the paths: {:line}, or {:blocked}."
   [engine settings a b off-a? off-b?]
-  (loop [n 1 dead []]
+  (loop [n 1 dead [] until (+ (System/currentTimeMillis) (long patience-ms))]
     (let [{:keys [direct from-a from-b pairs] [total line] :best} (between engine settings a b off-a? off-b? dead)]
       (cond
         (and direct (or (nil? total) (<= (first direct) total)))
@@ -153,8 +159,8 @@
                                   line
                                   (when from-b (over-ground from-b b (peek line)))])}
         ;; a hut or a pass whose paths aren't joined to the others: look further
-        (and (seq pairs) (< n most-rounds))
-        (recur (inc n) (into dead (mapcat (fn [[_ s e]] (remove nil? [(when from-a s) (when from-b e)]))) pairs))
+        (and (seq pairs) (< n most-rounds) (< (System/currentTimeMillis) until))
+        (recur (inc n) (into dead (mapcat (fn [[_ s e]] (remove nil? [(when from-a s) (when from-b e)]))) pairs) until)
         :else
         {:blocked (let [lost (remove nil? [(when (and from-a (empty? (exits from-a a))) [a b {}])
                                            (when (and from-b (empty? (exits from-b b))) [b a {:arrive? true}])])]

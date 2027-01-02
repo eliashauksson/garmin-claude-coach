@@ -10,7 +10,7 @@ Map tab (`extra-grounds` in `heat.cljs`), Esri satellite imagery and Mapterhorn 
 and the route builder
 (`npm install` copies the font, Leaflet's CSS, MapLibre and mediabunny into `resources/public/`). The server talks to Garmin, COROS
 and Claude (once a day also for the list of its models); for the peaks to GitHub (dataset blocks), Overpass (names; also those of places near repeated climbs and routes, by itself after a sync), Nominatim (place search) and
-Mapterhorn (elevation tiles, also for the straight parts of a planned route); for the route builder once to GitHub (the program BRouter,
+Mapterhorn (elevation tiles, also for the straight parts of a planned route and around its parts without a path); for such parts, if the athlete allows them, OpenFreeMap (vector tiles) and swisstopo (wildlife rest zones, Switzerland only); for the route builder once to GitHub (the program BRouter,
 refused unless its checksum matches) and to brouter.de (the roads of a 5° square: its size first, the file once the athlete agreed), never with a route; and, in the installed app only, to GitHub for the update check.
 
 ## Setup

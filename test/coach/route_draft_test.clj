@@ -105,6 +105,22 @@
     (is (not= (draft/question d) (draft/question (assoc d :explore true))) "another way, so it is looked for again")
     (is (= (draft/question d) (draft/question (dissoc d :explore))) "a draft an older version kept")))
 
+(deftest parts-without-a-path
+  (let [d       (assoc (with [a b] false) :sport "hike")
+        allowed {:slope 35 :climb 0}
+        q       (fn [more] (draft/question (merge d more)))]
+    (is (= (q {}) (q {:pathless false})) "none wanted: the way stays as it is")
+    (is (= allowed (:pathless (q {:pathless allowed}))))
+    (is (= (q {:sport "road"}) (q {:sport "road" :pathless allowed})) "not by bike")
+    (testing "each setting can be undone"
+      (let [h (-> {:now d :past [] :future []}
+                  (draft/change assoc :pathless allowed)
+                  (draft/change assoc-in [:pathless :slope] 40))]
+        (is (= 40 (:slope (:pathless (:now h)))))
+        (is (= 35 (:slope (:pathless (:now (draft/undo h))))))
+        (is (nil? (:pathless (:now (draft/undo (draft/undo h))))))))
+    (is (not (contains? (draft/clear (assoc d :pathless allowed)) :pathless)) "a new route is asked about again")))
+
 (deftest drafts-of-older-versions
   (let [old (-> (with [a b] false) (dissoc :climbs :explore) (assoc :flat true))]
     (is (= [1 false nil] ((juxt :climbs :explore :flat) (draft/renewed old))) "climbs stay avoided")

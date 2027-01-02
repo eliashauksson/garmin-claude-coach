@@ -95,11 +95,16 @@
                  :else                                    :steep)]
     (reason-number why 0)))
 
+(def ^:private on-path-ground
+  "The same for ground a path crosses. More than `detour`: where the engine knows the path, it is the one to follow it;
+  this is for paths it may not use."
+  1.5)
+
 (defn- factor
   "What a second on a square counts."
   [{:keys [slope]} ground flags steep]
   (let [g (grounds ground)]
-    (* (if (pos? (bit-and (long flags) 4)) 1.1 (* paths-first (harder ground)))
+    (* (if (pos? (bit-and (long flags) 4)) on-path-ground (* paths-first (harder ground)))
        (if (> steep 20) (+ 1 (* 0.8 (Math/pow (/ (- steep 20) 10.0) 2))) 1)
        (if (and (= :rock g) (> steep slope)) (if (> steep 50) 3 1.7) 1)
        (if (and (= :glacier g) (> steep 20)) 1.5 1)
@@ -263,7 +268,7 @@
                                         (aset cost t (float c2))
                                         (aset from t (int s))
                                         (add! t)))))))))))
-                    (recur (min best (* 1.2 total))
+                    (recur (if (and direct? (not= s goal)) best (min best (* 1.2 total)))
                            (if (or way? (= s goal)) (conj! ways [total s]) ways))))))))))))
 
 (def ^:private most-exits "So many places to leave the paths are tried with the engine." 3)
