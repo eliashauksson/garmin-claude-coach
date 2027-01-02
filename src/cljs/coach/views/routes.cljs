@@ -495,26 +495,26 @@
 ;; The page
 
 (defn- swipe!
-  "The handle of the panel on a phone: a swipe down or up folds it, or unfolds it, and so does a tap."
+  "The handle of the panel on a phone: a tap or a swipe changes how much of it is in sight (coach.route-sheet)."
   [^js node]
-  (let [from (volatile! nil) swiped? (volatile! false)
-        low? #(= "false" (.getAttribute node "aria-expanded"))]
+  (let [from (volatile! nil) swiped? (volatile! false)]
     (.addEventListener node "pointerdown" (fn [^js e] (vreset! from (.-clientY e)) (vreset! swiped? false)
                                             (.setPointerCapture node (.-pointerId e))))
     (.addEventListener node "pointerup" (fn [^js e]
                                           (let [d (- (.-clientY e) (or @from (.-clientY e)))]
                                             (when (> (js/Math.abs d) 24)
                                               (vreset! swiped? true)
-                                              (page/handle [:low (pos? d)])))))
-    (.addEventListener node "click" (fn [_]
-                                      (when-not @swiped? (page/handle [:low (not (low?))]))
+                                              (page/handle [:handle (if (pos? d) :down :up)])))))
+    (.addEventListener node "click" (fn [^js e] ; its detail is 0 when it came from a key
+                                      (when-not @swiped? (page/handle [:handle (if (zero? (.-detail e)) :next :tap)]))
                                       (vreset! swiped? false)))))
 
-(defn- panel [{:keys [tab low? history naming sending sharing-panel] :as s}]
+(defn- panel [{:keys [tab low? away? history naming sending sharing-panel] :as s}]
   (let [tab (or tab "draw")]
-    [:section.route-panel {:class (remove nil? [tab (when low? "low") (when (and naming (not (:id naming))) "naming")])
+    [:section.route-panel {:class (remove nil? [tab (when low? "low") (when away? "away")
+                                                (when (and naming (not (:id naming))) "naming")])
                            :aria-label (t "Route builder")}
-     [:button.route-grip {:type "button" :aria-label (t "Show or hide the settings") :aria-expanded (str (not low?))
+     [:button.route-grip {:type "button" :aria-label (t "Show or hide the settings") :aria-expanded (str (not away?))
                           :replicant/on-mount (fn [{:replicant/keys [node]}] (swipe! node))} [:i]]
      (ui/seg tab [["draw" (tk "Draw")] ["loop" (tk "Suggest a loop")] ["saved" (tk "Saved")]] [:route :tab])
      (when-not (= "saved" tab)
