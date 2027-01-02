@@ -106,6 +106,7 @@
                        (ui/thousands (/ (:sec d) 3600)) (ui/thousands (:up_m d)))]
          [:span.sp]
          (when search? [:button.link {:on {:click [[:replace-params (no-more)]]}} (t "Clear the search")])]
+        (when (contains? #{nil "" "ski"} family) (parts/lift-days-switch (:lift_days d)))
         (if (seq (:activities d))
           (ui/card {:class "look-list"} (for [a (:activities d)] (row a q)))
           (ui/card {} [:b (t "Nothing found.")] [:div.sub (t "Try fewer words or a longer period.")]))

@@ -47,7 +47,7 @@
                                                :color (c/css-var "--text-3") :fontSize 11}})}]))))})))
 
 (defn view [{:keys [data route]}]
-  (when-let [{:keys [days]} (get data url)]
+  (when-let [{:keys [days lift_days]} (get data url)]
     (let [{:keys [sport by]} (:params route)
           family  (when-not (str/blank? sport) sport)
           measure (if (contains? years/measures by) by "hours")
@@ -63,6 +63,7 @@
          [:option {:value "" :selected (nil? family)} (t "All sports")]
          (for [{:keys [id label]} ui/families :when (there (name id))]
            [:option {:replicant/key id :value (name id) :selected (= (name id) family)} (t label)])]]
+       (when (contains? #{nil "ski"} family) (parts/lift-days-switch lift_days))
        (if (empty? shown)
          [:div {:replicant/key "none"} (ui/card {} [:div.sub (t "No activities yet.")])]
          (list

@@ -378,6 +378,14 @@
       :more {:formula (tk "Pace = time of the piece ÷ its length. Its heart rate is the average over that time.")
              :limits (tk "The last piece is often shorter. Stops count in the time of a piece.")
              :used (tk "Only shown to you.")}}
+     {:id "ski-runs" :name (tk "Runs and lifts") :src :app
+      :what (tk "A day on skis or a snowboard cut into its runs and lift rides, a ski tour into its climbs and runs.")
+      :how (tk "From the recorded height: wherever you went up at least 30 m is a lift or a climb, the rest is a run. Queueing at a lift and resting at its top belong to the run.")
+      :read (tk "Tap one to see it in the charts and on the map. The map shows runs and ways up in two colours.")
+      :see ["splits"]
+      :more {:formula (tk "Speed = distance ÷ time of the run or ride, stops included, but not the time your watch was paused.")
+             :limits (tk "Two lifts with hardly any descent between them count as one. A ride down in a cable car counts as a run. Cross-country skiing keeps its kilometres.")
+             :used (tk "Only shown to you.")}}
      {:id "laps" :name (tk "Laps") :src :app
       :what (tk "The laps your watch recorded: those of a workout, or those you pressed yourself.")
       :how (tk "They come from Garmin or COROS as recorded. Automatic laps, such as one every kilometre, only repeat the splits, so they aren't shown.")

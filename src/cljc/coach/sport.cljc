@@ -28,6 +28,16 @@
   [sport]
   (not (re-find #"virtual|indoor|treadmill|trainer" (str/lower-case (str sport)))))
 
+(defn up-by
+  "How the athlete gets up in a snow sport that goes up and down: \"lift\" in a resort, \"climb\" on a tour. Nil for
+  cross-country skiing and every other sport."
+  [sport]
+  (when (= "ski" (family sport))
+    (condp re-find (str/lower-case (str sport))
+      #"backcountry|touring"                   "climb"
+      #"resort|snowboard|alpine|downhill|^skiing$" "lift"
+      nil)))
+
 (defn session-kind
   "Which kind of planned session (`plan-rules/sessions`) an activity fulfils, or nil. Any run counts as a run, any
   ride as a ride, virtual ones too, and any swim, in a pool or open water, as a swim; the others are narrower than

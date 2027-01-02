@@ -1023,3 +1023,8 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
 - "Can't reach the coach server" (direct, 2027-01-02): one failed check was enough for it, and it stayed for 30 s, as on the user's phone that day while the server ran. Now the app checks again after 4 s and
   says it only when that fails too (`coach.reach`). A check counts as failed after 10 s without an answer, and one that a newer check has overtaken doesn't count: both found by the review.
   Tests seen failing with the rule broken; tried in Chromium with checks that fail once, twice, hang and overlap. Not checked: a real phone that wakes up.
+- Ski days by run and lift (direct, 2027-01-02, the user's wish): resort skiing and snowboarding show runs and lifts instead of kilometres, ski tours climbs and runs (`coach.snow`), and the activity's map draws
+  them in two colours. Under Looking back, days with lifts don't count in distance and climbing unless a switch there is on (the user: the whole day, not only the lift rides); their time does. The year in review
+  and Trends are unchanged. Checked against Garmin's own lift list on six real resort days: 67 of 69 lifts agree, two short ones are joined to the lift beside them.
+  `/code-review medium` found five faults, all mended, among them a short practice lift that broke the page. Looked at in Chromium on made-up data. Not checked: a real phone, Safari.
+  Claude wrote the texts, as the cloud session has no Codex.

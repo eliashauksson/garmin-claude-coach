@@ -86,6 +86,7 @@
          (when (:updating d)
            [:div.sub {:replicant/key "updating"}
             (t "Still looking through your activities. More may show up here in a few minutes.")])
+         (parts/lift-days-switch (:lift_days d))
          [:div {:replicant/key "records"}
           (if (seq (:records d))
             (ui/card {:class "look-list"}

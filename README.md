@@ -155,6 +155,8 @@ three years, and two days chosen to compare (made-up data)">
 
 - **At the end of every activity**: your best efforts in it, how it ranks on a route or climb you have done before, and your
   pace and heart rate against similar activities. Splits per kilometre and per climb open in the charts and on the map.
+- **Ski days by run and lift.** Instead of kilometres you see every run and lift ride, and the map draws them in two
+  colours. Ski tours are cut into climbs and runs.
 - **Your intervals, lap by lap.** The laps from your watch show how even the fast ones were, and how they compare with the
   last times you did the same session.
 - **Your climbs and routes, found by themselves.** Do one three times and it gets its own page: every time, two days
@@ -162,7 +164,8 @@ three years, and two days chosen to compare (made-up data)">
   the village at the start. You can rename or hide it at any time.
 - **Records** for distances, climbs and cycling power, with how each improved. A false one can be left out.
 - **Find any old activity** by name, your own notes, sport, date, distance or climbing, and compare this year with
-  earlier ones. It's all under More › Looking back.
+  earlier ones. Ski days with lifts don't count in its distances and climbing unless you switch them on. It's all under
+  More › Looking back.
 
 ### 📖 A wiki that shows its reasoning
 

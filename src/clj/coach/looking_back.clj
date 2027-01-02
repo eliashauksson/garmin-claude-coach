@@ -18,6 +18,7 @@
             [coach.naming :as naming]
             [coach.repeats :as repeats]
             [coach.season :as season]
+            [coach.snow :as snow]
             [coach.sport :as sport]
             [coach.track :as track]
             [next.jdbc :as jdbc])
@@ -431,13 +432,39 @@
 ;; ---------------------------------------------------------------------------
 ;; Records
 
+(defn- lift-days-count?
+  "Whether days with lifts count in the distances and the climbing here. Off until the athlete switches it on."
+  [ds]
+  (= "true" (db/get-state ds :lift_days_count)))
+
+(defn- on-lifts? [{:keys [sport]}] (= "lift" (sport/up-by sport)))
+
+(defn- without-lift-days
+  "The activities, those with lifts without their distance and climbing, unless the athlete counts them."
+  [ds activities]
+  (if (lift-days-count? ds)
+    activities
+    (map #(cond-> % (on-lifts? %) (assoc :distance_m nil :elev_gain_m nil)) activities)))
+
+(defn- lift-days
+  "For the switch on the page: whether such days count, nil when there are none among `activities`."
+  [ds activities]
+  (when (some on-lifts? activities) (lift-days-count? ds)))
+
+(defn save-settings! "Saves the switch :lift_days." [ds {:keys [lift_days]}]
+  (when-not (boolean? lift_days) (throw (ex-info "lift_days: true or false" {})))
+  (db/set-state! ds :lift_days_count lift_days)
+  {:lift_days lift_days})
+
 (defn- all-activities
-  "Every activity as `coach.efforts` compares them, oldest first; of one family with its efforts and power."
+  "Every activity as `coach.efforts` compares them, oldest first; of one family with its efforts and power. Days with
+  lifts as `without-lift-days` has them."
   [ds & [family]]
   (->> (db/query ds [(str "SELECT a.id, a.date, a.name, a.sport, a.distance_m, a.duration_s, a.moving_s, a.elev_gain_m,
                                   a.avg_hr" (when family ", m.efforts, json_extract(m.peaks, '$.power') AS power") "
                            FROM activities a LEFT JOIN activity_metrics m ON m.activity_id = a.id
                            WHERE a.date IS NOT NULL ORDER BY a.start_time_local, a.id")])
+       (without-lift-days ds)
        (into [] (comp (filter #(or (nil? family) (= family (sport/family (:sport %)))))
                       (map #(cond-> %
                               (:efforts %) (update :efforts (fn [s] (update-vals (json/read-str s)
@@ -461,6 +488,7 @@
         acts   (cond->> (all-activities ds family) year (filterv #(str/starts-with? (:date %) (str year))))]
     {:family   family
      :families (filterv there order)
+     :lift_days (lift-days ds (filter #(= family (sport/family (:sport %))) all))
      :years    (vec (reverse (distinct (map #(parse-long (subs (:date %) 0 4)) all))))
      :updating (updating?)
      :records  (vec (for [{:keys [id] :as kind} (efforts/kinds family)
@@ -515,26 +543,31 @@
                              WHERE a.date IS NOT NULL ORDER BY a.start_time_local DESC, a.id DESC"])
         words (remove str/blank? (str/split (plain q) #"\s+"))
         secs  #(or (:moving_s %) (:duration_s %) 0)
+        ;; as they count, for the sums, the filters and the order; the list shows each with its own distance
+        count-as (into {} (map (juxt :id identity)) (without-lift-days ds all))
+        metres   #(or (:distance_m (count-as (:id %))) 0)
+        up       #(or (:elev_gain_m (count-as (:id %))) 0)
         fits? (fn [{:keys [name note date] :as a}]
                 (and (or (nil? family) (= family (sport/family (:sport a))))
                      (or (nil? from) (<= (compare from date) 0))
                      (or (nil? to) (<= (compare date to) 0))
-                     (or (nil? min_km) (>= (or (:distance_m a) 0) (* 1000 min_km)))
-                     (or (nil? min_up) (>= (or (:elev_gain_m a) 0) min_up))
+                     (or (nil? min_km) (>= (metres a) (* 1000 min_km)))
+                     (or (nil? min_up) (>= (up a) min_up))
                      (or (empty? words)
                          (let [text (plain (str name " " note))] (every? #(str/includes? text %) words)))))
         found (filter fits? all)
         order (case sort "old" (reverse found)
-                    "km"   (sort-by #(- (or (:distance_m %) 0)) found)
+                    "km"   (sort-by (comp - metres) found)
                     "time" (sort-by #(- (secs %)) found)
-                    "up"   (sort-by #(- (or (:elev_gain_m %) 0)) found)
+                    "up"   (sort-by (comp - up) found)
                     found)
         day   (str (.minusYears (java.time.LocalDate/parse today) 1))
         [a b] [(season/add-days day -3) (season/add-days day 3)]]
     {:count      (count found)
-     :distance_m (reduce + 0 (keep :distance_m found))
+     :distance_m (reduce + 0 (map metres found))
      :sec        (reduce + 0 (map secs found))
-     :up_m       (reduce + 0 (keep :elev_gain_m found))
+     :up_m       (reduce + 0 (map up found))
+     :lift_days  (lift-days ds all)
      :activities (shown ds (take (min 200 (or n page-size)) order))
      :years      (vec (distinct (map #(parse-long (subs (:date %) 0 4)) all)))
      :families   (vec (distinct (map (comp sport/family :sport) all)))
@@ -547,7 +580,8 @@
   "What was done on each day in each sport, for the running totals (`coach.years`): [[date family sec km m-up n] …], in
   moving time as in the year in review."
   [ds]
-  {:days (->> (all-activities ds)
+  {:lift_days (lift-days ds (all-activities ds))
+   :days (->> (all-activities ds)
               (group-by (juxt :date (comp sport/family :sport)))
               (map (fn [[[date family] as]]
                      (let [sum (fn [f] (reduce + 0 (keep f as)))]
@@ -586,12 +620,14 @@
 (defn- year-so-far
   "The distance, the time and the number of the family's activities from 1 January to that day with this one, the same
   a year before (nil when the records begin in that year), and the week up to it."
-  [{:keys [id date sport]} all]
+  [{:keys [id date sport distance_m] :as a} all]
   (let [family (sport/family sport)
         year   (subs date 0 4)
         before (str (dec (parse-long year)))
         upto   (vec (concat (take-while #(not= id (:id %)) all) (filter #(= id (:id %)) all)))
-        sum    (fn [as] {:km (/ (reduce + 0.0 (keep :distance_m as)) 1000) :n (count as)
+        ;; a day whose distance doesn't count is compared by time, not by the kilometres of ski tours
+        km     (fn [as] (if (and (on-lifts? a) (nil? distance_m)) 0.0 (/ (reduce + 0.0 (keep :distance_m as)) 1000)))
+        sum    (fn [as] {:km (km as) :n (count as)
                          :sec (reduce + 0 (keep #(or (:moving_s %) (:duration_s %)) as))})
         same   (fn [y as] (filter #(and (= family (sport/family (:sport %))) (str/starts-with? (:date %) y)) as))
         monday (str (.with (java.time.LocalDate/parse date) java.time.DayOfWeek/MONDAY))
@@ -644,8 +680,8 @@
 
 (defn compared
   "How an activity compares with the others: what it was best at on its day, its rank on its climbs and routes, similar
-  ones, the year so far, the same interval session before; and its splits, climbs and laps. Nil when there is
-  no such activity."
+  ones, the year so far, the same interval session before; and its splits, or on skis its ways up and down, climbs and
+  laps. Nil when there is no such activity."
   [ds id]
   (let [all (all-activities ds)]
     (when-let [{:keys [date sport] :as a} (first (filter #(= id (:id %)) all))]
@@ -660,15 +696,19 @@
             since   (str (.minusYears (java.time.LocalDate/parse date) 1))
             similar (efforts/similar a family since (resting-hr ds date))
             laps    (let [ls (db/load-laps ds id)] (when-not (laps/automatic? ls) ls))
-            session (laps/session laps)]
+            session (laps/session laps)
+            parts   (snow/parts sport stream)
+            ;; on skis the ways up and down instead, where the heights tell them
+            split-m (when-not parts (split-length sport))]
         {:updating (updating?)
          :standing (mapv (fn [s] (update s :beaten #(some-> % :activity brief)))
                          (efforts/standing (first (filter #(= id (:id %)) family)) family (left-out ds)))
          :places   places
          :similar  similar
          :year     (year-so-far a all)
-         :split_m  (split-length sport)
-         :splits   (some->> (split-length sport) (efforts/splits stream))
+         :split_m  split-m
+         :splits   (some->> split-m (efforts/splits stream))
+         :parts    parts
          :climbs   (when line (climbs-of line dist-at places))
          :laps     (laps/marked laps)
          :session  session

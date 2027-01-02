@@ -224,7 +224,11 @@ later step could break are in [conventions.md](conventions.md); the decisions an
 - repeats: pure, a recording as a line (a point every 20 m), the climbs on it, where another recording follows a known climb or route
 - efforts: pure, splits, best efforts, records and how they improved, similar activities, times at the same heart rate
 - laps: pure, a watch's laps in one shape (Garmin, FIT), the fast ones of an interval session, whether two sessions are the same one
-- looking-back: DB glue for all three. `update!` looks at every recording once per `repeats/version`, and again when its sport is corrected (after each sync, in the background,
+- snow: pure, a day on skis or a snowboard cut into runs and lifts (a tour: climbs) by its heights (`parts`); `sport/up-by` says which sports have them.
+  Garmin's own split messages in the FIT file (28 lift, 29 run) are the second definition: on six real resort days all lifts agreed but two short
+  ones, which a flat stretch joins to the next lift
+- looking-back: DB glue for all of these. Days with lifts have no distance and climbing here (`without-lift-days`) until the athlete switches them on
+  (state `lift_days_count`). `update!` looks at every recording once per `repeats/version`, and again when its sport is corrected (after each sync, in the background,
   `api.jobs/looking-back-soon!`); then `name-places!`. Tables: `places` (climbs and routes; `name` is the athlete's, `map_name` the
   map's as JSON), the times each was done, the best efforts and the records left out: see "looking back" in `db/ddl`. All but the
   athlete's names, hidden places and left-out records can be worked out again
@@ -258,7 +262,7 @@ later step could break are in [conventions.md](conventions.md); the decisions an
 - cljc flyover: pure, the flight as a function of the film's time: `route` prepares the GPS stream (ends hidden, resampled, a smoothed camera
   path, its highlights), `clear-view` keeps mountains out of the camera's sight, `at` says for a second where the camera is, how far the
   athlete has come and which labels show
-- views/compare: "How it compares", the splits and the laps on an activity's page. views/looking-back (`#/looking-back?tab=activities|repeats|records|years`,
+- views/compare: "How it compares", the splits (on skis the runs and lifts) and the laps on an activity's page. views/looking-back (`#/looking-back?tab=activities|repeats|records|years`,
   `&place=<id>` a climb or route): the tabs are in views/looking_back/, with parts for what they share (`place-name`)
 - cljc years: pure, this year against earlier ones
 - video: any drawing that depends on the time saved as an MP4, frame by frame (`record!`: WebCodecs and mediabunny, in

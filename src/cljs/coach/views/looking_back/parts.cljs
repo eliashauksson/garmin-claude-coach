@@ -88,6 +88,19 @@
     "swim" (str (ui/hms (/ 100 mps)) " /100 m")
     (str (ui/pace mps) " /km")))
 
+(defn lift-days-switch
+  "Whether ski days with lifts count in the distances and climbing of Looking back; nothing without such days (`on?` nil)."
+  [on?]
+  (when (some? on?)
+    [:div {:replicant/key "lift-days"}
+     [:button.credit-switch {:type "button" :role "switch" :aria-checked (str on?)
+                             :on {:click [[:api "PUT" "/api/looking-back/settings" {:lift_days (not on?)}]]}}
+      [:span.map-switch {:aria-hidden "true"}]
+      [:span (t "Count ski days with lifts")]]
+     [:div.sub (if on?
+                 (t "Their distance and climbing, lift rides included, count in Looking back.")
+                 (t "Their distance and climbing don't count in Looking back. Their time does."))]]))
+
 (defn thumbnail
   "A track (an encoded line) as a small drawing in its sport's colour, an empty box without one."
   [encoded family & [{:keys [size] :or {size 44}}]]

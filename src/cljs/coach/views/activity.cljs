@@ -326,12 +326,21 @@
         family (:id (ui/family (:sport a)))
         ts   (:t s)
         lat  (:lat s) lon (:lon s)
-        pts  (when (and (seq lat) (seq lon))
-               (let [pts (keep (fn [[la lo]] (when (and la lo) [la lo])) (map vector lat lon))
-                     step (max 1 (quot (count pts) 3000))]
-                 (vec (take-nth step pts))))
+        ;; with the second of each, to cut the ways up out of the same line
+        fixes (when (and (seq lat) (seq lon))
+                (let [fixes (keep (fn [[sec la lo]] (when (and la lo) [sec [la lo]])) (map vector ts lat lon))
+                      step  (max 1 (quot (count fixes) 3000))]
+                  (vec (take-nth step fixes))))
+        pts  (mapv second fixes)
         speed (some-> (:speed s) (rolling 15))
         cmp   (get data (compare/url (:id a)))
+        parts   (:parts cmp)
+        ways-up (vec (for [{:keys [kind start span]} parts
+                           :when (not= "run" kind)
+                           :let [in? (fn [[sec]] (<= start sec (+ start span)))
+                                 way (into [] (comp (filter in?) (map second)) fixes)]
+                           :when (next way)]
+                       way))
         ;; the split or climb chosen in the table
         band  (when cmp (compare/chosen cmp (:id a) (:splits ui-state)))
         chart #(stream-chart (assoc % :band band))]
@@ -358,8 +367,12 @@
                                                                (when (and la lo
                                                                           (<= (first band) sec (second band))) [la lo]))
                                                              (map vector ts lat lon))))
+                                     :ways-up ways-up
                                      :markers (:summits a)})
                     [:div.map-actions
+                     (when (seq ways-up)
+                       (ui/pills (ui/pill "--fam-ski" (t "Downhill runs"))
+                                 (ui/pill "--way-up" (if (some #(= "lift" (:kind %)) parts) (t "Lifts") (t "Climbs")))))
                      [:a.btn-ink {:href (str "#/activities/" (:id a) "/flyover")} (t "Flyover")]])])
         (when cmp (compare/splits-card cmp a (:splits ui-state)))
         (if-let [l (:strength_log a)] (log-card l) (when (seq (:exercises a)) (sets-card (:exercises a))))
