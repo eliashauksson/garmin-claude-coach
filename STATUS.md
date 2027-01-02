@@ -13,7 +13,8 @@ bagged peaks, with the downloads at the bottom, and names on the map that can no
 
 New in v1.34.0: editing saved routes (S41): a saved route can be updated, one section of a route redone, and a route cut to one section. Deleting an activity (S42): only in the app, with a way back in Settings.
 
-Merged since and not released: three older faults fixed (surfaces of some planned routes, a "?" after a search in Metrics, "Exactly as much" under Looking back).
+Merged since and not released: three older faults fixed (surfaces of some planned routes, a "?" after a search in Metrics, "Exactly as much" under Looking back). On a phone, a tap on the grey bar hides the route planner
+(not tried on a real phone or in Safari).
 
 ## Next action
 
