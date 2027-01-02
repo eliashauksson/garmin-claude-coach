@@ -266,7 +266,8 @@
         (is (not= 1 id))))
     (let [ds (temp-ds db/migrate!)
           id (sources/store-source-activity! ds "coros" 77
-                                             {:activity (assoc (activity 77 "08:00:00") :duration_s 90.0 :moving_s 90.0)})]
+                                             {:activity (assoc (activity 77 "08:00:00")
+                                                               :duration_s 90.0 :moving_s 90.0)})]
       (deleted/delete! ds id)
       (garmin! ds (activity 1 "08:03:00"))
       (is (= [1] (ids ds)))))
