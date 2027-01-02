@@ -60,6 +60,18 @@
 (defn assumed? [kind] (bit-test kind 2))
 (defn main-road? [kind] (bit-test kind 3))
 
+(defn- next-piece
+  "The first of `ends` from `i` on that has a length, for a line that stands at the first of `ahead`. A piece may end
+  where it begins: when the line starts on a point of the map, or at a point set on the way. One that goes round and
+  comes back has a length: the piece after it ends later still."
+  [ends i ahead]
+  (let [here  (first ahead)
+        until (fn [end] (count (take-while #(not= end %) (rest ahead))))]
+    (if (and (< i (dec (count ends))) (= here (pop (ends i)))
+             (<= (until (pop (ends (inc i)))) (until here)))
+      (recur ends (inc i) ahead)
+      i)))
+
 (defn line
   "The line of BRouter's GeoJSON answer (keys as strings). Its `messages` are the pieces between two changes of the
   tags, each with the point it ends at (in millionths of a degree), in the order of the coordinates."
@@ -71,15 +83,20 @@
         num   (fn [s] #?(:clj (parse-long (str s)) :cljs (js/parseInt s 10)))
         ends  (mapv (fn [row] [(num (nth row (col "Longitude"))) (num (nth row (col "Latitude")))
                                (kind (tags (nth row (col "WayTags"))))])
-                    rows)]
-    (loop [[[lon lat h :as p] & more] (get geometry "coordinates") i 0 last-h nil out (transient [])]
+                    rows)
+        coordinates (get geometry "coordinates")
+        places      (map (fn [[lon lat]] [(micro lon) (micro lat)]) coordinates)]
+    (loop [[[lon lat h :as p] & more] coordinates
+           ahead  places
+           i      (if (seq places) (next-piece ends 0 places) 0)
+           last-h nil
+           out    (transient [])]
       (if-not p
         (persistent! out)
-        (let [h        (or h last-h 0)
-              [x y k]  (get ends (min i (dec (count ends))) [nil nil 4])
-              end?     (and (< i (dec (count ends))) (= x (micro lon)) (= y (micro lat))
-                            (pos? (count out)))]
-          (recur more (if end? (inc i) i) h (conj! out [lon lat h k])))))))
+        (let [h       (or h last-h 0)
+              [x y k] (get ends i [nil nil 4])
+              end?    (and (< i (dec (count ends))) (= [x y] (first ahead)) (pos? (count out)))]
+          (recur more (rest ahead) (if end? (next-piece ends (inc i) ahead) i) h (conj! out [lon lat h k])))))))
 
 ;; ---------------------------------------------------------------------------
 ;; Distance, heights, time

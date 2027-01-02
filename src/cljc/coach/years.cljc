@@ -36,6 +36,17 @@
   [days family measure year upto]
   (transduce (comp (filter #(<= (day-index (first %)) upto)) (map (measures measure))) + 0 (of-year days family year)))
 
+(defn against
+  "Two totals compared as they are shown, in whole numbers: [:same], [:about] when only the rounded ones are the same,
+  [:more n] or [:less n]."
+  [now before]
+  (let [whole #?(:clj #(Math/round (double %)) :cljs js/Math.round)
+        by    (- (whole now) (whole before))]
+    (cond (pos? by)                      [:more by]
+          (neg? by)                      [:less (- by)]
+          (< (abs (- now before)) 1e-6)  [:same]
+          :else                          [:about])))
+
 (defn running
   "The running total of a year for each day from 0 to `upto`: [[day total] …]."
   [days family measure year upto]

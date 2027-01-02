@@ -131,7 +131,8 @@
       (interpose ", "
                  (for [i see]
                    [:a {:replicant/key i :href (str "#/metrics?m=" i)
-                      :on {:click [[:scroll-to (str "m-" i)]]}}
+                      ;; a search could hide the entry
+                      :on {:click [[:set-in-ui :metrics :q ""] [:scroll-to (str "m-" i)]]}}
                    (t (names i))]))])])
 
 (defn- search-box [q n]

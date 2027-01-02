@@ -1156,6 +1156,8 @@
     (assoc-in [:ui :strength :session] (get-in route [:params :session]))
     ;; little time today says nothing about the next session
     (not= (:page route) (get-in s [:route :page])) (update-in [:ui :strength] dissoc :short?)
+    ;; a "?" leads to one entry, which an earlier search could hide
+    (and (= :metrics (:page route)) (get-in route [:params :m])) (update-in [:ui :metrics] dissoc :q)
     (and (= :map (:page route)) (not= :map (get-in s [:route :page])))
     (update :ui (fn [ui]
                   (-> (apply dissoc ui :heat-next (keys heatmap/defaults))

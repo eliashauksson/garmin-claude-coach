@@ -614,6 +614,7 @@
    "End of day" "Ende"
    "No activities yet." "Noch keine Aktivitäten."
    "Year against year" "Jahr gegen Jahr"
+   "About as much as at this point of {0}." "Etwa gleich viel wie {0} zu diesem Zeitpunkt."
    "Exactly as much as at this point of {0}." "Genau gleich viel wie {0} zu diesem Zeitpunkt."
    "{0} more than at this point of {1}." "{0} mehr als {1} zu diesem Zeitpunkt."
    "{0} less than at this point of {1}." "{0} weniger als {1} zu diesem Zeitpunkt."
