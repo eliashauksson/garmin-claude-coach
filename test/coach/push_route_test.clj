@@ -69,6 +69,14 @@
         (is (= 101 (:garmin_course_id (route ds id))))
         (is (some? (:garmin_sent_at (route ds id))))
         (is (false? (:running @jobs/sync-state)))))
+    (testing "what is changed while it is sent isn't sent"
+      (let [during (atom nil)]
+        (with-garmin [watch] {"create" (fn [_]
+                                         (reset! during (str (java.time.Instant/now)))
+                                         (Thread/sleep 5)
+                                         {:course_id 102})}
+          #(garmin! ds id))
+        (is (neg? (compare (:garmin_sent_at (route ds id)) @during)))))
     (testing "sent again: the new one first, then the old one is deleted"
       (is (= ["devices" "create" "queue" "delete" :stop] (map first (with-garmin [watch] {} #(garmin! ds id))))))
     (testing "Garmin refuses the new one: the old one stays and is still the one we know"
@@ -161,6 +169,11 @@
       (is (= {:old_left false} (coros! ds id)))
       (is (= [["uploadRouteFile" 1 "Hill"]] (map (fn [[tool a]] [tool (a "routeType") (a "routeName")]) @calls)))
       (is (some? (:coros_sent_at (route ds id))))
+      (let [during (atom nil)]
+        (reset! answer (fn [_] (reset! during (str (java.time.Instant/now))) (Thread/sleep 5) "Accepted."))
+        (coros! ds id)
+        (is (neg? (compare (:coros_sent_at (route ds id)) @during)) "what is changed while it is sent isn't sent")
+        (reset! answer (constantly "Accepted.")))
       (is (= {:old_left true} (coros! ds id)) "the earlier copy stays in the COROS app"))))
 
 (deftest send-test

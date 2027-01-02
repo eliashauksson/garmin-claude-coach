@@ -11,6 +11,8 @@ M1, the year in review (S1 to S8), is built and released. Its checks on the phon
 New in v1.33.0: the guided setup for new athletes (S40); the peaks switch on the map, hidden on an iPhone in Safari and under a long menu (to confirm on a real iPhone after the update); the Peaks page around a map of the
 bagged peaks, with the downloads at the bottom, and names on the map that can no longer run as HTML (not tried in Safari or on a real phone; the README's `peaks.png` needs retaking).
 
+Merged since and not released: editing saved routes (S41): a saved route can be updated, one section of a route redone, and a route cut to one section.
+
 ## Next action
 
 1. The checks below, on the server's v1.33.0. Then the user approves, and `m1` is tagged.
@@ -94,6 +96,8 @@ Claude, after the release:
 - S37: the sounds on a real phone, also one set to silent; the pages in Safari; the figures' helping muscles by a physiotherapist.
 - S39: the new choices of the route builder on a real phone and in Safari; the time a loop to new places takes on the server; a loop walked or ridden for real.
   The README's `route.jpg` lacks them and the send button: retake it on the user's computer.
+- S41: changing a section on a real phone and in Safari; sending an updated route to Garmin again (the earlier course should go) and to COROS; the new
+  pictures of a link after an update, in a browser; the German and French texts on the screen.
 - S38: the picture WhatsApp shows with a link; the shared page and the panel in Safari; a real upload to Strava and Komoot; `server-setup.sh --share` on a real
   server (links were switched on by hand there); the first link of a real route, opened on a phone.
 - S10: a real plan for a 5K goal; tried once with a made-up runner only.

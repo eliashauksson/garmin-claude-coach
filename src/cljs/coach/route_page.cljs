@@ -11,6 +11,7 @@
             [coach.route :as route]
             [coach.route-draft :as draft]
             [coach.route-picture :as route-picture]
+            [coach.route-section :as section]
             [coach.ui :as ui]))
 
 (def url "/api/routes")
@@ -113,7 +114,7 @@
   "Another state of the drawing: `f` of the history. Suggested loops, also those still looked for, belong to the
   drawing they were asked for: picking one of them would throw away what was drawn since."
   [f & args]
-  (set-now! #(-> % (dissoc :live :here :fit-first? :loops :again :no-peaks? :offer)
+  (set-now! #(-> % (dissoc :live :here :fit-first? :loops :again :no-peaks? :offer :section)
                  (update :history (fn [h] (apply f h args)))))
   (find-way!))
 
@@ -140,8 +141,11 @@
     (do (drop-loops!) (change! #(assoc (draft/clear %) :points [p])))
     (change! #(draft/add-point % (cond-> p (and (:straight? (now)) (seq (:points %))) (conj true))))))
 
+(declare redo-section!)
+
 (defn- straight! []
   (set-now! update :straight? not)
+  (when (:redo? (:section (now))) (redo-section!))
   (note! (if (:straight? (now))
            (t "A dashed purple straight line will connect the next points. It ignores paths, water and cliffs.")
            (t "The next points follow roads and paths again."))))
@@ -155,6 +159,12 @@
   "Whether the way on the map is the one through the points as they are now."
   [{:keys [found history]}]
   (and (some? found) (= (:question found) (draft/question (:now history)))))
+
+(defn- redrafted
+  "The state with `f` of the draft on the map, which doesn't change its way."
+  [s f & args]
+  (let [new (apply update-in s [:history :now] f args)]
+    (cond-> new (current? s) (assoc-in [:found :question] (draft/question (:now (:history new)))))))
 
 (defn off-way
   "[points metres]: the furthest a point is from the way, and which points a straight line leads there over."
@@ -209,6 +219,83 @@
     (set-now! update :fit inc)
     (note! (t "Added: {0}" (peak-text peak)))))
 
+;; ---------------------------------------------------------------------------
+;; One section of the route (coach.route-section): {:marks [metres …] :other? :redo? :through [points] :busy? :error
+;; :new (the answer)}, for the way on the map
+
+(defn section-line
+  "The line of the section between the two marks, or nil while there aren't two."
+  [{:keys [section found history]}]
+  (let [{:keys [marks other?]} section]
+    (when (= 2 (count marks))
+      (some-> (apply section/place (:line found) marks) (section/part (and other? (:closed (:now history))))))))
+
+(defn- sectioning! []
+  (set-now! #(if (:section %)
+               (dissoc % :section :need)
+               ;; on a phone the map is what there is to work on
+               (-> % (dissoc :offer :here :sending :sharing-panel :naming :need)
+                   ;; a name for the way as it is, to find it again when the change is undone
+                   (redrafted draft/named (str (random-uuid)))
+                   (assoc :section {:marks []} :low? (or (:low? %) (phone?)))))))
+
+(defn- ask-section!
+  "Has the server change the section, and gives `then` its answer: {:found :points :closed :edit}. Roads it needs are
+  offered (`:need`), and then there is nothing to apply."
+  [more then]
+  (let [{:keys [found history section]} (now)
+        d     (:now history)
+        run   (random-uuid)
+        same? #(= run (:run (:section (now))))]
+    (set-now! #(-> % (dissoc :need) (update :section dissoc :error) (update :section assoc :run run :busy? true)))
+    (-> (send! "POST" "/section" (merge (draft/question d)
+                                        {:line (:line found) :marks (:marks section)
+                                         :no_heights (boolean (:no_heights (:figures found)))}
+                                        more))
+        (.then (fn [{:keys [need] :as answer}]
+                 (when (same?)
+                   (set-now! assoc-in [:section :busy?] false)
+                   (if need
+                     (set-now! #(-> % (assoc :need need :again :section) (update :section dissoc :new)))
+                     (let [new (select-keys answer [:points :closed :edit])]
+                       (then (merge new (answered (merge d new) answer))))))))
+        (.catch (fn [e] (when (same?) (set-now! update :section assoc :busy? false :new nil :error (.-message e))))))))
+
+(defn- take-section!
+  "What came of a section becomes the route."
+  [{:keys [found] :as new}]
+  (set-now! assoc :found found :worked (:question found)) ; its way is known already
+  (change! #(merge % (select-keys new [:points :closed :edit]))))
+
+(defn- redo-section!
+  "Looks for the way through the places tapped so far; without any, the direct one."
+  []
+  (let [{:keys [section straight?]} (now)]
+    (ask-section! {:through (:through section) :straight (boolean straight?)}
+                  (fn [new] (set-now! assoc-in [:section :new] new)))))
+
+(defn- section-tap!
+  "A tap while a section is changed: a mark on the route, or the next place the new way goes through."
+  [p on-line?]
+  (let [{:keys [section found straight?]} (now) {:keys [marks redo?]} section]
+    (cond
+      redo?          (do (set-now! update-in [:section :through] (fnil conj []) (cond-> p straight? (conj true)))
+                         (redo-section!))
+      (not on-line?) (note! (t "Tap on the route itself."))
+      :else          (let [new (section/marked marks (section/along (:line found) p))]
+                       (if (or (< (count new) 2) (apply section/place (:line found) new))
+                         (set-now! assoc :section {:marks new :other? (:other? section)})
+                         (note! (t "The two places are too close together.")))))))
+
+(defn- section-back!
+  "Undo while a section is changed: the last place tapped, the last mark, or out of it."
+  []
+  (let [{:keys [marks redo? through]} (:section (now))]
+    (cond (seq through) (do (set-now! update-in [:section :through] pop) (redo-section!))
+          redo?         (set-now! #(-> % (dissoc :need) (assoc :section {:marks marks})))
+          (seq marks)   (set-now! assoc :section {:marks (pop marks)})
+          :else         (set-now! dissoc :section :need))))
+
 (defn- sport! [id]
   (drop-loops!)
   (change! #(assoc % :sport id :pref 1)))
@@ -227,7 +314,8 @@
 (defn- show-loop! [i]
   (let [{:keys [loops]} (now) {:keys [base shown]} loops
         {:keys [figures] :as l} (nth shown i)
-        d (merge (:now base) {:name nil :closed true :explore (boolean (:explore l)) :points (:points l)})]
+        d (merge (dissoc (:now base) :as :edit)
+                 {:name nil :closed true :explore (boolean (:explore l)) :points (:points l)})]
     (set-now! #(-> % (dissoc :need :error :here :live)
                    (assoc :history (draft/change base (constantly d)) :found (:found (answered d l)) :worked d
                           :loops (assoc loops :on (:direction l)))
@@ -305,9 +393,11 @@
                    (some :percent squares) (do (set-now! assoc :loading? true) (js/setTimeout load-squares! 1500))
                    ;; what the route waited for is here
                    (and (seq need) (every? #(and (:from (by %)) (not (:error (by %)))) need))
-                   (let [{:keys [again]} (now)]
+                   (let [{:keys [again section]} (now)]
                      (set-now! dissoc :need :again :loading?)
-                     (if (= :loops again) (suggest!) (find-way!)))
+                     (cond (= :loops again)                      (suggest!)
+                           (and (= :section again) section)      (redo-section!)
+                           :else                                 (find-way!)))
                    ;; roads loaded again: the way on the map may be another one now
                    (:loading? (now))
                    (do (set-now! #(cond-> (dissoc % :loading?) (:found %) (update :found dissoc :question)))
@@ -332,13 +422,24 @@
 (defn saved-id "The saved route that is the one on the map, or nil." [{:keys [history saved found]}]
   (draft/saved-id (:now history) found saved))
 
+(defn- to-save
+  "What the server gets to save or update the route: the line on the map too, so that it is this one that is saved."
+  [{:keys [history found] :as s}]
+  (cond-> (draft/question (:now history))
+    (current? s) (assoc :line (:line found) :no_heights (boolean (:no_heights (:figures found))))))
+
+(defn- now-saved
+  "The state after the draft `d` was saved as the route `id`."
+  [{:keys [saved] :as s} d id]
+  (if-let [r (first (filter #(= id (:id %)) saved))] (redrafted s draft/once-saved d r) s))
+
 (defn- save-name! []
-  (let [{:keys [naming history]} (now) {:keys [id value then]} naming d (:now history)]
+  (let [{:keys [naming history] :as s} (now) {:keys [id value then]} naming d (:now history)]
     (set-now! assoc-in [:naming :busy?] true)
     (-> (if id
           (send! "PATCH" (str "/saved/" id) {:name value})
-          ;; the server looks for the way itself: the map shows from now on what was saved
-          (-> (send! "POST" "" (assoc (draft/question d) :name value))
+          ;; the map shows from now on what was saved
+          (-> (send! "POST" "" (assoc (to-save s) :name value))
               (.then (fn [answer]
                        (-> (send! "GET" (str "/saved/" (:id answer)) nil)
                            (.then #(assoc answer :found (:found (answered d %))))
@@ -350,20 +451,48 @@
                               (nil? then)       (assoc :tab "saved")
                               (= :send then)    (assoc :sending {:id new-id})
                               (= :share then)   (assoc :sharing-panel {})
-                              (not id)          (update-in [:history :now] assoc
-                                                           :name (str/trim value) :as [new-id (draft/question d)])))
+                              (not id)          (now-saved d new-id)))
                  (keep!)
                  (note! (t "Saved."))))
         (.catch (fn [e] (set-now! update :naming assoc :busy? false :error (.-message e)))))))
+
+(defn changed-route
+  "The saved route the one on the map was opened from and no longer is, or nil."
+  [{:keys [history saved] :as s}]
+  (when-not (saved-id s) (draft/origin (:now history) saved)))
+
+(defn- update!
+  "Puts the route on the map in the place of the saved one it was opened from. A link keeps its address and gets new
+  pictures."
+  []
+  (let [{:keys [history found] :as s} (now) {:keys [id]} (changed-route s)]
+    (set-now! assoc :updating? true)
+    (-> (send! "PUT" (str "/saved/" id) (to-save s))
+        (.then (fn [{:keys [routes]}]
+                 (set-now! #(now-saved (assoc % :saved routes) (:now history) id))
+                 (keep!)
+                 (note! (t "Route updated."))
+                 (when-let [{:keys [changed_at]} (first (filter #(and (= id (:id %)) (:shared_url %)) routes))]
+                   (-> (route-picture/make (:line found) (:figures found))
+                       ;; not as a new link: the athlete may have ended it meanwhile
+                       (.then #(send! "PUT" (str "/saved/" id "/share") (assoc % :changed_at changed_at)))
+                       ;; the link shows the new way without them, too
+                       (.catch #(js/console.warn "No new pictures for the link:" (.-message %)))))))
+        (.catch #(note! (.-message %)))
+        (.finally #(set-now! assoc :updating? false)))))
 
 (defn- open! [id]
   (-> (send! "GET" (str "/saved/" id) nil)
       (.then (fn [r]
                (let [d (select-keys r [:name :sport :pref :climbs :explore :closed :points])
-                     d (assoc d :as [id (draft/question d)])]
-                 (set-now! #(-> % (dissoc :loops :need :error :here :live :sending :sharing-panel)
+                     d (draft/as-saved d r)]
+                 (set-now! #(-> % (dissoc :loops :need :error :here :live :sending :sharing-panel :section)
                                 (update :history draft/change (constantly d))
                                 (assoc :found (:found (answered d r)) :worked d :tab "draw" :low? (phone?))
+                                ;; another tab may have changed it since the list came
+                                (update :saved (fn [rs] (mapv (fn [{i :id :as old}]
+                                                                (cond-> old (= i id) (merge (dissoc r :line :vias))))
+                                                              rs)))
                                 (update :fit inc)))
                  (keep!))))
       (.catch #(note! (.-message %)))))
@@ -481,13 +610,21 @@
    :change    change!
    :bend      bend!
    :live      live!
-   :undo      #(step! draft/undo)
+   :undo      #(if (:section (now)) (section-back!) (step! draft/undo))
    :redo      #(step! draft/redo)
    :turn      #(change! draft/turn-around)
    :close     (fn [] (let [straight? (boolean (:straight? (now)))] (change! #(draft/close % straight?))))
    :straight  straight!
    :beeline   beeline!
    :clear     #(do (drop-loops!) (change! draft/clear))
+   :section   sectioning!
+   :section-tap section-tap!
+   :section-other #(set-now! update-in [:section :other?] not)
+   :section-redo (fn [] (set-now! assoc-in [:section :redo?] true) (redo-section!))
+   :section-only #(ask-section! {:only true :other (boolean (:other? (:section (now))))}
+                                  (fn [new] (take-section! new) (set-now! update :fit inc)))
+   :section-take #(take-section! (:new (:section (now))))
+   :update    update!
    :sport     sport!
    :pref      (fn [v] (change! #(assoc % :pref v)))
    :climbs    (fn [v] (change! #(assoc % :climbs v)))
@@ -499,7 +636,8 @@
    :decline   #(set-now! (fn [s] (-> (dissoc s :offer) (update :fit inc))))
    :tab       (fn [v] (set-now! #(cond-> (assoc % :tab v :naming nil :low? false)
                                    (not (:busy (:sending %))) (dissoc :sending)
-                                   true (dissoc :sharing-panel :offer))))
+                                   (:section %) (dissoc :need) ; for the section's new way
+                                   true (dissoc :sharing-panel :offer :section))))
    :low       (fn [v] (set-now! assoc :low? v))
    :km        (fn [v] (wish! #(assoc-in % [:km (:sport (:now (:history %)))] (js/parseInt v 10))))
    :direction (fn [v] (wish! assoc :direction v))

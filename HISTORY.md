@@ -985,3 +985,12 @@ What was built before the workflow (up to v1.23.1) is in `git log` and the `v*` 
   - **Before it:** the smoke test in Chromium and the update from v1.32.0 on a copy of the made-up data. It found the plan that stayed hidden in the setup, fixed before the release.
 - The figures test on Node 18 (direct, 2027-01-01): `coach.figures-test` failed there, as Node 18 doesn't see by itself that the figures' files are modules. A one-line `package.json` beside them says so.
   Seen failing and passing with Node 18.19.1, and passing with Node 22. Nothing the browser loads changed.
+- **S41, editing saved routes** (2027-01-01, merged 2027-01-02), after research on how other apps do it (the user's wish). On a route opened from the list, "Update route" puts the changed
+  one in its place, with its name and its link, and "Save as new" keeps both. "Change a section": two marks on the route, then another way between them, or only that part kept.
+  - **The user decided:** these three of five proposals; a shared link shows the updated route; one button for redoing and cutting; the look, on a preview on their computer.
+  - **Design:** what is kept stays the line it was, point for point. Asked again, the engine changed over 2 % of the rest in 13 of 45 loops, at most 21 %. With the lines kept, 48 loops on real
+    roads stayed the same outside the section. Such a way has a name, `:edit`, in the draft, and saving sends the line the map shows.
+  - **Reviews:** Codex 10 findings, the `reviewer` 6 faults, mostly the same, and 3 more on the fixes. Fixed but for one in `docs/open-questions.md` (the same route updated on a second device).
+    The most important: an update could bring back a link ended meanwhile, save another way than the one on the map, and after Undo the old route passed for the saved one and another was sent.
+  - **Checks:** 1046 tests, lint and both builds without warnings; the tests from a clean checkout; rules broken on purpose, each noticed in the end; the whole way in Chromium, computer and phone size.
+  - **Not checked:** a real phone, Safari, sending an updated route, a link's new pictures in a browser. The README's `route.jpg` lacks the new button.

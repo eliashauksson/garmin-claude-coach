@@ -59,6 +59,11 @@
         b
         (throw (ex-info "Not a JPEG picture, or too large." {}))))))
 
+(defn new-pictures!
+  "As `share!`, for the link the route has: one that was ended stays so."
+  [ds id changed-at {:keys [picture backdrop]}]
+  (db/new-route-pictures! ds id changed-at {:picture (picture-bytes picture) :backdrop (picture-bytes backdrop)}))
+
 (defn share!
   "Gives the saved route `id` a link, or keeps the one it has with new pictures: `:picture` for the apps it
   is sent with and `:backdrop` for the page, both base64 or nil. Returns the address; nil when the

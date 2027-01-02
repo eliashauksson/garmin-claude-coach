@@ -54,6 +54,18 @@
           (doto mark (.setLngLat (clj->js at)) (.addTo m)))
       (.remove mark))))
 
+(defn- draw-section!
+  "The section the athlete is changing: its part of the route, its marks, and the places the new way goes through."
+  [^js node]
+  (let [{{:keys [line marks through]} :section} (props node) ^js m (.-__map node)]
+    (when-let [^js part (.getSource m "part")]
+      (.setData part (route-style/collection (when (seq line) [(route-style/line-feature line {})]))))
+    (doseq [^js mark (.-__marks node)] (.remove mark))
+    (set! (.-__marks node)
+          (vec (for [[places class-name] [[marks "route-mark"] [through "route-ghost"]] [lon lat] places]
+                 (let [^js mark (new (.-Marker ^js (.-__ml node)) #js {:element (dom "div" class-name)})]
+                   (doto mark (.setLngLat #js [lon lat]) (.addTo m))))))))
+
 (defn- names-below-peaks!
   "The own map writes its summits' names where the triangles are: they move down for them."
   [^js node]
@@ -134,7 +146,8 @@
         at   #(place (.getLngLat m))
         open (fn [^js e]
                (.stopPropagation e)
-               (when-not (.-__dragged node) (open-popup! node i)))]
+               (when-not (.-__dragged node)
+                 (if (:section (props node)) (act! node :section-tap (at) true) (open-popup! node i))))]
     (.setAttribute el "role" "button")
     (set! (.-tabIndex el) 0)
     (.on m "dragstart" (fn [] (set! (.-__dragged node) true) (close-popup! node)))
@@ -241,13 +254,16 @@
                  (.setLngLat ghost (.-lngLat e))
                  (vswap! held assoc :to p)
                  (act! node :live (inserted h p))))
-             (let [on? (and (on-line? node e) (not (on-pin? e)))]
+             (let [{:keys [section]} (props node)
+                   on? (and (on-line? node e) (not (on-pin? e)) (not (:redo? section)))]
                (set! (.. m getCanvas -style -cursor)
-                     (cond (heat/peak-at node e) "pointer" on? "grab" :else "crosshair"))
+                     (cond section (if on? "pointer" "crosshair") (heat/peak-at node e) "pointer" on? "grab"
+                           :else "crosshair"))
                (if on? (doto ghost (.setLngLat (.-lngLat e)) (.addTo m)) (.remove ghost))))))
     (.on m "mousedown"
          (fn [^js e]
-           (when (and (zero? (.. e -originalEvent -button)) (not (on-pin? e)) (on-line? node e))
+           (when (and (zero? (.. e -originalEvent -button)) (not (:section (props node))) (not (on-pin? e))
+                      (on-line? node e))
              (.preventDefault e) ; or the map would move
              (vreset! held {:x (.. e -point -x) :y (.. e -point -y) :leg (leg-at node (place (.-lngLat e)))
                             :draft (:draft (props node))}))))
@@ -266,6 +282,7 @@
            (when-not (or @skip? (on-pin? e) (close-popup! node))
              (let [p (place (.-lngLat e)) peak (heat/peak-at node e)]
                (cond
+                 (:section (props node)) (act! node :section-tap p (on-line? node e))
                  peak (open-peak! node peak)
                  (and (seq (:line (props node))) (on-line? node e))
                  (let [leg (leg-at node p)] (act! node :bend #(draft/insert-point % leg p)))
@@ -298,7 +315,7 @@
     (.on m "dragstart" #(set! (.-__waiting node) false))
     (.on m "error" (fn [^js e] (js/console.warn (some-> (.-error e) .-message))))
     (.on m "style.load" (fn []
-                          (draw-known! node) (draw-line! node) (draw-offer! node)
+                          (draw-known! node) (draw-line! node) (draw-offer! node) (draw-section! node)
                           (heat/put-peaks! node "route-way") (names-below-peaks! node)
                           (when (:solid? (props node)) (set-3d! node false))))
     (.on m "moveend" (fn [] (let [c (.getCenter m)]
@@ -312,7 +329,7 @@
     (charts/observe-resize! node #(.resize m))))
 
 (defn- update! [^js node before]
-  (let [{:keys [draft line gravel? solid? fit zoom here start offer peaks?] :as now} (props node)
+  (let [{:keys [draft line gravel? solid? fit zoom here start offer section peaks?] :as now} (props node)
         ^js m    (.-__map node)
         changed? (fn [& ks] (some #(not (identical? (get before %) (get now %))) ks))]
     (set! (.-__line node) line)
@@ -325,6 +342,7 @@
       (when (not= draft (:draft before)) (close-popup! node))
       (draw-pins! node))
     (when (not= offer (:offer before)) (draw-offer! node))
+    (when (not= section (:section before)) (close-popup! node) (draw-section! node))
     (when (not= (:loop? now) (:loop? before)) (close-popup! node)) ; what its button does has changed
     (when (not= peaks? (:peaks? before))
       (close-popup! node)
@@ -346,7 +364,8 @@
   "Props: `:draft`, its `:line` and `:vias` (coach.routes), `:here` a place on it to mark, `:theme`, `:ground` (\"map\" or
   one of coach.heat's) with `:map-key`, `:gravel?`, `:solid?`, `:straight?` how a round trip is finished,
   `:peaks?` whether the summits show, `:loop?` whether a tap says where the loops start, `:offer` a route the athlete is
-  asked about: {:line, :at a summit's place, :label its name}, `:start` where to begin without a route, `:known`
+  asked about: {:line, :at a summit's place, :label its name}, `:section` the one being changed: {:line, :marks and
+  :through [[lon lat] …], :redo? whether a tap is for the new way}, `:start` where to begin without a route, `:known`
   the athlete's own tracks to show below it, `:act`.
   `:fit` and `:zoom` are counters: a new number shows the whole route, or goes nearer (up) or further (down)."
   [p]
