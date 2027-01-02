@@ -16,6 +16,8 @@ New in v1.34.0: editing saved routes (S41): a saved route can be updated, one se
 New in v1.34.1, the same day: three older faults fixed (surfaces of some planned routes, a "?" after a search in Metrics, "Exactly as much" under Looking back). On a phone, a tap on the grey bar hides the route planner
 (not tried on a real phone or in Safari).
 
+Merged since and not released: suggested loops on a phone can be saved and opened while the planner is folded, and stand above the settings; "Can't reach the coach server" shows only after a second failed check.
+
 ## Next action
 
 1. The checks below, on the server's v1.34.1. Then the user approves, and `m1` is tagged.

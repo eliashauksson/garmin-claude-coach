@@ -14,6 +14,29 @@
     :down (cond away? s, low? (assoc s :away? true), :else (assoc s :low? true))
     :next (cond away? (assoc s :away? false :low? true), low? (assoc s :low? false), :else (assoc s :away? true))))
 
+(defn chosen
+  "The state with the suggested loop on the map as the athlete's choice, which no other one found later replaces."
+  [s]
+  (cond-> s (:on (:loops s)) (assoc-in [:loops :picked?] true)))
+
+(defn search-over
+  "The state when the search for loops can't go on, `why` being what the panel then says ({:need …}, {:error …} …).
+  Without a choice that takes the place of the loops; a chosen one stays, and only the search ends."
+  [s why]
+  (if (:picked? (:loops s))
+    (update s :loops assoc :busy? false :over? true)
+    (merge s why {:loops nil})))
+
+(defn searching?
+  "Whether the search `run` still goes on."
+  [s run]
+  (and (= run (:run (:loops s))) (not (:over? (:loops s)))))
+
+(defn opened
+  "The state with the suggested loop on the map opened: its figures and profile under Draw, folded. The list stays."
+  [s]
+  (-> (chosen s) (assoc :tab "draw" :low? true :away? false) (update :fit inc)))
+
 (defn- to-answer
   "What the panel has for the athlete to read or answer, {what its value}: with another value it is something new."
   [{:keys [need error no-peaks? offer section loops squares sending sharing-panel saved naming]}]

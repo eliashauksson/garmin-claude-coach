@@ -68,6 +68,34 @@
     (is (:away? (sheet/brought-back (assoc folded :need [1]) (after (assoc folded :need [1]) :tap) :off))
         "putting it away is not undone at once")))
 
+(deftest a-suggested-loop-is-opened
+  (let [loops {:run 1 :on 90 :busy? true :shown [{:direction 90}]}]
+    (is (= {:tab "draw" :low? true :away? false :fit 4 :loops (assoc loops :picked? true)}
+           (sheet/opened {:tab "loop" :low? false :away? false :fit 3 :loops loops})) "the list and the choice stay")
+    (testing "what is on the map before a loop is found is no choice"
+      (is (= {:loops {:run 1 :busy? true :shown []}} (sheet/chosen {:loops {:run 1 :busy? true :shown []}})))
+      (is (= {} (sheet/chosen {}))))))
+
+(deftest a-search-that-can-t-go-on
+  (let [s {:loops {:run 1 :on 90 :busy? true :shown [{:direction 90}]}}]
+    (is (sheet/searching? s 1))
+    (is (not (sheet/searching? s 2)))
+    (is (= {:need [1] :again :loops :loops nil} (sheet/search-over s {:need [1] :again :loops})))
+    (let [over (sheet/search-over (sheet/chosen s) {:need [1] :again :loops})]
+      (is (nil? (:need over)) "a chosen loop isn't taken away")
+      (is (= [[{:direction 90}] 90 false] ((juxt :shown :on :busy?) (:loops over))))
+      (is (not (sheet/searching? over 1))))))
+
+(deftest a-folded-panel-can-save
+  (let [css    (slurp (io/resource "public/css/app.css"))
+        hidden (second (re-find #"\.route-panel\.low :is\(([^)]*)\)" css))]
+    (is (str/includes? hidden ".route-prefs"))
+    (doseq [shown [".route-acts" ".route-send" ".route-share"]]
+      (is (not (str/includes? hidden shown)) shown))
+    (is (str/includes? css ".route-panel.low.loop > .route-acts > .route-details { display: block;"))
+    (testing "the loops found come first, and no rule for them brings back what is put away"
+      (is (str/includes? css ".route-panel.loop:not(.naming, .away):has(.route-card) > .route-tab { display: contents; }")))))
+
 (deftest only-the-handle-is-left
   (let [css   (slurp (io/resource "public/css/app.css"))
         phone (second (re-find #"(?s)/\* a phone: the panel is a sheet.*?@media \(max-width: 760px\) \{(.*?)\n\}" css))]
